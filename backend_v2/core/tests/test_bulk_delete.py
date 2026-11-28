@@ -167,7 +167,7 @@ def test_worker_fails_every_item_of_a_requester_disabled_after_queuing(alice):
     alice.enabled = False
     alice.save(update_fields=["enabled"])
     result = delete_bulk_docs(PATH, [document.pk], user_name=alice.name, urlconf="config.test_urls")
-    assert result["deleted"] == []
+    assert result == {"deleted": [], "failed": [{"name": document.pk, "message": refusal(document.pk)}]}
     assert Widget.objects.filter(pk=document.pk).exists()
 
 
@@ -208,6 +208,28 @@ def test_a_child_row_link_uses_its_actual_parents_write_rule(auth_api, alice):
     row.refresh_from_db()
     assert row.related_widget_id == target.pk
     assert Widget.objects.filter(pk=target.pk).exists()
+
+
+def test_a_parent_and_the_record_its_row_names_go_together_on_the_retry(auth_api, alice):
+    """A-91 F6, as upstream's delete_bulk: reverse order, then the undeleted ones again
+    while a pass deletes something. The parent sorts first, so in reverse the target is
+    tried first and refused by the parent's row; the parent goes, and the retry takes the
+    target."""
+    parent, target = widgets(alice, 2)
+    parent.status = "Locked"
+    parent.save(user=alice)
+    save(WidgetRow(parent=parent, value="child", related_widget=target), alice)
+    assert target.pk > parent.pk, "reverse order tries the target first"
+    response = delete(auth_api, [parent.pk, target.pk])
+    assert response.json() == {"message": {"deleted": [parent.pk, target.pk], "failed": []}}
+    assert not Widget.objects.filter(pk__in=[parent.pk, target.pk]).exists()
+
+
+def test_a_pass_that_deletes_nothing_ends_the_retries(auth_api, alice, bob):
+    target = widgets(alice, 1)[0]
+    save(PointingDocument(widget=target), bob)
+    result = delete(auth_api, [target.pk]).json()["message"]
+    assert result["deleted"] == [] and [f["name"] for f in result["failed"]] == [target.pk]
 
 
 def test_delete_linked_deletes_unreferenced_and_keeps_referenced_items(auth_api, alice):

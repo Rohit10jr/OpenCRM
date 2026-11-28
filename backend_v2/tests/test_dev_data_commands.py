@@ -200,8 +200,9 @@ def test_the_test_settings_keep_the_flag_off_whatever_the_environment_says():
         env=env,
         capture_output=True,
         text=True,
-        check=True,
+        timeout=120,
     )
+    assert result.returncode == 0, result.stderr
     assert "FLAG:False" in result.stdout
 
 
@@ -233,7 +234,7 @@ def test_the_local_settings_take_the_flag_from_the_environment(value, expected):
 
 def test_the_test_settings_leave_it_off():
     """Owner, A-48 group 5 item 7 (was "keep it on for the scratch database"): the test
-    settings module itself does not set the flag."""
+    settings keep the flag off; since A-90 item 14 they set it False explicitly."""
     from config.settings import test as test_settings
 
     assert not getattr(test_settings, "DEV_DATA_ALLOWED", False)

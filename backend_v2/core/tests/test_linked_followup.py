@@ -67,6 +67,8 @@ def test_a_restricted_delete_skips_that_item_only(monkeypatch, alice, auth_api, 
     assert response.json() == {"message": "success"}
     assert ContactHolder.objects.filter(pk=first.pk).exists()
     assert not ContactHolder.objects.filter(pk=second.pk).exists()
+    first.refresh_from_db()
+    assert first.widget_id is None, "the refused delete keeps the cleared link (PE-26)"
 
 
 def test_a_failed_clearing_skips_that_item_only(monkeypatch, alice, auth_api, target):

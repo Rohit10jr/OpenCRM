@@ -101,6 +101,28 @@ def test_the_resource_list_and_value_name_only_readable_fields(auth_api, stored)
     assert names_in(value.json()["message"]["layout"]) == ["email_id"]
 
 
+@pytest.mark.parametrize(
+    "base,column", [("/api/v1/fields-layouts/", "layout"), ("/api/v1/global-settings/", "json")]
+)
+def test_the_stored_text_cannot_be_filtered_or_sorted(auth_api, base, column):
+    """A-91 F3: a filter or a sort on the stored text would tell whether a field the
+    caller may not read is in it."""
+    filtered = auth_api.get(base, {"filters": json.dumps([[column, "like", "%smtp_server%"]])})
+    assert filtered.status_code == 400, filtered.content[:300]
+    assert filtered.json()["message"] == f"Cannot filter on '{column}'"
+    sorted_ = auth_api.get(base, {"order_by": f"{column} asc"})
+    assert sorted_.status_code == 417, sorted_.content[:300]
+
+
+def test_a_listed_layout_without_its_name_names_nothing(auth_api, stored):
+    """A-91 F3: a list row that cannot be placed on its record answers no fieldnames; the
+    request's filters place `value/`'s single row only."""
+    listed = auth_api.get(
+        LAYOUTS, {"fields": '["layout"]', "filters": json.dumps({"dt": "Email Account"})}
+    ).json()["message"]
+    assert listed and all(names_in(row["layout"]) == [] for row in listed)
+
+
 def test_a_privileged_caller_still_reads_every_name(api_as, administrator, stored):
     layout = api_as(administrator).get(f"{LAYOUTS}{stored.pk}/").json()["message"]["layout"]
     assert sorted(names_in(layout)) == ["email_id", "smtp_server"]

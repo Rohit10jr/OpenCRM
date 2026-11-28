@@ -104,6 +104,16 @@ def test_an_invitation_without_an_email_answers_upstreams_sentence(administrator
     assert response.json()["message"] == " is not a valid Email Address"
 
 
+def test_an_email_over_140_characters_is_417_not_500(administrator, api_as):
+    """A-91 F1: the column is 140 characters; Django's address check allows more."""
+    long_email = "a" * 130 + "@example.com"
+    response = api_as(administrator).post(
+        "/api/v1/invitations/", {"email": long_email, "role": "Sales User"}, format="json"
+    )
+    assert response.status_code == 417
+    assert response.json()["exc_type"] == "ValidationError"
+
+
 def test_the_key_is_not_served_to_a_manager(manager, pending_admin_invite, api_as):
     """The second layer. A manager may legitimately see who has been invited and to what
     role; nobody needs the token over HTTP. `tasks.py` reads the attribute directly when

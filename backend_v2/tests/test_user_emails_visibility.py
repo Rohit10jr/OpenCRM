@@ -1,6 +1,6 @@
-"""A User's `user_emails` (their send-from accounts) reach only the user themself, System
-Manager and Administrator (A-90 item 5; Codex R-11; PE-27). New: no old test covers it;
-the old backend served the rows to every reader of the user directory.
+"""A User's `user_emails` (their send-from accounts) are read by the user themself, System
+Manager and Administrator; any other reader of a User record reads `[]` (A-90 item 5;
+Codex R-11; PE-27). New: no old test covers it.
 """
 
 from urllib.parse import quote
@@ -35,6 +35,11 @@ def test_a_colleague_reads_no_send_from_accounts(auth_api, ada):
 
 def test_the_user_reads_their_own(api_as, ada):
     assert len(emails(api_as(ada), ada)) == 1
+
+
+def test_the_list_refuses_user_emails_as_a_field(auth_api, ada):
+    """It is a child table, not a column, so the list and `value/` never select it (A-91)."""
+    assert auth_api.get(USERS, {"fields": '["name", "user_emails"]'}).status_code >= 400
 
 
 @pytest.mark.parametrize("who", ["system_manager", "administrator"])

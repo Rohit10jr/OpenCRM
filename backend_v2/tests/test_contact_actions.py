@@ -92,6 +92,20 @@ def test_an_explicit_null_field_reaches_the_old_dispatch(auth_api, contact, acti
     assert response.json()["message"] == "Invalid field"
 
 
+@pytest.mark.parametrize(
+    "field,doctype,label", [("email", "Contact Email", "Email ID"), ("mobile_no", "Contact Phone", "Number")]
+)
+def test_an_explicit_null_value_is_upstreams_mandatory_refusal(auth_api, contact, field, doctype, label):
+    """A-91 F2: upstream appends the row and its save refuses the mandatory field; no row
+    is saved and nothing is a 500."""
+    response = act(auth_api, contact.pk, "create-new-email-or-phone", field=field, value=None)
+    assert response.status_code == 417
+    assert response.json()["exc_type"] == "MandatoryError"
+    assert response.json()["message"] == f"Error: <strong>{doctype}</strong> Row #1: Value missing for: {label}"
+    assert not ContactEmail.objects.filter(parent_contact=contact).exists()
+    assert not ContactPhone.objects.filter(parent_contact=contact).exists()
+
+
 def test_an_explicit_null_txt_is_an_unfiltered_email_search(auth_api, alice):
     _emails(alice)
     response = auth_api.get(f"{CONTACTS}search-emails/", {"txt": "null"})
