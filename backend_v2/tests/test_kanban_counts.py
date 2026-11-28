@@ -79,3 +79,40 @@ def test_a_provider_without_counts_for_fails_the_check(settings):
 def test_no_provider_passes_the_check(settings):
     settings.KANBAN_COUNTS_PROVIDER = ""
     assert "configuration.E001" not in {message.id for message in run_checks()}
+
+
+def _provider(name, counts_for):
+    module = types.ModuleType(name)
+    module.counts_for = counts_for
+    sys.modules[name] = module
+    return module
+
+
+@pytest.mark.parametrize("kind", ["wrong_signature", "async"])
+def test_a_counts_for_of_the_wrong_shape_fails_the_check(settings, kind):
+    """A-90 item 16 (Codex R-7): found at startup, not at the first kanban request."""
+
+    def one_argument(doctype):
+        return {}
+
+    async def coroutine(doctype, names):
+        return {}
+
+    name = f"bad_counts_provider_{kind}"
+    _provider(name, one_argument if kind == "wrong_signature" else coroutine)
+    try:
+        settings.KANBAN_COUNTS_PROVIDER = name
+        assert "configuration.E001" in {message.id for message in run_checks()}
+    finally:
+        del sys.modules[name]
+
+
+def test_a_provider_answering_no_mapping_is_a_clear_error(alice, auth_api, settings):
+    _provider("listing_counts_provider", lambda doctype, names: [])
+    try:
+        settings.KANBAN_COUNTS_PROVIDER = "listing_counts_provider"
+        Widget(widget_name="A", status="Open", widget_owner=alice).save(user=alice)
+        with pytest.raises(TypeError, match="not a mapping"):
+            kanban(auth_api)
+    finally:
+        del sys.modules["listing_counts_provider"]

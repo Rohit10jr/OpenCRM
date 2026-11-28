@@ -184,6 +184,27 @@ FLAG_PROBE = (
 )
 
 
+def test_the_test_settings_keep_the_flag_off_whatever_the_environment_says():
+    """A-90 item 14 (Codex R-14): an inherited `DEV_DATA_ALLOWED=True` does not reach the
+    test settings."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    probe = FLAG_PROBE.replace("config.settings.local", "config.settings.test")
+    env = dict(os.environ, DEV_DATA_ALLOWED="True", DJANGO_SETTINGS_MODULE="config.settings.test")
+    result = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=Path(__file__).resolve().parents[1],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "FLAG:False" in result.stdout
+
+
 @pytest.mark.parametrize("value,expected", [("False", "FLAG:False"), ("True", "FLAG:True")])
 def test_the_local_settings_take_the_flag_from_the_environment(value, expected):
     """No settings module turns it on any more: the environment (the database's .env)

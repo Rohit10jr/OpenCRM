@@ -127,6 +127,18 @@ def test_a_renamed_standard_script_is_added_again_and_the_renamed_one_kept(admin
     assert CRMFormScript.objects.filter(pk="My Lead Script").exists()
 
 
+def test_a_restored_default_layout_takes_over_from_a_renamed_one(administrator):
+    """DECISIONS 72 (A-90 item 15, Codex R-14): after a rename to a name that sorts
+    first, then a restore, the layout calls read the shipped row again (PE-33)."""
+    from core.rename import rename_document
+
+    rename_document(CRMFieldsLayout, "CRM Lead-Quick Entry", "AAA Lead Layout")
+    assert CRMFieldsLayout.row_for("CRM Lead", "Quick Entry").pk == "AAA Lead Layout"
+    run()
+    assert CRMFieldsLayout.objects.filter(pk="AAA Lead Layout").exists(), "the renamed one is kept"
+    assert CRMFieldsLayout.row_for("CRM Lead", "Quick Entry").pk == "CRM Lead-Quick Entry"
+
+
 def test_an_administrators_own_rows_are_untouched(administrator):
     CRMFieldsLayout(dt="CRM Task", type="Side Panel", layout="[]").save(user=administrator)
     CRMIndustry(industry="Handmade").save(user=administrator)

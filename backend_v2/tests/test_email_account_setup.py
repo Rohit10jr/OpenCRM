@@ -146,6 +146,30 @@ def test_an_unknown_service_answers_the_string(api_as, administrator, no_server)
     assert not EmailAccount.objects.exists()
 
 
+@pytest.mark.parametrize(
+    "service,fieldname,label",
+    [("GMail", "password", "Password"), ("Frappe Mail", "api_secret", "API Secret")],
+)
+def test_pe30_a_secret_over_140_characters_is_refused_on_setup_too(
+    api_as, administrator, no_server, service, fieldname, label
+):
+    """A-90 item 13 (Codex R-12): the resource's check, on this door; nothing is saved."""
+    response = api_as(administrator).post(PATH, account(service=service, **{fieldname: "x" * 141}), format="json")
+    assert response.status_code == 417
+    assert response.json()["message"] == (
+        f"Email Account ZZ Sales: '<strong>{label}</strong>' will get truncated, as max characters allowed is 140"
+    )
+    assert not EmailAccount.objects.filter(email_account_name="ZZ Sales").exists()
+
+
+def test_pe30_a_140_character_password_with_spaces_is_kept_as_sent(api_as, administrator, no_server):
+    secret = " " + "y" * 138 + " "
+    assert api_as(administrator).post(PATH, account(password=secret), format="json").status_code == 200
+    from core.secrets import decrypt
+
+    assert decrypt(EmailAccount.objects.get(email_account_name="ZZ Sales").password) == secret
+
+
 def test_the_name_is_required(api_as, administrator, no_server):
     response = api_as(administrator).post(PATH, account(email_account_name=""), format="json")
     assert response.status_code == 417
