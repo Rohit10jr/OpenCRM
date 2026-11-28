@@ -57,29 +57,30 @@ def test_restricted_single_value_is_refused_for_sales_user_and_returned_for_mana
     assert allowed.json() == {"message": "manager-only"}
 
 
-def test_get_doc_permissions_does_not_raise_for_a_denied_row(
+def test_get_doc_permissions_refuses_a_row_the_caller_may_not_read(
     auth_api, alice, bob
 ):
+    """PE-39 (A-90 item 4): the record route's own 403, where the old backend answered
+    200 with `read: false` and so told an outsider the row exists."""
     row = Widget(widget_name="Theirs", status="Private", widget_owner=bob)
     row.save(user=alice)
     response = auth_api.get(f"{WIDGETS}{row.name}/permissions/")
+    assert response.status_code == 403
+    assert response.json()["message"] == f"No permission for Foundation Widget {row.name}"
+
+
+def test_get_doc_permissions_answers_the_map_for_a_readable_row(auth_api, alice):
+    row = Widget(widget_name="Mine", status="Open", widget_owner=alice)
+    row.save(user=alice)
+    response = auth_api.get(f"{WIDGETS}{row.name}/permissions/")
     assert response.status_code == 200
-    permissions = response.json()["message"]["permissions"]
-    assert permissions == {
-        "read": False,
-        "write": True,
-        "delete": True,
-        "create": True,
-        "share": True,
-        "print": True,
-        "email": True,
-    }
+    assert response.json()["message"]["permissions"]["read"] is True
 
 
-def test_get_doc_permissions_returns_an_empty_map_for_a_missing_row(auth_api):
+def test_get_doc_permissions_is_404_for_a_missing_row(auth_api):
+    """PE-39: the record route's 404, where the old backend answered `{}`."""
     response = auth_api.get(f"{WIDGETS}missing/permissions/")
-    assert response.status_code == 200
-    assert response.json() == {"message": {"permissions": {}}}
+    assert response.status_code == 404
 
 
 # --- A-31 finding 8: a missing or unlisted field is a 417, never a 500 ------------------
