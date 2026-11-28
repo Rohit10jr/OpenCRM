@@ -57,6 +57,7 @@ def check_dynamic_links(instance) -> None:
             )
             if any(field.name == "docstatus" for field in model._meta.concrete_fields):
                 rows = rows.exclude(docstatus=2)
+            rows = _without_ignored_parents(model, rows)
             row = rows.order_by("pk").first()
             if row is None:
                 continue
@@ -86,6 +87,16 @@ def check_dynamic_links(instance) -> None:
                     _row_position(model, row),
                 )
             )
+
+
+def _without_ignored_parents(model, rows):
+    """Upstream skips a child row whose parent doctype is ignored on delete (a Dynamic
+    Link row of a Communication or a ToDo), per row, before reporting one (v15
+    `frappe/model/delete_doc.py:404-417`); so the blocking row is picked after them
+    (A-90 item 10, Codex R-10)."""
+    if is_child_table(model) and any(f.name == "parenttype" for f in model._meta.concrete_fields):
+        return rows.exclude(parenttype__in=IGNORE_LINKS_ON_DELETE)
+    return rows
 
 
 def _row_position(model, row) -> str:
@@ -118,6 +129,7 @@ def check_dynamic_links_batch(instances) -> None:
             )
             if any(field.name == "docstatus" for field in model._meta.concrete_fields):
                 rows = rows.exclude(docstatus=2)
+            rows = _without_ignored_parents(model, rows)
             row = rows.order_by("pk").first()
             if row is None:
                 continue
