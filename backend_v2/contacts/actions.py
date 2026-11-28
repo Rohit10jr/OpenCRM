@@ -24,9 +24,14 @@ def _require_contact(rules, user, name, ptype: str) -> Contact:
     return contact
 
 
+#: An argument the request did not send at all; `None` is an explicit `null`.
+MISSING = object()
+
+
 def _required(value, message: str):
-    """PE-12f: a missing argument is 417 with a fixed sentence, not a crash."""
-    if value is None:
+    """PE-12f: an absent argument is 417 with a fixed sentence, not a crash. An explicit
+    `null` is a value and goes on to the old dispatch (A-90 item 20, Codex R-16)."""
+    if value is MISSING:
         raise ValidationError(message)
     return value
 
@@ -46,16 +51,16 @@ def create_new(rules, user, contact: str, field, value) -> bool:
     field = _required(field, "Field is required")
     value = _required(value, "Value is required")
     if field == "email":
-        model, rows, values = ContactEmail, instance.email_ids, {"email_id": value}
-        values["is_primary"] = not rows.exists()
+        model, rows, values, flag = ContactEmail, instance.email_ids, {"email_id": value}, "is_primary"
     elif field in ("mobile_no", "phone"):
-        model, rows, values = ContactPhone, instance.phone_nos, {"phone": value}
-        values["is_primary_mobile_no"] = not rows.exists()
+        model, rows, values, flag = ContactPhone, instance.phone_nos, {"phone": value}, "is_primary_mobile_no"
     else:
         throw("Invalid field")
     with transaction.atomic():
-        # Two calls on one contact would read the same highest idx: lock the contact.
+        # Two calls on one contact would read the same "table is empty" and the same
+        # highest idx: lock the contact before either (A-90 item 21, Codex R-16).
         Contact._default_manager.select_for_update().filter(pk=instance.pk).first()
+        values[flag] = not rows.exists()
         model(parent_contact=instance, idx=_next_idx(rows), **values).save(user=user)
     return True
 

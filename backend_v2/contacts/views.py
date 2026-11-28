@@ -229,8 +229,9 @@ class ContactViewSet(
     def create_new_email_or_phone(self, request, **kwargs):
         """`crm.api.contact.create_new` (§11.4: the route's name)."""
         inputs = build_payload(request)
+        missing = contact_actions.MISSING
         result = contact_actions.create_new(
-            type(self), request.user, self._url_name(), inputs.get("field"), inputs.get("value")
+            type(self), request.user, self._url_name(), inputs.get("field", missing), inputs.get("value", missing)
         )
         return Response(Envelope(result, "message"))
 
@@ -238,8 +239,9 @@ class ContactViewSet(
     def set_as_primary(self, request, **kwargs):
         """`crm.api.contact.set_as_primary`."""
         inputs = build_payload(request)
+        missing = contact_actions.MISSING
         result = contact_actions.set_as_primary(
-            type(self), request.user, self._url_name(), inputs.get("field"), inputs.get("value")
+            type(self), request.user, self._url_name(), inputs.get("field", missing), inputs.get("value", missing)
         )
         return Response(Envelope(result, "message"))
 
@@ -247,7 +249,9 @@ class ContactViewSet(
     def search_emails(self, request):
         """`crm.api.contact.search_emails`; the frontend's POST is the generator's (§1)."""
         inputs = build_payload(request)
-        result = contact_actions.search_emails(self.get_queryset(), request.user, inputs.get("txt"))
+        result = contact_actions.search_emails(
+            self.get_queryset(), request.user, inputs.get("txt", contact_actions.MISSING)
+        )
         return Response(Envelope(result, "message"))
 
     # The row routes (§4, DECISIONS 60): the row in the URL, the values in the body.
