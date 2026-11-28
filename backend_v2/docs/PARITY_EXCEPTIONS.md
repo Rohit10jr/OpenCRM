@@ -662,7 +662,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   Codex follow-up (`temp` A-90 item 5, Codex R-11 finding 1) are read only by the user
   themself, System Manager and Administrator: anyone else reads `user_emails: []` on a
   User record, where the old backend served every reader the rows (account name,
-  address, flags). As upstream, the
+  address, flags). As upstream, `users/signature/` falls back to the default outgoing
+  Email Account's signature for every user, a signature meant to be added to everyone's
+  mail (`crm/api/__init__.py:23-41`; DECISIONS 71, `temp` A-90 item 23; Codex R-11 called
+  it a bypass, declined). As upstream, the
   Profile "send from" picker (`UserEmailSettings.vue:138-144`) is therefore empty for
   every caller who is not System Manager or Administrator: the old backend's open read
   was its fix for that, recorded as upstream bug 17 (`UPSTREAM_BUGS.md`), and this entry
@@ -1003,6 +1006,23 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   choice); upstream deletes such a user and leaves the stamps as dangling names, refusing
   only for a Link field such as a lead's owner (v15 `frappe/core/doctype/user/user.py`
   `on_trash`, `frappe/model/delete_doc.py`), and with this sentence when it refuses
+- **Recorded by:** the Codex follow-up, 28 Nov 2026
+
+### PE-42. The address search reads list-shaped link filters and hides disabled ones
+
+- **Status:** approved by the owner (27 Nov 2026, DECISIONS 70: keep and record; `temp`
+  A-90 item 22, Codex R-10 finding 2); built in CONTACTS milestone 2, recorded with this
+  entry (the Codex follow-up)
+- **Where:** `GET` and `POST /api/v1/addresses/search/` (old `frappe.desk.search.
+  search_link` on Address)
+- **Old backend:** rewrites `link_doctype` / `link_name` into the Dynamic Link condition
+  only when the filters are a dict (`backend/crm_app/api/client.py:64-81`), and adds the
+  disabled-address condition only for dict filters
+- **backend_v2:** the same rewrite for list-shaped filters too (`[["link_doctype", "=",
+  ...], ["link_name", "=", ...]]`), and list filters also hide a disabled address unless
+  they name `disabled` themselves (`contacts/views.py` `AddressViewSet.search_filters`)
+- **Why:** the address picker sends either shape; without this the list shape lists
+  every address, disabled ones included
 - **Recorded by:** the Codex follow-up, 28 Nov 2026
 
 ---
