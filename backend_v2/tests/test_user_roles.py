@@ -114,6 +114,21 @@ def test_demoting_a_tree_root_or_a_manager_with_reports_is_refused(
     ]
 
 
+def test_the_hierarchy_refusal_comes_before_the_builtin_target_check(boss, administrator, api_as):
+    """A-90 item 18 (Codex R-11 finding 4): Administrator with a hierarchy node gets the
+    hierarchy sentence, then PE-28's refusal once the node is gone; nothing changes."""
+    CRMSalesHierarchy(user=administrator).save(user=administrator)
+    response = update_role(api_as(boss), "Administrator", "Sales User")
+    assert response.status_code == 417
+    assert response.json()["messages"] == [
+        "Remove this user from the sales hierarchy before changing their role to Sales User"
+    ]
+    CRMSalesHierarchy.objects.filter(user=administrator).delete()
+    response = update_role(api_as(boss), "Administrator", "Sales User")
+    assert response.status_code == 403
+    assert response.json()["message"] == "Not permitted"
+
+
 def test_add_existing_users_defaults_to_sales_user(grace, make_user, api_as):
     newcomer = make_user("new@example.com")
     response = api_as(grace).post(

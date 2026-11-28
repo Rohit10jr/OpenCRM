@@ -93,6 +93,17 @@ def test_an_ordinary_user_cannot_change_the_role_on_one(alice, pending_admin_inv
 # --- the key never reaches the wire, even for a manager ------------------------------------
 
 
+@pytest.mark.parametrize("payload", [{}, {"email": ""}, {"email": None}], ids=["missing", "blank", "null"])
+def test_an_invitation_without_an_email_answers_upstreams_sentence(administrator, api_as, payload):
+    """A-90 item 19 (Codex R-11 finding 5): upstream's before_insert check, 417, before the
+    role check (a role that may not be invited would be 403 "Cannot invite for this
+    role"), not DRF's field error. The resource's create is Administrator's (PE-8)."""
+    response = api_as(administrator).post("/api/v1/invitations/", {**payload, "role": "Nope"}, format="json")
+    assert response.status_code == 417
+    assert response.json()["exc_type"] == "InvalidEmailAddressError"
+    assert response.json()["message"] == " is not a valid Email Address"
+
+
 def test_the_key_is_not_served_to_a_manager(manager, pending_admin_invite, api_as):
     """The second layer. A manager may legitimately see who has been invited and to what
     role; nobody needs the token over HTTP. `tasks.py` reads the attribute directly when
