@@ -52,7 +52,7 @@ def test_bulk_delete_takes_polymorphic_children_and_versions(
     )
 
     assert response.status_code == 200, response.content[:300]
-    assert response.json() == {"message": "success"}
+    assert response.json() == {"message": {"deleted": [widget_with_dependants.pk], "failed": []}}, "PE-40"
     assert not Widget.objects.filter(pk=widget_with_dependants.pk).exists()
     assert not WidgetNote.objects.filter(parent=widget_with_dependants.pk).exists()
     assert not Version.objects.filter(pk=version.pk).exists()
