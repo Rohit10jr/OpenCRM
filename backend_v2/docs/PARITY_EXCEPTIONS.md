@@ -201,7 +201,9 @@ comparison skips that block.
   (`backend/crm_app/permissions/platform_docs.py:403-407`)
 - **backend_v2:** System Manager or Administrator create and change an invitation
   through the resource. A create checks, in upstream's order, the address (417 "<email>
-  is not a valid Email Address") and then the role (403 "Cannot invite for this role"
+  is not a valid Email Address", also for a missing, blank or null email, which reads
+  " is not a valid Email Address" and no longer DRF's field error; the Codex follow-up,
+  `temp` A-90 item 19) and then the role (403 "Cannot invite for this role"
   unless it is Sales User, Sales Manager or System Manager). Upstream's role-profile check
   on an existing user (`validate_existing_user`) is not carried: there is no role
   profile here. `email` and `role` are written on create and then set once: a change
@@ -572,7 +574,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   75-92`; the calls in `backend/crm_app/api/contact.py`)
 - **backend_v2:** 417 "Field is required", "Value is required" or "Search text is
   required", after the contact check (a missing or refused contact is still 403 first);
-  an empty `txt` still lists every contact with an email
+  an empty `txt` still lists every contact with an email. Only an absent argument gets
+  these sentences: an explicit `null` is a value and reaches the old dispatch ("Invalid
+  field" for `field`; an unfiltered email search for `txt`; the Codex follow-up, `temp`
+  A-90 item 20)
 - **Why:** replaces a crash with an error
 - **Recorded by:** CONTACTS, 23 Nov 2026
 
@@ -676,7 +681,9 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Old backend:** applies no check on the target's name; the role rows of Administrator
   or Guest change like any other user's (`backend/crm_app/api/user.py:111-217`)
 - **backend_v2:** 403 "Not permitted" when the target is Administrator or Guest. The
-  check runs after every existing refusal and just before the roles change, so each
+  check runs after every existing refusal and just before each branch's first change
+  (after the Sales User hierarchy refusal too, since the Codex follow-up, `temp` A-90
+  item 18), so each
   answer upstream gives (such as "Only System Managers can modify other System Managers"
   for a Sales Manager acting on Administrator, who holds System Manager) is unchanged;
   `add-existing` applies it to each name in turn, as every other refusal in that loop
@@ -776,7 +783,9 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   a User
 - **backend_v2:** every account starts at a random token version (at most 2**62), and
   migration `accounts/0006` gave every existing account a fresh one once, which signed
-  everyone out once. A token issued to one account matches a later account of the same
+  everyone out once. A new name over 140 characters is refused with upstream's type,
+  `CharacterLengthExceededError` (417, titled "Value too big"; the Codex follow-up,
+  `temp` A-90 item 17). A token issued to one account matches a later account of the same
   name only by chance (about one in 2**62). A User rename is System Manager's or
   Administrator's (not the User write rule); it revokes the user's tokens (a fresh
   random version, and every outstanding refresh token blacklisted), clears the reset key,

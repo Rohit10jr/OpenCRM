@@ -14,7 +14,7 @@ from django.utils.html import escape
 from accounts.authentication import new_token_version, revoke_all_tokens
 from accounts.models import User
 from accounts.roles import ADMINISTRATOR, ROLE_SYSTEM_MANAGER
-from core.exceptions import InvalidEmailAddressError, ValidationError
+from core.exceptions import CharacterLengthExceededError, InvalidEmailAddressError, ValidationError
 from core.models import validate_email_address
 from core.rename import repoint_json_name_lists
 from core.security import LoginAttemptTracker
@@ -39,8 +39,9 @@ def normalised_new_name(old_name: str, new_name: str) -> str:
         # A list or a display name parses, but is not one plain address.
         raise InvalidEmailAddressError(f"{escape(typed)} is not a valid Email Address")
     if len(typed) > NAME_MAX_LENGTH:
-        # Upstream's "Value too big" shape (base_document.py:1035-1047); a 500 otherwise.
-        raise ValidationError(
+        # Upstream's "Value too big" shape and type (base_document.py:1035-1047; A-90
+        # item 17, Codex R-13); a 500 otherwise.
+        raise CharacterLengthExceededError(
             f"User {old_name}: '<strong>Email</strong>' ({escape(typed)}) will get "
             f"truncated, as max characters allowed is {NAME_MAX_LENGTH}",
             title="Value too big",

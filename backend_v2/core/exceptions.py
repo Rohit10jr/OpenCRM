@@ -47,6 +47,10 @@ class NestedSetRecursionError(ValidationError):
     pass
 
 
+class CharacterLengthExceededError(ValidationError):
+    """Upstream's "Value too big" (v15 `frappe/model/base_document.py:1035-1047`)."""
+
+
 class PermissionError(APIError):
     http_status_code = 403
     title = "Not Permitted"
