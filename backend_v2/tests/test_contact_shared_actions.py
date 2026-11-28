@@ -208,14 +208,20 @@ def test_an_address_the_contact_names_is_skipped(api_as, system_manager, jane, a
     assert Address.objects.filter(pk=address.pk).exists()
 
 
-def test_an_outsiders_unlink_changes_nothing(outsider, jane, address):
-    """The POST never loads the contact; each item needs its own write rule, which an
-    outsider lacks (upstream's `remove_linked_doc_reference` takes no source either)."""
+def test_an_outsiders_unlink_is_refused(outsider, jane, address):
+    """DECISIONS 73 (A-90 item 9): the source contact's write rule first, so a caller with
+    no CRM role gets the record route's 403 and nothing changes."""
     response = outsider.post(
         at(jane, "linked-documents/"), {"items": [{"doctype": "Address", "docname": address.pk}]}, format="json"
     )
-    assert response.json() == {"message": "success"}
+    assert response.status_code == 403
+    assert response.json()["message"] == f"No permission for Contact {jane.pk}"
     assert DynamicLink.objects.get(pk="zz-link").link_name == jane.pk
+
+
+def test_an_unlink_on_a_missing_contact_is_404(auth_api):
+    response = auth_api.post(f"{CONTACTS}Nobody/linked-documents/", {"items": []}, format="json")
+    assert response.status_code == 404
 
 
 # --- bulk update and export (PE-29) ---------------------------------------------------------

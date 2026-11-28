@@ -230,13 +230,19 @@ def test_a_rep_may_not_delete_the_linked_address(auth_api, org, address):
     assert DynamicLink.objects.get(pk="zz-org-link").link_name == org.pk, "the unlink leaves child-row links"
 
 
-def test_an_outsiders_unlink_changes_nothing(outsider, org, address):
-    """The POST never loads the organization; each item needs its own write rule."""
+def test_an_outsiders_unlink_is_refused(outsider, org, address):
+    """DECISIONS 73 (A-90 item 9): the source organization's write rule first."""
     response = outsider.post(
         at(org.pk, "linked-documents/"), {"items": [{"doctype": "Address", "docname": address.pk}]}, format="json"
     )
-    assert response.json() == {"message": "success"}
+    assert response.status_code == 403
+    assert response.json()["message"] == f"No permission for CRM Organization {org.pk}"
     assert DynamicLink.objects.get(pk="zz-org-link").link_name == org.pk
+
+
+def test_an_unlink_on_a_missing_organization_is_404(auth_api):
+    response = auth_api.post(f"{ORGS}Nobody/linked-documents/", {"items": []}, format="json")
+    assert response.status_code == 404
 
 
 def test_a_system_manager_deletes_the_linked_address(system_manager, org, address):
