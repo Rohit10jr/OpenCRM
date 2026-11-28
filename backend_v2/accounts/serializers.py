@@ -2,11 +2,12 @@
 
 from rest_framework import serializers
 
-from core.exceptions import PermissionError, ValidationError
+from core.exceptions import InvalidEmailAddressError, PermissionError, ValidationError
 from core.models import validate_email_address
 from core.serializers import DocumentSerializer
 
 from .invitations import INVITABLE_ROLES, new_invitation_key
+from .roles import ADMINISTRATOR, ROLE_SYSTEM_MANAGER
 from .models import CRMInvitation, CRMSalesHierarchy, User
 
 DOCUMENT_FIELDS = (
@@ -94,7 +95,20 @@ class UserSerializer(DocumentSerializer):
         data = super().to_representation(instance)
         for key in self.EMPTY_CHILD_KEYS:
             data[key] = []
+        if "user_emails" in data and not may_read_user_emails(self.user, instance):
+            data["user_emails"] = []
         return data
+
+
+def may_read_user_emails(caller, user) -> bool:
+    """A user's send-from accounts are theirs and the administrators': the user
+    themself, System Manager or Administrator; anyone else reads `[]` (PE-27; A-90 item
+    5, Codex R-11)."""
+    if caller is None:
+        return False
+    if caller.name in (ADMINISTRATOR, user.pk) or ROLE_SYSTEM_MANAGER in caller.get_roles():
+        return True
+    return False
 
 
 class CRMInvitationSerializer(DocumentSerializer):
@@ -116,12 +130,25 @@ class CRMInvitationSerializer(DocumentSerializer):
             fields["role"] = serializers.CharField(
                 required=False, allow_blank=True, allow_null=True
             )
+        if "email" in fields and not fields["email"].read_only:
+            # A missing, blank or null email reaches upstream's "<email> is not a valid
+            # Email Address" in create, before the role check, not DRF's field error
+            # (A-90 item 19, Codex R-11 finding 5).
+            fields["email"] = serializers.CharField(
+                required=False, allow_blank=True, allow_null=True, max_length=140
+            )
         return fields
 
     def create(self, validated_data):
         # Upstream's order: before_insert checks the address, then validate the role
         # (crm_invitation.py, before_insert and validate_can_invite).
-        validate_email_address(validated_data.get("email") or "")
+        email = (validated_data.get("email") or "").strip()
+        if not email:
+            # Upstream's validate_email_address(email, throw=True) refuses an empty
+            # address too, with nothing before the sentence (v15 frappe/utils/__init__.py);
+            # v2's helper lets an empty value through for optional fields (A-90 item 19).
+            raise InvalidEmailAddressError(" is not a valid Email Address")
+        validate_email_address(email)
         if validated_data.get("role") not in INVITABLE_ROLES:
             raise PermissionError("Cannot invite for this role")
         validated_data["key"] = new_invitation_key()

@@ -267,9 +267,11 @@ def test_an_outsider_finds_no_organization_by_search_or_value(api_as, outsider, 
     assert value.json()["message"] == {}
 
 
-def test_an_outsider_is_allowed_nothing_on_an_organization(api_as, outsider, acme):
-    permissions = api_as(outsider).get(org_url(acme.pk, "permissions/")).json()["message"]["permissions"]
-    assert permissions and not any(permissions.values())
+def test_an_outsider_is_refused_the_permissions_of_an_organization(api_as, outsider, acme):
+    """PE-39: the record route's 403."""
+    response = api_as(outsider).get(org_url(acme.pk, "permissions/"))
+    assert response.status_code == 403
+    assert response.json()["message"] == "No permission for CRM Organization Acme"
 
 
 @pytest.mark.parametrize("role", ["Sales User", "Sales Manager", "System Manager"])

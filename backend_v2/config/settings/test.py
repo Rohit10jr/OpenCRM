@@ -7,8 +7,10 @@ INSTALLED_APPS = [*INSTALLED_APPS, "tests_support"]
 ROOT_URLCONF = "config.test_urls"
 
 DEBUG = False
-# DEV_DATA_ALLOWED is not set here (default off, temp A-48 group 5 item 7): the tests
-# that run seed_dev_data or clear_dev_data turn it on for themselves.
+# Off here whatever the developer's .env says (A-90 item 14, Codex R-14): base.py reads it
+# from the environment, so an inherited True turned the dev-data commands on under test.
+# The tests that run seed_dev_data or clear_dev_data turn it on for themselves.
+DEV_DATA_ALLOWED = False
 # The old test key (backend/config/settings/test.py:70): Email Account stores its password
 # encrypted, and without a key every test that saves one would pass only where a
 # developer's environment happens to supply it. Never a real deployment's key.

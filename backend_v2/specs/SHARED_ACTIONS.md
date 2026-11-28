@@ -133,17 +133,20 @@ old endpoint used list visibility, an object rule, both, or silent skipping:
 **Bulk delete** (`doc.py:727-828`):
 - Refusals, each a 417: `Doctype is required` (gone here: the resource is the URL),
   `Items are required`, `Items must be a list`.
-- The threshold counts **existing authorized targets**, after missing names are dropped:
-  more than ten (`BULK_DELETE_ENQUEUE_THRESHOLD = 10`) is queued on Celery, and the worker
-  reauthorizes (`tasks.py:321-345`). Both paths answer `{"message": "success"}`.
-- The batch is one transaction. It scans linked documents in a bounded number of queries,
-  clears the references it can write, deletes linked rows when `delete_linked` is set,
-  silently keeps linked rows whose own delete is refused, and **refuses the whole batch
-  if a reference that remains after the clearing blocks a target**: one the caller cannot
-  see or write, or one the clearing does not reach, such as an Address's Dynamic Link row
-  naming a Contact, which "remove contact" leaves (CONTACTS milestone 6a, `temp` A-82).
-  Upstream refuses that item too, but deletes the rest of the batch. Then the cleanup
-  table (FOUNDATION's, extended by ACTIVITIES) and the targets go.
+- The threshold counts **existing targets**, after missing names are dropped: more than
+  ten (`BULK_DELETE_ENQUEUE_THRESHOLD = 10`) is queued on Celery and answered
+  `{"message": "success"}` before any item is tried; the worker reauthorizes each item
+  (`tasks.py:321-345`).
+- **Item by item (DECISIONS 69, PE-40; the Codex follow-up, overturning the batch
+  refusal of `temp` A-82 and A-86).** Each item is authorized on its own and deleted in
+  its own transaction: its writable references are cleared, its linked rows deleted when
+  `delete_linked` is set (one whose own delete is refused is kept), and the item fails,
+  alone, when a reference that remains after the clearing blocks it: one the caller
+  cannot see or write, or one the clearing does not reach, such as an Address's Dynamic
+  Link row naming a Contact, which "remove contact" leaves. An inline batch answers
+  `{"message": {"deleted": [...], "failed": [{"name", "message"}]}}`, as upstream deletes
+  the rest of a batch and reports the failures. Then the cleanup table (FOUNDATION's,
+  extended by ACTIVITIES) and the item go.
 
 **Linked documents and unlink** (`doc.py:461-634`):
 - The answer is a list of `{"doc", "title", "reference_docname", "reference_doctype"}`,

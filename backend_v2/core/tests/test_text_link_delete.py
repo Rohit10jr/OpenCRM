@@ -57,12 +57,17 @@ def test_the_static_link_is_answered_before_the_dynamic_one(auth_api, alice):
 
 
 def test_bulk_delete_is_refused_too(auth_api, alice):
+    """Item by item (PE-40): the linked widget fails with the link refusal, the other goes."""
     widget(alice, "W-1")
+    widget(alice, "W-2")
     TextLinkDocument(widget_name="W-1").save(user=alice)
     response = auth_api.post(
-        f"{WIDGETS}bulk-delete/", {"items": ["W-1"]}, format="json"
+        f"{WIDGETS}bulk-delete/", {"items": ["W-1", "W-2"]}, format="json"
     )
-    assert response.status_code == 417
+    assert response.status_code == 200
+    result = response.json()["message"]
+    assert result["deleted"] == ["W-2"]
+    assert [f["name"] for f in result["failed"]] == ["W-1"]
     assert Widget.objects.filter(pk="W-1").exists()
 
 

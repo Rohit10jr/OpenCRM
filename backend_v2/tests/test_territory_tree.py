@@ -182,11 +182,11 @@ def test_an_outsider_cannot_rename_a_territory(outsider, tree, api_as):
     assert not CRMTerritory.objects.filter(pk="ZZ Bonn").exists()
 
 
-def test_an_outsider_is_allowed_nothing_on_a_territory(outsider, tree, api_as):
+def test_an_outsider_is_refused_the_permissions_of_a_territory(outsider, tree, api_as):
+    """PE-39: the record route's 403."""
     response = api_as(outsider).get(url("ZZ Berlin", "permissions/"))
-    assert response.status_code == 200
-    permissions = response.json()["message"]["permissions"]
-    assert permissions and not any(permissions.values())
+    assert response.status_code == 403
+    assert response.json()["message"] == "No permission for CRM Territory ZZ Berlin"
 
 
 @pytest.mark.parametrize("role", ["Sales User", "Sales Manager", "System Manager"])

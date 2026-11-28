@@ -9,7 +9,7 @@ rule 11). Its list definition is the ViewSet's `list_view_class`.
 from __future__ import annotations
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import ForeignKey, OneToOneField
+from django.db.models import ForeignKey, OneToOneField, Q
 
 from configuration import view_settings
 from configuration.form_scripts import get_form_script
@@ -188,6 +188,17 @@ def group_by_options(fields: list, group_by_field: str, data: list, order_by):
     }
 
 
+def excludes_everyone(rule) -> bool:
+    """Whether a list rule is the none-rule, `Q(pk__in=[])`: the caller may list no row of
+    the resource at all, as PE-29 answers a caller with no CRM role."""
+    return (
+        isinstance(rule, Q)
+        and not rule.negated
+        and len(rule.children) == 1
+        and rule.children[0] == ("pk__in", [])
+    )
+
+
 def kanban_link_columns(model, column_field, user) -> list[dict] | None:
     """A kanban's columns from the model (old `:426-450`): a forward foreign key gives the
     target's rows the caller may list, oldest modified first, and none when no resource
@@ -291,7 +302,12 @@ def kanban(viewset, model, definition, queryset, *, filters, order_by, rows, col
     settings = definition.default_kanban_settings()
 
     if not kanban_columns and column_field:
-        kanban_columns = kanban_link_columns(model, column_field, user) or []
+        # DECISIONS 74 (A-90 item 6, Codex R-21, A-91 F4): a caller the resource's list
+        # rule excludes categorically, the none-rule PE-29 gives a caller with no CRM role,
+        # gets no columns, link-target or choice, whatever rows exist; a caller whose rule
+        # merely matches nothing today keeps them.
+        excluded = excludes_everyone(viewset.list_rule(user))
+        kanban_columns = [] if excluded else (kanban_link_columns(model, column_field, user) or [])
 
     if not title_field:
         title_field = settings.get("title_field", "name")
@@ -461,7 +477,14 @@ def get_data(viewset, inputs: dict, *, user) -> dict:
             fields.append(dict(descriptor))
             known.add(descriptor["fieldname"])
     hidden_fields = hidden_from(model, user)
-    fields = [field for field in fields if field["fieldname"] not in hidden_fields]
+    # PE-16: readable only, so also the resource's own allowlist; the standard fields
+    # the engine adds stay (A-90 item 3, Codex R-7).
+    readable = set(viewset.readable_fields) | {d["fieldname"] for d in STANDARD_FIELDS}
+    fields = [
+        field
+        for field in fields
+        if field["fieldname"] not in hidden_fields and field["fieldname"] in readable
+    ]
 
     # 7. A named view that loads the default columns reports itself as default.
     if not is_default and custom_view_name:

@@ -65,8 +65,12 @@ def test_the_data_file_holds_the_old_defaults():
 
 
 def test_every_default_layout_is_json_with_fieldnames_only():
+    """Every `fields` list sits in a column and names a fieldname of the layout's doctype,
+    the rule a save now applies (PE-18, A-90 item 1, A-91)."""
+    from configuration.fields_layout import doctype_fieldnames
+
     for spec in restore.default_rows()["layouts"]:
-        check_fieldnames_only(json.loads(spec["layout"]))
+        check_fieldnames_only(json.loads(spec["layout"]), doctype_fieldnames(spec["dt"]))
 
 
 # --- what the migration wrote ----------------------------------------------------------------

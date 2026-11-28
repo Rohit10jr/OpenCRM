@@ -13,6 +13,8 @@ never imports `activities`.
 
 from __future__ import annotations
 
+import inspect
+from collections.abc import Mapping
 from importlib import import_module
 
 from django.conf import settings
@@ -38,6 +40,12 @@ def add_counts(doctype: str, cards: list[dict]) -> None:
     if not names:
         return
     counts = provider()(doctype, names)
+    if not isinstance(counts, Mapping):
+        # A clear error rather than an AttributeError deep in a list call (A-90 item 16).
+        raise TypeError(
+            f"KANBAN_COUNTS_PROVIDER's counts_for returned {type(counts).__name__}, "
+            "not a mapping of {name: {the four counts}}"
+        )
     for card in cards:
         name = card.get("name")
         if name is not None:
@@ -61,11 +69,23 @@ def check_kanban_counts_provider(app_configs, **kwargs):
                 id="configuration.E001",
             )
         ]
-    if not callable(getattr(module, "counts_for", None)):
+    counts_for = getattr(module, "counts_for", None)
+    hint = "Expose counts_for(doctype, names) -> {name: {the four counts}}."
+    if not callable(counts_for):
+        return [Error(f"KANBAN_COUNTS_PROVIDER {path!r} lacks counts_for", hint=hint, id="configuration.E001")]
+    # A-90 item 16 (Codex R-7): a wrong signature or an async function fails here, at
+    # startup, not at the first kanban request.
+    if inspect.iscoroutinefunction(counts_for):
+        return [
+            Error(f"KANBAN_COUNTS_PROVIDER {path!r}: counts_for is async", hint=hint, id="configuration.E001")
+        ]
+    try:
+        inspect.signature(counts_for).bind("CRM Deal", [])
+    except (TypeError, ValueError):
         return [
             Error(
-                f"KANBAN_COUNTS_PROVIDER {path!r} lacks counts_for",
-                hint="Expose counts_for(doctype, names) -> {name: {the four counts}}.",
+                f"KANBAN_COUNTS_PROVIDER {path!r}: counts_for does not take (doctype, names)",
+                hint=hint,
                 id="configuration.E001",
             )
         ]

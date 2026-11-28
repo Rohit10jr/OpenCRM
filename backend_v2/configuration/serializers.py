@@ -137,19 +137,13 @@ class EmailAccountSerializer(DocumentSerializer):
         return fields
 
     def _secrets_checked(self, validated_data, name):
-        for fieldname, label in self.WRITE_ONLY_SECRETS.items():
+        for fieldname in self.WRITE_ONLY_SECRETS:
             if fieldname not in validated_data:
                 continue
-            value = validated_data[fieldname]
-            if not value:
+            if not validated_data[fieldname]:
                 validated_data.pop(fieldname)
-            elif len(value) > self.SECRET_MAX_LENGTH:
-                # Upstream's "Value too big", without the value it echoes.
-                raise ValidationError(
-                    f"Email Account {name}: '<strong>{label}</strong>' will get "
-                    f"truncated, as max characters allowed is {self.SECRET_MAX_LENGTH}",
-                    title="Value too big",
-                )
+            else:
+                check_secret_length(name, fieldname, validated_data[fieldname])
         return validated_data
 
     def create(self, validated_data):
@@ -201,14 +195,41 @@ class EmailAccountSerializer(DocumentSerializer):
         )
 
 
+def check_secret_length(account_name, fieldname, value) -> None:
+    """PE-30: a password or API secret over 140 characters is refused, upstream's "Value
+    too big" without the value it echoes; the value is never trimmed. The resource and
+    `email-accounts/setup/` both ask this (A-90 item 13, Codex R-12)."""
+    label = EmailAccountSerializer.WRITE_ONLY_SECRETS[fieldname]
+    limit = EmailAccountSerializer.SECRET_MAX_LENGTH
+    if value and len(value) > limit:
+        raise ValidationError(
+            f"Email Account {account_name}: '<strong>{label}</strong>' will get "
+            f"truncated, as max characters allowed is {limit}",
+            title="Value too big",
+        )
+
+
 class CRMFieldsLayoutSerializer(DocumentSerializer):
     class Meta:
         model = CRMFieldsLayout
         fields = (*DOCUMENT_FIELDS, "dt", "type", "layout")
 
-    def validate_layout(self, value):
-        """Valid JSON whose field lists hold fieldnames only (PE-12c, PE-18)."""
-        return validated_layout_text(value)
+    def validate(self, attrs):
+        """Valid JSON whose field lists sit in columns and hold the doctype's fieldnames
+        only (PE-12c, PE-18; A-90 item 1)."""
+        attrs = super().validate(attrs)
+        if "layout" in attrs:
+            from configuration.fields_layout import doctype_fieldnames
+
+            dt = attrs.get("dt", getattr(self.instance, "dt", None))
+            attrs["layout"] = validated_layout_text(attrs["layout"], doctype_fieldnames(dt) if dt else None)
+        return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if "layout" in data:
+            data["layout"] = present_layout(data.get("dt"), data["layout"], self.user)
+        return data
 
 
 class CRMFormScriptSerializer(DocumentSerializer):
@@ -221,6 +242,23 @@ class CRMGlobalSettingsSerializer(DocumentSerializer):
     class Meta:
         model = CRMGlobalSettings
         fields = (*DOCUMENT_FIELDS, "dt", "type", "json")
+
+    def to_representation(self, instance):
+        from configuration.quick_filters import readable_json
+
+        data = super().to_representation(instance)
+        if "json" in data:
+            data["json"] = readable_json(data.get("dt"), data.get("type"), data["json"], self.user)
+        return data
+
+
+def present_layout(dt, text, user):
+    """A stored layout filtered to what the caller may read (A-90 item 1)."""
+    from configuration.fields_layout import readable_fieldnames
+    from configuration.layouts import readable_layout_text
+
+    names = readable_fieldnames(dt, user) if dt else None
+    return readable_layout_text(text, names or set())
 
 
 VIEW_SETTINGS_FIELDS = (

@@ -86,11 +86,14 @@ def update_user_role(user, name, new_role) -> None:
         raise PermissionError("Only System Managers can modify other System Managers")
     if new_role == "Sales Manager" and not is_system_manager:
         raise PermissionError("Only System Managers can assign the Sales Manager role")
-    _refuse_builtin(name)
 
+    # PE-28's builtin-target check runs just before each branch's first change, after the
+    # Sales User hierarchy refusal (A-90 item 18, Codex R-11 finding 4).
     if new_role == "System Manager":
+        _refuse_builtin(name)
         _set_roles(account, ["System Manager", "Sales Manager", "Sales User"])
     elif new_role == "Sales Manager":
+        _refuse_builtin(name)
         _set_roles(account, ["Sales Manager", "Sales User"])
         _remove_roles(account, "System Manager")
     elif new_role == "Sales User":
@@ -109,6 +112,7 @@ def update_user_role(user, name, new_role) -> None:
                     "Remove this user from the sales hierarchy before changing "
                     "their role to Sales User"
                 )
+        _refuse_builtin(name)
         _set_roles(account, ["Sales User"])
         _remove_roles(account, "Sales Manager", "System Manager")
 

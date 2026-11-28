@@ -201,7 +201,9 @@ comparison skips that block.
   (`backend/crm_app/permissions/platform_docs.py:403-407`)
 - **backend_v2:** System Manager or Administrator create and change an invitation
   through the resource. A create checks, in upstream's order, the address (417 "<email>
-  is not a valid Email Address") and then the role (403 "Cannot invite for this role"
+  is not a valid Email Address", also for a missing, blank or null email, which reads
+  " is not a valid Email Address" and no longer DRF's field error; the Codex follow-up,
+  `temp` A-90 item 19) and then the role (403 "Cannot invite for this role"
   unless it is Sales User, Sales Manager or System Manager). Upstream's role-profile check
   on an existing user (`validate_existing_user`) is not carried: there is no role
   profile here. `email` and `role` are written on create and then set once: a change
@@ -373,7 +375,10 @@ comparison skips that block.
   quick-filter calls (the Required Fields section and the default layout included); with
   milestone 7, a saved kanban's default columns (a `column_field` the caller may not
   read gives none); and with milestone 8, `get_data`'s `fields` block (built in
-  `717fdd3`)
+  `717fdd3`); since the Codex follow-up (`temp` A-90 items 1, 2), a stored layout on the
+  CRM Fields Layout resource and a Quick Filters row's `json` on the CRM Global Settings
+  resource (record, list and `value/`), and every `fields` list of a layout the layout
+  calls answer, inside a column or not
 - **Old backend:** lists every field name
 - **backend_v2:** metadata answers list only the fields the caller may read. The fields
   that remain keep their original `idx`; gaps are allowed
@@ -425,7 +430,10 @@ comparison skips that block.
 - **Old backend:** an entry of a layout's field list that is not a fieldname is stored,
   and passed through on read (`backend/crm_app/api/fields_layout.py:156-158,232-234`)
 - **backend_v2:** a layout's field lists hold fieldnames; anything else is refused on
-  save (417 "A layout's field lists hold fieldnames only") and left out on read
+  save (417 "A layout's field lists hold fieldnames only") and left out on read. Since
+  the Codex follow-up (`temp` A-90 item 1), the same 417 refuses a `fields` list anywhere
+  but in a column, and an entry that is not a fieldname of the layout's doctype (every
+  shipped layout meets both)
 - **Why:** every editor saves fieldnames, and the field's properties come from the
   doctype's own metadata
 - **Recorded by:** CONFIGURATION, 18 Nov 2026
@@ -566,7 +574,14 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   75-92`; the calls in `backend/crm_app/api/contact.py`)
 - **backend_v2:** 417 "Field is required", "Value is required" or "Search text is
   required", after the contact check (a missing or refused contact is still 403 first);
-  an empty `txt` still lists every contact with an email
+  an empty `txt` still lists every contact with an email. Only an absent argument gets
+  these sentences: an explicit `null` is a value and reaches the old dispatch ("Invalid
+  field" for `field`; an unfiltered email search for `txt`, which a query string's
+  `txt=null` also is, since the query's JSON values are parsed; the Codex follow-up,
+  `temp` A-90 item 20). An explicit `null` `value` on `create-new-email-or-phone/` is
+  upstream's mandatory refusal, 417 `MandatoryError` "Error: <strong>Contact
+  Email</strong> Row #<n>: Value missing for: Email ID" (or Contact Phone and Number),
+  and no row is saved (A-91 F2)
 - **Why:** replaces a crash with an error
 - **Recorded by:** CONTACTS, 23 Nov 2026
 
@@ -607,7 +622,9 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Old backend:** clears whatever the document exposes under that name
   (`backend/crm_app/api/doc.py:579-586`)
 - **backend_v2:** "remove contact" clears the document's own `contact` field and its
-  `contacts` table, the one its resource declares
+  `contacts` table, the one its resource declares; for a polymorphic table, only its
+  rows with `parentfield` "contacts", never another table's rows of the same child model
+  (the Codex follow-up, `temp` A-90 item 7)
 - **Why:** the screen removes a contact from the deal it is unlinked from
 - **Recorded by:** CONTACTS, 19 Nov 2026
 
@@ -622,7 +639,13 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   item in place
 - **backend_v2:** the unlink action's delete and bulk delete's `delete_linked` delete
   only the linked documents the caller may delete; one the caller may not delete is
-  skipped, like every other refusal in those loops, and its link is still cleared
+  skipped, like every other refusal in those loops, and its link is still cleared. Since
+  the Codex follow-up (`temp` A-90 items 8, 9): a RESTRICT refusal skips the item like
+  PROTECT and the delete checks do, each item has its own savepoint around its clearing
+  and its delete so one failure skips that item only, and the unlink action checks the
+  source record in the URL first, as a write: a missing source is 404 and one the caller
+  may not write 403 "No permission for <DocType> <name>", where the old backend and
+  upstream take no source (DECISIONS 73)
 - **Why:** the linked delete asks what the record route asks
 - **Recorded by:** CONTACTS, 19 Nov 2026
 
@@ -639,7 +662,13 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **backend_v2:** System Manager or Administrator list, read, create, change, rename and
   delete an Email Account and call `setup/`; any other caller gets an empty list, 403
   "No permission for Email Account <name>" on a record, and 403 "Not permitted" on
-  `setup/`. A User's `user_emails` rows stay System Manager's to write. As upstream, the
+  `setup/`. A User's `user_emails` rows stay System Manager's to write, and since the
+  Codex follow-up (`temp` A-90 item 5, Codex R-11 finding 1) are read only by the user
+  themself, System Manager and Administrator: any other reader of a User record reads
+  `user_emails: []`, where the old backend answered the rows to every reader of the
+  record. As upstream, `users/signature/` falls back to the default outgoing Email
+  Account's signature for every user, a signature meant to be added to everyone's mail
+  (`crm/api/__init__.py:23-41`; DECISIONS 71, `temp` A-90 item 23). As upstream, the
   Profile "send from" picker (`UserEmailSettings.vue:138-144`) is therefore empty for
   every caller who is not System Manager or Administrator: the old backend's open read
   was its fix for that, recorded as upstream bug 17 (`UPSTREAM_BUGS.md`), and this entry
@@ -658,7 +687,9 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Old backend:** applies no check on the target's name; the role rows of Administrator
   or Guest change like any other user's (`backend/crm_app/api/user.py:111-217`)
 - **backend_v2:** 403 "Not permitted" when the target is Administrator or Guest. The
-  check runs after every existing refusal and just before the roles change, so each
+  check runs after every existing refusal and just before each branch's first change
+  (after the Sales User hierarchy refusal too, since the Codex follow-up, `temp` A-90
+  item 18), so each
   answer upstream gives (such as "Only System Managers can modify other System Managers"
   for a Sales Manager acting on Administrator, who holds System Manager) is unchanged;
   `add-existing` applies it to each name in turn, as every other refusal in that loop
@@ -689,7 +720,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   with none of these gets an empty list, 403 "No permission for <doctype> <name>" on a
   record, and 403 "Not permitted to create <doctype>" on create. Address delete stays
   System Manager's or Administrator's. Salutation and Gender keep their rule (everyone
-  reads, System Manager writes). An export by such a caller is the "empty list": 200
+  reads, System Manager writes). Such a caller asking a list view as a kanban gets no
+  columns, link-target or choice, however many rows exist, where the old backend and
+  upstream answer the column names (DECISIONS 74, the Codex follow-up `temp` A-90 item 6,
+  A-91). An export by such a caller is the "empty list": 200
   with the header row only, where upstream's `can_export` refuses (v15
   `frappe/desk/reportview.py:459-469`; Contact and Organization, A-82, A-86). Rename keeps upstream's order: a missing record or a
   taken name is 417 before the write rule's refusal, for every ruled resource (v15
@@ -706,7 +740,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Status:** approved by the owner (20 Nov 2026; `temp` A-48 3a, A-63 item 2, DECISIONS
   37); built with this entry
 - **Where:** `POST /api/v1/email-accounts/` and `PATCH /api/v1/email-accounts/<name>/`
-  (old `/api/resource/Email Account`)
+  (old `/api/resource/Email Account`); and, for the 140-character check, `POST
+  /api/v1/email-accounts/setup/` (old `crm.api.settings.create_email_account`; the Codex
+  follow-up, `temp` A-90 item 13), which stores the password or API secret as sent
+  after the same refusal
 - **Old backend:** a `password` or `api_secret` in a create or an update through the
   resource is discarded (`backend/frappe_core/serializers.py:250-257`)
 - **backend_v2:** a non-empty `password` or `api_secret` sent on create or PATCH is
@@ -755,7 +792,9 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   a User
 - **backend_v2:** every account starts at a random token version (at most 2**62), and
   migration `accounts/0006` gave every existing account a fresh one once, which signed
-  everyone out once. A token issued to one account matches a later account of the same
+  everyone out once. A new name over 140 characters is refused with upstream's type,
+  `CharacterLengthExceededError` (417, titled "Value too big"; the Codex follow-up,
+  `temp` A-90 item 17). A token issued to one account matches a later account of the same
   name only by chance (about one in 2**62). A User rename is System Manager's or
   Administrator's (not the User write rule); it revokes the user's tokens (a fresh
   random version, and every outstanding refresh token blacklisted), clears the reset key,
@@ -791,7 +830,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   `restore_defaults` adds what is missing, as Administrator, in one transaction, and
   changes nothing that exists, except that it resets the two standard product-details
   scripts to their shipped text, as upstream; `--force` also deletes and re-inserts the
-  14 default layouts. On an upgrade from a database the old seed filled, the migrations
+  14 default layouts. Where a doctype and type have more than one layout (a renamed
+  default beside a restored one), the layout calls read the row with the shipped name
+  `"<dt>-<type>"`, else another (DECISIONS 72, the Codex follow-up `temp` A-90 item 15;
+  upstream picks the newest). On an upgrade from a database the old seed filled, the migrations
   change nothing; a default an administrator had deleted comes back once, and a renamed
   default layout is added again under its shipped name and is then the one the layout
   lookup returns (upstream keys by name and behaves much the same)
@@ -819,9 +861,11 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   linked with {doctype} {name}", upstream's text: no row position (only the dynamic
   check names one), a child row named by its parent document, a Single named once.
   Fields a model allows to dangle (`ALLOW_DANGLING_LINK_FIELDS`) never refuse, and a
-  record's links to itself, or within one bulk delete, do not either; a PROTECT foreign
-  key inside one batch is still refused by the database itself, on the delete
-  (`ProtectedError`, 417; CRM Territory's parent and child, A-84). Newly refused:
+  record's links to itself do not either. A bulk delete checks each item on its own
+  (PE-40), so a link from another item of the same batch refuses that item on a pass;
+  as upstream, the items go in reverse order and the undeleted ones are tried again
+  while a pass deletes something, so the linked item goes once the one naming it has
+  gone (the Codex follow-up, `temp` A-91 F6). Newly refused:
   a Currency System Settings or FCRM Settings names (the disable sentence); since
   CONTACTS milestone 3, a Salutation or Gender a Contact names (the second message) and
   an Address a Contact names (the disable sentence); since milestone 5, an Address an
@@ -911,6 +955,91 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** upstream's rows (`crm/fcrm/doctype/crm_organization/crm_organization.py:79-88`,
   there since `5955c0685`, June 2024, before the port's base); the old backend dropped it
 - **Recorded by:** CONTACTS, 26 Nov 2026
+
+### PE-39. A record's `permissions/` is answered as the record route is
+
+- **Status:** approved by the owner (27 Nov 2026, `temp` A-90 item 4; Codex R-11 finding
+  3, confirmed in `temp/review/VERDICTS.md`); built with this entry (the Codex follow-up)
+- **Where:** `GET /api/v1/<resource>/<name>/permissions/` on every document resource (old
+  `frappe.client.get_doc_permissions`)
+- **Old backend:** a missing record answers 200 `{"permissions": {}}`; a record the caller
+  may not read answers 200 with every flag evaluated (`read: false` among them)
+- **backend_v2:** the record is resolved as the record route resolves it: a missing
+  record is 404 "<DocType> <name> not found", a record the caller may not read is 403
+  "No permission for <DocType> <name>", and a readable one answers the map as before
+- **Why:** the route answers as the record route does, so a caller learns from it no
+  more and no less than from reading the record. Upstream's `frappe.get_doc` raises
+  `DoesNotExistError` for a missing record too (v15 `frappe/client.py:343-350`), but answers
+  a refused caller the map
+- **Recorded by:** the Codex follow-up, 28 Nov 2026
+
+### PE-40. Bulk delete deletes item by item and answers what went and what did not
+
+- **Status:** approved by the owner (27 Nov 2026, DECISIONS 69; `temp` A-90 item 11,
+  with Codex R-8 finding 3); built with this entry (the Codex follow-up). It overturns
+  A-82's and A-86's batch-refusal parity
+- **Where:** `POST /api/v1/<resource>/bulk-delete/` (old `crm.api.doc.delete_bulk_docs`,
+  `frappe.desk.reportview.delete_items`) and its queued worker
+- **Old backend:** authorizes the whole batch first and refuses all of it, 403 or 417,
+  when one item may not be deleted or a link still names it; answers "success"
+  otherwise
+- **backend_v2:** each existing item is authorized on its own, through the record
+  route's own question (`may_delete`) and the list rule, and deleted in its own
+  transaction. As upstream, the authorized items go in reverse order, and those a pass
+  could not delete are tried again while a pass deletes something, so an item another
+  item of the batch names goes once that item has (A-91 F6). The answer is 200
+  `{"deleted": [...], "failed": [{"name": ..., "message": ...}]}`, both in the order
+  sent, each message the item's exact refusal ("No permission to delete <DocType>
+  <name>", or the link check's sentence from its last pass). A missing name is dropped,
+  as before. A batch of more than ten is queued: the request is answered "success"
+  before any item is tried (agreed by the supervisor, 28 Nov 2026, `temp` A-91), and the
+  worker produces the same per-item result; until NOTIFICATIONS delivers it, a queued
+  batch's answer carries no per-item result. The current screen reads neither answer
+  (`BulkDeleteLinkedDocModal.vue:149-157` only waits for it), so until NOTIFICATIONS a
+  batch whose items all fail closes the dialog as if it succeeded, where the old 403 or
+  417 showed an error (A-91 F7)
+- **Why:** upstream deletes item by item, commits each and keeps the rest (v15
+  `frappe/desk/reportview.py:631-661`); it shows the failures by a realtime "Failed to
+  delete N documents" message, which NOTIFICATIONS adds, and its queued `delete_items`
+  returns nothing (`:624-626`)
+- **Recorded by:** the Codex follow-up, 28 Nov 2026
+
+### PE-41. A user who stamps records is refused with the disable sentence
+
+- **Status:** approved by the owner (27 Nov 2026, DECISIONS 68, option A; `temp` A-90
+  item 12); built with this entry (the Codex follow-up)
+- **Where:** `DELETE /api/v1/users/<name>/`, and every delete door that runs the
+  static-link check on a User
+- **Old backend:** the database's PROTECT on `owner` / `modified_by` refuses the delete,
+  answered as "Cannot delete or cancel because User <name> is linked with <DocType>
+  <name>"
+- **backend_v2:** a user whose name is the `owner` or `modified_by` of any record (other
+  than their own User row) is refused with 417 `LinkExistsError` "You can disable this
+  User instead of deleting it.", upstream's sentence for a record with `enabled`; a user
+  who stamps nothing is deleted as before
+- **Why:** the stamps keep their user (the database's PROTECT, kept by the owner's
+  choice); upstream deletes such a user and leaves the stamps as dangling names, refusing
+  only for a Link field such as a lead's owner (v15 `frappe/core/doctype/user/user.py`
+  `on_trash`, `frappe/model/delete_doc.py`), and with this sentence when it refuses
+- **Recorded by:** the Codex follow-up, 28 Nov 2026
+
+### PE-42. The address search reads list-shaped link filters and hides disabled ones
+
+- **Status:** approved by the owner (27 Nov 2026, DECISIONS 70: keep and record; `temp`
+  A-90 item 22, Codex R-10 finding 2); built in CONTACTS milestone 2, recorded with this
+  entry (the Codex follow-up)
+- **Where:** `GET` and `POST /api/v1/addresses/search/` (old `frappe.desk.search.
+  search_link` on Address)
+- **Old backend:** rewrites `link_doctype` / `link_name` into the Dynamic Link condition
+  only when the filters are a dict (`backend/crm_app/api/client.py:64-81`), and adds the
+  disabled-address condition only for dict filters
+- **backend_v2:** the same rewrite for list-shaped filters too (`[["link_doctype", "=",
+  ...], ["link_name", "=", ...]]`), and list filters also hide a disabled address unless
+  they name `disabled` themselves or the search's `include_disabled` flag is set, as for
+  dict filters (`contacts/views.py` `AddressViewSet.search_filters`)
+- **Why:** the address picker sends either shape; without this the list shape lists
+  every address, disabled ones included
+- **Recorded by:** the Codex follow-up, 28 Nov 2026
 
 ---
 

@@ -83,6 +83,36 @@ def test_pe12f_a_missing_argument_is_417(auth_api, contact, action, payload, mes
     assert response.json()["message"] == message
 
 
+@pytest.mark.parametrize("action", ["create-new-email-or-phone", "set-as-primary"])
+def test_an_explicit_null_field_reaches_the_old_dispatch(auth_api, contact, action):
+    """A-90 item 20 (Codex R-16): PE-12f is for an absent argument; `field: null` is a
+    value, and the old dispatch answers it."""
+    response = act(auth_api, contact.pk, action, field=None, value="x@y.test")
+    assert response.status_code == 417
+    assert response.json()["message"] == "Invalid field"
+
+
+@pytest.mark.parametrize(
+    "field,doctype,label", [("email", "Contact Email", "Email ID"), ("mobile_no", "Contact Phone", "Number")]
+)
+def test_an_explicit_null_value_is_upstreams_mandatory_refusal(auth_api, contact, field, doctype, label):
+    """A-91 F2: upstream appends the row and its save refuses the mandatory field; no row
+    is saved and nothing is a 500."""
+    response = act(auth_api, contact.pk, "create-new-email-or-phone", field=field, value=None)
+    assert response.status_code == 417
+    assert response.json()["exc_type"] == "MandatoryError"
+    assert response.json()["message"] == f"Error: <strong>{doctype}</strong> Row #1: Value missing for: {label}"
+    assert not ContactEmail.objects.filter(parent_contact=contact).exists()
+    assert not ContactPhone.objects.filter(parent_contact=contact).exists()
+
+
+def test_an_explicit_null_txt_is_an_unfiltered_email_search(auth_api, alice):
+    _emails(alice)
+    response = auth_api.get(f"{CONTACTS}search-emails/", {"txt": "null"})
+    assert response.status_code == 200
+    assert [row[1] for row in response.json()["message"]] == ["amy@zz.test", "zed@zz.test"]
+
+
 def test_pe12f_search_emails_needs_txt(auth_api):
     response = auth_api.get(f"{CONTACTS}search-emails/")
     assert response.status_code == 417
@@ -115,6 +145,9 @@ def test_create_new_locks_the_contact_before_it_reads_the_next_idx(auth_api, con
     lock = next(i for i, s in enumerate(sql) if "FOR UPDATE" in s and '"contacts_contact"' in s)
     top = next(i for i, s in enumerate(sql) if "MAX(" in s)
     assert lock < top
+    # A-90 item 21 (Codex R-16): the "is the table empty" read comes after the lock too.
+    empty = next(i for i, s in enumerate(sql) if 'FROM "contacts_contactemail"' in s and "LIMIT 1" in s)
+    assert lock < empty
 
 
 def test_the_document_reads_the_rows_in_the_order_they_were_added(auth_api, contact):

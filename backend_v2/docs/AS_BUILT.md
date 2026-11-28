@@ -96,8 +96,10 @@ the delete-time dynamic-link check, the DocType search and the delete cascade fi
 `User.save()` accepts and ignores the resource recipe's `user=` actor and, like
 `BaseDocument`, forces an insert on create, so a name differing only by case is a
 duplicate (409, the raw body: `User` has no naming strategy), never an update.
-`UserViewSet` (`/api/v1/users/`) carries the old static rules, emits `user_emails: []`
-until CONFIGURATION, ignores a `name` sent on update (PE-7), and opts in to search and
+`UserViewSet` (`/api/v1/users/`) carries the old static rules, answers `user_emails`
+(CONFIGURATION's User Email rows) only to the user themself, System Manager and
+Administrator, `[]` to any other reader (PE-27, the Codex follow-up), ignores a `name`
+sent on update (PE-7), and opts in to search and
 rename only — never export, bulk update or bulk delete. Rename (PE-32, ACCOUNTS §10,
 `accounts/rename.py`) is System Manager's or Administrator's; it normalises the new
 name, refuses a built-in and anything but one plain address, checks the name case-
@@ -336,11 +338,11 @@ Its milestone 6b opts CRM Organization in to the shared actions (§8), as 6a did
 but without `bulk_delete_remove_contact`: rename (PE-24; PE-31 sets `organization_name`;
 an Address's Dynamic Link rows follow), bulk delete, linked documents, bulk update and
 export (`export_field_info_for(CRMOrganization)`), each under PE-29's rule. As for a
-Contact, a bulk delete of an organization an Address's links name is refused: the
-clearing blanks only the linked document's `reference_*` and direct Link fields, so the
-Address's Dynamic Link row stays and the dynamic check refuses (old `doc.py:691-715`,
-upstream `crm/api/doc.py:721-749`, v15 `delete_doc.py:141-153`); upstream refuses that
-item too but deletes the rest of the batch. A Contact's `company_name` is not repointed
+Contact, an organization an Address's links name fails in a bulk delete: the clearing
+blanks only the linked document's `reference_*` and direct Link fields, so the
+Address's Dynamic Link row stays and the dynamic check refuses that item (old
+`doc.py:691-715`, upstream `crm/api/doc.py:721-749`, v15 `delete_doc.py:141-153`); since
+the Codex follow-up the rest of the batch is deleted, as upstream (PE-40). A Contact's `company_name` is not repointed
 on a rename, as upstream (a Data field, no `after_rename`), so the organization page's
 Contacts tab is empty after a rename (U-6). An exported `annual_revenue` cell is the
 six-place decimal, as the old backend writes it; upstream's is a float.
@@ -440,8 +442,9 @@ name segment and refuses POST, PUT, and DELETE with the standard 405 body.
 
 Every `DocumentViewSet` also exposes `GET <resource>/value/` and
 `GET <resource>/<name>/permissions/`. The value lookup uses the same row-rule-narrowed
-queryset and field allowlists as list; the permission lookup returns all seven old
-permission booleans without raising for a denied row. Every `SingletonViewSet` exposes
+queryset and field allowlists as list; the permission lookup resolves the record as the
+record route does (404 missing, 403 refused, PE-39) and returns the seven old permission
+booleans for a record the caller may read. Every `SingletonViewSet` exposes
 `GET <settings>/value/`, applying its object rule and the model's sensitive and
 restricted field access before returning one value.
 
@@ -689,9 +692,14 @@ post-delete hook removes polymorphic child rows.
 The same registration also writes two read actions. `GET <resource>/value/` keeps the
 old `fieldname`, `filters`, `as_dict`, and ignored `parent` inputs; it calls
 `get_queryset()` before the shared query layer, so list row rules and field allowlists
-cannot be bypassed. `GET <resource>/<name>/permissions/` returns the seven permission
-booleans from `has_object_rule()` and deliberately does not raise when `read` is false;
-a missing row returns an empty permissions map.
+cannot be bypassed. `GET <resource>/<name>/permissions/` resolves the record through
+`_object_by_name("read")`, as the record route does (a missing row is 404 and one the
+caller may not read 403, PE-39), and returns the seven permission booleans from
+`has_object_rule()`. Both `list` and `value/` pass their rows through
+`present_rows(rows, user, filters)`, a hook a resource whose stored text names other
+fields uses to filter it (the CRM Fields Layout and CRM Global Settings resources);
+`row_columns` places a row on its record by the row, its name, or, for `value/` only, the
+request's filters.
 
 The guards in `tests/guards/` walk both production and test URLconfs to validate every
 routed resource declaration, while excluding unrouted `tests_support` scaffolding from
@@ -779,27 +787,29 @@ serializer and destination re-check. The worker accepts only a `DocumentViewSet`
 also subclasses `BulkUpdateMixin`, reloads an enabled requesting user, and applies the
 same plain per-document loop. Every document has its own transaction and save actor.
 
-`BulkDeleteMixin` writes `POST <resource>/bulk-delete/`. It validates the old `items`
-input and authorizes the complete batch before changing anything: two batched manager
-queries distinguish missing, list-invisible, and visible rows, then the resource's
-object-delete rule runs on the loaded visible instances. Missing names are dropped;
-the first invisible name in sorted order, then the first object-denied name, refuses
-the batch. Ten authorized existing targets run inline and eleven queue
-`core.delete_bulk_docs`; both answer `{"message": "success"}`. The worker reloads the
-requesting user, treats a disabled one as missing (PE-6), repeats authorization, accepts only a `DocumentViewSet` opted in with
-the mixin, and calls the perform half directly so it never re-enqueues. Its queued
-URLconf is limited to the production URLconf or the running settings' URLconf; an omitted
-value selects production, and any other value is refused before authorization.
+`BulkDeleteMixin` writes `POST <resource>/bulk-delete/`, item by item (DECISIONS 69,
+PE-40; the Codex follow-up). It validates the old `items` input and drops missing names.
+Ten existing names or fewer run inline and answer `{"message": {"deleted": [...],
+"failed": [{"name", "message"}]}}`; eleven or more queue `core.delete_bulk_docs` and
+answer `{"message": "success"}` before any item is tried. Each item is authorized on its
+own (it must be in the caller's list and pass `may_delete`; a refusal is "No permission
+to delete <DocType> <name>") and deleted in its own transaction, so one refused or
+linked item fails alone with its exact message. The worker reloads the requesting user,
+treats a disabled one as missing (PE-6, every item fails), accepts only a
+`DocumentViewSet` opted in with the mixin, runs the same per-item loop and returns its
+result. Its queued URLconf is limited to the production URLconf or the running settings'
+URLconf; an omitted value selects production, and any other value is refused first.
 
-The perform half is one transaction. It reuses the linked-document batched scan and
-clear helpers, skips links whose resource or actual child-row parent denies object
-write, optionally deletes a cleared link only when the caller may delete it and nothing
-protects it, then checks every target for remaining dynamic links. "May delete" is
+Each item's transaction reuses the linked-document scan and clear helpers, skips links
+whose resource or actual child-row parent denies object write, optionally deletes a
+cleared link only when the caller may delete it and nothing protects it, then checks the
+item for remaining static and dynamic links. "May delete" is
 `core.delete.may_delete`, the record route's own question: the item's resource is a
 routed document ViewSet that serves DELETE and its object rule does not refuse, so a
 settings record or a doctype ruled only through `ROW_RULES` is never deleted this way
-(PE-26). The item is reread first, and deleted in a savepoint, a protected item skipped. It batch-removes reference rows, stands down per-row
-reference cleanup, and deletes all targets with one queryset.
+(PE-26). The linked item is reread first, and deleted in a savepoint, a protected item
+skipped. It removes the item's reference rows, stands down per-row reference cleanup,
+and deletes the item.
 `bulk_delete_remove_contact = True` selects the Contact-specific clearing hook, which
 clears a linked document's own `contact` field (when it can be empty) and its
 `contacts` table, the one its resource's serializer declares or the model's polymorphic

@@ -4,6 +4,8 @@ New: `backend/tests` has no User rename case to port (checked 21 Nov 2026), and 
 backend never renames a User.
 """
 
+import json
+
 import pytest
 from django.contrib.auth.models import Group, Permission
 from django.core.cache import cache
@@ -103,10 +105,17 @@ def test_a_new_name_over_140_characters_is_417_not_500(boss, carol, api_as):
     long_name = "a" * 130 + "@example.com"
     response = rename(api_as(boss), carol.name, long_name)
     assert response.status_code == 417
-    assert response.json()["message"] == (
+    message = (
         f"User {carol.name}: '<strong>Email</strong>' ({long_name}) will get truncated, "
         "as max characters allowed is 140"
     )
+    # The whole body, with upstream's type (A-90 item 17, Codex R-13).
+    body = response.json()
+    assert body["exc_type"] == "CharacterLengthExceededError"
+    assert body["message"] == message
+    assert body["messages"] == [message]
+    assert body["exception"] == f"frappe.exceptions.CharacterLengthExceededError: {message}"
+    assert json.loads(json.loads(body["_server_messages"])[0]) == {"message": message, "title": "Value too big"}
     assert User.objects.filter(pk=carol.name).exists()
 
 

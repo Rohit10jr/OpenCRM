@@ -247,7 +247,36 @@ class DocumentViewSet(
             filterable=self.filterable_fields,
             sortable=self.sortable_fields,
         )
+        # No filters fallback for a list: one filter match cannot place many rows (A-91
+        # F3), so a list row without its name answers nothing that needs placing.
+        rows = self.present_rows(rows, request.user)
         return Response(Envelope(rows, "message"))
+
+    def present_rows(self, rows, user, filters=None):
+        """The rows `list` and `value/` answer, after the field allowlists. A resource
+        whose stored text names other fields (a layout, a quick filter) filters it here,
+        as its serializer does for a record (A-90 items 1, 2); `filters` are the
+        request's, for a row answered without its name."""
+        return rows
+
+    def row_columns(self, row, columns, user, filters=None) -> dict:
+        """`columns` of the record behind an answered `row`: from the row, else by its
+        name, else, for `value/`'s single row only, by the request's `filters`; `{}` when
+        none of these finds it. Read through the resource's own queryset."""
+        found = {column: row[column] for column in columns if column in row}
+        if len(found) == len(columns):
+            return found
+        if row.get("name"):
+            match = self.get_queryset().filter(pk=row["name"]).values(*columns).first()
+        elif filters is not None:
+            matches = fetch_rows(
+                self.get_queryset(), user=user, fields=list(columns), filters=filters,
+                limit_page_length=1, selectable=self.readable_fields, filterable=self.filterable_fields,
+            )
+            match = matches[0] if matches else None
+        else:
+            match = None
+        return dict(match or {})
 
     @action(detail=False, methods=("get",), url_path="value")
     def value(self, request):
@@ -274,6 +303,7 @@ class DocumentViewSet(
             filterable=self.filterable_fields,
             sortable=self.sortable_fields,
         )
+        rows = self.present_rows(rows, request.user, filters=filters)
         as_dict = request.query_params.get("as_dict", True)
         if str(as_dict).strip().lower() not in ("", "0", "false", "none", "null"):
             payload = rows[0] if rows else {}
@@ -287,25 +317,24 @@ class DocumentViewSet(
 
     @action(detail=True, methods=("get",), url_path="permissions")
     def permissions(self, request, *args, **kwargs):
-        name = self.kwargs[self.lookup_url_kwarg or self.lookup_field]
-        document = by_name(self.document_model, name).first()
-        if document is None:
-            payload = {"permissions": {}}
-        else:
-            payload = {
-                "permissions": {
-                    ptype: self.has_object_rule(request.user, document, ptype) is not False
-                    for ptype in (
-                        "read",
-                        "write",
-                        "delete",
-                        "create",
-                        "share",
-                        "print",
-                        "email",
-                    )
-                }
+        """The record is resolved as the record route resolves it (A-90 item 4, Codex
+        R-11): a missing record is 404 and a caller who may not read it 403, so the
+        answer tells nothing the record route does not (PE-39)."""
+        document = self._object_by_name("read")
+        payload = {
+            "permissions": {
+                ptype: self.has_object_rule(request.user, document, ptype) is not False
+                for ptype in (
+                    "read",
+                    "write",
+                    "delete",
+                    "create",
+                    "share",
+                    "print",
+                    "email",
+                )
             }
+        }
         return Response(Envelope(payload, "message"))
 
     def retrieve(self, request, *args, **kwargs):
