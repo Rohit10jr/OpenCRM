@@ -137,19 +137,13 @@ class EmailAccountSerializer(DocumentSerializer):
         return fields
 
     def _secrets_checked(self, validated_data, name):
-        for fieldname, label in self.WRITE_ONLY_SECRETS.items():
+        for fieldname in self.WRITE_ONLY_SECRETS:
             if fieldname not in validated_data:
                 continue
-            value = validated_data[fieldname]
-            if not value:
+            if not validated_data[fieldname]:
                 validated_data.pop(fieldname)
-            elif len(value) > self.SECRET_MAX_LENGTH:
-                # Upstream's "Value too big", without the value it echoes.
-                raise ValidationError(
-                    f"Email Account {name}: '<strong>{label}</strong>' will get "
-                    f"truncated, as max characters allowed is {self.SECRET_MAX_LENGTH}",
-                    title="Value too big",
-                )
+            else:
+                check_secret_length(name, fieldname, validated_data[fieldname])
         return validated_data
 
     def create(self, validated_data):
@@ -198,6 +192,20 @@ class EmailAccountSerializer(DocumentSerializer):
             "validate_ssl_certificate",
             "incoming_port",
             "always_use_account_email_id_as_sender",
+        )
+
+
+def check_secret_length(account_name, fieldname, value) -> None:
+    """PE-30: a password or API secret over 140 characters is refused, upstream's "Value
+    too big" without the value it echoes; the value is never trimmed. The resource and
+    `email-accounts/setup/` both ask this (A-90 item 13, Codex R-12)."""
+    label = EmailAccountSerializer.WRITE_ONLY_SECRETS[fieldname]
+    limit = EmailAccountSerializer.SECRET_MAX_LENGTH
+    if value and len(value) > limit:
+        raise ValidationError(
+            f"Email Account {account_name}: '<strong>{label}</strong>' will get "
+            f"truncated, as max characters allowed is {limit}",
+            title="Value too big",
         )
 
 

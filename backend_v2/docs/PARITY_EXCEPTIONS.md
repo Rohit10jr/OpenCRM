@@ -724,7 +724,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Status:** approved by the owner (20 Nov 2026; `temp` A-48 3a, A-63 item 2, DECISIONS
   37); built with this entry
 - **Where:** `POST /api/v1/email-accounts/` and `PATCH /api/v1/email-accounts/<name>/`
-  (old `/api/resource/Email Account`)
+  (old `/api/resource/Email Account`); and, for the 140-character check, `POST
+  /api/v1/email-accounts/setup/` (old `crm.api.settings.create_email_account`; the Codex
+  follow-up, `temp` A-90 item 13), which stores the password or API secret as sent
+  after the same refusal
 - **Old backend:** a `password` or `api_secret` in a create or an update through the
   resource is discarded (`backend/frappe_core/serializers.py:250-257`)
 - **backend_v2:** a non-empty `password` or `api_secret` sent on create or PATCH is
@@ -809,7 +812,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   `restore_defaults` adds what is missing, as Administrator, in one transaction, and
   changes nothing that exists, except that it resets the two standard product-details
   scripts to their shipped text, as upstream; `--force` also deletes and re-inserts the
-  14 default layouts. On an upgrade from a database the old seed filled, the migrations
+  14 default layouts. Where a doctype and type have more than one layout (a renamed
+  default beside a restored one), the layout calls read the row with the shipped name
+  `"<dt>-<type>"`, else another (DECISIONS 72, the Codex follow-up `temp` A-90 item 15;
+  upstream picks the newest). On an upgrade from a database the old seed filled, the migrations
   change nothing; a default an administrator had deleted comes back once, and a renamed
   default layout is added again under its shipped name and is then the one the layout
   lookup returns (upstream keys by name and behaves much the same)

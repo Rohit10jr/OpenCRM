@@ -123,6 +123,13 @@ def create_email_account(data, *, user):
     if not fields["email_account_name"]:
         raise ValidationError("Email account name is required")
 
+    # PE-30: the resource's 140-character, non-trimming check, on this door too (A-90
+    # item 13), before any server is asked.
+    from configuration.serializers import check_secret_length
+
+    for fieldname in ("password", "api_secret"):
+        check_secret_length(fields["email_account_name"], fieldname, fields.get(fieldname))
+
     # A credential is about to be stored encrypted: with no key the save would fail after
     # a successful login, and the screen would call that "invalid credentials".
     if fields.get("password") or fields.get("api_secret"):

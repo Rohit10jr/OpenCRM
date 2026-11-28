@@ -607,9 +607,12 @@ class CRMFieldsLayout(BaseDocument):
 
     @classmethod
     def row_for(cls, dt: str, type: str):
-        """The stored layout for a doctype and type, or `None`. Every layout is readable
-        by everyone, so there is no row rule to apply."""
-        return cls._default_manager.filter(dt=dt, type=type).first()
+        """The stored layout for a doctype and type, or `None`: the row with the shipped
+        name `"<dt>-<type>"` when there is one, else another matching row (DECISIONS 72,
+        A-90 item 15, Codex R-14), so a default restored after a rename takes over again
+        (PE-33). Every layout is readable by everyone, so there is no row rule."""
+        rows = cls._default_manager.filter(dt=dt, type=type)
+        return rows.filter(pk=f"{dt}-{type}").first() or rows.first()
 
 
 class CRMFormScript(BaseDocument):
