@@ -75,11 +75,6 @@ DIRECT_MANAGER_READS = {
         "called), by parent, parenttype and parentfield: a child table has no resource of "
         "its own, and the parentfield keeps other tables' rows out (A-90 item 7)."
     ),
-    ("configuration/list_engine.py", "kanban", "model._default_manager"): (
-        "Only whether the resource has any rows at all, below every rule: a caller the "
-        "list rule excludes gets no kanban columns while rows exist (DECISIONS 74), and a "
-        "fresh database keeps its columns. No row or field reaches the answer."
-    ),
     ("contacts/child_rows.py", "_row_and_contact", "model._default_manager"): (
         "The row routes look the row up first, by its name and its contact, so a missing "
         "row or one of another contact is 404 before any rule (old client.py:409-411,424)."

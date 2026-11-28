@@ -9,7 +9,7 @@ from django.db import transaction
 from django.db.models import Max
 
 from contacts.models import Contact, ContactEmail, ContactPhone
-from core.exceptions import PermissionError, ValidationError, throw
+from core.exceptions import MandatoryError, PermissionError, ValidationError, throw
 from core.query import fetch_rows
 
 SEARCH_FIELDS = ["full_name", "email_id", "name"]
@@ -52,16 +52,26 @@ def create_new(rules, user, contact: str, field, value) -> bool:
     value = _required(value, "Value is required")
     if field == "email":
         model, rows, values, flag = ContactEmail, instance.email_ids, {"email_id": value}, "is_primary"
+        label = "Email ID"
     elif field in ("mobile_no", "phone"):
         model, rows, values, flag = ContactPhone, instance.phone_nos, {"phone": value}, "is_primary_mobile_no"
+        label = "Number"
     else:
         throw("Invalid field")
     with transaction.atomic():
         # Two calls on one contact would read the same "table is empty" and the same
         # highest idx: lock the contact before either (A-90 item 21, Codex R-16).
         Contact._default_manager.select_for_update().filter(pk=instance.pk).first()
+        idx = _next_idx(rows)
+        if value is None:
+            # An explicit null: upstream appends the row and its save refuses the
+            # mandatory field (v15 contact_email.json / contact_phone.json `reqd: 1`),
+            # never a NOT NULL error (A-91 F2).
+            raise MandatoryError(
+                messages=[f"Error: <strong>{model.DOCTYPE}</strong> Row #{idx}: Value missing for: {label}"]
+            )
         values[flag] = not rows.exists()
-        model(parent_contact=instance, idx=_next_idx(rows), **values).save(user=user)
+        model(parent_contact=instance, idx=idx, **values).save(user=user)
     return True
 
 

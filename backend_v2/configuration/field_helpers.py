@@ -133,8 +133,13 @@ def get_fields(doctype: str, model, user, allow_all_fieldtypes=False) -> list[di
 
 def sort_options(doctype: str, model, user) -> list[dict]:
     """`crm/api/doc.py:82-101`: the model's concrete fields, labels from `verbose_name`,
-    then the five standard fields."""
+    then the five standard fields. Only what the resource lets the list sort by is
+    offered, so the helper never names a sort the list route refuses (A-91 F3: a stored
+    layout's or quick filter's text is not sortable)."""
+    from core.resources import routed_rule_map
+
     hidden = hidden_from(model, user)
+    sortable = getattr(routed_rule_map().get(model), "sortable_fields", None)
     fields = [
         {
             "label": str(getattr(field, "verbose_name", field.name)),
@@ -142,7 +147,9 @@ def sort_options(doctype: str, model, user) -> list[dict]:
             "fieldname": field.name,
         }
         for field in model._meta.get_fields()
-        if getattr(field, "concrete", False) and field.name not in hidden
+        if getattr(field, "concrete", False)
+        and field.name not in hidden
+        and (sortable is None or field.name in sortable)
     ]
     for standard in SORT_STANDARD_FIELDS:
         fields.append({**standard, "value": standard["fieldname"]})

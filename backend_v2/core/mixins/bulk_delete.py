@@ -111,20 +111,40 @@ def perform_bulk_delete(viewset_class, names, user, delete_linked=False, urlconf
         visible_rows = visible_rows.filter(list_rule)
     visible = {str(pk) for pk in visible_rows.values_list("pk", flat=True)}
 
-    deleted, failed = [], []
+    messages = {}
+    pending = []
     for name in names:
-        instance = instances[name]
-        if not _authorized(viewset_class, user, instance, visible):
-            failed.append({"name": name, "message": _refusal(viewset_class, name)})
-            continue
-        try:
-            with transaction.atomic():
-                _delete_one(viewset_class, instance, user, delete_linked, urlconf)
-        except (APIError, ProtectedError, RestrictedError) as exc:
-            failed.append({"name": name, "message": _message(exc)})
-            continue
-        deleted.append(name)
-    return {"deleted": deleted, "failed": failed}
+        if _authorized(viewset_class, user, instances[name], visible):
+            pending.append(name)
+        else:
+            messages[name] = _refusal(viewset_class, name)
+
+    # As upstream's delete_bulk (v15 reportview.py:631-661, A-91 F6): the items in
+    # reverse order, then the undeleted ones again while a pass deletes something, so a
+    # record another item of the batch names goes once that item has gone.
+    pending.sort(reverse=True)
+    done = set()
+    while pending:
+        undeleted = []
+        for name in pending:
+            try:
+                with transaction.atomic():
+                    _delete_one(viewset_class, instances[name], user, delete_linked, urlconf)
+            except (APIError, ProtectedError, RestrictedError) as exc:
+                messages[name] = _message(exc)
+                undeleted.append(name)
+                continue
+            messages.pop(name, None)
+            done.add(name)
+        if len(undeleted) == len(pending):
+            break
+        pending = undeleted
+
+    # Both lists in the order sent, whatever order the passes deleted in.
+    return {
+        "deleted": [name for name in names if name in done],
+        "failed": [{"name": name, "message": messages[name]} for name in names if name in messages],
+    }
 
 
 class BulkDeleteMixin:

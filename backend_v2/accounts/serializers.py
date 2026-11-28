@@ -135,7 +135,7 @@ class CRMInvitationSerializer(DocumentSerializer):
             # Email Address" in create, before the role check, not DRF's field error
             # (A-90 item 19, Codex R-11 finding 5).
             fields["email"] = serializers.CharField(
-                required=False, allow_blank=True, allow_null=True
+                required=False, allow_blank=True, allow_null=True, max_length=140
             )
         return fields
 

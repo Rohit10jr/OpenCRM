@@ -247,7 +247,9 @@ class DocumentViewSet(
             filterable=self.filterable_fields,
             sortable=self.sortable_fields,
         )
-        rows = self.present_rows(rows, request.user, filters=params.get("filters"))
+        # No filters fallback for a list: one filter match cannot place many rows (A-91
+        # F3), so a list row without its name answers nothing that needs placing.
+        rows = self.present_rows(rows, request.user)
         return Response(Envelope(rows, "message"))
 
     def present_rows(self, rows, user, filters=None):
@@ -259,7 +261,7 @@ class DocumentViewSet(
 
     def row_columns(self, row, columns, user, filters=None) -> dict:
         """`columns` of the record behind an answered `row`: from the row, else by its
-        name, else (a `value/` answer of one row) by the request's `filters`; `{}` when
+        name, else, for `value/`'s single row only, by the request's `filters`; `{}` when
         none of these finds it. Read through the resource's own queryset."""
         found = {column: row[column] for column in columns if column in row}
         if len(found) == len(columns):

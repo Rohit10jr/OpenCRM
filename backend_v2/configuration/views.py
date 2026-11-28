@@ -467,8 +467,10 @@ class CRMFieldsLayoutViewSet(RenameMixin, DocumentViewSet):
     access = Access.ruled()
     serializer_class = CRMFieldsLayoutSerializer
     readable_fields = CRMFieldsLayoutSerializer.Meta.fields
-    filterable_fields = CRMFieldsLayoutSerializer.Meta.fields
-    sortable_fields = CRMFieldsLayoutSerializer.Meta.fields
+    # The stored layout names fields; filtering or sorting on its text would tell a
+    # reader whether a field they may not read is in it (A-91 F3, PE-16).
+    filterable_fields = tuple(f for f in CRMFieldsLayoutSerializer.Meta.fields if f != "layout")
+    sortable_fields = filterable_fields
     searchable_fields = ()
 
     def present_rows(self, rows, user, filters=None):
@@ -553,8 +555,9 @@ class CRMGlobalSettingsViewSet(DocumentViewSet):
     )
     serializer_class = CRMGlobalSettingsSerializer
     readable_fields = CRMGlobalSettingsSerializer.Meta.fields
-    filterable_fields = CRMGlobalSettingsSerializer.Meta.fields
-    sortable_fields = CRMGlobalSettingsSerializer.Meta.fields
+    # A Quick Filters row's `json` names fields; not filterable or sortable (A-91 F3).
+    filterable_fields = tuple(f for f in CRMGlobalSettingsSerializer.Meta.fields if f != "json")
+    sortable_fields = filterable_fields
     searchable_fields = ()
 
     def present_rows(self, rows, user, filters=None):
