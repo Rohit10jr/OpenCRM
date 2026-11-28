@@ -191,21 +191,22 @@ DIRECT_MANAGER_READS = {
         "Retention housekeeping is a scheduled job without a request user and deletes "
         "only expired saved-view history."
     ),
-    (
-        "core/mixins/bulk_delete.py",
-        "authorize_bulk_delete",
-        "model._default_manager",
-    ): (
-        "Bulk delete loads all existing rows and list-visible names in two batched "
-        "queries before applying the resource's object-delete rule."
+    ("core/mixins/bulk_delete.py", "existing_names", "model._default_manager"): (
+        "Only which sent names exist, to drop the missing ones (and count the batch "
+        "for the queue threshold); every existing item is then authorized on its own "
+        "(PE-40)."
     ),
     (
         "core/mixins/bulk_delete.py",
         "perform_bulk_delete",
         "model._default_manager",
     ): (
-        "Bulk delete rechecks remaining links, then removes the already-authorized "
-        "target names with one queryset delete inside the shared transaction."
+        "Loads the sent items and which of them the list rule shows, then authorizes "
+        "each through may_delete before its own transaction (PE-40, DECISIONS 69)."
+    ),
+    ("core/mixins/bulk_delete.py", "_delete_one", "model._default_manager"): (
+        "The one item already authorized by perform_bulk_delete: its link checks and "
+        "its delete, inside that item's own transaction."
     ),
     ("core/mixins/linked.py", "linked_documents", "model._default_manager"): (
         "The batched link scan starts at each source manager, then immediately applies "

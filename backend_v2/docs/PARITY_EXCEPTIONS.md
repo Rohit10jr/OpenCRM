@@ -947,6 +947,30 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   a refused caller the map
 - **Recorded by:** the Codex follow-up, 28 Nov 2026
 
+### PE-40. Bulk delete deletes item by item and answers what went and what did not
+
+- **Status:** approved by the owner (27 Nov 2026, DECISIONS 69; `temp` A-90 item 11,
+  with Codex R-8 finding 3); built with this entry (the Codex follow-up). It overturns
+  A-82's and A-86's batch-refusal parity
+- **Where:** `POST /api/v1/<resource>/bulk-delete/` (old `crm.api.doc.delete_bulk_docs`,
+  `frappe.desk.reportview.delete_items`) and its queued worker
+- **Old backend:** authorizes the whole batch first and refuses all of it, 403 or 417,
+  when one item may not be deleted or a link still names it; answers "success"
+  otherwise
+- **backend_v2:** each existing item is authorized on its own, through the record
+  route's own question (`may_delete`) and the list rule, and deleted in its own
+  transaction. The answer is 200 `{"deleted": [...], "failed": [{"name": ...,
+  "message": ...}]}`, in the order sent, each message the item's exact refusal ("No
+  permission to delete <DocType> <name>", or the link check's sentence). A missing name
+  is dropped, as before. A batch of more than ten is queued: the request is answered
+  "success" before any item is tried, and the worker produces the same per-item result;
+  until NOTIFICATIONS delivers it, a queued batch's answer carries no per-item result
+- **Why:** upstream deletes item by item, commits each and keeps the rest (v15
+  `frappe/desk/reportview.py:631-661`); it shows the failures by a realtime "Failed to
+  delete N documents" message, which NOTIFICATIONS adds, and its queued `delete_items`
+  returns nothing (`:624-626`)
+- **Recorded by:** the Codex follow-up, 28 Nov 2026
+
 ---
 
 ## Candidates — not exceptions yet

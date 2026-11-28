@@ -1,7 +1,15 @@
-"""Transactional bulk deletion through an opted-in resource's policy."""
+"""Bulk deletion through an opted-in resource's policy, item by item (DECISIONS 69;
+PE-40).
+
+Each existing item is authorized and deleted on its own, in its own transaction: an item
+the caller may not delete, or one a link still names, is reported with its refusal and
+the others still go. Upstream's `delete_bulk` does the same and shows the failures by a
+realtime message (v15 `frappe/desk/reportview.py:631-661`); the answer here carries them.
+"""
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import ProtectedError, RestrictedError
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -10,9 +18,9 @@ from core.children import (
     delete_polymorphic_children_batch,
     delete_references_batch,
 )
-from core.delete import check_dynamic_links_batch, check_static_links_batch
+from core.delete import check_dynamic_links_batch, check_static_links_batch, may_delete
 from core.doctypes import doctype_of
-from core.exceptions import PermissionError, throw
+from core.exceptions import APIError, link_exists_error, throw
 from core.inputs import build_payload
 from core.mixins.bulk_update import viewset_path
 from core.mixins.linked import (
@@ -30,80 +38,93 @@ from core.translate import _
 BULK_DELETE_ENQUEUE_THRESHOLD = 10
 
 
-def _permission_refusal(viewset_class, name):
-    raise PermissionError(
-        _("No permission to delete {0} {1}").format(
-            doctype_of(viewset_class.serializer_class.Meta.model), name
-        ),
-        title=_("Not Permitted"),
+def _refusal(viewset_class, name) -> str:
+    return _("No permission to delete {0} {1}").format(
+        doctype_of(viewset_class.serializer_class.Meta.model), name
     )
 
 
-def authorize_bulk_delete(viewset_class, names, user):
-    """Return existing authorized names, or refuse the complete batch."""
-
+def existing_names(viewset_class, names) -> list[str]:
+    """The names that exist, in the order sent; a missing name is dropped, as before."""
     model = viewset_class.serializer_class.Meta.model
-    instances = {
-        str(instance.pk): instance
-        for instance in model._default_manager.filter(pk__in=names)
-    }
-    existing = set(instances)
-    if not existing:
-        return []
-    if user is None or not getattr(user, "is_authenticated", False):
-        _permission_refusal(viewset_class, sorted(existing)[0])
+    found = {str(pk) for pk in model._default_manager.filter(pk__in=names).values_list("pk", flat=True)}
+    seen = set()
+    ordered = []
+    for name in names:
+        if name in found and name not in seen:
+            seen.add(name)
+            ordered.append(name)
+    return ordered
 
-    visible_rows = model._default_manager.filter(pk__in=existing)
-    list_rule = viewset_class.list_rule(user)
+
+def _authorized(viewset_class, user, instance, visible) -> bool:
+    """One item, as the record route's delete asks (`may_delete`, A-90 item 11 with
+    Codex R-8 finding 3), and only one the caller can list."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if str(instance.pk) not in visible:
+        return False
+    return may_delete(viewset_class, user, instance)
+
+
+def _message(exc) -> str:
+    if isinstance(exc, (ProtectedError, RestrictedError)):
+        return link_exists_error(exc).message
+    return getattr(exc, "message", None) or str(exc)
+
+
+def _delete_one(viewset_class, instance, user, delete_linked, urlconf) -> None:
+    """Clear the item's writable links, optionally delete its linked documents, then the
+    item itself after the static and dynamic checks."""
+    model = type(instance)
+    targets = [str(instance.pk)]
+    for _source_doctype, linked in linked_documents(model, targets, user, urlconf):
+        rules = rules_for(type(linked), urlconf)
+        if rules is None or rules.has_object_rule(user, linked, "write") is False:
+            continue
+        if viewset_class.bulk_delete_remove_contact:
+            _clear_contact(linked, urlconf)
+        else:
+            _clear_reference(linked)
+            _clear_link_fields(linked, model, targets[0])
+        if delete_linked:
+            delete_if_permitted(rules, user, linked)
+    target = model._default_manager.filter(pk=instance.pk)
+    check_static_links_batch(list(target))
+    check_dynamic_links_batch(list(target))
+    delete_polymorphic_children_batch(model, targets)
+    delete_references_batch(doctype_of(model), targets)
+    with children_and_references_handled():
+        target.delete()
+
+
+def perform_bulk_delete(viewset_class, names, user, delete_linked=False, urlconf=None) -> dict:
+    """Delete each existing item in its own transaction; answer `{"deleted": [...],
+    "failed": [{"name": ..., "message": ...}]}` in the order sent, each message the
+    item's exact refusal."""
+    model = viewset_class.serializer_class.Meta.model
+    names = existing_names(viewset_class, names)
+    instances = {str(i.pk): i for i in model._default_manager.filter(pk__in=names)}
+    visible_rows = model._default_manager.filter(pk__in=names)
+    list_rule = viewset_class.list_rule(user) if user is not None else None
     if list_rule is not None:
         visible_rows = visible_rows.filter(list_rule)
     visible = {str(pk) for pk in visible_rows.values_list("pk", flat=True)}
 
-    invisible = sorted(existing - visible)
-    if invisible:
-        _permission_refusal(viewset_class, invisible[0])
-    object_denied = sorted(
-        name
-        for name in existing & visible
-        if viewset_class.has_object_rule(user, instances[name], "delete") is False
-    )
-    if object_denied:
-        _permission_refusal(viewset_class, object_denied[0])
-    return [name for name in names if name in existing]
-
-
-def perform_bulk_delete(
-    viewset_class, targets, user, delete_linked=False, urlconf=None
-):
-    """Clear writable links and delete all targets in one transaction."""
-
-    model = viewset_class.serializer_class.Meta.model
-    with transaction.atomic():
-        for _source_doctype, instance in linked_documents(
-            model, targets, user, urlconf
-        ):
-            rules = rules_for(type(instance), urlconf)
-            if (
-                rules is None
-                or rules.has_object_rule(user, instance, "write") is False
-            ):
-                continue
-            if viewset_class.bulk_delete_remove_contact:
-                _clear_contact(instance, urlconf)
-            else:
-                _clear_reference(instance)
-                for target in targets:
-                    _clear_link_fields(instance, model, target)
-            if delete_linked:
-                delete_if_permitted(rules, user, instance)
-
-        target_instances = list(model._default_manager.filter(pk__in=targets))
-        check_static_links_batch(target_instances)
-        check_dynamic_links_batch(target_instances)
-        delete_polymorphic_children_batch(model, targets)
-        delete_references_batch(doctype_of(model), targets)
-        with children_and_references_handled():
-            model._default_manager.filter(pk__in=targets).delete()
+    deleted, failed = [], []
+    for name in names:
+        instance = instances[name]
+        if not _authorized(viewset_class, user, instance, visible):
+            failed.append({"name": name, "message": _refusal(viewset_class, name)})
+            continue
+        try:
+            with transaction.atomic():
+                _delete_one(viewset_class, instance, user, delete_linked, urlconf)
+        except (APIError, ProtectedError, RestrictedError) as exc:
+            failed.append({"name": name, "message": _message(exc)})
+            continue
+        deleted.append(name)
+    return {"deleted": deleted, "failed": failed}
 
 
 class BulkDeleteMixin:
@@ -122,20 +143,15 @@ class BulkDeleteMixin:
             throw(_("Items must be a list"))
 
         names = [str(item) for item in parsed]
-        targets = authorize_bulk_delete(type(self), names, request.user)
         delete_linked = bool(inputs.get("delete_linked", False))
-        if len(targets) > BULK_DELETE_ENQUEUE_THRESHOLD:
+        existing = existing_names(type(self), names)
+        if len(existing) > BULK_DELETE_ENQUEUE_THRESHOLD:
             from core.tasks import delete_bulk_docs
 
-            delete_bulk_docs.delay(
-                viewset_path(type(self)),
-                targets,
-                delete_linked,
-                request.user.name,
-                urlconf,
-            )
-        else:
-            perform_bulk_delete(
-                type(self), targets, request.user, delete_linked, urlconf
-            )
-        return Response(Envelope("success", "message"))
+            # Answered before any item is tried, as upstream's queued delete_items
+            # (v15 reportview.py:624-626); the worker's per-item result reaches the user
+            # with NOTIFICATIONS (PE-40).
+            delete_bulk_docs.delay(viewset_path(type(self)), existing, delete_linked, request.user.name, urlconf)
+            return Response(Envelope("success", "message"))
+        result = perform_bulk_delete(type(self), names, request.user, delete_linked, urlconf)
+        return Response(Envelope(result, "message"))

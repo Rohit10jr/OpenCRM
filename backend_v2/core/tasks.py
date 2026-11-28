@@ -63,7 +63,7 @@ def delete_bulk_docs(
         raise ValueError(f"Bulk-delete task received unknown URLconf {urlconf!r}")
 
     from core.mixins import BulkDeleteMixin
-    from core.mixins.bulk_delete import authorize_bulk_delete, perform_bulk_delete
+    from core.mixins.bulk_delete import perform_bulk_delete
     from core.query import by_name
     from core.views import DocumentViewSet
 
@@ -77,12 +77,9 @@ def delete_bulk_docs(
 
     user = by_name(get_user_model(), user_name).first() if user_name else None
     if user is not None and not user.enabled:
-        user = None  # PE-6: refused like a missing requester; nothing is deleted
-    targets = authorize_bulk_delete(
-        viewset_class, [str(item) for item in items], user
-    )
-    perform_bulk_delete(viewset_class, targets, user, delete_linked, urlconf)
-    return "success"
+        user = None  # PE-6: refused like a missing requester; every item fails
+    # The same per-item result as an inline batch (DECISIONS 69, PE-40).
+    return perform_bulk_delete(viewset_class, [str(item) for item in items], user, delete_linked, urlconf)
 
 
 BEAT_SCHEDULE = {
