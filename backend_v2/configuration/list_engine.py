@@ -291,7 +291,11 @@ def kanban(viewset, model, definition, queryset, *, filters, order_by, rows, col
     settings = definition.default_kanban_settings()
 
     if not kanban_columns and column_field:
-        kanban_columns = kanban_link_columns(model, column_field, user) or []
+        # DECISIONS 74 (A-90 item 6, Codex R-21): a caller the resource's list rule
+        # excludes, who can list none of its rows while rows exist, gets no columns,
+        # link-target or choice.
+        excluded = not viewset.get_queryset().exists() and model._default_manager.exists()
+        kanban_columns = [] if excluded else (kanban_link_columns(model, column_field, user) or [])
 
     if not title_field:
         title_field = settings.get("title_field", "name")
@@ -461,7 +465,14 @@ def get_data(viewset, inputs: dict, *, user) -> dict:
             fields.append(dict(descriptor))
             known.add(descriptor["fieldname"])
     hidden_fields = hidden_from(model, user)
-    fields = [field for field in fields if field["fieldname"] not in hidden_fields]
+    # PE-12b: readable only, so also the resource's own allowlist; the standard fields
+    # the engine adds stay (A-90 item 3, Codex R-7).
+    readable = set(viewset.readable_fields) | {d["fieldname"] for d in STANDARD_FIELDS}
+    fields = [
+        field
+        for field in fields
+        if field["fieldname"] not in hidden_fields and field["fieldname"] in readable
+    ]
 
     # 7. A named view that loads the default columns reports itself as default.
     if not is_default and custom_view_name:

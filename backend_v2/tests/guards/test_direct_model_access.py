@@ -70,6 +70,11 @@ DIRECT_MANAGER_READS = {
         "same 403, then apply the Contact object rule to the loaded row (old "
         "contact.py:26-41, FINDINGS 12); the list rule would turn a refusal into a 404."
     ),
+    ("configuration/list_engine.py", "kanban", "model._default_manager"): (
+        "Only whether the resource has any rows at all, below every rule: a caller the "
+        "list rule excludes gets no kanban columns while rows exist (DECISIONS 74), and a "
+        "fresh database keeps its columns. No row or field reaches the answer."
+    ),
     ("contacts/child_rows.py", "_row_and_contact", "model._default_manager"): (
         "The row routes look the row up first, by its name and its contact, so a missing "
         "row or one of another contact is 404 before any rule (old client.py:409-411,424)."
