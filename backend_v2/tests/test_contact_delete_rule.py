@@ -79,21 +79,22 @@ def test_a_real_system_manager_deletes_another_users_contact(api_as, alice, make
     assert not Contact.objects.filter(pk=hers.pk).exists()
 
 
-def test_bulk_delete_refuses_the_batch_when_one_row_is_not_hers(api_as, alice, administrator):
-    """Ported from `test_contact_delete_rule.py:78-92`: the object rule per row refuses the
-    lot (C9); `frappe.desk.reportview.delete_items` is `POST /api/v1/contacts/bulk-delete/`."""
+def test_bulk_delete_deletes_hers_and_fails_the_row_that_is_not(api_as, alice, administrator):
+    """Ported from `test_contact_delete_rule.py:78-92`, where the object rule per row
+    refused the lot (C9). DECISIONS 69 (PE-40) changes the expectation: item by item, so
+    hers goes and theirs fails with the same refusal; `frappe.desk.reportview.delete_items`
+    is `POST /api/v1/contacts/bulk-delete/`."""
     theirs = contact_by(administrator, "Admins")
     mine = contact_by(alice, "Alices")
-    client = api_as(alice)
-
-    response = client.post(f"{CONTACTS}bulk-delete/", {"items": json.dumps([mine.pk, theirs.pk])}, format="json")
-    assert response.status_code == 403, response.content[:300]
-    assert response.json()["message"] == f"No permission to delete Contact {theirs.pk}"
-    assert Contact.objects.filter(pk__in=[mine.pk, theirs.pk]).count() == 2, "nothing went"
-
-    response = client.post(f"{CONTACTS}bulk-delete/", {"items": json.dumps([mine.pk])}, format="json")
+    response = api_as(alice).post(
+        f"{CONTACTS}bulk-delete/", {"items": json.dumps([mine.pk, theirs.pk])}, format="json"
+    )
     assert response.status_code == 200, response.content[:300]
-    assert not Contact.objects.filter(pk=mine.pk).exists()
+    assert response.json()["message"] == {
+        "deleted": [mine.pk],
+        "failed": [{"name": theirs.pk, "message": f"No permission to delete Contact {theirs.pk}"}],
+    }
+    assert list(Contact.objects.filter(pk__in=[mine.pk, theirs.pk]).values_list("pk", flat=True)) == [theirs.pk]
 
 
 @pytest.mark.parametrize("role", ["Sales User", "Sales Manager", "System Manager"])

@@ -112,16 +112,22 @@ def test_contact_bulk_delete_opts_in_to_remove_contact():
     assert ContactViewSet.bulk_delete_remove_contact is True
 
 
-def test_bulk_delete_of_a_contact_an_address_links_is_refused(auth_api, jane, address):
-    """`remove_contact` leaves the Address's Dynamic Link, so the dynamic check refuses the
-    batch and nothing is deleted (old `doc.py:691-715`; upstream refuses this item too,
-    `delete_doc.py:141-153`, but answers 200 and deletes the rest)."""
-    response = auth_api.post(f"{CONTACTS}bulk-delete/", {"items": json.dumps([jane.pk])}, format="json")
-    assert response.status_code == 417
-    assert response.json()["exc_type"] == "LinkExistsError"
-    assert response.json()["message"] == (
-        f"Cannot delete or cancel because Contact {jane.pk} is linked with Address {address.pk} at Row: 1"
-    )
+def test_bulk_delete_of_a_contact_an_address_links_fails_that_item(auth_api, alice, jane, address):
+    """`remove_contact` leaves the Address's Dynamic Link, so the dynamic check refuses
+    this contact (old `doc.py:691-715`; upstream `delete_doc.py:141-153`). Item by item
+    (DECISIONS 69, PE-40), as upstream: it fails with that refusal and the other goes."""
+    other = Contact.objects.create_for_user(user=alice, first_name="ZZ Other")
+    response = auth_api.post(f"{CONTACTS}bulk-delete/", {"items": json.dumps([jane.pk, other.pk])}, format="json")
+    assert response.status_code == 200
+    assert response.json()["message"] == {
+        "deleted": [other.pk],
+        "failed": [
+            {
+                "name": jane.pk,
+                "message": f"Cannot delete or cancel because Contact {jane.pk} is linked with Address {address.pk} at Row: 1",
+            }
+        ],
+    }
     assert Contact.objects.filter(pk=jane.pk).exists()
     assert DynamicLink.objects.filter(pk="zz-link").exists()
 
@@ -129,8 +135,10 @@ def test_bulk_delete_of_a_contact_an_address_links_is_refused(auth_api, jane, ad
 def test_an_outsider_may_not_bulk_delete(outsider, alice):
     mine = Contact.objects.create_for_user(user=alice, first_name="ZZ Mine")
     response = outsider.post(f"{CONTACTS}bulk-delete/", {"items": json.dumps([mine.pk])}, format="json")
-    assert response.status_code == 403
-    assert response.json()["message"] == f"No permission to delete Contact {mine.pk}"
+    assert response.json()["message"] == {
+        "deleted": [],
+        "failed": [{"name": mine.pk, "message": f"No permission to delete Contact {mine.pk}"}],
+    }
     assert Contact.objects.filter(pk=mine.pk).exists()
 
 
@@ -142,17 +150,16 @@ def bulk_delete_linked(client, contact):
 
 def test_delete_linked_skips_an_address_a_rep_may_not_delete(auth_api, jane, address):
     """PE-26 on the bulk door: Address delete is System Manager's, so it is skipped, its
-    link stays and the batch is refused; nothing goes."""
-    response = bulk_delete_linked(auth_api, jane)
-    assert response.status_code == 417
-    assert response.json()["exc_type"] == "LinkExistsError"
+    link stays and the contact fails (PE-40)."""
+    result = bulk_delete_linked(auth_api, jane).json()["message"]
+    assert result["deleted"] == [] and [f["name"] for f in result["failed"]] == [jane.pk]
     assert Address.objects.filter(pk=address.pk).exists()
     assert Contact.objects.filter(pk=jane.pk).exists()
 
 
 def test_delete_linked_by_a_system_manager_deletes_the_address_then_the_contact(api_as, system_manager, jane, address):
     response = bulk_delete_linked(api_as(system_manager), jane)
-    assert response.json() == {"message": "success"}, response.content[:300]
+    assert response.json() == {"message": {"deleted": [jane.pk], "failed": []}}, response.content[:300]
     assert not Address.objects.filter(pk=address.pk).exists()
     assert not DynamicLink.objects.filter(pk="zz-link").exists()
     assert not Contact.objects.filter(pk=jane.pk).exists()

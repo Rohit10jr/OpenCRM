@@ -95,7 +95,7 @@ def test_pe26_bulk_delete_linked_skips_an_item_the_caller_may_not_delete(alice, 
     response = auth_api.post(
         "/api/v1/test-widgets/bulk-delete/", {"items": [target.pk], "delete_linked": True}, format="json"
     )
-    assert response.json() == {"message": "success"}
+    assert response.json() == {"message": {"deleted": [target.pk], "failed": []}}, "PE-40"
     assert not Widget.objects.filter(pk=target.pk).exists()
     locked.refresh_from_db()
     assert locked.widget_id is None
@@ -106,7 +106,7 @@ def test_bulk_delete_linked_still_deletes_what_the_caller_may_delete(alice, auth
     response = auth_api.post(
         "/api/v1/test-widgets/bulk-delete/", {"items": [target.pk], "delete_linked": True}, format="json"
     )
-    assert response.json() == {"message": "success"}
+    assert response.json() == {"message": {"deleted": [target.pk], "failed": []}}, "PE-40"
     assert not ContactHolder.objects.filter(pk=holder.pk).exists()
 
 

@@ -151,32 +151,39 @@ def test_organization_bulk_delete_does_not_clear_contacts():
 def test_a_sales_user_bulk_deletes_organizations(auth_api, administrator, org):
     other = organization(administrator, organization_name="ZZ Other")
     response = auth_api.post(f"{ORGS}bulk-delete/", {"items": json.dumps([org.pk, other.pk])}, format="json")
-    assert response.json() == {"message": "success"}, response.content[:300]
+    assert response.json() == {"message": {"deleted": [org.pk, other.pk], "failed": []}}, response.content[:300]
     assert not CRMOrganization.objects.filter(pk__in=[org.pk, other.pk]).exists()
 
 
 def test_an_outsider_may_not_bulk_delete(outsider, org):
     response = outsider.post(f"{ORGS}bulk-delete/", {"items": json.dumps([org.pk])}, format="json")
-    assert response.status_code == 403
-    assert response.json()["message"] == f"No permission to delete CRM Organization {org.pk}"
+    assert response.json()["message"] == {
+        "deleted": [],
+        "failed": [{"name": org.pk, "message": f"No permission to delete CRM Organization {org.pk}"}],
+    }
     assert CRMOrganization.objects.filter(pk=org.pk).exists()
 
 
-def test_bulk_delete_of_an_organization_an_address_links_is_refused(auth_api, administrator, org, address):
+def test_bulk_delete_of_an_organization_an_address_links_fails_that_item(auth_api, administrator, org, address):
     """The clearing blanks the linked document's `reference_*` fields and direct Link
     fields only (old `doc.py:691-715`, upstream `crm/api/doc.py:721-749`); an Address has
     neither, so its Dynamic Link row stays and the dynamic check refuses (v15
-    `delete_doc.py:141-153`). Upstream refuses this item too, but answers 200 "success"
-    and deletes the rest of the batch (v15 `reportview.py:631-661`); v2 keeps the old
-    backend's one-transaction batch (FINDINGS 76), so the other item stays too."""
+    `delete_doc.py:141-153`). Item by item (DECISIONS 69, PE-40), as upstream's
+    `delete_bulk` (v15 `reportview.py:631-661`): this item fails with that refusal and the
+    other is deleted."""
     other = organization(administrator, organization_name="ZZ Other")
     response = auth_api.post(f"{ORGS}bulk-delete/", {"items": json.dumps([org.pk, other.pk])}, format="json")
-    assert response.status_code == 417
-    assert response.json()["exc_type"] == "LinkExistsError"
-    assert response.json()["message"] == (
-        f"Cannot delete or cancel because CRM Organization {org.pk} is linked with Address {address.pk} at Row: 1"
-    )
-    assert CRMOrganization.objects.filter(pk__in=[org.pk, other.pk]).count() == 2
+    assert response.status_code == 200
+    assert response.json()["message"] == {
+        "deleted": [other.pk],
+        "failed": [
+            {
+                "name": org.pk,
+                "message": f"Cannot delete or cancel because CRM Organization {org.pk} is linked with Address {address.pk} at Row: 1",
+            }
+        ],
+    }
+    assert CRMOrganization.objects.filter(pk=org.pk).exists()
     assert DynamicLink.objects.filter(pk="zz-org-link").exists()
 
 
@@ -186,17 +193,16 @@ def bulk_delete_linked(client, org):
 
 def test_delete_linked_skips_an_address_a_rep_may_not_delete(auth_api, org, address):
     """PE-26 on the bulk door: Address delete is System Manager's, so it is skipped, its
-    link stays and the batch is refused."""
-    response = bulk_delete_linked(auth_api, org)
-    assert response.status_code == 417
-    assert response.json()["exc_type"] == "LinkExistsError"
+    link stays and the organization fails (PE-40)."""
+    result = bulk_delete_linked(auth_api, org).json()["message"]
+    assert result["deleted"] == [] and [f["name"] for f in result["failed"]] == [org.pk]
     assert Address.objects.filter(pk=address.pk).exists()
     assert CRMOrganization.objects.filter(pk=org.pk).exists()
 
 
 def test_delete_linked_by_a_system_manager_deletes_the_address_then_the_organization(system_manager, org, address):
     response = bulk_delete_linked(system_manager, org)
-    assert response.json() == {"message": "success"}, response.content[:300]
+    assert response.json() == {"message": {"deleted": [org.pk], "failed": []}}, response.content[:300]
     assert not Address.objects.filter(pk=address.pk).exists()
     assert not DynamicLink.objects.filter(pk="zz-org-link").exists()
     assert not CRMOrganization.objects.filter(pk=org.pk).exists()
