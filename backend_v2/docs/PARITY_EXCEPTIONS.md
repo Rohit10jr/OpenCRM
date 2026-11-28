@@ -613,7 +613,9 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Old backend:** clears whatever the document exposes under that name
   (`backend/crm_app/api/doc.py:579-586`)
 - **backend_v2:** "remove contact" clears the document's own `contact` field and its
-  `contacts` table, the one its resource declares
+  `contacts` table, the one its resource declares; for a polymorphic table, only its
+  rows with `parentfield` "contacts", never another table's rows of the same child model
+  (the Codex follow-up, `temp` A-90 item 7)
 - **Why:** the screen removes a contact from the deal it is unlinked from
 - **Recorded by:** CONTACTS, 19 Nov 2026
 
@@ -628,7 +630,13 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   item in place
 - **backend_v2:** the unlink action's delete and bulk delete's `delete_linked` delete
   only the linked documents the caller may delete; one the caller may not delete is
-  skipped, like every other refusal in those loops, and its link is still cleared
+  skipped, like every other refusal in those loops, and its link is still cleared. Since
+  the Codex follow-up (`temp` A-90 items 8, 9): a RESTRICT refusal skips the item like
+  PROTECT and the delete checks do, each item has its own savepoint around its clearing
+  and its delete so one failure skips that item only, and the unlink action checks the
+  source record in the URL first, as a write: a missing source is 404 and one the caller
+  may not write 403 "No permission for <DocType> <name>", where the old backend and
+  upstream take no source (DECISIONS 73)
 - **Why:** the linked delete asks what the record route asks
 - **Recorded by:** CONTACTS, 19 Nov 2026
 

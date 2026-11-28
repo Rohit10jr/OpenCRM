@@ -6,7 +6,7 @@ from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import models, transaction
-from django.db.models import ProtectedError, Q
+from django.db.models import ProtectedError, Q, RestrictedError
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -303,9 +303,20 @@ def _clear_contact(instance, urlconf=None):
     rules = rules_for(type(instance), urlconf)
     declared = getattr(getattr(rules, "serializer_class", None), "CHILD_TABLES", None) or {}
     spec = child_table_specs(type(instance), declared).get("contacts")
-    if spec is not None:
-        for row in read_children(instance, spec):
-            row.delete()
+    if spec is None:
+        return
+    if spec["polymorphic"]:
+        # Only the `contacts` table: a polymorphic child model can hold rows of other
+        # tables under the same parent (A-90 item 7, Codex R-8).
+        rows = spec["model"]._default_manager.filter(
+            parent=str(instance.pk),
+            parenttype=doctype_of(type(instance)),
+            parentfield="contacts",
+        )
+    else:
+        rows = read_children(instance, spec)
+    for row in rows:
+        row.delete()
 
 
 def delete_if_permitted(rules, user, instance) -> None:
@@ -319,8 +330,13 @@ def delete_if_permitted(rules, user, instance) -> None:
     try:
         with transaction.atomic():
             delete_document(instance)
-    except (LinkExistsError, ProtectedError):
+    except ITEM_REFUSALS:
         return
+
+
+#: What refuses one linked item and skips it, leaving the others (A-90 item 8, Codex R-8):
+#: the delete checks' refusal and the database's PROTECT and RESTRICT.
+ITEM_REFUSALS = (LinkExistsError, ProtectedError, RestrictedError)
 
 
 class LinkedDocumentsMixin:
@@ -344,13 +360,17 @@ class LinkedDocumentsMixin:
                 }
             return Response(Envelope(list(results.values()), "message"))
 
+        # DECISIONS 73 (A-90 item 9, Codex R-17): the source record in the URL is checked
+        # first, as a write; a missing or refused source changes nothing.
+        self._object_by_name("write")
         inputs = build_payload(request)
         items = parse_json_param(inputs.get("items"), []) or []
         remove_contact = bool(inputs.get("remove_contact", False))
         delete = bool(inputs.get("delete", False))
         target_name = self.kwargs[self.lookup_url_kwarg or self.lookup_field]
 
-        # One transaction for the request, as upstream's: a failure leaves nothing half done.
+        # One transaction for the request; each item has its own savepoint around its
+        # clearing and its delete, so one refusal skips that item only (A-90 item 8).
         with transaction.atomic():
             for item in items:
                 if not isinstance(item, dict):
@@ -369,12 +389,18 @@ class LinkedDocumentsMixin:
                 if rules.has_object_rule(request.user, instance, "write") is False:
                     continue
 
-                if remove_contact:
-                    _clear_contact(instance, urlconf)
-                else:
-                    _clear_reference(instance)
-                    _clear_link_fields(instance, self.document_model, target_name)
-                if delete:
-                    delete_if_permitted(rules, request.user, instance)
+                try:
+                    with transaction.atomic():
+                        if remove_contact:
+                            _clear_contact(instance, urlconf)
+                        else:
+                            _clear_reference(instance)
+                            _clear_link_fields(instance, self.document_model, target_name)
+                        if delete:
+                            # Its own inner savepoint: a refused delete keeps the
+                            # cleared link (PE-26).
+                            delete_if_permitted(rules, request.user, instance)
+                except ITEM_REFUSALS:
+                    continue
 
         return Response(Envelope("success", "message"))
