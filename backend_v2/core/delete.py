@@ -240,6 +240,34 @@ def check_static_links_batch(instances) -> None:
                 reference_name,
             )
         )
+    _check_stamps(target_model, target_doctype, names)
+
+
+def _check_stamps(target_model, target_doctype, names) -> None:
+    """DECISIONS 68 A (A-90 item 12; PE-41): a user whose name stamps a record's `owner`
+    or `modified_by` stays undeletable, as the database's PROTECT keeps it, and the
+    refusal is upstream's sentence for a record with `enabled`. Upstream deletes such a
+    user and leaves the stamps dangling; it refuses only for a Link field. A record's
+    stamps of its own batch do not count."""
+    from django.db import models as django_models
+
+    for model in apps.get_models():
+        for field in model._meta.concrete_fields:
+            remote = getattr(field, "remote_field", None)
+            if (
+                field.name not in _STAMP_FIELDS
+                or remote is None
+                or remote.model is not target_model
+                or getattr(remote, "on_delete", None) is not django_models.PROTECT
+            ):
+                continue
+            rows = model._default_manager.filter(**{f"{field.attname}__in": names})
+            if model is target_model:
+                rows = rows.exclude(pk__in=names)
+            if rows.exists():
+                raise LinkExistsError(
+                    _("You can disable this {0} instead of deleting it.").format(target_doctype)
+                )
 
 
 def check_static_links(instance) -> None:

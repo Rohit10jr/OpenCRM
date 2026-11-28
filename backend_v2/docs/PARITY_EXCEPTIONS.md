@@ -971,6 +971,25 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   returns nothing (`:624-626`)
 - **Recorded by:** the Codex follow-up, 28 Nov 2026
 
+### PE-41. A user who stamps records is refused with the disable sentence
+
+- **Status:** approved by the owner (27 Nov 2026, DECISIONS 68, option A; `temp` A-90
+  item 12); built with this entry (the Codex follow-up)
+- **Where:** `DELETE /api/v1/users/<name>/`, and every delete door that runs the
+  static-link check on a User
+- **Old backend:** the database's PROTECT on `owner` / `modified_by` refuses the delete,
+  answered as "Cannot delete or cancel because User <name> is linked with <DocType>
+  <name>"
+- **backend_v2:** a user whose name is the `owner` or `modified_by` of any record (other
+  than their own User row) is refused with 417 `LinkExistsError` "You can disable this
+  User instead of deleting it.", upstream's sentence for a record with `enabled`; a user
+  who stamps nothing is deleted as before
+- **Why:** the stamps keep their user (the database's PROTECT, kept by the owner's
+  choice); upstream deletes such a user and leaves the stamps as dangling names, refusing
+  only for a Link field such as a lead's owner (v15 `frappe/core/doctype/user/user.py`
+  `on_trash`, `frappe/model/delete_doc.py`), and with this sentence when it refuses
+- **Recorded by:** the Codex follow-up, 28 Nov 2026
+
 ---
 
 ## Candidates — not exceptions yet
