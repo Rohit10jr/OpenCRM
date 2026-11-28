@@ -373,7 +373,10 @@ comparison skips that block.
   quick-filter calls (the Required Fields section and the default layout included); with
   milestone 7, a saved kanban's default columns (a `column_field` the caller may not
   read gives none); and with milestone 8, `get_data`'s `fields` block (built in
-  `717fdd3`)
+  `717fdd3`); since the Codex follow-up (`temp` A-90 items 1, 2), a stored layout on the
+  CRM Fields Layout resource and a Quick Filters row's `json` on the CRM Global Settings
+  resource (record, list and `value/`), and every `fields` list of a layout the layout
+  calls answer, inside a column or not
 - **Old backend:** lists every field name
 - **backend_v2:** metadata answers list only the fields the caller may read. The fields
   that remain keep their original `idx`; gaps are allowed
@@ -425,7 +428,10 @@ comparison skips that block.
 - **Old backend:** an entry of a layout's field list that is not a fieldname is stored,
   and passed through on read (`backend/crm_app/api/fields_layout.py:156-158,232-234`)
 - **backend_v2:** a layout's field lists hold fieldnames; anything else is refused on
-  save (417 "A layout's field lists hold fieldnames only") and left out on read
+  save (417 "A layout's field lists hold fieldnames only") and left out on read. Since
+  the Codex follow-up (`temp` A-90 item 1), the same 417 refuses a `fields` list anywhere
+  but in a column, and an entry that is not a fieldname of the layout's doctype (every
+  shipped layout meets both)
 - **Why:** every editor saves fieldnames, and the field's properties come from the
   doctype's own metadata
 - **Recorded by:** CONFIGURATION, 18 Nov 2026
@@ -639,7 +645,11 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **backend_v2:** System Manager or Administrator list, read, create, change, rename and
   delete an Email Account and call `setup/`; any other caller gets an empty list, 403
   "No permission for Email Account <name>" on a record, and 403 "Not permitted" on
-  `setup/`. A User's `user_emails` rows stay System Manager's to write. As upstream, the
+  `setup/`. A User's `user_emails` rows stay System Manager's to write, and since the
+  Codex follow-up (`temp` A-90 item 5, Codex R-11 finding 1) are read only by the user
+  themself, System Manager and Administrator: anyone else reads `user_emails: []` on a
+  User record, where the old backend served every reader the rows (account name,
+  address, flags). As upstream, the
   Profile "send from" picker (`UserEmailSettings.vue:138-144`) is therefore empty for
   every caller who is not System Manager or Administrator: the old backend's open read
   was its fix for that, recorded as upstream bug 17 (`UPSTREAM_BUGS.md`), and this entry
@@ -911,6 +921,23 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** upstream's rows (`crm/fcrm/doctype/crm_organization/crm_organization.py:79-88`,
   there since `5955c0685`, June 2024, before the port's base); the old backend dropped it
 - **Recorded by:** CONTACTS, 26 Nov 2026
+
+### PE-39. A record's `permissions/` is answered as the record route is
+
+- **Status:** approved by the owner (27 Nov 2026, `temp` A-90 item 4; Codex R-11 finding
+  3, confirmed in `temp/review/VERDICTS.md`); built with this entry (the Codex follow-up)
+- **Where:** `GET /api/v1/<resource>/<name>/permissions/` on every document resource (old
+  `frappe.client.get_doc_permissions`)
+- **Old backend:** a missing record answers 200 `{"permissions": {}}`; a record the caller
+  may not read answers 200 with every flag evaluated (`read: false` among them)
+- **backend_v2:** the record is resolved as the record route resolves it: a missing
+  record is 404 "<DocType> <name> not found", a record the caller may not read is 403
+  "No permission for <DocType> <name>", and a readable one answers the map as before
+- **Why:** the old answers told a caller who may not read a record whether it exists;
+  the record route tells them no more than this. Upstream's `frappe.get_doc` raises
+  `DoesNotExistError` for a missing record too (v15 `frappe/client.py:343-350`), but answers
+  a refused caller the map
+- **Recorded by:** the Codex follow-up, 28 Nov 2026
 
 ---
 
