@@ -576,8 +576,12 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   required", after the contact check (a missing or refused contact is still 403 first);
   an empty `txt` still lists every contact with an email. Only an absent argument gets
   these sentences: an explicit `null` is a value and reaches the old dispatch ("Invalid
-  field" for `field`; an unfiltered email search for `txt`; the Codex follow-up, `temp`
-  A-90 item 20)
+  field" for `field`; an unfiltered email search for `txt`, which a query string's
+  `txt=null` also is, since the query's JSON values are parsed; the Codex follow-up,
+  `temp` A-90 item 20). An explicit `null` `value` on `create-new-email-or-phone/` is
+  upstream's mandatory refusal, 417 `MandatoryError` "Error: <strong>Contact
+  Email</strong> Row #<n>: Value missing for: Email ID" (or Contact Phone and Number),
+  and no row is saved (A-91 F2)
 - **Why:** replaces a crash with an error
 - **Recorded by:** CONTACTS, 23 Nov 2026
 
@@ -660,12 +664,11 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   "No permission for Email Account <name>" on a record, and 403 "Not permitted" on
   `setup/`. A User's `user_emails` rows stay System Manager's to write, and since the
   Codex follow-up (`temp` A-90 item 5, Codex R-11 finding 1) are read only by the user
-  themself, System Manager and Administrator: anyone else reads `user_emails: []` on a
-  User record, where the old backend served every reader the rows (account name,
-  address, flags). As upstream, `users/signature/` falls back to the default outgoing
-  Email Account's signature for every user, a signature meant to be added to everyone's
-  mail (`crm/api/__init__.py:23-41`; DECISIONS 71, `temp` A-90 item 23; Codex R-11 called
-  it a bypass, declined). As upstream, the
+  themself, System Manager and Administrator: any other reader of a User record reads
+  `user_emails: []`, where the old backend answered the rows to every reader of the
+  record. As upstream, `users/signature/` falls back to the default outgoing Email
+  Account's signature for every user, a signature meant to be added to everyone's mail
+  (`crm/api/__init__.py:23-41`; DECISIONS 71, `temp` A-90 item 23). As upstream, the
   Profile "send from" picker (`UserEmailSettings.vue:138-144`) is therefore empty for
   every caller who is not System Manager or Administrator: the old backend's open read
   was its fix for that, recorded as upstream bug 17 (`UPSTREAM_BUGS.md`), and this entry
@@ -717,7 +720,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   with none of these gets an empty list, 403 "No permission for <doctype> <name>" on a
   record, and 403 "Not permitted to create <doctype>" on create. Address delete stays
   System Manager's or Administrator's. Salutation and Gender keep their rule (everyone
-  reads, System Manager writes). An export by such a caller is the "empty list": 200
+  reads, System Manager writes). Such a caller asking a list view as a kanban gets no
+  columns, link-target or choice, however many rows exist, where the old backend and
+  upstream answer the column names (DECISIONS 74, the Codex follow-up `temp` A-90 item 6,
+  A-91). An export by such a caller is the "empty list": 200
   with the header row only, where upstream's `can_export` refuses (v15
   `frappe/desk/reportview.py:459-469`; Contact and Organization, A-82, A-86). Rename keeps upstream's order: a missing record or a
   taken name is 417 before the write rule's refusal, for every ruled resource (v15
@@ -855,9 +861,11 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   linked with {doctype} {name}", upstream's text: no row position (only the dynamic
   check names one), a child row named by its parent document, a Single named once.
   Fields a model allows to dangle (`ALLOW_DANGLING_LINK_FIELDS`) never refuse, and a
-  record's links to itself, or within one bulk delete, do not either; a PROTECT foreign
-  key inside one batch is still refused by the database itself, on the delete
-  (`ProtectedError`, 417; CRM Territory's parent and child, A-84). Newly refused:
+  record's links to itself do not either. A bulk delete checks each item on its own
+  (PE-40), so a link from another item of the same batch refuses that item on a pass;
+  as upstream, the items go in reverse order and the undeleted ones are tried again
+  while a pass deletes something, so the linked item goes once the one naming it has
+  gone (the Codex follow-up, `temp` A-91 F6). Newly refused:
   a Currency System Settings or FCRM Settings names (the disable sentence); since
   CONTACTS milestone 3, a Salutation or Gender a Contact names (the second message) and
   an Address a Contact names (the disable sentence); since milestone 5, an Address an
@@ -959,8 +967,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **backend_v2:** the record is resolved as the record route resolves it: a missing
   record is 404 "<DocType> <name> not found", a record the caller may not read is 403
   "No permission for <DocType> <name>", and a readable one answers the map as before
-- **Why:** the old answers told a caller who may not read a record whether it exists;
-  the record route tells them no more than this. Upstream's `frappe.get_doc` raises
+- **Why:** the route answers as the record route does, so a caller learns from it no
+  more and no less than from reading the record. Upstream's `frappe.get_doc` raises
   `DoesNotExistError` for a missing record too (v15 `frappe/client.py:343-350`), but answers
   a refused caller the map
 - **Recorded by:** the Codex follow-up, 28 Nov 2026
@@ -977,12 +985,19 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   otherwise
 - **backend_v2:** each existing item is authorized on its own, through the record
   route's own question (`may_delete`) and the list rule, and deleted in its own
-  transaction. The answer is 200 `{"deleted": [...], "failed": [{"name": ...,
-  "message": ...}]}`, in the order sent, each message the item's exact refusal ("No
-  permission to delete <DocType> <name>", or the link check's sentence). A missing name
-  is dropped, as before. A batch of more than ten is queued: the request is answered
-  "success" before any item is tried, and the worker produces the same per-item result;
-  until NOTIFICATIONS delivers it, a queued batch's answer carries no per-item result
+  transaction. As upstream, the authorized items go in reverse order, and those a pass
+  could not delete are tried again while a pass deletes something, so an item another
+  item of the batch names goes once that item has (A-91 F6). The answer is 200
+  `{"deleted": [...], "failed": [{"name": ..., "message": ...}]}`, both in the order
+  sent, each message the item's exact refusal ("No permission to delete <DocType>
+  <name>", or the link check's sentence from its last pass). A missing name is dropped,
+  as before. A batch of more than ten is queued: the request is answered "success"
+  before any item is tried (agreed by the supervisor, 28 Nov 2026, `temp` A-91), and the
+  worker produces the same per-item result; until NOTIFICATIONS delivers it, a queued
+  batch's answer carries no per-item result. The current screen reads neither answer
+  (`BulkDeleteLinkedDocModal.vue:149-157` only waits for it), so until NOTIFICATIONS a
+  batch whose items all fail closes the dialog as if it succeeded, where the old 403 or
+  417 showed an error (A-91 F7)
 - **Why:** upstream deletes item by item, commits each and keeps the rest (v15
   `frappe/desk/reportview.py:631-661`); it shows the failures by a realtime "Failed to
   delete N documents" message, which NOTIFICATIONS adds, and its queued `delete_items`
@@ -1020,7 +1035,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   disabled-address condition only for dict filters
 - **backend_v2:** the same rewrite for list-shaped filters too (`[["link_doctype", "=",
   ...], ["link_name", "=", ...]]`), and list filters also hide a disabled address unless
-  they name `disabled` themselves (`contacts/views.py` `AddressViewSet.search_filters`)
+  they name `disabled` themselves or the search's `include_disabled` flag is set, as for
+  dict filters (`contacts/views.py` `AddressViewSet.search_filters`)
 - **Why:** the address picker sends either shape; without this the list shape lists
   every address, disabled ones included
 - **Recorded by:** the Codex follow-up, 28 Nov 2026

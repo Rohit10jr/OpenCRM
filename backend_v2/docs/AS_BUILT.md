@@ -96,8 +96,10 @@ the delete-time dynamic-link check, the DocType search and the delete cascade fi
 `User.save()` accepts and ignores the resource recipe's `user=` actor and, like
 `BaseDocument`, forces an insert on create, so a name differing only by case is a
 duplicate (409, the raw body: `User` has no naming strategy), never an update.
-`UserViewSet` (`/api/v1/users/`) carries the old static rules, emits `user_emails: []`
-until CONFIGURATION, ignores a `name` sent on update (PE-7), and opts in to search and
+`UserViewSet` (`/api/v1/users/`) carries the old static rules, answers `user_emails`
+(CONFIGURATION's User Email rows) only to the user themself, System Manager and
+Administrator, `[]` to any other reader (PE-27, the Codex follow-up), ignores a `name`
+sent on update (PE-7), and opts in to search and
 rename only — never export, bulk update or bulk delete. Rename (PE-32, ACCOUNTS §10,
 `accounts/rename.py`) is System Manager's or Administrator's; it normalises the new
 name, refuses a built-in and anything but one plain address, checks the name case-
@@ -440,8 +442,9 @@ name segment and refuses POST, PUT, and DELETE with the standard 405 body.
 
 Every `DocumentViewSet` also exposes `GET <resource>/value/` and
 `GET <resource>/<name>/permissions/`. The value lookup uses the same row-rule-narrowed
-queryset and field allowlists as list; the permission lookup returns all seven old
-permission booleans without raising for a denied row. Every `SingletonViewSet` exposes
+queryset and field allowlists as list; the permission lookup resolves the record as the
+record route does (404 missing, 403 refused, PE-39) and returns the seven old permission
+booleans for a record the caller may read. Every `SingletonViewSet` exposes
 `GET <settings>/value/`, applying its object rule and the model's sensitive and
 restricted field access before returning one value.
 
@@ -689,9 +692,14 @@ post-delete hook removes polymorphic child rows.
 The same registration also writes two read actions. `GET <resource>/value/` keeps the
 old `fieldname`, `filters`, `as_dict`, and ignored `parent` inputs; it calls
 `get_queryset()` before the shared query layer, so list row rules and field allowlists
-cannot be bypassed. `GET <resource>/<name>/permissions/` returns the seven permission
-booleans from `has_object_rule()` and deliberately does not raise when `read` is false;
-a missing row returns an empty permissions map.
+cannot be bypassed. `GET <resource>/<name>/permissions/` resolves the record through
+`_object_by_name("read")`, as the record route does (a missing row is 404 and one the
+caller may not read 403, PE-39), and returns the seven permission booleans from
+`has_object_rule()`. Both `list` and `value/` pass their rows through
+`present_rows(rows, user, filters)`, a hook a resource whose stored text names other
+fields uses to filter it (the CRM Fields Layout and CRM Global Settings resources);
+`row_columns` places a row on its record by the row, its name, or, for `value/` only, the
+request's filters.
 
 The guards in `tests/guards/` walk both production and test URLconfs to validate every
 routed resource declaration, while excluding unrouted `tests_support` scaffolding from
