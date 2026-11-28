@@ -206,9 +206,22 @@ class CRMFieldsLayoutSerializer(DocumentSerializer):
         model = CRMFieldsLayout
         fields = (*DOCUMENT_FIELDS, "dt", "type", "layout")
 
-    def validate_layout(self, value):
-        """Valid JSON whose field lists hold fieldnames only (PE-12c, PE-18)."""
-        return validated_layout_text(value)
+    def validate(self, attrs):
+        """Valid JSON whose field lists sit in columns and hold the doctype's fieldnames
+        only (PE-12c, PE-18; A-90 item 1)."""
+        attrs = super().validate(attrs)
+        if "layout" in attrs:
+            from configuration.fields_layout import doctype_fieldnames
+
+            dt = attrs.get("dt", getattr(self.instance, "dt", None))
+            attrs["layout"] = validated_layout_text(attrs["layout"], doctype_fieldnames(dt) if dt else None)
+        return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if "layout" in data:
+            data["layout"] = present_layout(data.get("dt"), data["layout"], self.user)
+        return data
 
 
 class CRMFormScriptSerializer(DocumentSerializer):
@@ -221,6 +234,23 @@ class CRMGlobalSettingsSerializer(DocumentSerializer):
     class Meta:
         model = CRMGlobalSettings
         fields = (*DOCUMENT_FIELDS, "dt", "type", "json")
+
+    def to_representation(self, instance):
+        from configuration.quick_filters import readable_json
+
+        data = super().to_representation(instance)
+        if "json" in data:
+            data["json"] = readable_json(data.get("dt"), data.get("type"), data["json"], self.user)
+        return data
+
+
+def present_layout(dt, text, user):
+    """A stored layout filtered to what the caller may read (A-90 item 1)."""
+    from configuration.fields_layout import readable_fieldnames
+    from configuration.layouts import readable_layout_text
+
+    names = readable_fieldnames(dt, user) if dt else None
+    return readable_layout_text(text, names or set())
 
 
 VIEW_SETTINGS_FIELDS = (

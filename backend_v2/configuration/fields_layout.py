@@ -42,6 +42,21 @@ def _readable_fields(doctype: str, model, user) -> list[dict]:
     return [f for f in field_meta.get_fields(doctype) if f.get("fieldname") not in hidden]
 
 
+def doctype_fieldnames(doctype: str) -> set:
+    """The fieldnames a layout of `doctype` may place (A-90 item 1)."""
+    return {f.get("fieldname") for f in field_meta.get_fields(doctype)}
+
+
+def readable_fieldnames(doctype: str, user) -> set | None:
+    """The fieldnames of `doctype` the caller may read; None for a doctype not served."""
+    from configuration.metadata import served_model
+
+    model = served_model(doctype)
+    if model is None:
+        return None
+    return {f.get("fieldname") for f in _readable_fields(doctype, model, user)}
+
+
 def get_default_layout(doctype: str) -> list:
     """`crm_fields_layout.py:213-259`: the fields in declaration order, a new tab at each
     Tab Break, a section at each Section Break, a column at each Column Break."""
@@ -95,10 +110,12 @@ def get_fields_layout(doctype, type, *, user, parent_doctype=None) -> list:
     A fieldname the doctype no longer has, or the caller may not read, is left out;
     `parent_doctype` is accepted and ignored."""
     model = model_or_404(doctype, child_allowed=True)
+    readable = _readable_fields(doctype, model, user)
     row = CRMFieldsLayout.row_for(doctype, type)
     tabs = []
     if row is not None and row.layout:
-        tabs = keep_fieldnames_only(parse_layout(row.layout))
+        names = {f.get("fieldname") for f in readable}
+        tabs = keep_fieldnames_only(parse_layout(row.layout), names)
 
     if not tabs and type != "Required Fields":
         tabs = get_default_layout(doctype)
@@ -112,7 +129,6 @@ def get_fields_layout(doctype, type, *, user, parent_doctype=None) -> list:
     if not has_tabs:
         tabs = [{"name": "first_tab", "sections": tabs}]
 
-    readable = _readable_fields(doctype, model, user)
     by_name = {f.get("fieldname"): f for f in readable}
 
     required_fields = []
@@ -187,10 +203,11 @@ def get_sidepanel_sections(doctype, *, user) -> list:
     if row is None or not row.layout:
         return []
 
-    layout = keep_fieldnames_only(parse_layout(row.layout))
+    readable = _readable_fields(doctype, model, user)
+    layout = keep_fieldnames_only(parse_layout(row.layout), {f.get("fieldname") for f in readable})
     by_name = {
         f.get("fieldname"): f
-        for f in _readable_fields(doctype, model, user)
+        for f in readable
         if f.get("fieldtype") not in SIDEPANEL_EXCLUDED_FIELDTYPES
     }
 
@@ -215,7 +232,7 @@ def save_fields_layout(doctype, type, layout, *, user) -> str:
         raise PermissionError("Not permitted to modify fields layout")
     model_or_404(doctype, child_allowed=True)
     parsed = parse_layout(layout)
-    check_fieldnames_only(parsed)
+    check_fieldnames_only(parsed, doctype_fieldnames(doctype))
 
     row = CRMFieldsLayout.row_for(doctype, type)
     if row is None:

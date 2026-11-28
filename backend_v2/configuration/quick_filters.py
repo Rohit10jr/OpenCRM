@@ -65,6 +65,34 @@ def _stored_list(value) -> list:
     return value if isinstance(value, list) else []
 
 
+def readable_json(doctype, kind, text, user):
+    """A Quick Filters row's `json` as the CRM Global Settings resource answers it: only
+    the fieldnames of `doctype` the caller may read (PE-16 on the resource too; A-90 item
+    2). The column is JSON, so a row may hold a list or JSON text; the answer keeps that
+    form. Another kind of row, or a value that is not a list, is answered as stored."""
+    if kind != QUICK_FILTERS:
+        return text
+    if isinstance(text, list):
+        entries = text
+    elif isinstance(text, str):
+        try:
+            entries = json.loads(text or "[]")
+        except ValueError:
+            return text
+    else:
+        return text
+    if not isinstance(entries, list):
+        return text
+    from configuration.metadata import served_model
+
+    model = served_model(doctype)
+    readable = set() if model is None else set(_concrete_fields(model)) - set(hidden_from(model, user))
+    kept = [entry for entry in entries if isinstance(entry, str) and entry in readable]
+    if kept == entries:
+        return text
+    return kept if isinstance(text, list) else json.dumps(kept)
+
+
 def _stored_row(doctype: str):
     return CRMGlobalSettings.first_row(doctype, QUICK_FILTERS)
 

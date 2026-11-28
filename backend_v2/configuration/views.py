@@ -471,6 +471,17 @@ class CRMFieldsLayoutViewSet(RenameMixin, DocumentViewSet):
     sortable_fields = CRMFieldsLayoutSerializer.Meta.fields
     searchable_fields = ()
 
+    def present_rows(self, rows, user, filters=None):
+        """A listed layout names only fields the caller may read (A-90 item 1). A row
+        whose record cannot be found is answered with no fieldnames."""
+        from configuration.serializers import present_layout
+
+        for row in rows:
+            if "layout" in row:
+                dt = self.row_columns(row, ("dt",), user, filters).get("dt")
+                row["layout"] = present_layout(dt, row["layout"], user)
+        return rows
+
     @staticmethod
     def list_rule(user):
         return None
@@ -545,6 +556,20 @@ class CRMGlobalSettingsViewSet(DocumentViewSet):
     filterable_fields = CRMGlobalSettingsSerializer.Meta.fields
     sortable_fields = CRMGlobalSettingsSerializer.Meta.fields
     searchable_fields = ()
+
+    def present_rows(self, rows, user, filters=None):
+        """A Quick Filters row's `json` names only fields the caller may read (A-90 item
+        2). A row whose record cannot be found is answered with no fieldnames."""
+        from configuration.quick_filters import QUICK_FILTERS, readable_json
+
+        for row in rows:
+            if "json" not in row:
+                continue
+            meta = self.row_columns(row, ("dt", "type"), user, filters)
+            if not meta:
+                meta = {"dt": None, "type": QUICK_FILTERS}
+            row["json"] = readable_json(meta.get("dt"), meta.get("type"), row["json"], user)
+        return rows
 
 
 class CRMViewSettingsViewSet(DocumentViewSet):
