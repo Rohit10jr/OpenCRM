@@ -192,8 +192,11 @@ def test_pe10_lowercase_codes_are_accepted_as_given(http, alice):
     assert rate("eur", "usd", user=alice) == 1.2
 
 
-@pytest.mark.parametrize("answer", [0, -1.5, "1.2", {"x": 1}, True, None])
+@pytest.mark.parametrize(
+    "answer", [0, -1.5, "1.2", {"x": 1}, True, None, float("inf"), float("-inf"), float("nan")]
+)
 def test_pe12_a_rate_that_is_not_a_positive_number_is_a_failed_fetch(http, alice, answer):
+    """Infinity, as `json` reads `Infinity` or `1e999`, is not a rate either (Codex R-27)."""
     from django.core.cache import cache
 
     provider("exchangerate.host", access_key="k")

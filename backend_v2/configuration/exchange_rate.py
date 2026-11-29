@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import math
 import re
 
 from django.conf import settings
@@ -93,11 +94,12 @@ def _is_real_date(value: str) -> bool:
 
 
 def _rate(value):
-    """A provider's answer counts only as a positive number (PE-12); anything else is a
-    failed fetch, so it is neither cached nor answered."""
+    """A provider's answer counts only as a positive finite number (PE-12); anything else
+    is a failed fetch, so it is neither cached nor answered. `json` reads `Infinity` and
+    `1e999` as infinity, which would pass `> 0` (Codex R-27)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return value if value > 0 else None
+    return value if math.isfinite(value) and value > 0 else None
 
 
 def _today() -> str:
