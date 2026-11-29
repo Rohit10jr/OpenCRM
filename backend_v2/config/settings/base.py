@@ -224,6 +224,11 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_RESULT_EXPIRES = 60 * 60 * 24
 
+# Realtime on or off (backend/config/settings/base.py:339-342). Off, `core.realtime.publish`
+# drops every event and `config/asgi.py` serves no WebSocket route; nothing else changes,
+# because publishing is never load-bearing (specs/NOTIFICATIONS.md section 4).
+ENABLE_REALTIME = env.bool("ENABLE_REALTIME", default=True)
+
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
