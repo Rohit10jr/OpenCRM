@@ -1060,6 +1060,25 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   migration, which stamps Administrator too (`configuration/migrations/0002_system_settings_row.py:30-32`)
 - **Recorded by:** the four small fixes (`rebuild/fixes-r24-r27`), 29 Nov 2026
 
+### PE-44. A notification's recipient may not readdress it
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-95,
+  DECISIONS 76: it follows upstream where the port left the check out); to be built in
+  NOTIFICATIONS milestone 1
+- **Where:** `PATCH /api/v1/notifications/<name>/` (old `PUT /api/resource/CRM
+  Notification/<name>`)
+- **Old backend:** the recipient of a notification may update any of its fields,
+  `to_user` included, to another user (`backend/frappe_core/views.py:202-232` checks the
+  stored row; CRM Notification registers no destination fields)
+- **backend_v2:** the recipient may update their notification, but an update that leaves
+  it addressed to someone else is refused, as a read of someone else's notification is;
+  Administrator and System Manager may update any notification, `to_user` included, as
+  before
+- **Why:** upstream checks write permission on the updated in-memory document before
+  writing (`version-15:frappe/model/document.py:380-405`), and its rule allows a recipient
+  only their own (`crm/fcrm/doctype/crm_notification/crm_notification.py:45-58`)
+- **Recorded by:** the NOTIFICATIONS spec, 30 Nov 2026
+
 ---
 
 ## Candidates — not exceptions yet
