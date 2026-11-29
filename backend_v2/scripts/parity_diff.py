@@ -130,7 +130,11 @@ class GeneratedNames:
 
     A pair is learnt only from a `name` key holding a generated name on both sides at the
     same place in two answers. The runner keeps one per `.http` file, so a message in a
-    later block may name a document an earlier block created."""
+    later block may name a document an earlier block created.
+
+    Two generated names are paired the first time they meet, in any answer, a read or a
+    list as well as a create. So a read that answers a different document whose other
+    fields are equal is not caught (Codex R-30)."""
 
     def __init__(self):
         self.old_to_new: dict[str, str] = {}
