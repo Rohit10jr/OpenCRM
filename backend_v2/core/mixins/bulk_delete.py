@@ -154,7 +154,9 @@ def perform_bulk_delete(viewset_class, names, user, delete_linked=False, urlconf
     missing name is in neither list, and a refused one is in `failed`."""
     model = viewset_class.serializer_class.Meta.model
     doctype = doctype_of(model)
-    sent = list(dict.fromkeys(names))
+    # The passes walk the list as sent, repeats included, as upstream's does (Codex R-32);
+    # the unique existing names serve the lookup and the answer.
+    sent = [str(name) for name in names]
     names = existing_names(viewset_class, sent)
     instances = {str(i.pk): i for i in model._default_manager.filter(pk__in=names)}
     visible_rows = model._default_manager.filter(pk__in=names)
@@ -183,7 +185,9 @@ def perform_bulk_delete(viewset_class, names, user, delete_linked=False, urlconf
             if name in refused:
                 undeleted.append(name)
                 continue
-            if name not in instances:
+            if name not in instances or name in done:
+                # Missing, or a repeat of one already deleted: upstream's `delete_doc`
+                # passes over it (`ignore_missing`), so it counts as deleted.
                 _publish_progress(user, doctype, position, total, name)
                 continue
             try:

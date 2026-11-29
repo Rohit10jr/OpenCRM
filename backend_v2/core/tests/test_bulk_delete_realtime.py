@@ -107,6 +107,32 @@ def test_names_are_joined_with_a_comma_and_a_space(auth_api, alice, bob, publish
     ]
 
 
+def test_a_repeated_name_that_deletes_counts_each_time_it_was_sent(auth_api, alice, published):
+    """Codex R-32: upstream walks the list as sent; the second occurrence finds the record
+    gone and passes over it (`ignore_missing`), so it is a deleted item too. The answer
+    lists the name once (PE-40)."""
+    names = [document.pk for document in widgets(alice, 4)]
+    sent = [names[0], *names]
+    response = delete(auth_api, sent)
+    assert response.json() == {"message": {"deleted": names, "failed": []}}
+    reported = progress(published)
+    assert [position for position, _ in reported] == [[index, 5] for index in range(1, 6)]
+    assert [name for _, name in reported].count(names[0]) == 2
+    assert outcome(published)[0]["title"] == "Bulk Operation Successful"
+
+
+def test_a_repeated_refused_name_is_counted_and_named_each_time(auth_api, alice, bob, published):
+    theirs = widgets(bob, 1, prefix="Theirs")[0].pk
+    mine = widgets(alice, 1)[0].pk
+    response = delete(auth_api, [theirs, mine, theirs])
+    assert response.json()["message"]["failed"] == [
+        {"name": theirs, "message": f"No permission to delete {Widget.DOCTYPE} {theirs}"}
+    ]
+    assert outcome(published) == [
+        {"message": f"Failed to delete 2 documents: {theirs}, {theirs}", "title": "Bulk Operation Failed"}
+    ]
+
+
 def test_without_a_requester_nothing_is_published(alice, published):
     """A worker whose requester is missing or disabled fails every item (PE-6) and
     publishes nothing: a user-less publish would broadcast."""

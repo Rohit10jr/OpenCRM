@@ -991,7 +991,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   `{"deleted": [...], "failed": [{"name": ..., "message": ...}]}`, both in the order
   sent, each message the item's exact refusal ("No permission to delete <DocType>
   <name>", or the link check's sentence from its last pass). A missing name is dropped,
-  as before. A batch of more than ten is queued: the request is answered "success"
+  as before. A batch of more than ten distinct existing records is queued, as the old
+  backend counts its targets (`backend/crm_app/api/doc.py:752-759`); upstream counts the
+  names as sent (`reportview.py:621-625`), which differs only when names are missing or
+  repeated (`temp` A-100, DECISIONS 79). A queued request is answered "success"
   before any item is tried (agreed by the supervisor, 28 Nov 2026, `temp` A-91), and the
   worker, which gets every name sent, produces the same per-item result, which reaches no
   one. Inline or queued, the requester also gets upstream's realtime messages
