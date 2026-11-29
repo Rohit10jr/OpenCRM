@@ -1070,10 +1070,11 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Old backend:** the recipient of a notification may update any of its fields,
   `to_user` included, to another user (`backend/frappe_core/views.py:202-232` checks the
   stored row; CRM Notification registers no destination fields)
-- **backend_v2:** the recipient may update their notification, but an update that leaves
-  it addressed to someone else is refused, as a read of someone else's notification is;
-  Administrator and System Manager may update any notification, `to_user` included, as
-  before
+- **backend_v2:** the recipient may update their notification, but an update that
+  readdresses it to someone else is refused with 403 "Not permitted to move CRM
+  Notification there" (the resource's `reference_fields` check, AS_BUILT §2 "Writing a row
+  rule"); Administrator and System Manager may update any notification, `to_user`
+  included, as before
 - **Why:** upstream checks write permission on the updated in-memory document before
   writing (`version-15:frappe/model/document.py:380-405`), and its rule allows a recipient
   only their own (`crm/fcrm/doctype/crm_notification/crm_notification.py:45-58`)
