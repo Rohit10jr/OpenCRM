@@ -993,16 +993,21 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   <name>", or the link check's sentence from its last pass). A missing name is dropped,
   as before. A batch of more than ten is queued: the request is answered "success"
   before any item is tried (agreed by the supervisor, 28 Nov 2026, `temp` A-91), and the
-  worker produces the same per-item result; until NOTIFICATIONS delivers it, a queued
-  batch's answer carries no per-item result. The current screen reads neither answer
-  (`BulkDeleteLinkedDocModal.vue:149-157` only waits for it), so until NOTIFICATIONS a
-  batch whose items all fail closes the dialog as if it succeeded, where the old 403 or
-  417 showed an error (A-91 F7)
+  worker, which gets every name sent, produces the same per-item result, which reaches no
+  one. Inline or queued, the requester also gets upstream's realtime messages
+  (NOTIFICATIONS, `specs/NOTIFICATIONS.md` §5): a `progress` event after each deleted
+  item in a pass of five or more, then one `msgprint` ("Failed to delete {n} documents:
+  {names}" or "Deleted all documents successfully"). They count every name sent, as
+  upstream does: a refused item is named, and a missing one counts as deleted. The
+  current screen reads neither answer and listens to neither event
+  (`BulkDeleteLinkedDocModal.vue:149-157` only waits for the answer), so a batch whose
+  items all fail closes the dialog as if it succeeded, where the old 403 or 417 showed
+  an error (A-91 F7)
 - **Why:** upstream deletes item by item, commits each and keeps the rest (v15
-  `frappe/desk/reportview.py:631-661`); it shows the failures by a realtime "Failed to
-  delete N documents" message, which NOTIFICATIONS adds, and its queued `delete_items`
-  returns nothing (`:624-626`)
-- **Recorded by:** the Codex follow-up, 28 Nov 2026
+  `frappe/desk/reportview.py:631-666`); it shows the outcome by those realtime messages,
+  and its queued `delete_items` returns nothing (`:624-626`)
+- **Recorded by:** the Codex follow-up, 28 Nov 2026; the realtime messages by
+  NOTIFICATIONS milestone 2, 30 Nov 2026
 
 ### PE-41. A user who stamps records is refused with the disable sentence
 

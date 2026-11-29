@@ -165,7 +165,11 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
   when asked, `version-15:frappe/__init__.py` `msgprint`): either "Failed to delete {n}
   documents: {names}", the failed names joined with `", "`, title "Bulk Operation
   Failed"; or "Deleted all documents successfully", title "Bulk Operation Successful".
-  This frontend listens to neither event (§7); they are sent for parity.
+  This frontend listens to neither event (§7); they are sent for parity. The messages
+  count upstream's list of every name sent, where a refused item is undeleted and named
+  and a missing name counts as deleted, while the HTTP answer keeps PE-40's lists, where
+  a missing name is in neither and a refused one is in `failed` (supervisor, 30 Nov 2026).
+  A queued batch's worker gets every name sent, as upstream's.
 - **AS_BUILT §2 "Background work and live events"** written: how to publish, to a user, to
   a document, from a task.
 

@@ -98,12 +98,64 @@ def _delete_one(viewset_class, instance, user, delete_linked, urlconf) -> None:
         target.delete()
 
 
+#: Upstream publishes a `progress` event per deleted item only in a pass of this many items
+#: or more (v15 reportview.py:636).
+PROGRESS_THRESHOLD = 5
+
+
+def _publish_progress(user, doctype, position, total, name) -> None:
+    """Upstream's `progress` event, to the requester only (reportview.py:636-643)."""
+    if user is None or total < PROGRESS_THRESHOLD:
+        return
+    from core import realtime
+
+    realtime.publish(
+        "progress",
+        {
+            "progress": [position, total],
+            "title": _("Deleting {0}").format(doctype),
+            "description": name,
+        },
+        user=user.name,
+    )
+
+
+def _publish_outcome(user, undeleted) -> None:
+    """Upstream's closing `msgprint`, sent once after the last pass, to the requester only
+    (`frappe/realtime.py` sends a user-less `msgprint` to the session user;
+    reportview.py:652-666). Its payload is exactly `{message, title}`."""
+    if user is None:
+        return
+    from core import realtime
+
+    if undeleted:
+        message = {
+            "message": _("Failed to delete {0} documents: {1}").format(
+                len(undeleted), ", ".join(undeleted)
+            ),
+            "title": _("Bulk Operation Failed"),
+        }
+    else:
+        message = {
+            "message": _("Deleted all documents successfully"),
+            "title": _("Bulk Operation Successful"),
+        }
+    realtime.publish("msgprint", message, user=user.name)
+
+
 def perform_bulk_delete(viewset_class, names, user, delete_linked=False, urlconf=None) -> dict:
     """Delete each existing item in its own transaction; answer `{"deleted": [...],
     "failed": [{"name": ..., "message": ...}]}` in the order sent, each message the
-    item's exact refusal."""
+    item's exact refusal.
+
+    The passes run over every name sent, as upstream's `delete_bulk` does, so its realtime
+    messages count as upstream's: a refused item is undeleted and named, and a missing
+    name counts as deleted (`delete_doc`'s `ignore_missing`). The answer is PE-40's: a
+    missing name is in neither list, and a refused one is in `failed`."""
     model = viewset_class.serializer_class.Meta.model
-    names = existing_names(viewset_class, names)
+    doctype = doctype_of(model)
+    sent = list(dict.fromkeys(names))
+    names = existing_names(viewset_class, sent)
     instances = {str(i.pk): i for i in model._default_manager.filter(pk__in=names)}
     visible_rows = model._default_manager.filter(pk__in=names)
     list_rule = viewset_class.list_rule(user) if user is not None else None
@@ -112,24 +164,33 @@ def perform_bulk_delete(viewset_class, names, user, delete_linked=False, urlconf
     visible = {str(pk) for pk in visible_rows.values_list("pk", flat=True)}
 
     messages = {}
-    pending = []
+    refused = set()
     for name in names:
-        if _authorized(viewset_class, user, instances[name], visible):
-            pending.append(name)
-        else:
+        if not _authorized(viewset_class, user, instances[name], visible):
             messages[name] = _refusal(viewset_class, name)
+            refused.add(name)
 
     # As upstream's delete_bulk (v15 reportview.py:631-661, A-91 F6): the items in
     # reverse order, then the undeleted ones again while a pass deletes something, so a
     # record another item of the batch names goes once that item has gone.
-    pending.sort(reverse=True)
+    pending = sorted(sent, reverse=True)
     done = set()
+    undeleted = []
     while pending:
         undeleted = []
-        for name in pending:
+        total = len(pending)
+        for position, name in enumerate(pending, start=1):
+            if name in refused:
+                undeleted.append(name)
+                continue
+            if name not in instances:
+                _publish_progress(user, doctype, position, total, name)
+                continue
             try:
                 with transaction.atomic():
                     _delete_one(viewset_class, instances[name], user, delete_linked, urlconf)
+                    # Before the item's commit, as upstream.
+                    _publish_progress(user, doctype, position, total, name)
             except (APIError, ProtectedError, RestrictedError) as exc:
                 messages[name] = _message(exc)
                 undeleted.append(name)
@@ -139,6 +200,7 @@ def perform_bulk_delete(viewset_class, names, user, delete_linked=False, urlconf
         if len(undeleted) == len(pending):
             break
         pending = undeleted
+    _publish_outcome(user, undeleted)
 
     # Both lists in the order sent, whatever order the passes deleted in.
     return {
@@ -169,9 +231,10 @@ class BulkDeleteMixin:
             from core.tasks import delete_bulk_docs
 
             # Answered before any item is tried, as upstream's queued delete_items
-            # (v15 reportview.py:624-626); the worker's per-item result reaches the user
-            # with NOTIFICATIONS (PE-40).
-            delete_bulk_docs.delay(viewset_path(type(self)), existing, delete_linked, request.user.name, urlconf)
+            # (v15 reportview.py:624-626). The worker gets every name sent, as upstream's
+            # does, and reports to the requester by the realtime `progress` and
+            # `msgprint` events; its `{deleted, failed}` result reaches no one (PE-40).
+            delete_bulk_docs.delay(viewset_path(type(self)), names, delete_linked, request.user.name, urlconf)
             return Response(Envelope("success", "message"))
         result = perform_bulk_delete(type(self), names, request.user, delete_linked, urlconf)
         return Response(Envelope(result, "message"))
