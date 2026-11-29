@@ -1,5 +1,7 @@
 # CONFIGURATION — CRM settings, email accounts, saved views, layouts and the list engine
 
+**Status: Done (29 Nov 2026).** The unit's pull requests are listed in `specs/README.md`. The status lines below record how this spec got there.
+
 **Status: Ready for milestones 1-6 (addenda: milestone 3 A-30, milestone 4 A-33, milestone 5 A-35, milestone 6 A-37) — rewritten 18 Nov 2026** from the spec check
 (`tasks\CONFIGURATION_00_spec_check_verdict.md`, `temp` A-27); spec review A-28. **Approval is staged** (A-27, DECISIONS 30, flagged for the owner): the facts and
 the route map below cover the whole unit, but the spec review approves **milestones 1
