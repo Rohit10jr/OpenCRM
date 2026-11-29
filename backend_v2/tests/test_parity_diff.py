@@ -5,6 +5,7 @@ import pytest
 import requests
 
 from scripts.parity_diff import (
+    GeneratedNames,
     IgnoreRule,
     ParityRunner,
     body_difference,
@@ -267,16 +268,86 @@ def test_without_the_marker_the_envelope_still_differs():
     assert response_difference(old, new, []) == "$.status: 201 != 200"
 
 
+def created(names):
+    """An earlier block of the same file answered the two servers' generated names."""
+    old = response(200, '{"message": {"name": "fef8ae3c71"}}')
+    new = response(200, '{"message": {"name": "bc9dfbeae8"}}')
+    assert response_difference(old, new, [], names=names) is None
+    return names
+
+
 def test_generated_names_are_normalised_inside_messages():
     old = response(403, '{"message": "No permission for CRM Sales Hierarchy fef8ae3c71"}')
     new = response(403, '{"message": "No permission for CRM Sales Hierarchy bc9dfbeae8"}')
-    assert response_difference(old, new, []) is None
+    assert response_difference(old, new, [], names=created(GeneratedNames())) is None
 
 
 def test_other_differences_survive_the_normalisation():
     old = response(403, '{"message": "No permission for CRM Sales Hierarchy fef8ae3c71"}')
     new = response(403, '{"message": "No permission to read CRM Sales Hierarchy bc9dfbeae8"}')
+    difference = response_difference(old, new, [], names=created(GeneratedNames()))
+    assert difference.startswith("$.message:")
+
+
+# --- Codex R-24 finding 3: only a document's `name` is a generated name ------------------
+
+
+def test_hex_that_no_document_was_named_is_compared_exactly():
+    """Two different hex values compared "same" before: a hash, a key or a message."""
+    assert body_difference({"token": "abc123def0"}, {"token": "fed321cba9"}, [])
+    old = response(403, '{"message": "No permission for CRM Sales Hierarchy fef8ae3c71"}')
+    new = response(403, '{"message": "No permission for CRM Sales Hierarchy bc9dfbeae8"}')
     assert response_difference(old, new, []).startswith("$.message:")
+
+
+def test_a_name_in_the_same_answer_pairs_wherever_it_is_found():
+    """Learnt before the walk, so a key sorted before `name` sees the pair too."""
+    old = {"description": "Copy of abc123def0", "name": "abc123def0", "parent": "abc123def0"}
+    new = {"description": "Copy of fed321cba9", "name": "fed321cba9", "parent": "fed321cba9"}
+    assert body_difference(old, new, []) is None
+
+
+HIERARCHY_PAIR = """\
+### 1.1 create -> 200
+POST http://{side}.test/create
+### 1.2 refused -> 403
+GET http://{side}.test/refused
+"""
+
+
+def hierarchy_transport(created_name, refused_name):
+    def request(method, url, **kwargs):
+        if url.endswith("/create"):
+            return response(200, f'{{"message": {{"name": "{created_name}"}}}}')
+        return response(403, f'{{"message": "No permission for CRM Sales Hierarchy {refused_name}"}}')
+    return request
+
+
+def test_a_name_created_in_one_block_matches_in_a_later_blocks_message(temporary_path: Path):
+    old, new = write_pair(
+        temporary_path, HIERARCHY_PAIR.format(side="old"), HIERARCHY_PAIR.format(side="new")
+    )
+    lines = []
+    runner = ParityRunner(
+        rules=[],
+        old_request=hierarchy_transport("fef8ae3c71", "fef8ae3c71"),
+        new_request=hierarchy_transport("bc9dfbeae8", "bc9dfbeae8"),
+        output=lines.append,
+    )
+    assert runner.run_pair(old, new), lines
+    stray = ParityRunner(
+        rules=[],
+        old_request=hierarchy_transport("fef8ae3c71", "fef8ae3c71"),
+        new_request=hierarchy_transport("bc9dfbeae8", "0123456abc"),
+        output=lines.append,
+    )
+    assert not stray.run_pair(old, new), "a name no block created is compared exactly"
+
+
+def test_a_paired_name_on_both_sides_unchanged_is_a_difference():
+    """The new server answering the old server's name for its own document is wrong."""
+    names = created(GeneratedNames())
+    assert body_difference({"parent": "fef8ae3c71"}, {"parent": "fef8ae3c71"}, [], names=names)
 
 
 def test_timestamps_are_normalised_but_not_other_values():
@@ -354,15 +425,17 @@ def test_two_different_ten_digit_numbers_differ():
 
 def test_a_reused_generated_name_must_be_reused_on_the_other_side():
     same = body_difference(
-        {"a": "abc123def0", "b": "abc123def0"}, {"a": "fed321cba9", "b": "fed321cba9"}, []
+        {"name": "abc123def0", "b": "abc123def0"}, {"name": "fed321cba9", "b": "fed321cba9"}, []
     )
     assert same is None
     broken = body_difference(
-        {"a": "abc123def0", "b": "abc123def0"}, {"a": "fed321cba9", "b": "0123456abc"}, []
+        {"name": "abc123def0", "b": "abc123def0"}, {"name": "fed321cba9", "b": "0123456abc"}, []
     )
     assert broken
     shared = body_difference(
-        {"a": "abc123def0", "b": "111111111a"}, {"a": "fed321cba9", "b": "fed321cba9"}, []
+        [{"name": "abc123def0"}, {"name": "111111111a"}],
+        [{"name": "fed321cba9"}, {"name": "fed321cba9"}],
+        [],
     )
     assert shared
 
