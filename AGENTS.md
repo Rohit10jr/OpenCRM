@@ -78,6 +78,7 @@ code, not with the spec: the spec may share the author's misunderstanding.
     doctypes use plain numbers; a user's name is their lowercased email.
 11. **Never use `_assign` for permissions.** Check the `ToDo` records.
 12. **Text search ignores case.** Frappe's `like` maps to `ilike` / `icontains`.
+13. **Write about security by what is allowed.** Tracked text says **who may do what and what `backend_v2` does**, never what a gap would let a caller do. That covers specs, parity entries, code comments, commit messages and PR bodies; the detail of a security gap stays in the supervisor's private notes.
 
 ## When building
 
@@ -106,13 +107,13 @@ rather than building something else.** Claude reviews and commits; the owner mer
   the command is in `backend_v2/docs/AS_BUILT.md` §3 once FOUNDATION writes it, and in
   the brief until then. Not the full suite unless the brief
   asks; never the `.http` suite, a dev server, or anything in `backend/`. A test must not
-  reach the network: stub the outbound call.
+  reach the network: stub the outbound call. **A test never depends on `.env`:** a test that needs a password or a setting sets its own test value, because CI has no `.env`.
 * **Port old tests before writing new ones** (REBUILD_PLAN S14). Where `backend/tests/` has
   a test for the behaviour, port it — new URLs, methods and imports, the same expected
   answers. Write a new test only where none exists, and then expect what `backend/` does,
   not what you think it should do. A ported test's expected answer changes only with an
   approved `PARITY_EXCEPTIONS.md` entry.
-* **A migration that writes data uses the historical model** (`apps.get_model`).
+* **Data migrations.** A data migration uses **historical models only** (`apps.get_model`), writes every column itself and keeps its writing logic inside the migration: it may import data constants, never live code. A changed default reaches an existing database through a **new** migration that updates only the rows still equal to the old value, written as a literal frozen in that migration.
 * **Records:** the unit's status in `backend_v2/specs/README.md`, what you built in
   `backend_v2/docs/AS_BUILT.md`, a `proposed` entry in `PARITY_EXCEPTIONS.md` for any
   difference you think is needed, and the route map row.

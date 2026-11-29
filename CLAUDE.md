@@ -121,6 +121,8 @@ report. Much of what happens on save, rename or delete is in the framework.
    permission hook here" means "Frappe had protection we lack". `backend/` has since added
    those protections: **carry them over even where the Frappe source shows nothing.**
    Five security bugs came from this misreading; `specs/SECURITY_MODEL.md` has the detail.
+16. **Write about security by what is allowed.** Tracked text says **who may do what and what `backend_v2` does**, never what a gap would let a caller do. That covers specs, parity entries, code comments, commit messages and PR bodies; the detail of a security gap stays in the supervisor's private notes (owner, 29 Nov 2026).
+17. **Data migrations.** A data migration uses **historical models only** (`apps.get_model`), writes every column itself and keeps its writing logic inside the migration: it may import data constants, never live code. A changed default reaches an existing database through a **new** migration that updates only the rows still equal to the old value, written as a literal frozen in that migration (owner, 29 Nov 2026).
 
 ## Tests
 
@@ -128,7 +130,7 @@ report. Much of what happens on save, rename or delete is in the framework.
 or in one run, before committing (owner, 15 Nov 2026). **Once per milestone**, before its
 review request, Claude runs the full suite in the background with a JUnit file, and
 `ruff check .` in `backend_v2/` (CI runs both; owner, 17 Nov 2026); "Long runs" below
-applies. Otherwise no tests unasked.
+applies. Otherwise no tests unasked. **A test never depends on `.env`:** a test that needs a password or a setting sets its own test value, because CI has no `.env` (owner, 29 Nov 2026).
 
 **Old API tests are ported, not rewritten** (S14, changed 12 Nov 2026): about 50 files in
 `backend/tests/` call the API, and their expected answers come from the old backend, so a
