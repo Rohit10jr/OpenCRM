@@ -114,28 +114,28 @@ DELETE {{comm}}/{{old_m.response.body.$.data[2].name}}
 Authorization: Bearer {{token}}
 
 ### 0.13 leftover notifications -> 200
-# @waiting NOTIFICATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 # @name old_n
-GET {{notif}}?fields=["name"]&filters=[["message","like","%25ZZ%25"]]
+GET {{host}}/api/v1/notifications/?fields=["name"]&filters=[["message","like","%25ZZ%25"]]
 Authorization: Bearer {{token}}
 
 ### 0.14 -> 200|404
-# @waiting NOTIFICATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{notif}}/{{old_n.response.body.$.data[0].name}}
+DELETE {{host}}/api/v1/notifications/{{old_n.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.15 -> 200|404
-# @waiting NOTIFICATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{notif}}/{{old_n.response.body.$.data[1].name}}
+DELETE {{host}}/api/v1/notifications/{{old_n.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.16 -> 200|404
-# @waiting NOTIFICATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{notif}}/{{old_n.response.body.$.data[2].name}}
+DELETE {{host}}/api/v1/notifications/{{old_n.response.body.$.message[2].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.17 leftover leads -> 200
@@ -314,57 +314,55 @@ Content-Type: application/json
 # ---- notifications ------------------------------------------------------------------------------------
 
 ### 3.1 the mention raised a notification for ada -> in her list, routed to the comment
-# @waiting NOTIFICATIONS
 # @expect $.message contains "hash": "#{{c1}}"
 # @expect $.message contains "route_name": "Lead"
 # @expect $.message contains "reference_doctype": "lead"
 # @expect $.message contains "type": "Mention"
-POST {{host}}/api/method/crm.api.notifications.get_notifications
+GET {{host}}/api/v1/notifications/inbox/
 Authorization: Bearer {{stoken}}
 
 ### 3.2 the same row through the resource route: unread, from Administrator -> 1
-# @waiting NOTIFICATIONS
-# @expect $.data count 1
-# @expect $.data[0].read == false
-# @expect $.data[0].from_user == Administrator
-# @expect $.data[0].to_user == ada@example.com
-# @expect $.data[0].notification_type_doctype == Comment
-GET {{notif}}?fields=["name","read","from_user","to_user","notification_type_doctype"]&filters=[["notification_type_doc","=","{{c1}}"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 1
+# @expect $.message[0].read == false
+# @expect $.message[0].from_user == Administrator
+# @expect $.message[0].to_user == ada@example.com
+# @expect $.message[0].notification_type_doctype == Comment
+GET {{host}}/api/v1/notifications/?fields=["name","read","from_user","to_user","notification_type_doctype"]&filters=[["notification_type_doc","=","{{c1}}"]]
 Authorization: Bearer {{stoken}}
 
 ### 3.3 mark_as_read for that comment -> 200
-# @waiting NOTIFICATIONS
-POST {{host}}/api/method/crm.api.notifications.mark_as_read
+POST {{host}}/api/v1/notifications/mark-as-read/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
 {"doc": "{{c1}}"}
 
 ### 3.4 -> read
-# @waiting NOTIFICATIONS
-# @expect $.data[0].read == true
-GET {{notif}}?fields=["name","read"]&filters=[["notification_type_doc","=","{{c1}}"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message[0].read == true
+GET {{host}}/api/v1/notifications/?fields=["name","read"]&filters=[["notification_type_doc","=","{{c1}}"]]
 Authorization: Bearer {{stoken}}
 
 ### 3.5 a Sales User may not mint notifications for others -> 403 (create is refused, unlike leads)
-# @waiting NOTIFICATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-POST {{notif}}
+POST {{host}}/api/v1/notifications/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
 {"type": "Mention", "from_user": "{{sales}}", "to_user": "{{manager}}", "message": "ZZ forged", "notification_text": "x"}
 
 ### 3.6 she sees only her own -> nothing addressed to anybody else
-# @waiting NOTIFICATIONS
-# @expect $.data count 0
-GET {{notif}}?fields=["name"]&filters=[["to_user","!=","{{sales}}"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 0
+GET {{host}}/api/v1/notifications/?fields=["name"]&filters=[["to_user","!=","{{sales}}"]]
 Authorization: Bearer {{stoken}}
 
 ### 3.7 a manager sees everyone's -> the mention row is visible to Administrator
-# @waiting NOTIFICATIONS
-# @expect $.data count 1
-GET {{notif}}?fields=["name"]&filters=[["notification_type_doc","=","{{c1}}"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 1
+GET {{host}}/api/v1/notifications/?fields=["name"]&filters=[["notification_type_doc","=","{{c1}}"]]
 Authorization: Bearer {{token}}
 
 ### 3.8 mentioning yourself raises nothing (crm_notification.notify_user: never notify yourself) -> 200
@@ -380,9 +378,9 @@ Content-Type: application/json
 @c4 = {{c4_req.response.body.$.message.name}}
 
 ### 3.9 -> no notification for that comment
-# @waiting NOTIFICATIONS
-# @expect $.data count 0
-GET {{notif}}?fields=["name"]&filters=[["notification_type_doc","=","{{c4}}"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 0
+GET {{host}}/api/v1/notifications/?fields=["name"]&filters=[["notification_type_doc","=","{{c4}}"]]
 Authorization: Bearer {{token}}
 
 ### 3.10 mentioning an address that is not a user is ignored, the comment still lands -> 200
@@ -394,17 +392,17 @@ Content-Type: application/json
 {"reference_doctype": "CRM Lead", "reference_name": "{{lead1}}", "content": "<p>ZZ <span data-type=\"mention\" data-id=\"ghost@example.com\" data-label=\"Ghost\">@Ghost</span></p>"}
 
 ### 3.11 an assignment notifies the assignee (crm/api/todo.py:after_insert) -> one Assignment row for ada
-# @waiting NOTIFICATIONS
+# @waiting ACTIVITIES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # (none today: finding 18 - nothing in the port listens to ToDo writes for notifications)
-# @expect $.data count 1
-# @expect $.data[0].type == Assignment
-GET {{notif}}?fields=["name","type","message"]&filters=[["type","=","Assignment"],["reference_name","=","{{lead1}}"],["to_user","=","{{sales}}"]]
+# @expect $.message count 1
+# @expect $.message[0].type == Assignment
+GET {{host}}/api/v1/notifications/?fields=["name","type","message"]&filters=[["type","=","Assignment"],["reference_name","=","{{lead1}}"],["to_user","=","{{sales}}"]]
 Authorization: Bearer {{token}}
 
 ### 3.12 ...and its text names the assigner and the record
-# @waiting NOTIFICATIONS
 # @expect $.message contains assigned a
-POST {{host}}/api/method/crm.api.notifications.get_notifications
+GET {{host}}/api/v1/notifications/inbox/
 Authorization: Bearer {{stoken}}
 
 # ---- likes --------------------------------------------------------------------------------------------
@@ -786,30 +784,30 @@ DELETE {{comm}}/{{sweep_m.response.body.$.data[1].name}}
 Authorization: Bearer {{token}}
 
 ### 8.10 sweep notifications -> 200
-# @waiting NOTIFICATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name sweep_n
-GET {{notif}}?fields=["name"]&filters=[["message","like","%25ZZ%25"]]
+GET {{host}}/api/v1/notifications/?fields=["name"]&filters=[["message","like","%25ZZ%25"]]
 Authorization: Bearer {{token}}
 
 ### 8.11 -> 200|404
-# @waiting NOTIFICATIONS
-DELETE {{notif}}/{{sweep_n.response.body.$.data[0].name}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/notifications/{{sweep_n.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.12 -> 200|404
-# @waiting NOTIFICATIONS
-DELETE {{notif}}/{{sweep_n.response.body.$.data[1].name}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/notifications/{{sweep_n.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.13 sweep assignment notifications too -> 200
-# @waiting NOTIFICATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name sweep_a
-GET {{notif}}?fields=["name"]&filters=[["type","=","Assignment"],["message","like","%25ZZ Timeline%25"]]
+GET {{host}}/api/v1/notifications/?fields=["name"]&filters=[["type","=","Assignment"],["message","like","%25ZZ Timeline%25"]]
 Authorization: Bearer {{token}}
 
 ### 8.14 -> 200|404
-# @waiting NOTIFICATIONS
-DELETE {{notif}}/{{sweep_a.response.body.$.data[0].name}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/notifications/{{sweep_a.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.15 nothing left behind -> 200, empty
