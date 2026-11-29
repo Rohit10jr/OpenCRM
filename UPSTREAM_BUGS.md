@@ -1,8 +1,9 @@
 # Upstream bugs — Frappe CRM / Frappe framework
 
-Defects found in **upstream** while porting. Not our bugs. One sequence, **1 to 49**, in
+Defects found in **upstream** while porting. Not our bugs. One sequence, **1 to 88**, in
 the order they were found: 1–9 in phases 0–2, 10–35 in phases 3–8, 36–38 appended during
-the phase-4 review, 39–49 in the browser testing of the follow-up. (Until 7 Oct 2026 this
+the phase-4 review, 39–49 in the browser testing of the follow-up, 50–83 later in the
+port, and 84–88 while rebuilding `backend_v2` (19–26 Nov 2026). (Until 7 Oct 2026 this
 was two files, `UPSTREAM_BUGS_PHASE_0-2.md` and `UPSTREAM_BUGS_PHASE_3-6.md`; `git log
 --follow` crosses the merge.)
 
@@ -1996,6 +1997,71 @@ Only `CSV` and `Excel` set response content. Any other value silently leaves the
 empty, so a typo looks like a successful zero-byte download.
 
 **Us:** *Diverge.* Any other file type is refused with `File type must be CSV or Excel`.
+
+---
+
+<!-- 84-88 found while rebuilding backend_v2 (19-26 Nov 2026). -->
+
+## 84. The mail editor's From dropdown shows with a single entry
+
+**Where:** `frontend/src/components/EmailEditor.vue:274`.
+
+The check that decides whether to show the dropdown reads `email_id`, but the entries
+have `label` and `value`. So the dropdown appears even when there is only one address to
+choose.
+
+**Us:** frontend; not changed (hard rule 1).
+
+---
+
+## 85. Angola's currency code is `KZ`, and `AOA` sits in the symbol field
+
+**Where:** the framework's `frappe/geo/country_info.json`, the Angola entry.
+
+The currency code and the symbol are swapped. `AOA` is the ISO code; `Kz` is the symbol.
+
+**Us:** the reference rows are copied as upstream ships them.
+
+---
+
+## 86. "Make Public" is offered to a System Manager, but the call refuses one
+
+**Where:** `crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:135`, and the
+screen's condition for the menu item.
+
+The view menu shows "Make Public" to a System Manager, but the call accepts only a Sales
+Manager or Administrator. A System Manager who is not also a Sales Manager clicks it and
+gets refused.
+
+**Us:** the call's rule is kept as upstream; the screen is the frontend's.
+
+---
+
+## 87. Renaming a default layout or standard form script, then restoring defaults, makes a second one
+
+**Where:** `crm/install.py:227` (layouts) and `crm/fcrm/doctype/crm_products/crm_products.py:95`
+(the product-details form scripts). Both look the default up by its shipped name.
+
+After an administrator renames a default Fields Layout or a standard Form Script,
+restoring defaults finds no row under the shipped name and adds it again. The doctype and
+type now have two rows. For form scripts, both copies then run.
+
+**Us:** *Reproduce* (`restore_defaults` looks rows up by shipped name, as upstream).
+The restored default is then the layout used (`temp` DECISIONS 72), as upstream picks the newest.
+
+---
+
+## 88. Renaming an organization empties its Contacts tab
+
+**Where:** `frontend/src/pages/Organization.vue:419-423` (and `MobileOrganization.vue:389-393`)
+list the organization's contacts by `company_name == organization name`. Contact's
+`company_name` is a plain Data field (`frappe/contacts/doctype/contact/contact.json`), and
+CRM has no `after_rename` for CRM Organization.
+
+When an organization is renamed, its contacts keep the old name in `company_name`. The
+organization's Contacts tab is empty afterwards.
+
+**Us:** *Reproduce*. The old backend and `backend_v2` behave the same; a test pins it.
 
 ---
 
