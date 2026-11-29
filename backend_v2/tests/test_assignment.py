@@ -229,10 +229,24 @@ def test_assign_to_user_creates_one_open_todo_and_skips_a_second(widget, alice, 
 
 
 def test_assign_to_user_without_an_actor_leaves_assigned_by_empty(widget, alice):
-    """PE-46's case: no actor, so no assigner; the server saves the row."""
+    """PE-46's case: no actor, so no assigner, and the row's stamps are Administrator's
+    where the old backend stamps the saver."""
     assert assign_to_user(DOCTYPE, widget.name, alice.name, by=None, description="d") is True
     todo = ToDo.objects.get()
     assert todo.assigned_by_id is None and todo.description == "d"
+    assert (todo.owner_id, todo.modified_by_id) == ("Administrator", "Administrator")
+
+
+def test_a_raw_repoint_rebuilds_both_references(widget, alice):
+    """Codex R-33: a raw save (fixtures, loaddata) is not skipped, as the old receivers
+    skip none."""
+    other = make_widget(alice, "Other")
+    todo = assign(widget, alice)
+    todo.reference_name = other.name
+    todo.save_base(raw=True)
+    widget.refresh_from_db()
+    other.refresh_from_db()
+    assert (widget._assign, other._assign) == ([], [alice.name])
 
 
 def test_cancel_assignment_cancels_every_non_cancelled_todo_of_those_users(widget, alice, bob):

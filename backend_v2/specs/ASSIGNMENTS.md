@@ -198,7 +198,8 @@ save ("Error: Data missing in table: Assignment Days").
   where the old backend stamps the saving user: PE-46 (A-102, DECISIONS 80). Only a rule
   whose document type is User meets it, ToDo has no route, and the assignee's
   notification is raised only for Lead, Deal and Task, so no client sees the difference.
-  No fallback actor is invented, and User is not excluded.
+  No other user stands in as the assigner, and User is not excluded; the row itself is
+  saved by Administrator, so its `owner` and `modified_by` are Administrator (PE-46).
   Lead and Deal opt out of the post-save call with `RUNS_ASSIGNMENT_RULES_AFTER_OWNER_SYNC`
   and call `run_after_save` themselves after their owner sync (SALES); they keep the
   generic `pre_save` snapshot, so their own call still sees the previous due-date values.

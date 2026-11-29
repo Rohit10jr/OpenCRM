@@ -87,6 +87,29 @@ def test_a_todo_outside_lead_deal_and_task_notifies_nobody(alice, bob):
 
 
 @pytest.mark.django_db
+def test_a_raw_insert_and_a_raw_cancellation_notify_too(monkeypatch, alice, bob):
+    """Codex R-33: raw saves are not skipped, as the old receiver skips none. Lead, Deal
+    and Task don't exist yet, so the support Widget stands in for an assignable doctype
+    here only to reach the receiver."""
+    from activities import todo_notifications
+
+    monkeypatch.setattr(todo_notifications, "ASSIGNABLE", (Widget.DOCTYPE,))
+    widget = Widget(widget_name="Target")
+    widget.save(user=alice)
+    row = ToDo(
+        name="raw-todo", reference_type=Widget.DOCTYPE, reference_name=widget.name,
+        allocated_to=alice, owner_id=bob.name, modified_by_id=bob.name,
+    )
+    row.save_base(raw=True)
+    assert CRMNotification.objects.count() == 1
+
+    row.status = "Cancelled"
+    row.save_base(raw=True)
+    messages = list(CRMNotification.objects.order_by("creation").values_list("message", flat=True))
+    assert len(messages) == 2 and "has been removed by" in messages[1]
+
+
+@pytest.mark.django_db
 def test_a_missing_or_unknown_reference_notifies_nobody(alice, bob):
     for reference_type in ("CRM Lead", "No Such DocType"):
         row = SimpleNamespace(

@@ -27,6 +27,9 @@ class ToDo(BaseDocument):
     NAME_STRATEGY = Hash()
     DYNAMIC_LINK_FIELDS = (("reference_type", "reference_name"),)
     READONLY_FIELDS = ("assignment_rule",)
+    # Assignment Rule is in upstream's ignore_links_on_delete: its ToDos keep the rule's
+    # name after the rule is gone, and stay closable and cancellable (Codex R-33).
+    ALLOW_DANGLING_LINK_FIELDS = ("assignment_rule",)
 
     status = models.CharField(
         max_length=50, choices=TODO_STATUS_CHOICES, default="Open", db_index=True

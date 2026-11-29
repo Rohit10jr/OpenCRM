@@ -119,10 +119,9 @@ def notify_assigned_user(todo, *, acting_user: str | None, is_cancelled: bool = 
     )
 
 
-def on_todo_write(sender, instance, created, raw=False, **kwargs):
-    """`crm/api/todo.py:after_insert` and `on_update`, the notification half."""
-    if raw:
-        return
+def on_todo_write(sender, instance, created, **kwargs):
+    """`crm/api/todo.py:after_insert` and `on_update`, the notification half. A raw save is
+    not skipped, as the old receiver skips none (Codex R-33)."""
     if not (instance.reference_name and instance.allocated_to_id):
         return
     if instance.reference_type not in ASSIGNABLE:

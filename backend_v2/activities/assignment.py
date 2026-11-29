@@ -148,12 +148,13 @@ def _reference_of(instance) -> tuple:
     return (instance.reference_type, instance.reference_name)
 
 
-def _remember_previous(sender, instance, raw=False, **kwargs):
+def _remember_previous(sender, instance, **kwargs):
     """Remember the reference and status before the write: a repointed ToDo must clear the
-    old document's cache too, and the side effects need the previous status."""
+    old document's cache too, and the side effects need the previous status. A raw save
+    (fixtures, loaddata) is not skipped, as the old receiver skips none (Codex R-33)."""
     instance._previous_reference = None
     instance._previous_status = None
-    if raw or instance._state.adding or instance.pk is None:
+    if instance._state.adding or instance.pk is None:
         return
     previous = (
         sender._default_manager.filter(pk=instance.pk)
