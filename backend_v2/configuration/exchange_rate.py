@@ -60,7 +60,11 @@ def get_exchange_rate(from_currency, to_currency, date=None, *, user):
 
     cached_rate = cache.get(cache_key)
     if cached_rate is not None:
-        return cached_rate
+        if _rate(cached_rate) is not None:
+            return cached_rate
+        # A value cached before `_rate()` refused it, or written by anything else: not a
+        # rate, so it is dropped and fetched again (Codex R-30).
+        cache.delete(cache_key)
 
     rate, api_used = _fetch_exchange_rate(from_currency, to_currency, date, user=user)
 
