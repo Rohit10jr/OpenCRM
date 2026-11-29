@@ -96,6 +96,27 @@ DIRECT_MANAGER_READS = {
         "upstream's frappe.get_value and the old bell (api/notifications.py:70-73); it "
         "reads two columns of the senders of the caller's own notifications only."
     ),
+    ("activities/assignment.py", "_remember_previous", "sender._default_manager"): (
+        "ToDo's pre_save reads the stored row's reference and status, so a repointed ToDo "
+        "clears the old document's cache and the side effects see the old status (old "
+        "assignment.py:99-115, async_signals.py:232-239). ToDo has no route."
+    ),
+    ("activities/assignment.py", "assign_to_user", "ToDo._default_manager"): (
+        "The duplicate check must see every Open ToDo of that user on the document, "
+        "whoever wrote it (old assignment.py:183-192). ToDo has no route."
+    ),
+    ("activities/assignment.py", "cancel_assignment", "_todo_model()._default_manager"): (
+        "Cancels every ToDo of the named users on a document whose write the caller was "
+        "authorized for (old assignment.py:235-249). ToDo has no route."
+    ),
+    ("activities/assignment.py", "get_assigned_users", "_todo_model()._default_manager"): (
+        "Who is assigned is read from ToDo, never from the _assign cache, for display and "
+        "for the hierarchy rule (old assignment.py:129-149). ToDo has no route."
+    ),
+    ("activities/assignment.py", "rebuild_assign_cache", "model._default_manager"): (
+        "A cache refresh with update(): writes one document's _assign from its ToDo rows "
+        "without bumping modified (old assignment.py:252-264)."
+    ),
     ("notifications/consumers.py", "_may_read", "model._default_manager"): (
         "The socket has no request to build a ViewSet queryset from: it applies the "
         "routed resource's own list_rule and then its has_object_rule('read') to the one "
