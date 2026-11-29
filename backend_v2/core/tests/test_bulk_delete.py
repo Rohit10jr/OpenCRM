@@ -261,6 +261,9 @@ def test_each_item_costs_the_same_number_of_queries(alice):
             perform_bulk_delete(WidgetViewSet, names, alice, urlconf="config.test_urls")
         return len(queries)
 
+    # A first batch reads the caller's roles once for a rule that needs them (CRM
+    # Notification's); `get_roles()` memoises them, so it is warm-up, not cost per item.
+    measure(1)
     one, two, five = measure(1), measure(2), measure(5)
     assert five - one == 4 * (two - one)
 

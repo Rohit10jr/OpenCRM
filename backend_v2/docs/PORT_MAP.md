@@ -278,7 +278,7 @@ the owner, 20 Nov 2026).
 
 | DocType | Kind | Naming | Old protection | Declared fields | Old model | New route | New app | Status |
 |---|---|---|---|---|---|---|---|---|
-| CRM Notification | main | `Hash(10)` | ruled: list rule, object rule; v2: an update may not readdress it (PE-44); a user named in one cannot be deleted (PE-45) | v2 reference field: `to_user` (PE-44) | `crm_app.CRMNotification` | `GET /api/v1/notifications/`, `POST /api/v1/notifications/`, `GET /api/v1/notifications/value/`, `GET /api/v1/notifications/<name>/`, `PATCH /api/v1/notifications/<name>/`, `DELETE /api/v1/notifications/<name>/`, `GET /api/v1/notifications/<name>/permissions/`, `POST /api/v1/notifications/<name>/rename/` (PE-24) | notifications | — |
+| CRM Notification | main | `Hash(10)` | ruled: list rule, object rule; v2: an update may not readdress it (PE-44); a user named in one cannot be deleted (PE-45) | v2 reference field: `to_user` (PE-44) | `crm_app.CRMNotification` | `GET /api/v1/notifications/`, `POST /api/v1/notifications/`, `GET /api/v1/notifications/value/`, `GET /api/v1/notifications/<name>/`, `PATCH /api/v1/notifications/<name>/`, `DELETE /api/v1/notifications/<name>/`, `GET /api/v1/notifications/<name>/permissions/`, `POST /api/v1/notifications/<name>/rename/` (PE-24) | notifications | built |
 
 ### Method paths (2)
 
