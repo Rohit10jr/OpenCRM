@@ -1,6 +1,6 @@
 # NOTIFICATIONS — in-app notifications and the realtime WebSocket
 
-**Status: Rewritten after the spec check, waiting for the spec review** (30 Nov 2026).
+**Status: Ready** (30 Nov 2026; spec review `temp` A-97, with its five text changes).
 Rewritten against `AS_BUILT.md`, the PORT_MAP rows, `backend/` at `django-rebuild`
 `dca8398` and upstream `CRM\crm` at `port-base`; the spec check (`temp` A-95, Codex) decided
 the open questions. Paths are from the repository root.
@@ -43,6 +43,7 @@ linked-document and delete hooks, bulk delete). FOUNDATION wired Channels
 | `backend/config/settings/base.py:339-353` | `ENABLE_REALTIME = env.bool(..., default=True)`, `CHANNEL_LAYERS` |
 | `backend/crm_app/async_signals.py:319-338` | `notify_user` |
 | `backend/crm_app/api/doc.py:467-468,524-547` | the linked-document title (`message`, else the name) and the reference clearing |
+| `backend/crm_app/api/client.py:462-495` | `frappe.client.rename_doc`, which renames a CRM Notification as any doctype; upstream marks it `allow_rename: 1` (`crm_notification.json:3`) |
 
 Upstream: `crm/api/notifications.py`, `crm/fcrm/doctype/crm_notification/crm_notification.py`
 and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.py` and
@@ -59,8 +60,9 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
 | `test_rename.py:95` | 1 (the Contact case) | now |
 | `test_phase5_async.py:758-772` | 1, `test_publishing_is_never_load_bearing` | now |
 | `test_token_version.py:254-270` | 1, the stale-token WebSocket case (ACCOUNTS built the authentication; the socket case is this unit's) | now |
-| `test_phase6_realtime.py` | 31, of which the comment, like and ERPNext cases (`:411`, `:452`, `:484`, `:506`) go to the unit that builds them (§7), and the subscribe cases (`:275-378`) use a CONTACTS record where they make a CRM Lead (SALES adds the lead cases back) | now, except those four |
-| `test_delete_link_check.py:142-156`, `:212-225` | a hidden notification blocks a Deal delete; a task a notification points at is skipped | SALES, ACTIVITIES |
+| `test_phase6_realtime.py` | 31: 26 now; five go to the unit that builds what they need (§7): the ERPNext Celery task (`:221`), the comment and like `docinfo_update` (`:411`, `:452`) and the two sync events (`:484`, `:506`). The subscribe cases (`:275-378`) use a CONTACTS record where they make a CRM Lead (SALES adds the lead cases back) | now, except those five |
+| `test_delete_link_check.py:137-157`, `:212-225` | a hidden notification blocks a Deal delete; a task a notification points at is skipped | SALES, ACTIVITIES |
+| new | the rename route (PE-24); PE-44 on every update route; PE-45 for each User link | now |
 | `test_assignment_notifications.py` | 6 | ASSIGNMENTS (needs ToDo) |
 
 ## 4. Must not be lost
@@ -80,6 +82,11 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
   else. Upstream checks write permission on the updated in-memory document before writing
   (`version-15:frappe/model/document.py:380-405`), so it refuses; the old backend checks
   the stored row only (§3).
+- **A user named in a notification cannot be deleted** while it exists, as recipient
+  (`to_user`) or as sender (`from_user`) (PE-45, A-96): upstream refuses, both being Link
+  fields to User and CRM Notification not in `ignore_links_on_delete`; the old backend
+  deletes the notifications with the user (CASCADE). The answer is 417 "You can disable
+  this User instead of deleting it." (`core/delete.py:218-221`, User having `enabled`).
 - **`notify_user` never notifies the actor** (`owner == assigned_to` is skipped,
   `async_signals.py:323-324`) and **never writes a duplicate**: the duplicate check
   compares the whole value set (from, to, type, message, text, both pairs; `:325-338`).
@@ -105,8 +112,9 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
 - **Model** `notifications.CRMNotification(BaseDocument)`, `DOCTYPE = "CRM Notification"`,
   the old fields and choices. `comment` is a nullable plain name column (`CharField`) for
   now, answered as the old field; ACTIVITIES turns it into the Comment FK with a
-  migration (A-95 Q1). `DYNAMIC_LINK_FIELDS` declares both pairs (the guard
-  `tests/guards/test_dynamic_link_declarations.py` requires it).
+  migration (A-95 Q1). `to_user` and `from_user` are `on_delete=PROTECT` (PE-45, A-96;
+  the old model's CASCADE is not kept). `DYNAMIC_LINK_FIELDS` declares both pairs (the
+  guard `tests/guards/test_dynamic_link_declarations.py` requires it).
 - **Publishing on save:** `save(user=...)` publishes `crm_notification` to `to_user`
   straight after the write, before any enclosing transaction commits, as the old backend
   and upstream (`after_commit=False`, `version-15:frappe/realtime.py:23-83`). Publishing on
@@ -114,10 +122,27 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
   before the commit) and is **parked for the owner** (`temp` DECISIONS 77). The supervisor
   and I recommend on-commit as the better design. The call is one line, so the switch is a
   one-line change.
-- **Resource** `CRMNotificationViewSet(DocumentViewSet)` at `/api/v1/notifications/`: list,
-  record, create, update, delete, with the rules of §4; the fields lists hold what
-  `backend/` exposes. Its `linked_document_title` and `clear_linked_document_reference`
-  hooks are the old `doc.py` cases.
+- **Resource** `CRMNotificationViewSet(RenameMixin, DocumentViewSet)` at
+  `/api/v1/notifications/`, with the rules of §4 and the routes in its PORT_MAP row: list,
+  create, `value/`, record, `PATCH`, `DELETE`, `permissions/`, and `rename/` (PE-24:
+  upstream allows the rename; the mixin's default rule is the `write` object rule, so a
+  recipient renames their own and Administrator and System Manager any). No bulk
+  delete, bulk update, export, linked-documents or list-view action: no screen or `.http`
+  block uses one on this doctype.
+  - **Field declarations.** The serializer's `Meta.fields` holds the standard fields and
+    every model field, as the old generated serializer exposed every concrete field
+    (`backend/frappe_core/serializers.py:244-267`). `readable_fields`,
+    `filterable_fields` and `sortable_fields` are that whole tuple; `searchable_fields =
+    ()`, and no `search/` route: no screen or `.http` block searches this doctype.
+  - **PE-44's check.** `reference_fields = ("to_user",)`: `core/views.py`
+    `_check_destination` copies the stored row, applies the changed `to_user` and runs the
+    `write` object rule again, refusing with 403 "Not permitted to move CRM Notification
+    there". Every route that accepts notification field changes goes through it: today
+    only `PATCH` (and a bulk update, should one ever be added:
+    `core/mixins/bulk_update.py:38-49` already calls it). `value/` only reads, `rename/`
+    changes only the name, and `mark-as-read/` takes no recipient.
+  - Its `linked_document_title` and `clear_linked_document_reference` hooks are the old
+    `doc.py` cases.
 - **`notify_user`** in `notifications/services.py`, the user passed as an argument (S16),
   writing as the actor (`from_user`).
 - **The two routes** as collection actions on the resource, recorded in `PORT_MAP.md`.
@@ -133,10 +158,14 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
   caller, `{"progress": [<position in the pass, from 1>, <items in the pass>], "title": "Deleting
   {doctype}", "description": <name>}`,
   sent before that item's commit; failed items send none. The failed items are retried
-  while a pass deletes something (PE-40). At the end, one `msgprint` to the caller: "Failed
-  to delete {n} documents: {names}" with title "Bulk Operation Failed", or "Deleted all
-  documents successfully" with title "Bulk Operation Successful". This frontend listens to
-  neither event (§7); they are sent for parity.
+  while a pass deletes something (PE-40). Then one `msgprint` event to the caller,
+  published once, in the last pass (after its last successful commit, or after every
+  failed item of that pass is rolled back), with exactly `{"message": <text>, "title":
+  <title>}` and no other key (upstream's `msgprint` adds `indicator` and the rest only
+  when asked, `version-15:frappe/__init__.py` `msgprint`): either "Failed to delete {n}
+  documents: {names}", the failed names joined with `", "`, title "Bulk Operation
+  Failed"; or "Deleted all documents successfully", title "Bulk Operation Successful".
+  This frontend listens to neither event (§7); they are sent for parity.
 - **AS_BUILT §2 "Background work and live events"** written: how to publish, to a user, to
   a document, from a task.
 
@@ -182,4 +211,6 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
 | 3 | Publish timing | straight after the save, as the old backend and upstream; on-commit parked for the owner (DECISIONS 77) |
 | 4 | The bulk-delete messages | as upstream (§5); the queued result carried (§7) |
 | 5 | The realtime module | `core/realtime.py` |
-| 6 | The recipient's update to `to_user` | refused, as upstream: PE-44 (DECISIONS 76) |
+| 6 | The recipient's update to `to_user` | refused, as upstream: PE-44 (DECISIONS 76), through `reference_fields` |
+| 7 | Deleting a user named in a notification | refused, as upstream: PROTECT on both links, PE-45 (A-96, DECISIONS 78) |
+| 8 | Rename | served, PE-24 (spec review, A-97) |
