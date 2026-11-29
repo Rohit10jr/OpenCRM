@@ -60,7 +60,7 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
 | `test_rename.py:95` | 1 (the Contact case) | now |
 | `test_phase5_async.py:758-772` | 1, `test_publishing_is_never_load_bearing` | now |
 | `test_token_version.py:254-270` | 1, the stale-token WebSocket case (ACCOUNTS built the authentication; the socket case is this unit's) | now |
-| `test_phase6_realtime.py` | 31: 26 now; five go to the unit that builds what they need (§7): the ERPNext Celery task (`:221`), the comment and like `docinfo_update` (`:411`, `:452`) and the two sync events (`:484`, `:506`). The subscribe cases (`:275-378`) use a CONTACTS record where they make a CRM Lead (SALES adds the lead cases back) | now, except those five |
+| `test_phase6_realtime.py` | 31: 26 now; five go to the unit that builds what they need (§7): the ERPNext Celery task (`:221`), the comment and like `docinfo_update` (`:411`, `:452`) and the two sync events (`:484`, `:506`). The subscribe cases (`:275-378`) use a CRM Notification where they make a CRM Lead (SALES adds the lead cases back): a Sales User reads every Contact (PE-29), so no CONTACTS record is readable by one user and not another | now, except those five |
 | `test_delete_link_check.py:137-157`, `:212-225` | a hidden notification blocks a Deal delete; a task a notification points at is skipped | SALES, ACTIVITIES |
 | new | the rename route (PE-24); PE-44 on every update route; PE-45 for each User link | now |
 | `test_assignment_notifications.py` | 6 | ASSIGNMENTS (needs ToDo) |
