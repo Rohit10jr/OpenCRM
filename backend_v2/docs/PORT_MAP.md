@@ -284,8 +284,8 @@ the owner, 20 Nov 2026).
 
 | Dotted path | Verbs | Access | Old source | New route | New app | Status |
 |---|---|---|---|---|---|---|
-| `crm.api.notifications.get_notifications` | GET/POST | auth | `crm_app/api/notifications.py:get_notifications` | `GET /api/v1/notifications/inbox/` | notifications | — |
-| `crm.api.notifications.mark_as_read` | GET/POST | auth | `crm_app/api/notifications.py:mark_as_read` | `POST /api/v1/notifications/mark-as-read/` (`doc` in the body) | notifications | — |
+| `crm.api.notifications.get_notifications` | GET/POST | auth | `crm_app/api/notifications.py:get_notifications` | `GET /api/v1/notifications/inbox/` | notifications | built |
+| `crm.api.notifications.mark_as_read` | GET/POST | auth | `crm_app/api/notifications.py:mark_as_read` | `POST /api/v1/notifications/mark-as-read/` (`doc` in the body) | notifications | built |
 
 ## ASSIGNMENTS
 

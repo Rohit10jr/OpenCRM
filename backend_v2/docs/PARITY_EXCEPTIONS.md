@@ -1063,7 +1063,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 ### PE-44. A notification's recipient may not readdress it
 
 - **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-95,
-  DECISIONS 76: it follows upstream where the port left the check out); to be built in
+  DECISIONS 76: it follows upstream where the port left the check out); built in `4cbefa0`,
   NOTIFICATIONS milestone 1
 - **Where:** every `backend_v2` notification update route, at present
   `PATCH /api/v1/notifications/<name>/` (old `PUT /api/resource/CRM Notification/<name>`)
@@ -1083,7 +1083,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 ### PE-45. A user named in a notification cannot be deleted
 
 - **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-96,
-  DECISIONS 78: it follows upstream); to be built in NOTIFICATIONS milestone 1
+  DECISIONS 78: it follows upstream); built in `4cbefa0`, NOTIFICATIONS milestone 1
 - **Where:** `DELETE /api/v1/users/<name>/`, and every delete door that runs the
   static-link check on a User
 - **Old backend:** deleting a user deletes the notifications addressed to them and the

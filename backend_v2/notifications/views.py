@@ -1,12 +1,17 @@
 """The CRM Notification resource (specs/NOTIFICATIONS.md sections 4-5)."""
 
 from django.db.models import Q
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
 from accounts.roles import ADMINISTRATOR, ROLE_SYSTEM_MANAGER
 from core.access import Access
+from core.inputs import build_payload
 from core.mixins import RenameMixin
+from core.renderers import Envelope
 from core.views import DocumentViewSet
 
+from . import services
 from .serializers import CRMNotificationSerializer
 
 
@@ -47,3 +52,15 @@ class CRMNotificationViewSet(RenameMixin, DocumentViewSet):
         if not document.to_user_id:
             return False
         return document.to_user_id == user.name
+
+    @action(detail=False, methods=("get",), url_path="inbox")
+    def inbox(self, request):
+        """`crm.api.notifications.get_notifications`: the caller's own bell."""
+        return Response(Envelope(services.get_notifications(self.get_queryset(), request.user), "message"))
+
+    @action(detail=False, methods=("post",), url_path="mark-as-read")
+    def mark_as_read(self, request):
+        """`crm.api.notifications.mark_as_read`; `doc` narrows it to one thread."""
+        doc = build_payload(request).get("doc")
+        services.mark_as_read(self.get_queryset(), request.user, doc or None)
+        return Response(Envelope(None, "message"))

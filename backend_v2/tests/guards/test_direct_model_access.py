@@ -91,6 +91,16 @@ DIRECT_MANAGER_READS = {
         "Writes the derived mirror columns and user of the contact the object rule just "
         "allowed, with update() so `modified` is not bumped (FINDINGS 67, PE-35)."
     ),
+    ("notifications/services.py", "get_notifications", "User._default_manager"): (
+        "The bell shows each sender's full name whoever may read that User row, as "
+        "upstream's frappe.get_value and the old bell (api/notifications.py:70-73); it "
+        "reads two columns of the senders of the caller's own notifications only."
+    ),
+    ("notifications/services.py", "notify_user", "CRMNotification._default_manager"): (
+        "The server's own door (not a route): the duplicate check must see every "
+        "notification with the same values, whoever's, as upstream's frappe.db.exists "
+        "(crm_notification.py:notify_user; old async_signals.py:336)."
+    ),
     ("accounts/rename.py", "name_taken", "User._default_manager"): (
         "The rename's taken check must see every account, the built-ins and those the "
         "User list rule hides, case-insensitively (ACCOUNTS §10.2 row 6)."
