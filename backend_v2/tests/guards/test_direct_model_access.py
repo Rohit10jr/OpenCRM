@@ -117,6 +117,14 @@ DIRECT_MANAGER_READS = {
         "A cache refresh with update(): writes one document's _assign from its ToDo rows "
         "without bumping modified (old assignment.py:252-264)."
     ),
+    ("activities/todo_notifications.py", "_full_name", "User._default_manager"): (
+        "The notification names the acting user by full name whoever may list that User "
+        "row (old async_signals.py:255-263)."
+    ),
+    ("activities/todo_notifications.py", "notify_assigned_user", "model._default_manager"): (
+        "The assignee's notification needs the referenced Lead, Deal or Task for its text "
+        "and redirect; a missing one notifies nobody (old async_signals.py:341-354)."
+    ),
     ("notifications/consumers.py", "_may_read", "model._default_manager"): (
         "The socket has no request to build a ViewSet queryset from: it applies the "
         "routed resource's own list_rule and then its has_object_rule('read') to the one "
