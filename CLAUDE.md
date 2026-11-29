@@ -36,6 +36,9 @@ re-deciding it creates divergence. If you think a decision is wrong, say so inst
   and code read from it has got into the port before (`docs/FINDINGS.md` 90). The fork is
   the only place `develop` is right, because that is where CRM pull requests go. Never
   copy port code from it.
+* **A conflict on one of the owner's upstream pull requests** is resolved by merging
+  `upstream/develop` into the PR's branch in the fork, never by rebasing (a rebase needs a
+  force push), and only when the owner asks. (Owner, 29 Nov 2026.)
 * **Read upstream whenever behaviour is unclear. Never invent semantics** — match the
   source, or flag the ambiguity in your report. If something looks impossible, suspect a
   missing framework mechanism before suspecting your own code.
@@ -50,6 +53,11 @@ DocType role permissions, a layer this port does not model, so "upstream registe
 hook" means "upstream had protection we do not". Five findings across four phases came
 from reading a missing hook as a missing requirement. `specs/SECURITY_MODEL.md` has the
 per-doctype detail and the two questions that settle each case.
+
+**Upstream security bugs are kept privately** in `security/UPSTREAM_SECURITY_REPORTS.md`,
+which is excluded from git (`.git/info/exclude`) and reported to Frappe privately, never
+as a public issue or pull request. Claude writes to it when the owner asks; its content
+never goes into a tracked file, a commit or a pull request. (Owner, 29 Nov 2026.)
 
 ## Hard rules
 
