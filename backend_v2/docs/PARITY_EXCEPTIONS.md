@@ -1060,6 +1060,44 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   migration, which stamps Administrator too (`configuration/migrations/0002_system_settings_row.py:30-32`)
 - **Recorded by:** the four small fixes (`rebuild/fixes-r24-r27`), 29 Nov 2026
 
+### PE-44. A notification's recipient may not readdress it
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-95,
+  DECISIONS 76: it follows upstream where the port left the check out); to be built in
+  NOTIFICATIONS milestone 1
+- **Where:** every `backend_v2` notification update route, at present
+  `PATCH /api/v1/notifications/<name>/` (old `PUT /api/resource/CRM Notification/<name>`)
+- **Old backend:** the recipient of a notification may update any field a client may
+  write, `to_user` included, to another user (`backend/frappe_core/views.py:202-232` checks the
+  stored row; CRM Notification registers no destination fields)
+- **backend_v2:** the recipient may update their notification, but an update that
+  readdresses it to someone else is refused with 403 "Not permitted to move CRM
+  Notification there" (the resource's `reference_fields` check, AS_BUILT §2 "Writing a row
+  rule"); Administrator and System Manager may update any notification, `to_user`
+  included, as before
+- **Why:** upstream checks write permission on the updated in-memory document before
+  writing (`version-15:frappe/model/document.py:380-405`), and its rule allows a recipient
+  only their own (`crm/fcrm/doctype/crm_notification/crm_notification.py:45-58`)
+- **Recorded by:** the NOTIFICATIONS spec, 30 Nov 2026
+
+### PE-45. A user named in a notification cannot be deleted
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-96,
+  DECISIONS 78: it follows upstream); to be built in NOTIFICATIONS milestone 1
+- **Where:** `DELETE /api/v1/users/<name>/`, and every delete door that runs the
+  static-link check on a User
+- **Old backend:** deleting a user deletes the notifications addressed to them and the
+  ones they sent (`to_user` and `from_user` are CASCADE,
+  `backend/crm_app/models/metadata.py:173-185`)
+- **backend_v2:** a user who is the recipient or the sender of any notification cannot be
+  deleted until those notifications are deleted; the refusal is 417 `LinkExistsError`
+  "You can disable this User instead of deleting it." (`core/delete.py`, User having
+  `enabled`). A user named in none is deleted as before
+- **Why:** upstream's `to_user` and `from_user` are Link fields to User and CRM
+  Notification is not in `ignore_links_on_delete`, so its delete refuses
+  (`crm/fcrm/doctype/crm_notification/crm_notification.json`, `crm/hooks.py`)
+- **Recorded by:** the NOTIFICATIONS spec, 30 Nov 2026
+
 ---
 
 ## Candidates — not exceptions yet
