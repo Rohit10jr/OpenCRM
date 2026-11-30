@@ -11,6 +11,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models.signals import post_delete, post_save, pre_delete
 
+from configuration.exchange_rate import ExchangeRateMixin
 from core.exceptions import ValidationError
 from core.models import BaseDocument, TreeDocument
 from core.naming import FieldValue, Hash, NameStrategy, append_number_if_name_exists
@@ -94,7 +95,7 @@ class CRMTerritory(TreeDocument):
 EMPLOYEE_COUNT_CHOICES = [(c, c) for c in ("1-10", "11-50", "51-200", "201-500", "501-1000", "1000+")]
 
 
-class CRMOrganization(BaseDocument):
+class CRMOrganization(ExchangeRateMixin, BaseDocument):
     """An organization (specs/CONTACTS.md §4 "CRM Organization"; old
     `crm_app/models/core_sales.py:58-160`). Named by `organization_name`, verbatim."""
 
@@ -131,28 +132,6 @@ class CRMOrganization(BaseDocument):
         if not kwargs.get("update_fields"):
             self.update_exchange_rate(user)
         return super().save(*args, user=user, **kwargs)
-
-    def update_exchange_rate(self, user) -> None:
-        """`crm_organization.py:34-41` (FINDINGS 63): when the currency changed (a new
-        record counts as changed) or no rate is held, 1 in the FCRM Settings currency
-        (USD when none) or with no currency, else today's rate for the pair; a provider
-        failure refuses the save with its message."""
-        if not (self._currency_changed() or not self.exchange_rate):
-            return
-        from configuration.exchange_rate import get_exchange_rate
-        from configuration.models import FCRMSettings
-
-        system_currency = FCRMSettings._default_manager.values_list("currency", flat=True).first() or "USD"
-        rate = 1
-        if self.currency and self.currency != system_currency:
-            rate = get_exchange_rate(self.currency, system_currency, user=user)
-        self.exchange_rate = rate
-
-    def _currency_changed(self) -> bool:
-        if self._state.adding or not self.pk:
-            return True
-        previous = type(self)._default_manager.filter(pk=self.pk).values_list("currency", flat=True).first()
-        return previous != self.currency
 
 
 class DynamicLink(BaseDocument):

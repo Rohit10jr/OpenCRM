@@ -259,3 +259,32 @@ def _is_manager(user) -> bool:
     if user.name == ADMINISTRATOR:
         return True
     return user.has_role(ROLE_SYSTEM_MANAGER) or user.has_role(ROLE_SALES_MANAGER)
+
+
+class ExchangeRateMixin:
+    """`update_exchange_rate`, word for word the same in upstream's `crm_deal.py:273-280` and
+    `crm_organization.py:34-41` (FINDINGS 63), shared by CRM Organization and CRM Deal (A-85
+    F9; old `crm_app/models/core_sales.py:58-96`).
+
+    When the currency changed (a new record counts as changed) or no rate is held: 1 in the
+    FCRM Settings currency (USD when none) or with no currency, else today's rate for the
+    pair; a provider that cannot answer refuses the save with its message.
+    """
+
+    def update_exchange_rate(self, user) -> None:
+        if not (self._currency_changed() or not self.exchange_rate):
+            return
+        from configuration.models import FCRMSettings
+
+        system_currency = FCRMSettings._default_manager.values_list("currency", flat=True).first() or "USD"
+        rate = 1
+        if self.currency and self.currency != system_currency:
+            rate = get_exchange_rate(self.currency, system_currency, user=user)
+        self.exchange_rate = rate
+
+    def _currency_changed(self) -> bool:
+        """`has_value_changed("currency")`: true for a new record, as upstream's is."""
+        if self._state.adding or not self.pk:
+            return True
+        previous = type(self)._default_manager.filter(pk=self.pk).values_list("currency", flat=True).first()
+        return previous != self.currency
