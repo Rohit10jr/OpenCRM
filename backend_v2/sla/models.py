@@ -6,7 +6,7 @@ Communication Status, moved here from SALES, DECISIONS 81). `Duration` fields ar
 
 from datetime import date
 
-from django.db import models
+from django.db import models, transaction
 
 from core.exceptions import DoesNotExistError, ValidationError
 from core.models import BaseDocument
@@ -265,3 +265,80 @@ class CRMRollingResponseTime(BaseDocument):
         indexes = [
             models.Index(fields=["parenttype", "parent"], name="rolling_resp_parent_idx"),
         ]
+
+
+SLA_STATUS_CHOICES = [
+    (c, c) for c in ("", "First Response Due", "Rolling Response Due", "Failed", "Fulfilled")
+]
+
+
+class SLAFieldsMixin(models.Model):
+    """The nine SLA columns Lead and Deal share, and their save seams (specs/SLA.md §5;
+    old `crm_app/models/core_sales.py:163-242`).
+
+    A model calls `save_with_sla` from its `save`, giving its own validation:
+
+    1. On a full save, select the agreement (`set_sla`) before the record's validation.
+    2. The record's validation.
+    3. `apply_sla` immediately before `BaseDocument.save`.
+    4. A truthy `update_fields` (the hook-free `db_set` path) skips 1-3.
+    5. Only a full update of an existing record runs inside `transaction.atomic`, so a
+       rolling-response row rolls back with a parent write that fails.
+
+    The communication status `Open` default (FINDINGS 92) is SALES' seam, not this one.
+    """
+
+    sla = models.ForeignKey(
+        CRMServiceLevelAgreement, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", verbose_name="SLA",
+    )
+    sla_creation = models.DateTimeField("SLA Creation", null=True, blank=True)
+    sla_status = models.CharField(
+        "SLA Status", max_length=40, choices=SLA_STATUS_CHOICES, blank=True, default=""
+    )
+    response_by = models.DateTimeField("Response By", null=True, blank=True)
+    first_response_time = models.IntegerField("First Response Time", null=True, blank=True)
+    first_responded_on = models.DateTimeField("First Responded On", null=True, blank=True)
+    last_response_time = models.IntegerField("Last Response Time", null=True, blank=True)
+    last_responded_on = models.DateTimeField("Last Responded On", null=True, blank=True)
+    communication_status = models.ForeignKey(
+        CRMCommunicationStatus, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", verbose_name="Communication Status",
+    )
+
+    class Meta:
+        abstract = True
+
+    def set_sla(self) -> None:
+        """Keep an explicit agreement, else pick the first that applies; none clears the
+        first-response fields (old `core_sales.py:203-215`)."""
+        if self.sla_id:
+            return
+        from sla.engine import get_sla
+
+        sla = get_sla(self)
+        if sla is None:
+            self.first_responded_on = None
+            self.first_response_time = None
+            return
+        self.sla = sla
+
+    def apply_sla(self) -> None:
+        from sla.engine import apply_sla
+
+        apply_sla(self)
+
+    def save_with_sla(self, base_save, validate, *args, user, **kwargs):
+        if kwargs.get("update_fields"):
+            return base_save(*args, user=user, **kwargs)
+        self.set_sla()
+
+        def write():
+            validate()
+            self.apply_sla()
+            return base_save(*args, user=user, **kwargs)
+
+        if self._state.adding:
+            return write()
+        with transaction.atomic():
+            return write()

@@ -117,6 +117,20 @@ DIRECT_MANAGER_READS = {
         "A cache refresh with update(): writes one document's _assign from its ToDo rows "
         "without bumping modified (old assignment.py:252-264)."
     ),
+    # The SLA engine (old crm_app/sla.py) runs inside a Lead or Deal save, as the server:
+    # the agreements' manager rule limits their routes, never the engine (specs/SLA.md §4).
+    ("sla/engine.py", "get_sla", "CRMServiceLevelAgreement._default_manager"): (
+        "The enabled agreements for the record's doctype and today's date (old sla.py:22-59), "
+        "whoever saves the record."
+    ),
+    ("sla/engine.py", "SLAEngine._communication_status_changed", "type(doc)._default_manager"): (
+        "The record's stored communication status, to see whether this save changes it "
+        "(old sla.py:118-128)."
+    ),
+    ("sla/engine.py", "SLAEngine.rolling_responses", "CRMRollingResponseTime._default_manager"): (
+        "The record's own rolling-response rows, child rows of the record being saved "
+        "(old sla.py:154-161)."
+    ),
     # The assignment engine (old crm_app/assignment_rules.py) runs inside a document's
     # save, as the server, with no request queryset; Assignment Rule and ToDo have no
     # route. Each read below is the old engine's own.
