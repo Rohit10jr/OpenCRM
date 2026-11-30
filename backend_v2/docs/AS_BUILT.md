@@ -410,6 +410,14 @@ reads are the server's (three reviewed direct reads): the agreements' manager ru
 routes, not the engine. `tests_support.SLARecord` stands in for Lead and Deal until SALES.
 There is no scheduled SLA job.
 
+SALES (`specs/SALES.md`) milestone 1 adds the `sales` app's five vocabularies: CRM Lead
+Status, CRM Deal Status, CRM Lead Source, CRM Lost Reason and CRM Product (which fills a blank
+`product_name` from `product_code` on every save). Their default rows (7 lead statuses, 7 deal
+statuses, 14 sources, 9 lost reasons) are written by `sales/0002` from `sales/reference_rows.py`.
+Each resource (`lead-statuses/`, `deal-statuses/`, `lead-sources/`, `lost-reasons/`,
+`products/`) serves list, record, `value/`, `search/`, `permissions/` and rename to a caller with
+a CRM role (PE-49), and no shared bulk action, export or list view.
+
 Django admin exposes `accounts.User` only for enabling and disabling. Identity fields are
 read-only, the Administrator and Guest flags are also read-only, adding and deleting are
 disabled, and there are no bulk actions.
