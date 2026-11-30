@@ -1112,11 +1112,14 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   DECISIONS 80: no client can see it); to be built in ASSIGNMENTS
 - **Where:** the assignment engine's save hook on User (`activities` `ActivitiesConfig.ready()`),
   for an Assignment Rule whose document type is User
-- **Old backend:** the ToDo's `assigned_by` is the user who saved the User
-  (`backend/frappe_core/assignment.py:194-210`, from the request's current user)
-- **backend_v2:** the ToDo's `assigned_by` is empty: `backend_v2`'s User keeps no writer
-  stamp (`modified_by`), and the hook's actor is the saved row's writer stamp
-  (specs/ASSIGNMENTS.md §5). No fallback is used
+- **Old backend:** the ToDo's `assigned_by`, `owner` and `modified_by` are the user who
+  saved the User (`backend/frappe_core/assignment.py:194-210`, from the request's current
+  user)
+- **backend_v2:** the ToDo's `assigned_by` is empty, and its `owner` and `modified_by`
+  are Administrator, who saves a row that has no actor (`activities/assignment.py`
+  `assign_to_user`): `backend_v2`'s User keeps no writer stamp (`modified_by`), and the
+  hook's actor is the saved row's writer stamp (specs/ASSIGNMENTS.md §5). No other user
+  stands in as the assigner
 - **Why:** the user is passed as an argument (S16) and a User save carries none to the
   signal. ToDo has no route, and the assignee's notification is raised only for CRM Lead,
   CRM Deal and CRM Task, so no answer and no notification shows the difference

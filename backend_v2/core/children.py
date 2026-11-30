@@ -320,9 +320,11 @@ def delete_polymorphic_children_batch(model, names: list[str]) -> int:
     return removed
 
 
-# ACTIVITIES extends this table with ToDo, Comment, File, and Communication when those
-# models exist. Communication uses ``clear``; the other reference rows use ``delete``.
+# As the old backend's table (`backend/frappe_core/children.py:288-294`): rows keyed to a
+# document by doctype and name are deleted with it. ASSIGNMENTS added ToDo; ACTIVITIES adds
+# Comment, File, and Communication when those models exist (Communication uses ``clear``).
 _REFERENCE_CLEANUP: tuple[tuple[str, str, str, str], ...] = (
+    ("ToDo", "reference_type", "reference_name", "delete"),
     ("Version", "ref_doctype", "docname", "delete"),
 )
 

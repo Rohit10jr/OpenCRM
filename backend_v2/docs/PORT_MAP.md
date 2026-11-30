@@ -299,7 +299,7 @@ routes are ACTIVITIES'.
 
 | DocType | Kind | Naming | Old protection | Declared fields | Old model | New app | Status |
 |---|---|---|---|---|---|---|---|
-| ToDo | withheld | `Hash(10)` | withheld — `specs/UNROUTED_DOCTYPES.md` | RO: `assignment_rule` | `frappe_platform.ToDo` | activities | — |
+| ToDo | withheld | `Hash(10)` | withheld — `specs/UNROUTED_DOCTYPES.md`; internal, no route (`core/withheld.py`, ASSIGNMENTS §4) | RO: `assignment_rule` | `frappe_platform.ToDo` | activities | built |
 | Assignment Rule Day | child | `Hash(10)` | n/a |  | `frappe_platform.AssignmentRuleDay` | activities | — |
 | Assignment Rule User | child | `Hash(10)` | n/a |  | `frappe_platform.AssignmentRuleUser` | activities | — |
 
