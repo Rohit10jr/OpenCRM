@@ -33,7 +33,7 @@ status is wrong is worse than no status at all.
 | SALES | [`SALES.md`](SALES.md) | `sales` | ACCOUNTS, CONFIGURATION, SHARED_ACTIONS, CONTACTS, ASSIGNMENTS, SLA | Provisional |
 | ACTIVITIES | [`ACTIVITIES.md`](ACTIVITIES.md) | `activities` | SALES, NOTIFICATIONS, SHARED_ACTIONS, ASSIGNMENTS | Provisional |
 | DASHBOARD | [`DASHBOARD.md`](DASHBOARD.md) | `dashboard` | SALES | Provisional |
-| SLA | [`SLA.md`](SLA.md) | `sla` | FOUNDATION, SHARED_ACTIONS | Provisional |
+| SLA | [`SLA.md`](SLA.md) | `sla` (and CRM Communication Status, moved from SALES, DECISIONS 81) | FOUNDATION, SHARED_ACTIONS, CONFIGURATION | **Ready** — spec checked and reviewed 30 Nov 2026 (`temp` A-109, A-111, A-112); milestones 1 (models and resources) and 2 (the engine) to build |
 | INTEGRATIONS | [`INTEGRATIONS.md`](INTEGRATIONS.md) | `integrations` | SALES, ACTIVITIES | Provisional |
 | DATA_IMPORT | [`DATA_IMPORT.md`](DATA_IMPORT.md) | `core` (`core/data_import/`) | SALES, CONTACTS, ACTIVITIES | Provisional |
 

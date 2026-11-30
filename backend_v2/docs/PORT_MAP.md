@@ -305,24 +305,24 @@ routes are ACTIVITIES'.
 
 ## SLA
 
-### Doctypes (6)
+### Doctypes (7)
 
-| DocType | Kind | Naming | Old protection | Declared fields | Old model | New app | Status |
-|---|---|---|---|---|---|---|---|
-| CRM Holiday List | main | `FieldValue('holiday_list_name')` | reviewed-open — reference data - business calendar, read by the SLA engine |  | `crm_app.CRMHolidayList` | sla | — |
-| CRM Service Level Agreement | main | `FieldValue('sla_name')` | ruled: list rule, object rule |  | `crm_app.CRMServiceLevelAgreement` | sla | — |
-| CRM Holiday | child | `Hash(10)` | n/a |  | `crm_app.CRMHoliday` | sla | — |
-| CRM Rolling Response Time | child | `Hash(10)` | n/a |  | `crm_app.CRMRollingResponseTime` | sla | — |
-| CRM Service Day | child | `Hash(10)` | n/a |  | `crm_app.CRMServiceDay` | sla | — |
-| CRM Service Level Priority | child | `Hash(10)` | n/a |  | `crm_app.CRMServiceLevelPriority` | sla | — |
+| DocType | Kind | Naming | Old protection | Declared fields | Old model | New route | New app | Status |
+|---|---|---|---|---|---|---|---|---|
+| CRM Communication Status | main | `FieldValue('status')` | reviewed-open — reference data - communication status vocabulary; v2: a CRM role (PE-49). Moved from SALES (DECISIONS 81) |  | `crm_app.CRMCommunicationStatus` | `GET /api/v1/communication-statuses/`, `POST /api/v1/communication-statuses/`, `GET /api/v1/communication-statuses/value/`, `GET /api/v1/communication-statuses/search/`, `POST /api/v1/communication-statuses/search/`, `GET /api/v1/communication-statuses/<name>/`, `PATCH /api/v1/communication-statuses/<name>/`, `DELETE /api/v1/communication-statuses/<name>/`, `GET /api/v1/communication-statuses/<name>/permissions/`, `POST /api/v1/communication-statuses/<name>/rename/` | sla | — |
+| CRM Holiday List | main | `FieldValue('holiday_list_name')` | reviewed-open — reference data - business calendar, read by the SLA engine; v2: a CRM role (PE-49); validation PE-48 |  | `crm_app.CRMHolidayList` | `GET /api/v1/holiday-lists/`, `POST /api/v1/holiday-lists/`, `GET /api/v1/holiday-lists/value/`, `GET /api/v1/holiday-lists/search/`, `POST /api/v1/holiday-lists/search/`, `GET /api/v1/holiday-lists/<name>/`, `PATCH /api/v1/holiday-lists/<name>/`, `DELETE /api/v1/holiday-lists/<name>/`, `GET /api/v1/holiday-lists/<name>/permissions/`, `POST /api/v1/holiday-lists/<name>/rename/` | sla | — |
+| CRM Service Level Agreement | main | `FieldValue('sla_name')` | ruled: list rule, object rule (Administrator, System Manager, Sales Manager; reads included) |  | `crm_app.CRMServiceLevelAgreement` | `GET /api/v1/service-level-agreements/`, `POST /api/v1/service-level-agreements/`, `GET /api/v1/service-level-agreements/value/`, `GET /api/v1/service-level-agreements/search/`, `POST /api/v1/service-level-agreements/search/`, `GET /api/v1/service-level-agreements/<name>/`, `PATCH /api/v1/service-level-agreements/<name>/`, `DELETE /api/v1/service-level-agreements/<name>/`, `GET /api/v1/service-level-agreements/<name>/permissions/`, `POST /api/v1/service-level-agreements/<name>/rename/` | sla | — |
+| CRM Holiday | child | `Hash(10)` | n/a |  | `crm_app.CRMHoliday` | inline in `holidays` | sla | — |
+| CRM Rolling Response Time | child | `Hash(10)` | n/a |  | `crm_app.CRMRollingResponseTime` | inline in Lead and Deal `rolling_responses` (SALES) | sla | — |
+| CRM Service Day | child | `Hash(10)` | n/a |  | `crm_app.CRMServiceDay` | inline in `working_hours` | sla | — |
+| CRM Service Level Priority | child | `Hash(10)` | n/a |  | `crm_app.CRMServiceLevelPriority` | inline in `priorities` | sla | — |
 
 ## SALES
 
-### Doctypes (11)
+### Doctypes (10)
 
 | DocType | Kind | Naming | Old protection | Declared fields | Old model | New app | Status |
 |---|---|---|---|---|---|---|---|
-| CRM Communication Status | main | `FieldValue('status')` | reviewed-open — reference data - communication status vocabulary |  | `crm_app.CRMCommunicationStatus` | sales | — |
 | CRM Deal | main | `NamingSeries('CRM-DEAL-.YYYY.-')` | ruled: list rule, object rule |  | `crm_app.CRMDeal` | sales | — |
 | CRM Deal Status | main | `FieldValue('deal_status')` | reviewed-open — reference data - status vocabulary, rendered in every list view |  | `crm_app.CRMDealStatus` | sales | — |
 | CRM Lead | main | `NamingSeries('CRM-LEAD-.YYYY.-')` | ruled: list rule, object rule |  | `crm_app.CRMLead` | sales | — |
