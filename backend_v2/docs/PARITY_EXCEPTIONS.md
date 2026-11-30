@@ -1041,6 +1041,25 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   every address, disabled ones included
 - **Recorded by:** the Codex follow-up, 28 Nov 2026
 
+### PE-43. A missing System Settings row is written again with Administrator as its writer
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (CONFIGURATION
+  spec decision 11; `temp` A-92 item 1.2, Codex R-26; no screen shows the row's writer);
+  built in `368d30f`, recorded with this entry
+- **Where:** `configuration/models.py` `SystemSettings.load_or_create`, reached by the
+  boot call (`GET /api/v1/boot/`) and any other caller of `load_or_create`, when the row
+  is missing (a test database, a restored backup)
+- **Old backend:** `SystemSettings.load()` saves the new row with no user given
+  (`backend/frappe_platform/models.py:1806-1826`), so its `owner` and `modified_by` are
+  the caller's, from the request's current user (`backend/frappe_core/models.py:258-284`),
+  which is `Guest` on the guest boot call
+- **backend_v2:** the row's `owner` and `modified_by` are `Administrator`, whoever's
+  request found the row missing; its values are the same, from `FRAPPE_SYSDEFAULTS`
+- **Why:** `backend_v2` passes the user as an argument (S16) and the boot call is a
+  guest's, so there is no signed-in caller to stamp. The row normally comes from the data
+  migration, which stamps Administrator too (`configuration/migrations/0002_system_settings_row.py:30-32`)
+- **Recorded by:** the four small fixes (`rebuild/fixes-r24-r27`), 29 Nov 2026
+
 ---
 
 ## Candidates — not exceptions yet

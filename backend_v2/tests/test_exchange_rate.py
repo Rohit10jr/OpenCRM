@@ -192,8 +192,11 @@ def test_pe10_lowercase_codes_are_accepted_as_given(http, alice):
     assert rate("eur", "usd", user=alice) == 1.2
 
 
-@pytest.mark.parametrize("answer", [0, -1.5, "1.2", {"x": 1}, True, None])
+@pytest.mark.parametrize(
+    "answer", [0, -1.5, "1.2", {"x": 1}, True, None, float("inf"), float("-inf"), float("nan")]
+)
 def test_pe12_a_rate_that_is_not_a_positive_number_is_a_failed_fetch(http, alice, answer):
+    """Infinity, as `json` reads `Infinity` or `1e999`, is not a rate either (Codex R-27)."""
     from django.core.cache import cache
 
     provider("exchangerate.host", access_key="k")
@@ -202,6 +205,27 @@ def test_pe12_a_rate_that_is_not_a_positive_number_is_a_failed_fetch(http, alice
         rate("EUR", "USD", user=alice)
     assert refused.value.message == GENERIC.format("EUR", "USD", "latest")
     assert cache.get(f"exchange_rate_EUR_USD_{exchange_rate._today()}") is None
+
+
+@pytest.mark.parametrize("stored", [float("inf"), float("nan"), "1.2", 0])
+def test_a_cached_value_that_is_not_a_rate_is_dropped_and_fetched_again(http, alice, stored):
+    """Codex R-30: the cache-hit path holds a stored value to `_rate()` too."""
+    from django.core.cache import cache
+
+    key = f"exchange_rate_EUR_USD_{exchange_rate._today()}"
+    cache.set(key, stored)
+    http.answers = {FRANKFURTER: {"rates": {"USD": 1.08}}}
+    assert rate("EUR", "USD", user=alice) == 1.08
+    assert len(http.calls) == 1
+    assert cache.get(key) == 1.08
+
+
+def test_a_cached_rate_is_answered_without_asking(http, alice):
+    from django.core.cache import cache
+
+    cache.set(f"exchange_rate_EUR_USD_{exchange_rate._today()}", 1.5)
+    assert rate("EUR", "USD", user=alice) == 1.5
+    assert http.calls == []
 
 
 def test_a_free_providers_bad_answer_falls_back(http, alice):

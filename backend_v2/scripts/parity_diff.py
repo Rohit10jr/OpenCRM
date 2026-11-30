@@ -119,7 +119,48 @@ def ignored(
 #: A `Hash(10)` document name, as both backends generate it: ten lowercase hex characters,
 #: at least one of them a letter (so a ten-digit phone number is never one). Generated
 #: names legitimately differ between two servers (API_CONTRACT.md), also inside a message.
+#: Only a value answered as a document's `name` is taken for one (`GeneratedNames`); any
+#: other hex-looking value is compared exactly (Codex R-24 finding 3).
 GENERATED_NAME_RE = re.compile(r"(?<![0-9a-z])(?=[0-9]*[a-f])[0-9a-f]{10}(?![0-9a-z])")
+
+
+class GeneratedNames:
+    """The pairs of generated document names the two servers answered, one-to-one: the
+    same old name always pairs with the same new name, and two old names never share one.
+
+    A pair is learnt only from a `name` key holding a generated name on both sides at the
+    same place in two answers. The runner keeps one per `.http` file, so a message in a
+    later block may name a document an earlier block created.
+
+    Two generated names are paired the first time they meet, in any answer, a read or a
+    list as well as a create. So a read that answers a different document whose other
+    fields are equal is not caught (Codex R-30)."""
+
+    def __init__(self):
+        self.old_to_new: dict[str, str] = {}
+        self.new_to_old: dict[str, str] = {}
+
+    def learn(self, left, right) -> None:
+        if isinstance(left, dict) and isinstance(right, dict):
+            for key in left.keys() & right.keys():
+                old, new = left[key], right[key]
+                if (
+                    key == "name"
+                    and isinstance(old, str)
+                    and isinstance(new, str)
+                    and GENERATED_NAME_RE.fullmatch(old)
+                    and GENERATED_NAME_RE.fullmatch(new)
+                ):
+                    self.old_to_new.setdefault(old, new)
+                    self.new_to_old.setdefault(new, old)
+                else:
+                    self.learn(old, new)
+        elif isinstance(left, list) and isinstance(right, list):
+            for old, new in zip(left, right):
+                self.learn(old, new)
+
+    def paired(self, old: str, new: str) -> bool:
+        return self.old_to_new.get(old) == new and self.new_to_old.get(new) == old
 #: Keys whose values are server-set timestamps. API_CONTRACT.md lists timestamps beside
 #: generated names as legitimately differing. A value is normalised only under such a key
 #: AND when both values are whole ISO dates or datetimes; only their digits are blanked,
@@ -143,28 +184,26 @@ def is_iso_timestamp(value: str) -> bool:
 
 
 class _Comparison:
-    """One response's comparison: every differing path, and the generated-name pairing,
-    which must be one-to-one across the whole response (the same old name always pairs
-    with the same new name, and two old names never share one)."""
+    """One response's comparison: every differing path, with the generated-name pairs
+    learnt from this response and, through `names`, from the earlier blocks of its file."""
 
-    def __init__(self, rules: list[IgnoreRule], where: tuple[str, str | None] | None = None):
+    def __init__(
+        self,
+        rules: list[IgnoreRule],
+        where: tuple[str, str | None] | None = None,
+        names: GeneratedNames | None = None,
+    ):
         self.rules = rules
         self.where = where
         self.differences: list[str] = []
-        self.old_to_new: dict[str, str] = {}
-        self.new_to_old: dict[str, str] = {}
+        self.names = names if names is not None else GeneratedNames()
 
     def add(self, text: str) -> None:
         self.differences.append(text)
 
-    def _pair(self, old_token: str, new_token: str) -> bool:
-        if self.old_to_new.setdefault(old_token, new_token) != new_token:
-            return False
-        return self.new_to_old.setdefault(new_token, old_token) == old_token
-
     def strings_match(self, left: str, right: str, key: str | None) -> bool:
         if left == right:
-            return True
+            return all(self._tokens_match(token, token) for token in GENERATED_NAME_RE.findall(left))
         if is_timestamp_key(key) and is_iso_timestamp(left) and is_iso_timestamp(right):
             return re.sub(r"\d", "0", left) == re.sub(r"\d", "0", right)
         old_tokens = GENERATED_NAME_RE.findall(left)
@@ -175,7 +214,15 @@ class _Comparison:
             "<generated>", right
         ):
             return False
-        return all(self._pair(old, new) for old, new in zip(old_tokens, new_tokens))
+        return all(self._tokens_match(old, new) for old, new in zip(old_tokens, new_tokens))
+
+    def _tokens_match(self, old: str, new: str) -> bool:
+        if old == new:
+            # The same text on both sides, unless one server generated it for a document
+            # the other named differently.
+            names = self.names
+            return names.old_to_new.get(old, new) == new and names.new_to_old.get(new, old) == old
+        return self.names.paired(old, new)
 
     def compare(self, left, right, path: str = "$", key: str | None = None) -> None:
         if type(left) is not type(right):
@@ -198,7 +245,7 @@ class _Comparison:
             return
         if isinstance(left, str) and self.strings_match(left, right, key):
             return
-        if left != right:
+        if isinstance(left, str) or left != right:
             old_value = json.dumps(left, ensure_ascii=False)[:80]
             new_value = json.dumps(right, ensure_ascii=False)[:80]
             self.add(f"{path}: {old_value} != {new_value}")
@@ -243,9 +290,14 @@ class _Comparison:
 
 
 def body_differences(
-    left, right, rules: list[IgnoreRule], where: tuple[str, str | None] | None = None
+    left,
+    right,
+    rules: list[IgnoreRule],
+    where: tuple[str, str | None] | None = None,
+    names: GeneratedNames | None = None,
 ) -> list[str]:
-    comparison = _Comparison(rules, where)
+    comparison = _Comparison(rules, where, names)
+    comparison.names.learn(left, right)
     comparison.compare(left, right)
     return comparison.differences
 
@@ -256,8 +308,10 @@ def body_difference(
     rules: list[IgnoreRule],
     path: str = "$",
     where: tuple[str, str | None] | None = None,
+    names: GeneratedNames | None = None,
 ) -> str | None:
-    comparison = _Comparison(rules, where)
+    comparison = _Comparison(rules, where, names)
+    comparison.names.learn(left, right)
     comparison.compare(left, right, path)
     return "; ".join(comparison.differences) or None
 
@@ -268,6 +322,7 @@ def response_difference(
     rules: list[IgnoreRule],
     resource_envelope: bool = False,
     where: tuple[str, str | None] | None = None,
+    names: GeneratedNames | None = None,
 ) -> str | None:
     """With `resource_envelope` (a block marked `# @resource-envelope`), the old
     `/api/resource/` answer — `{"data": ...}` and 201 on create — is compared with the
@@ -308,7 +363,7 @@ def response_difference(
             old_body = {"message": old_body["data"], **{
                 key: value for key, value in old_body.items() if key != "data"
             }}
-        differences.extend(body_differences(old_body, new_body, rules, where))
+        differences.extend(body_differences(old_body, new_body, rules, where, names))
     return "; ".join(differences) or None
 
 
@@ -400,6 +455,7 @@ class ParityRunner:
                 old_results.append(self.old.run_block(old_block, check=False))
                 new_results.append(self.new.run_block(new_block, check=False))
 
+        names = GeneratedNames()
         for (_, old_block, _, new_block), old_result, new_result in zip(
             plan, old_results, new_results
         ):
@@ -409,7 +465,7 @@ class ParityRunner:
             expected = new_block.expected_statuses if sequential else set()
             self._compare(
                 old_block, old_result, new_result, counts, envelope, expected,
-                (new_path.name, block_key(new_block)),
+                (new_path.name, block_key(new_block)), names,
             )
         self.output(
             f"  {counts['same']} same, {counts['expected']} expected, "
@@ -434,6 +490,7 @@ class ParityRunner:
         envelope: bool = False,
         expected: set[int] | frozenset[int] = frozenset(),
         where: tuple[str, str | None] | None = None,
+        names: GeneratedNames | None = None,
     ) -> None:
         if old_result and new_result and old_result.outcome == new_result.outcome == "skipped":
             counts["skipped"] += 1
@@ -456,7 +513,7 @@ class ParityRunner:
                 if expected and result.response.status_code not in expected
             ]
             difference = "; ".join(unexpected) or response_difference(
-                old_result.response, new_result.response, self.rules, envelope, where
+                old_result.response, new_result.response, self.rules, envelope, where, names
             )
             rule = None if unexpected else expected_difference(self.rules, where)
             if rule is not None:

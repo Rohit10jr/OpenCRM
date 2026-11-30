@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+import math
 import re
 
 from django.conf import settings
@@ -59,7 +60,11 @@ def get_exchange_rate(from_currency, to_currency, date=None, *, user):
 
     cached_rate = cache.get(cache_key)
     if cached_rate is not None:
-        return cached_rate
+        if _rate(cached_rate) is not None:
+            return cached_rate
+        # A value cached before `_rate()` refused it, or written by anything else: not a
+        # rate, so it is dropped and fetched again (Codex R-30).
+        cache.delete(cache_key)
 
     rate, api_used = _fetch_exchange_rate(from_currency, to_currency, date, user=user)
 
@@ -93,11 +98,12 @@ def _is_real_date(value: str) -> bool:
 
 
 def _rate(value):
-    """A provider's answer counts only as a positive number (PE-12); anything else is a
-    failed fetch, so it is neither cached nor answered."""
+    """A provider's answer counts only as a positive finite number (PE-12); anything else
+    is a failed fetch, so it is neither cached nor answered. `json` reads `Infinity` and
+    `1e999` as infinity, which would pass `> 0` (Codex R-27)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return value if value > 0 else None
+    return value if math.isfinite(value) and value > 0 else None
 
 
 def _today() -> str:

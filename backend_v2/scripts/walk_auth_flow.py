@@ -87,7 +87,9 @@ def walk() -> list[tuple[str, bool, str]]:
 
         print("\n4. The set-password link points into the app")
         redirect_to = payload.get("redirect_to", "")
-        step("link is a frontend route", "/crm/update-password?key=" in redirect_to, redirect_to)
+        # The key is a live reset key: it stays out of the terminal and CI logs (Codex R-24).
+        shown = re.sub(r"key=[^&\s]*", "key=<redacted>", redirect_to)
+        step("link is a frontend route", "/crm/update-password?key=" in redirect_to, shown)
         reset_key = redirect_to.split("key=")[1] if "key=" in redirect_to else ""
 
         print("\n5. They choose a password")
