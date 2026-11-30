@@ -1183,6 +1183,39 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   (CLAUDE.md rule 15); the same reading as PE-29, which names only the CONTACTS resources
 - **Recorded by:** the SLA spec, 30 Nov 2026 (SALES extends it)
 
+### PE-50. Leads and deals need a CRM role
+
+- **Status:** approved by the owner (`temp\drafts\5_lists.md` §E, SALES row: "no CRM role, no
+  access for Lead and Deal"; `temp` A-110); to be built in SALES milestones 4 (Lead) and 6 (Deal)
+- **Where:** `/api/v1/leads/...` and `/api/v1/deals/...`: list, create, read, PATCH, delete,
+  `value/`, `search/`, `permissions/`, rename, the shared bulk actions, export, linked
+  documents, the list view, the lead and deal action routes, and realtime subscribe (old
+  `/api/resource/CRM Lead`, `/api/resource/CRM Deal` and the method paths)
+- **Old backend:** the hierarchy rule alone (`backend/crm_app/permissions/org_hierarchy.py:146-231`):
+  any signed-in user sees the leads and deals they own or are assigned, and may create one
+- **backend_v2:** a caller with no CRM role (Sales User, Sales Manager, System Manager, or
+  Administrator) lists no lead or deal and is refused every record action and create; a caller
+  with one gets exactly the old hierarchy rule
+- **Why:** upstream protects Lead and Deal with role tables that neither Django backend has
+  (CLAUDE.md rule 15); the same reading as PE-29 and PE-49
+- **Recorded by:** the SALES spec, 30 Nov 2026
+
+### PE-51. Saving a contact updates its deals' email and mobile number
+
+- **Status:** approved by the owner (`specs/CONTACTS.md` §6 row E and A-48 "Carried forward":
+  "the deal sync is SALES'"; `temp\drafts\5_lists.md` §E; `temp` A-110); to be built in SALES
+  milestone 8
+- **Where:** every save of a Contact (`/api/v1/contacts/...` create and PATCH, and every
+  server path that saves one)
+- **Old backend:** a contact's save leaves the deals that name it unchanged
+  (`backend/crm_app/models` has no such hook; `specs/CONTACTS.md` §5)
+- **backend_v2:** as upstream's `update_deals_email_mobile_no` (`crm/api/contact.py:9-26`,
+  `port-base`): each deal on which the contact is the primary row gets the contact's email and
+  mobile number
+- **Why:** the owner's answer; upstream does it, and the deal list shows the primary contact's
+  email and mobile from the deal's own columns
+- **Recorded by:** the SALES spec, 30 Nov 2026
+
 ---
 
 ## Candidates — not exceptions yet

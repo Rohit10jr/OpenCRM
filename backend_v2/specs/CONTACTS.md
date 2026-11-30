@@ -345,11 +345,13 @@ User precedent (`AS_BUILT.md:503-504`).
 
 ### What `backend/` does not do (DECISIONS 58, flagged; followed here)
 
-Upstream does each of these; `backend/` does not, and neither does `backend_v2`:
+Upstream does this; `backend/` does not, and neither does `backend_v2`:
 
-- saving a contact does not copy its `email_id` and `mobile_no` onto the deals where it
-  is the primary contact (upstream's `crm.api.contact.validate` hook, `crm/hooks.py:161-163`);
-- phone numbers are not validated (upstream validates `options: Phone` fields);
+- phone numbers are not validated (upstream validates `options: Phone` fields).
+
+Saving a contact copies its `email_id` and `mobile_no` onto the deals where it is the primary
+contact, as upstream's `crm.api.contact.validate` hook (`crm/hooks.py:161-163`) and unlike
+`backend/`: SALES builds it (PE-51, the owner's answer in §6 row E), since it needs CRM Deal.
 
 `user` *is* filled from a matching User's email, as upstream's `set_user` (the owner,
 A-48 6.2; §11.2), so it is no longer on this list.
