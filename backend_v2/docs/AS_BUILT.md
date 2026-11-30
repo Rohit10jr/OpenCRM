@@ -375,6 +375,17 @@ Milestone 2 adds realtime: `core/realtime.py`, the `ws/realtime` consumer, the
 bulk delete's upstream `progress` and `msgprint` events to the requester (§2 "Background
 work and live events").
 
+ASSIGNMENTS (`specs/ASSIGNMENTS.md`) adds, in `activities`, ToDo (withheld: no route),
+whose rows are the assignments and keep each document's `_assign` display cache
+(`activities/assignment.py`; permission code reads ToDo, never `_assign`), and whose writes
+notify the assignee for Lead, Deal and Task (`activities/todo_notifications.py`). It adds
+the Assignment Rule model and its two child tables (withheld with `ROW_RULES` until
+ACTIVITIES routes it), `core.templates.render_template`, and the engine
+(`activities/engine.py`). The engine's save hook is a `pre_save` and a `post_save` receiver
+per eligible model, User included, connected in `ActivitiesConfig.ready()`; the actor is
+the saved row's writer stamp. A model that sets `RUNS_ASSIGNMENT_RULES_AFTER_OWNER_SYNC`
+calls `engine.run_after_save(instance, by=...)` itself (SALES' Lead and Deal).
+
 Django admin exposes `accounts.User` only for enabling and disabling. Identity fields are
 read-only, the Administrator and Guest flags are also read-only, adding and deleting are
 disabled, and there are no bulk actions.
