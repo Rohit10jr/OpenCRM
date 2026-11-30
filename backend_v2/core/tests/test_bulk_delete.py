@@ -112,7 +112,9 @@ def test_threshold_counts_existing_targets(auth_api, alice, monkeypatch, count):
         assert not Widget.objects.filter(pk__in=names).exists()
     else:
         assert response.json() == {"message": "success"}
-        delay.assert_called_once_with(PATH, names, False, alice.name, "config.test_urls")
+        # Every name sent, the missing one too, as upstream's enqueue: the worker's realtime
+        # messages count a missing name as deleted (NOTIFICATIONS N2-4).
+        delay.assert_called_once_with(PATH, ["missing", *names], False, alice.name, "config.test_urls")
         assert Widget.objects.filter(pk__in=names).count() == 11
 
 

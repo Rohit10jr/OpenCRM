@@ -3,6 +3,7 @@
 from django.db import models
 
 from accounts.models import User
+from core import realtime
 from core.models import BaseDocument
 from core.naming import Hash
 
@@ -50,6 +51,21 @@ class CRMNotification(BaseDocument):
 
     class Meta(BaseDocument.Meta):
         ordering = ["-creation"]
+
+    def save(self, *args, user, **kwargs):
+        result = super().save(*args, user=user, **kwargs)
+        self.on_update()
+        return result
+
+    def on_update(self) -> None:
+        """`crm_notification.py:30-32`: tell the recipient's open tabs to reload the bell.
+
+        Straight after the write, before any enclosing transaction commits, as the old
+        backend and upstream (`after_commit=False`). Publishing on commit is parked for the
+        owner (temp DECISIONS 77); the switch is this one call, wrapped in
+        `transaction.on_commit`. The publish never raises (`core.realtime`)."""
+        if self.to_user_id:
+            realtime.publish("crm_notification", user=self.to_user_id)
 
     @staticmethod
     def linked_document_title(instance) -> str:

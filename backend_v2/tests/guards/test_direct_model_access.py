@@ -96,6 +96,11 @@ DIRECT_MANAGER_READS = {
         "upstream's frappe.get_value and the old bell (api/notifications.py:70-73); it "
         "reads two columns of the senders of the caller's own notifications only."
     ),
+    ("notifications/consumers.py", "_may_read", "model._default_manager"): (
+        "The socket has no request to build a ViewSet queryset from: it applies the "
+        "routed resource's own list_rule and then its has_object_rule('read') to the one "
+        "named document, as the old consumer did (consumers.py:80-105)."
+    ),
     ("notifications/services.py", "notify_user", "CRMNotification._default_manager"): (
         "The server's own door (not a route): the duplicate check must see every "
         "notification with the same values, whoever's, as upstream's frappe.db.exists "

@@ -369,6 +369,10 @@ linked-documents dialog's title and reference-clearing hooks. The bell is
 both are the caller's own for everyone, Administrator and System Manager included,
 whatever the resource's rule lets them see. `services.notify_user(values, user=...)` is
 how other units raise a notification: never to the actor, never a second identical one.
+Milestone 2 adds realtime: `core/realtime.py`, the `ws/realtime` consumer, the
+`ENABLE_REALTIME` switch, a notification's `crm_notification` event on every save, and
+bulk delete's upstream `progress` and `msgprint` events to the requester (§2 "Background
+work and live events").
 
 Django admin exposes `accounts.User` only for enabling and disabling. Identity fields are
 read-only, the Administrator and Guest flags are also read-only, adding and deleting are
@@ -987,14 +991,54 @@ This 404 holds for every HTTP method, including unsafe requests without a CSRF t
 
 ### Background work and live events
 
-*Not written yet — FOUNDATION wires Celery and Channels; NOTIFICATIONS writes the
-recipe.*
+**Publishing an event.** `core.realtime.publish(event, message=None, user=None)` is the
+port of `frappe.publish_realtime(event, message, user=...)`, message second as upstream
+has it, so a payload passed positionally never lands in `user`. With `user` (a user's
+name) it reaches that user's open tabs; without one, everyone connected.
+`core.realtime.publish_to_doc(doctype, name, event, message=None)` reaches whoever has that
+document open and subscribed. From a coroutine use `apublish` / `apublish_to_doc`:
+`async_to_sync` raises inside a running loop.
+
+- **Never load-bearing.** No channel layer, `ENABLE_REALTIME` off, Redis down, a broken
+  layer: the event is dropped and logged and the call answers False. Never branch on the
+  answer, and never wrap a publish in a `try` of your own.
+- **A payload-less event carries `{}`**, not `null`: frontend handlers destructure it.
+- **Event names are the contract** (`API_CONTRACT.md` §10); a new one is a contract change.
+- **Don't publish user-less by accident.** Without `user` the event is a broadcast, so a
+  publisher whose requester may be missing (a worker) checks for one first, as bulk
+  delete does.
+- **Group names** come only from `core.realtime.user_group` / `doc_group`, hashed so any
+  user or document name is a legal Channels group. Publisher and consumer must agree, and
+  a mismatch is silence, not an error.
+- **From a model:** publish straight after the write, before any enclosing transaction
+  commits, as the old backend and upstream do (CRM Notification's `on_update`). Publishing
+  on commit is parked for the owner (temp DECISIONS 77).
+- **From a Celery task:** call `publish` directly; it uses the synchronous entry point.
+  Pass the user who enqueued the job, never a global.
+
+**The socket.** `ws/realtime?token=<access token>` (`notifications/consumers.py`), routed in
+`config/routing.py` and served by `config/asgi.py` only with `ENABLE_REALTIME` on. It
+authenticates with `accounts.authentication.VersionedJWTAuthentication`, the class HTTP
+uses, and closes with 4001 before accepting. `doc_subscribe` finds the doctype's routed
+resource through the route map and applies its `list_rule` and then
+`has_object_rule(..., "read")`, so a doctype becomes subscribable when it is routed, with
+no registration of its own; a child table or an unrouted doctype never is.
+
+**Tests.** The in-memory layer (`config/settings/test.py`) and `WebsocketCommunicator` put
+publisher and consumer in one process. Mark socket tests `@pytest.mark.asyncio`
+(`asyncio_mode = strict` makes a forgotten marker an error) and
+`django_db(transaction=True)`, and reach the ORM through `database_sync_to_async`. To
+assert what was published without a socket, monkeypatch `core.realtime.publish`.
+**Across two processes**, real `channels_redis`: a subscriber joined a user's group in one
+process and received the frame another process sent with `core.realtime.publish` (30 Nov
+2026, Redis database 15; the old backend's check in `specs/KNOWN_ISSUES.md` §5 A2,
+repeated for this seam). No daphne and no browser were in that run.
 
 ## 3. Running it
 
 The local command path uses Django's ASGI-capable `runserver`; `daphne` is installed and
-the project points `ASGI_APPLICATION` at `config.asgi.application`, so the HTTP and
-placeholder WebSocket routes are both served. From the repository root on Windows,
+the project points `ASGI_APPLICATION` at `config.asgi.application`, so the HTTP routes
+and the realtime WebSocket (with `ENABLE_REALTIME` on, the default) are both served. From the repository root on Windows,
 create the isolated Python 3.13 environment and install the pinned dependencies:
 
 ```powershell

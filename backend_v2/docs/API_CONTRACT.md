@@ -405,7 +405,10 @@ one to a new route is also a change to make in the Twilio or Exotel console.
 - Server → client frames are `{"event": <name>, "message": <payload>}`. A payload-less
   event carries `{}`, never `null`. Event names published today: `crm_notification`,
   `docinfo_update`, `exotel_call`, `twilio_call_status`, `whatsapp_message`,
-  `crm_customer_created`, `crm_product_sync_complete`.
+  `crm_customer_created`, `crm_product_sync_complete`; and, from bulk delete, upstream's
+  `progress` (`{progress: [i, n], title, description}`) and `msgprint`
+  (`{message, title}`), to the requester only (NOTIFICATIONS §5, PE-40). Not every name
+  is published by `backend_v2` yet: each unit adds its own publisher.
 
 ## 11. Not part of the contract
 
