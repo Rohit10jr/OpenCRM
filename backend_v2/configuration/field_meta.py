@@ -169,6 +169,10 @@ def _derive_from_model(doctype: str) -> list[dict]:
     if model is None:
         return []
     link_fields = _text_link_targets(model)
+    # A Link to the virtual DocType has no model to name in `TEXT_LINK_FIELDS`; the old
+    # `LINK_FIELDS = {"document_type": "DocType"}` (Assignment Rule) said it the same way.
+    for fieldname in getattr(model, "DOCTYPE_LINK_FIELDS", ()) or ():
+        link_fields[fieldname] = "DocType"
     dynamic_link_fields = _dynamic_link_targets(model)
     attach_fields = getattr(model, "ATTACH_FIELDS", ()) or ()
     fields = []

@@ -80,6 +80,16 @@ def test_upstream_defaults_and_select_options_are_declared():
     )
 
 
+def test_document_type_is_described_as_a_link_to_doctype():
+    """Codex R-34: v15 `assignment_rule.json` makes `document_type` a Link to DocType, and
+    the derived metadata says so (old `LINK_FIELDS`)."""
+    from configuration import field_meta
+
+    field_meta.clear_cache()
+    entry = field_meta.get_field("Assignment Rule", "document_type")
+    assert (entry["fieldtype"], entry["options"]) == ("Link", "DocType")
+
+
 # --- new: the save refusals, as `test_assignment_rule_doctype.py:123-180` has them ------------
 
 

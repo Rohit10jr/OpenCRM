@@ -133,6 +133,9 @@ class AssignmentRule(BaseDocument):
         "weighted_users": "activities.AssignmentRuleUser",
     }
     READONLY_FIELDS = ("last_user", "current_index")
+    # Metadata only: a Link to DocType (v15 `assignment_rule.json`; old `LINK_FIELDS`, which
+    # the old link check never validated, DocType not being a registered doctype).
+    DOCTYPE_LINK_FIELDS = ("document_type",)
 
     document_type = models.CharField("Document Type", max_length=140)
     due_date_based_on = models.CharField("Due Date Based On", max_length=140, blank=True, default="")
