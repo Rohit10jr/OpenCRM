@@ -80,13 +80,15 @@ def test_code_only_and_invalid_json_conditions_are_refused(administrator):
 
 
 def test_a_condition_on_a_doctype_with_no_model_is_refused_as_not_found(administrator):
-    """§8 Q4: `backend/` answers `registry.get_model`'s 404, not the condition message."""
+    """§8 Q4: `backend/` answers `registry.get_model`'s 404, not the condition message. The
+    doctype is one no unit of this rebuild builds: CRM Lead, its first example, got a model
+    in SALES milestone 3 (CI on #119)."""
     with pytest.raises(DoesNotExistError) as caught:
         _sla(
-            "No model", administrator, apply_on="CRM Lead",
+            "No model", administrator, apply_on="No Such DocType",
             condition='doc.status == "New"', condition_json='[["status", "equals", "New"]]',
         )
-    assert caught.value.message == "DocType CRM Lead not found"
+    assert caught.value.message == "DocType No Such DocType not found"
     assert not CRMServiceLevelAgreement.objects.filter(pk="No model").exists()
 
 
