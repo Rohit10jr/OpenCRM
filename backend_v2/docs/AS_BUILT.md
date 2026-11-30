@@ -398,6 +398,18 @@ its `condition_json` on a full save; a condition on a doctype with no model answ
 "DocType {0} not found". A holiday list runs upstream's `validate` (PE-48) on a full save,
 which the route repeats after writing the rows.
 
+SLA milestone 2 adds the engine (`sla/engine.py`: `get_sla`, `SLAEngine`, `apply_sla`, ported
+line for line from the old `crm_app/sla.py`) and `sla.models.SLAFieldsMixin`, the nine SLA
+columns a Lead or Deal carries. A model using it calls `save_with_sla(super().save, validate,
+user=..., **kwargs)` from its `save`: on a full save the agreement is selected before the
+record's validation and applied just before the write; `update_fields` skips all of it; a
+full update of an existing record runs inside `transaction.atomic`, so a rolling-response row
+rolls back with a failed parent write. The parent declares
+`POLYMORPHIC_CHILD_TABLES = {"rolling_responses": "sla.CRMRollingResponseTime"}`. The engine's
+reads are the server's (three reviewed direct reads): the agreements' manager rule limits the
+routes, not the engine. `tests_support.SLARecord` stands in for Lead and Deal until SALES.
+There is no scheduled SLA job.
+
 Django admin exposes `accounts.User` only for enabling and disabling. Identity fields are
 read-only, the Administrator and Guest flags are also read-only, adding and deleting are
 disabled, and there are no bulk actions.
