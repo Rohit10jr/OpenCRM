@@ -397,3 +397,16 @@ def test_the_engine_picks_an_agreement_a_sales_user_may_not_read(statuses, alice
     record = SLARecord(communication_status_id="Open")
     record.save(user=alice)
     assert record.sla_id == sla.pk
+
+
+def test_a_rolling_response_row_is_stamped_with_the_user_who_records_it(sla_setup, administrator, alice):
+    """Codex R-38: the row takes the user making this save (S16), as the old row took the
+    request's user, not the record's earlier writer."""
+    sla_setup["make_sla"](rolling=True)
+    with patch(NOW, return_value=aware_local(2026, 10, 14, 10)):
+        record = _record(administrator)
+    record.communication_status = sla_setup["replied"]
+    with patch(NOW, return_value=aware_local(2026, 10, 14, 10, 30)):
+        record.save(user=alice)
+    row = CRMRollingResponseTime.objects.get(parent=record.pk)
+    assert (row.owner_id, row.modified_by_id) == (alice.name, alice.name)
