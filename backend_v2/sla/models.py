@@ -323,10 +323,10 @@ class SLAFieldsMixin(models.Model):
             return
         self.sla = sla
 
-    def apply_sla(self) -> None:
+    def apply_sla(self, *, user) -> None:
         from sla.engine import apply_sla
 
-        apply_sla(self)
+        apply_sla(self, user=user)
 
     def save_with_sla(self, base_save, validate, *args, user, **kwargs):
         if kwargs.get("update_fields"):
@@ -335,7 +335,7 @@ class SLAFieldsMixin(models.Model):
 
         def write():
             validate()
-            self.apply_sla()
+            self.apply_sla(user=user)
             return base_save(*args, user=user, **kwargs)
 
         if self._state.adding:

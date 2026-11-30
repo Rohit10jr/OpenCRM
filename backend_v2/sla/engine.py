@@ -97,8 +97,11 @@ class SLAEngine:
     #: Days `calc_time` may step over before it gives up (UPSTREAM_BUGS 57).
     MAX_DAYS_SKIPPED = 3660
 
-    def __init__(self, sla: CRMServiceLevelAgreement):
+    def __init__(self, sla: CRMServiceLevelAgreement, *, user=None):
+        """`user` is the one making this save (S16): a rolling-response row it appends is
+        stamped with them, as the old row took the request's user."""
         self.sla = sla
+        self.user = user
         self._priorities = list(sla.priorities.all())
         self._working_hours = list(sla.working_hours.all())
         self._holidays: list[date] | None = None
@@ -167,15 +170,8 @@ class SLAEngine:
             responded_on=doc.last_responded_on,
             status=status,
         )
-        row.save(user=self._writer(doc))
+        row.save(user=self.user)
         rows.append(row)
-
-    @staticmethod
-    def _writer(doc) -> str:
-        """The row is stamped as its parent is: by the parent's writer stamp."""
-        from accounts.roles import ADMINISTRATOR
-
-        return doc.modified_by_id or doc.owner_id or ADMINISTRATOR
 
     def set_rolling_responses(self, doc) -> None:
         if doc.last_response_time is None or not doc.last_responded_on:
@@ -359,10 +355,11 @@ class SLAEngine:
         return self._holidays
 
 
-def apply_sla(doc) -> None:
-    """Apply the selected agreement to a record before its row is written."""
+def apply_sla(doc, *, user) -> None:
+    """Apply the selected agreement to a record before its row is written; `user` is the
+    one saving it."""
     if doc.sla_id:
-        SLAEngine(doc.sla).apply(doc)
+        SLAEngine(doc.sla, user=user).apply(doc)
 
 
 def calc_time(sla: CRMServiceLevelAgreement, start_at: datetime, seconds: int) -> datetime | None:
