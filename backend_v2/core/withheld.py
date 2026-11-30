@@ -8,10 +8,6 @@ WITHHELD_DOCUMENT_TYPES = {
         "the model and rule hooks, with their documented authorization "
         "(specs/ASSIGNMENTS.md section 4)"
     ),
-    "CRM Lead": (
-        "its routes come with SALES milestone 4 (specs/SALES.md §7); until then the model, its "
-        "save and its row rules only"
-    ),
     "Assignment Rule": (
         "its routes are ACTIVITIES' (System Manager and Administrator only); until then the "
         "engine reads it server-side (specs/ASSIGNMENTS.md section 4)"
