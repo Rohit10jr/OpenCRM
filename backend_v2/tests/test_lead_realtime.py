@@ -3,8 +3,10 @@
 
 Ported from `backend/tests/test_phase6_realtime.py`'s subscribe cases, which made a CRM Lead
 (NOTIFICATIONS ported them on a CRM Notification until SALES): a lead the caller may read is
-subscribed, someone else's is refused with the same answer as a missing one. Conventions as
-`tests/test_realtime_socket.py`.
+subscribed, someone else's is refused with the same answer as a missing one. Parametrised over
+the same callers as `test_lead_protection.py` (Codex R-43). Conventions as
+`tests/test_realtime_socket.py`; a transactional test flushes `sales/0002`'s rows, so the
+default status is written here.
 """
 
 from __future__ import annotations
@@ -19,6 +21,13 @@ from channels.testing import WebsocketCommunicator
 pytestmark = pytest.mark.django_db(transaction=True)
 
 RECEIVE_TIMEOUT = 15
+
+#: As `test_lead_protection.CALLERS`, with the hierarchy on.
+CALLERS = {
+    "owner": True, "manager_above": True, "assigned_open": True, "assigned_closed": True,
+    "sales_manager_outside_tree": True, "sysmgr": True, "administrator": True,
+    "sibling_peer": False, "outside_peer": False, "assigned_cancelled": False, "norole": False,
+}
 
 
 def _application():
@@ -42,32 +51,72 @@ async def _subscribe(communicator, name):
 
 
 @database_sync_to_async
-def _lead(owner, administrator):
+def _setup(caller, administrator, make_user):
+    """The lead owned by `rep` under boss -> manager -> rep (+ sibling), the hierarchy on,
+    and the caller."""
+    from accounts.models import CRMSalesHierarchy
+    from activities.models import ToDo
+    from configuration.models import FCRMSettings
     from sales.models import CRMLead, CRMLeadStatus
 
-    # A transactional test flushes the rows `sales/0002` wrote; the default status is needed.
     if not CRMLeadStatus.objects.filter(pk="New").exists():
         CRMLeadStatus(lead_status="New", type="Open").save(user=administrator)
-    lead = CRMLead(first_name="Realtime", lead_owner=owner)
-    lead.save(user=administrator)
-    return lead.name
+    settings = FCRMSettings.load_or_create(user=administrator)
+    settings.enable_sales_hierarchy = True
+    settings.save(user=administrator)
+
+    users = {
+        "boss": make_user("boss@example.com", roles=["Sales Manager"]),
+        "manager": make_user("manager@example.com", roles=["Sales Manager"]),
+        "rep": make_user("rep@example.com", roles=["Sales User"]),
+        "sibling": make_user("sibling@example.com", roles=["Sales User"]),
+        "outsider": make_user("outsider@example.com", roles=["Sales User"]),
+        "outside_manager": make_user("outsidemgr@example.com", roles=["Sales Manager"]),
+        "sysmgr": make_user("sysmgr@example.com", roles=["System Manager"]),
+        "norole": make_user("norole@example.com"),
+    }
+    boss = CRMSalesHierarchy(user=users["boss"], full_name="Boss")
+    boss.save(user=administrator)
+    manager = CRMSalesHierarchy(user=users["manager"], full_name="Manager", reports_to=boss)
+    manager.save(user=administrator)
+    for key in ("rep", "sibling"):
+        CRMSalesHierarchy(user=users[key], full_name=key.title(), reports_to=manager).save(user=administrator)
+
+    lead = CRMLead(first_name="Realtime", lead_owner=users["rep"])
+    lead.save(user=users["rep"])
+
+    simple = {
+        "owner": "rep", "manager_above": "manager", "sibling_peer": "sibling",
+        "outside_peer": "outsider", "sales_manager_outside_tree": "outside_manager",
+        "sysmgr": "sysmgr", "norole": "norole",
+    }
+    if caller in simple:
+        return lead.name, users[simple[caller]]
+    if caller == "administrator":
+        return lead.name, administrator
+    status = caller.split("_", 1)[1].title()
+    assignee = make_user(f"{caller}@example.com", roles=["Sales User"])
+    todo = ToDo(reference_type="CRM Lead", reference_name=lead.name, allocated_to=assignee,
+                status="Cancelled" if status == "Cancelled" else "Open")
+    todo.save(user=assignee)
+    if status == "Closed":
+        todo.status = "Closed"
+        todo.save(user=assignee)
+    CRMLead.objects.filter(pk=lead.pk).update(lead_owner=users["rep"])
+    return lead.name, assignee
 
 
 @pytest.mark.asyncio
-async def test_subscribing_to_a_readable_lead_succeeds(alice, administrator):
-    name = await _lead(alice, administrator)
-    communicator = await _connect(alice)
+@pytest.mark.parametrize("caller", list(CALLERS))
+async def test_subscribing_to_a_lead_for_each_caller(administrator, make_user, caller):
+    name, user = await _setup(caller, administrator, make_user)
+    communicator = await _connect(user)
     frame = await _subscribe(communicator, name)
-    assert frame == {"event": "doc_subscribed", "message": {"doctype": "CRM Lead", "name": name}}
-    await communicator.disconnect()
-
-
-@pytest.mark.asyncio
-async def test_subscribing_to_someone_elses_lead_is_refused(alice, bob, administrator):
-    name = await _lead(bob, administrator)
-    communicator = await _connect(alice)
-    frame = await _subscribe(communicator, name)
-    assert frame == {"event": "error", "message": "No permission to subscribe to CRM Lead"}
-    missing = await _subscribe(communicator, "CRM-LEAD-NONE")
-    assert missing == frame
+    refused = {"event": "error", "message": "No permission to subscribe to CRM Lead"}
+    if CALLERS[caller]:
+        assert frame == {"event": "doc_subscribed", "message": {"doctype": "CRM Lead", "name": name}}
+    else:
+        # The same answer as a lead that does not exist.
+        assert frame == refused
+        assert await _subscribe(communicator, "CRM-LEAD-NONE") == refused
     await communicator.disconnect()
