@@ -426,6 +426,17 @@ parent's `total` and `net_total` with an `update()` that leaves `modified` alone
 script), and CRM Status Change Log, whose `from` and `to` columns are installed with
 `add_to_class`. `tests_support.ProductHolder` stands in as their parent until Lead and Deal.
 
+SALES milestone 3 adds CRM Lead, withheld until milestone 4 routes it. `sales.models.SalesDocument`
+holds what Lead and Deal share, in the old save order: the `Open` communication status default,
+then `save_with_sla` (SLA selection; the status default and the record's `run_validate`; the
+SLA engine; the write), then the status change log, the owner sync (a ToDo for a new or
+changed owner, never removed) and one `engine.run_after_save` (the models set
+`RUNS_ASSIGNMENT_RULES_AFTER_OWNER_SYNC`). `save(..., ignore_mandatory=True)` is Frappe's flag
+(data import). `sales/signals.py` moves the owner on a ToDo write: a new assignment makes the
+assignee the owner, a cancelled one clears it, by `update()`. `sales/permissions.py` is the
+row rule, `ROW_RULES` on the model: a CRM role first (PE-50), then the old hierarchy rule,
+assignment read from ToDo with Cancelled excluded.
+
 Django admin exposes `accounts.User` only for enabling and disabling. Identity fields are
 read-only, the Administrator and Guest flags are also read-only, adding and deleting are
 disabled, and there are no bulk actions.
