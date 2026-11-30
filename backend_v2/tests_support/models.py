@@ -404,3 +404,19 @@ class SLARecord(SLAFieldsMixin, BaseDocument):
 
     def save(self, *args, user, **kwargs):
         return self.save_with_sla(super().save, self.validate, *args, user=user, **kwargs)
+
+
+class ProductHolder(BaseDocument):
+    """The parent CRM Products and CRM Status Change Log hang off until SALES builds Lead
+    and Deal (specs/SALES.md, milestone 2): the two money columns the rows total into,
+    and both tables declared as a Lead or Deal declares them."""
+
+    DOCTYPE = "Foundation Product Holder"
+    NAME_STRATEGY = Hash()
+    POLYMORPHIC_CHILD_TABLES = {
+        "products": "sales.CRMProducts",
+        "status_change_log": "sales.CRMStatusChangeLog",
+    }
+
+    total = models.DecimalField(max_digits=18, decimal_places=6, null=True, blank=True)
+    net_total = models.DecimalField(max_digits=18, decimal_places=6, null=True, blank=True)
