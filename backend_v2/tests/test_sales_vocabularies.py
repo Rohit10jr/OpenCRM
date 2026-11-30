@@ -41,6 +41,30 @@ def test_the_reference_lists():
     assert CRMLostReason.objects.get(pk="Other").description == ""
 
 
+def test_every_default_row_and_column_is_exact():
+    """Codex R-40: each row the migration writes, with every business column."""
+    from sales import reference_rows
+
+    assert {
+        s.pk: {"lead_status": s.lead_status, "color": s.color, "type": s.type, "position": s.position}
+        for s in CRMLeadStatus.objects.all()
+    } == {name: {"lead_status": name, **spec} for name, spec in reference_rows.LEAD_STATUSES.items()}
+    assert {
+        s.pk: {
+            "deal_status": s.deal_status, "color": s.color, "type": s.type,
+            "probability": s.probability, "position": s.position,
+        }
+        for s in CRMDealStatus.objects.all()
+    } == {name: {"deal_status": name, **spec} for name, spec in reference_rows.DEAL_STATUSES.items()}
+    assert {s.pk: (s.source_name, s.details) for s in CRMLeadSource.objects.all()} == {
+        name: (name, "") for name in reference_rows.LEAD_SOURCES
+    }
+    assert {r.pk: (r.lost_reason, r.description) for r in CRMLostReason.objects.all()} == {
+        name: (name, description) for name, description in reference_rows.LOST_REASONS
+    }
+    assert len(reference_rows.LEAD_SOURCES) == 14 and len(reference_rows.LOST_REASONS) == 9
+
+
 def test_the_rows_are_written_by_administrator():
     row = CRMLeadStatus.objects.get(pk="New")
     assert (row.owner_id, row.modified_by_id) == ("Administrator", "Administrator")
@@ -78,6 +102,16 @@ def outsider(make_user):
 
 
 @pytest.fixture
+def sales_manager(make_user):
+    return make_user("salesman@example.com", roles=["Sales Manager"])
+
+
+@pytest.fixture
+def system_manager(make_user):
+    return make_user("sysman@example.com", roles=["System Manager"])
+
+
+@pytest.fixture
 def product(administrator):
     row = CRMProduct(product_code="WIDGET-1")
     row.save(user=administrator)
@@ -108,7 +142,9 @@ def _call(client, route, base, name, field, payload):
 
 @pytest.mark.parametrize("route", ROUTES)
 @pytest.mark.parametrize("resource", list(VOCABULARIES))
-@pytest.mark.parametrize("caller", ["administrator", "alice", "outsider"])
+@pytest.mark.parametrize(
+    "caller", ["administrator", "sales_manager", "system_manager", "alice", "outsider"]
+)
 def test_the_vocabulary_route_matrix(request, api_as, product, caller, resource, route):
     doctype, name, field, payload = VOCABULARIES[resource]
     base = f"/api/v1/{resource}/"
@@ -143,7 +179,11 @@ def test_the_vocabulary_route_matrix(request, api_as, product, caller, resource,
 
 
 @pytest.mark.parametrize("resource", list(VOCABULARIES))
-@pytest.mark.parametrize("path", ["bulk-delete/", "bulk-update/", "export/", "list-view/"])
-def test_the_shared_actions_and_list_view_are_not_served(api_as, administrator, resource, path):
-    """GET: a served bulk action would answer 405, a served export or list view 200."""
-    assert api_as(administrator).get(f"/api/v1/{resource}/{path}").status_code == 404
+@pytest.mark.parametrize(
+    "path", ["bulk-delete/", "bulk-update/", "export/", "list-view/", "{name}/linked-documents/"]
+)
+def test_the_shared_actions_and_list_view_are_not_served(api_as, administrator, product, resource, path):
+    """GET: a served bulk action would answer 405, a served export, list view or linked
+    documents 200; withheld, each is a 404."""
+    name = VOCABULARIES[resource][1]
+    assert api_as(administrator).get(f"/api/v1/{resource}/{path.format(name=name)}").status_code == 404
