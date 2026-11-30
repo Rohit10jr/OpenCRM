@@ -267,7 +267,7 @@ Function counts (Codex SC-SALES F6):
 | `test_unrouted_doctypes.py` | 8 | 4: `:44-57`, `:61-73`, `:109-141`, `:148-160` | — |
 | `test_list_definitions.py` | 6 | 0 | all Task, Note, Call Log (ACTIVITIES) |
 | `test_doc_caches.py` | — | `:235-295` (3, from ASSIGNMENTS) | — |
-| `test_sla_selection.py`, `test_sla_timing.py` | 11, 8 | `:89`, `:96`; `:233` | the rest is SLA's (`:207` included: it saves a policy only) |
+| `test_sla_selection.py`, `test_sla_timing.py` | 11, 8 | `:89`; `:233` | the rest is SLA's (`:207` included: it saves a policy only). **Not ported: `:96`**, the old `0012` backfill of `Open` onto existing leads and deals: v2's Lead and Deal tables start empty, so there is nothing to backfill (DECISIONS 86) |
 | `test_assignment_notifications.py` | 6 | 1, 2, 3, 5 | 4, 6 (ACTIVITIES) |
 | `test_hierarchy_access.py` | 7 | none (the hierarchy doctype's, ACCOUNTS) | — |
 

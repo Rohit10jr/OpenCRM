@@ -466,6 +466,8 @@ class CRMLead(SalesDocument):
     DOCTYPE = "CRM Lead"
     NAME_STRATEGY = NamingSeries("CRM-LEAD-.YYYY.-")
     ROW_RULES = "sales.permissions.LeadRules"
+    #: Filled by `validate_status` on create, so a client may leave it out (old `:599-601`).
+    AUTO_DEFAULTED_FIELDS = ("status",)
     DEFAULT_STATUS = "New"
     OWNER_FIELD = "lead_owner"
     SEARCH_FIELD = "lead_name"

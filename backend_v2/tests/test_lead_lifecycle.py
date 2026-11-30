@@ -101,6 +101,31 @@ def test_a_transition_closes_the_open_row_and_opens_a_new_one(alice, lead_status
     assert open_row.to_date is None
 
 
+def test_an_earlier_row_keeps_its_identity_and_stamps(alice, bob, lead_statuses):
+    """PE-52: the open row is updated in place and a new one appended; `backend/` rebuilt
+    every row on each change, renaming them and restamping them with the current user."""
+    lead = _lead(alice, first_name="Ada", status=lead_statuses["new"])
+    first = _log(lead)[0]
+
+    reloaded = CRMLead.objects.get(pk=lead.pk)
+    reloaded.status = lead_statuses["contacted"]
+    reloaded.save(user=bob)
+    closed = _log(reloaded)[0]
+    # The row the change closes keeps its name and creation stamps; the closing is bob's.
+    assert (closed.name, closed.owner_id, closed.creation) == (first.name, alice.name, first.creation)
+    assert closed.modified_by_id == bob.name
+    assert getattr(closed, "to") == "Contacted"
+
+    again = CRMLead.objects.get(pk=lead.pk)
+    again.status = lead_statuses["new"]
+    again.save(user=alice)
+    earlier = _log(again)[0]
+    # A row closed before this change is left exactly as it was.
+    assert (earlier.name, earlier.owner_id, earlier.creation, earlier.modified, earlier.modified_by_id) == (
+        closed.name, closed.owner_id, closed.creation, closed.modified, closed.modified_by_id
+    )
+
+
 def test_saving_without_a_status_change_adds_no_row(alice, lead_statuses):
     lead = _lead(alice, first_name="Ada", status=lead_statuses["new"])
     reloaded = CRMLead.objects.get(pk=lead.pk)
