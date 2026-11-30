@@ -265,22 +265,66 @@ def test_document_owner_alone_does_not_grant_access(users, enable_hierarchy):
     assert LeadRules.has_object_rule(users["rep"], lead, "read") is False
 
 
-# --- new: PE-50 and every route for each kind of caller --------------------------------------
+# --- query protection (`test_permissions.py:538-576`) -----------------------------------------
 
-#: Who may use a saved lead owned by `rep` (hierarchy off): its owner, an Open or Closed
-#: assignee, an unplaced Sales Manager, a System Manager, Administrator. Not: a peer, a
-#: Cancelled assignee, a caller with no CRM role.
+
+def _rows(client, **params):
+    params = {key: json.dumps(value) if not isinstance(value, str) else value for key, value in params.items()}
+    response = client.get(LEADS, {**params, "limit_page_length": 0})
+    assert response.status_code == 200, response.content[:300]
+    return response.json()["message"]
+
+
+def test_fields_cannot_expose_a_hidden_row(records, users, enable_hierarchy, api_as):
+    enable_hierarchy(False)
+    assert {r["first_name"] for r in _rows(api_as(users["rep"]), fields=["*"])} == {"Rep"}
+
+
+def test_order_by_cannot_expose_a_hidden_row(records, users, enable_hierarchy, api_as):
+    enable_hierarchy(False)
+    rows = _rows(api_as(users["rep"]), fields=["first_name"], order_by="lead_owner desc")
+    assert {r["first_name"] for r in rows} == {"Rep"}
+
+
+def test_filters_cannot_expose_a_hidden_row(records, users, enable_hierarchy, api_as):
+    """Asking for someone else's record by name must return nothing, not 403 vs 200."""
+    enable_hierarchy(False)
+    rows = _rows(api_as(users["rep"]), fields=["first_name"], filters={"name": records["leads"]["boss"].name})
+    assert rows == []
+
+
+def test_or_filters_cannot_widen_the_permission_filter(records, users, enable_hierarchy, api_as):
+    enable_hierarchy(False)
+    rows = _rows(
+        api_as(users["rep"]), fields=["first_name"],
+        or_filters={"first_name": "Boss", "lead_owner": users["outsider"].name},
+    )
+    assert rows == []
+
+
+# --- new: PE-50 and every route for each kind of caller (hierarchy on) -----------------------
+
+#: Who may use a saved lead owned by `rep`, with the sales hierarchy on (boss -> manager ->
+#: rep, and `sibling` beside rep under manager): its owner, the manager above it, an Open or
+#: Closed assignee, a Sales Manager outside the tree, a System Manager, Administrator. Not: a
+#: sibling peer in the tree, a Sales User outside it, a Cancelled assignee, no CRM role.
 CALLERS = {
-    "owner": True, "assigned_open": True, "assigned_closed": True, "sales_manager": True,
-    "sysmgr": True, "administrator": True, "peer": False, "assigned_cancelled": False,
-    "norole": False,
+    "owner": True, "manager_above": True, "assigned_open": True, "assigned_closed": True,
+    "sales_manager_outside_tree": True, "sysmgr": True, "administrator": True,
+    "sibling_peer": False, "outside_peer": False, "assigned_cancelled": False, "norole": False,
 }
 ROUTES = ["list", "search_get", "search_post", "value", "read", "patch", "permissions", "rename", "delete"]
+PTYPES = ("read", "write", "delete", "create", "share", "print", "email")
 
 
 @pytest.fixture
-def subject(users, administrator, enable_hierarchy):
-    enable_hierarchy(False)
+def subject(users, administrator, hierarchy, enable_hierarchy, make_user):
+    enable_hierarchy(True)
+    sibling = make_user("sibling@example.com", roles=["Sales User"])
+    manager_node = CRMSalesHierarchy.objects.get(user=users["manager"])
+    CRMSalesHierarchy(user=sibling, full_name="Sibling", reports_to=manager_node).save(user=administrator)
+    users["sibling"] = sibling
+    users["outside_manager"] = make_user("outsidemgr@example.com", roles=["Sales Manager"])
     # Saved by its owner, and each assignment below by its assignee: assigning yourself
     # raises no notification, and a notification would refuse the delete (as `backend/`).
     lead = CRMLead(status=CRMLeadStatus.objects.get(pk="New"), first_name="Subject", lead_owner=users["rep"])
@@ -289,28 +333,27 @@ def subject(users, administrator, enable_hierarchy):
 
 
 def _caller(name, users, administrator, subject, make_user):
-    if name == "owner":
-        return users["rep"]
-    if name == "sales_manager":
-        return users["manager"]
+    simple = {
+        "owner": "rep", "manager_above": "manager", "sibling_peer": "sibling",
+        "outside_peer": "outsider", "sales_manager_outside_tree": "outside_manager",
+        "sysmgr": "sysmgr", "norole": "norole",
+    }
+    if name in simple:
+        return users[simple[name]]
     if name == "administrator":
         return administrator
-    if name == "peer":
-        return users["outsider"]
-    if name.startswith("assigned_"):
-        status = name.split("_", 1)[1].title()
-        assignee = make_user(f"{name}@example.com", roles=["Sales User"])
-        todo = ToDo(reference_type="CRM Lead", reference_name=subject.name, allocated_to=assignee,
-                    status="Open" if status != "Cancelled" else "Cancelled")
+    status = name.split("_", 1)[1].title()
+    assignee = make_user(f"{name}@example.com", roles=["Sales User"])
+    todo = ToDo(reference_type="CRM Lead", reference_name=subject.name, allocated_to=assignee,
+                status="Cancelled" if status == "Cancelled" else "Open")
+    todo.save(user=assignee)
+    if status == "Closed":
+        todo.status = "Closed"
         todo.save(user=assignee)
-        if status == "Closed":
-            todo.status = "Closed"
-            todo.save(user=assignee)
-        # The ToDo moved the owner (sales/signals.py); put it back, so the assignment alone
-        # is what grants access.
-        CRMLead.objects.filter(pk=subject.pk).update(lead_owner=users["rep"])
-        return assignee
-    return users[name]
+    # The ToDo moved the owner (sales/signals.py); put it back, so the assignment alone is
+    # what grants access.
+    CRMLead.objects.filter(pk=subject.pk).update(lead_owner=users["rep"])
+    return assignee
 
 
 def _call(client, route, name):
@@ -335,16 +378,27 @@ def _call(client, route, name):
 
 @pytest.mark.parametrize("route", ROUTES)
 @pytest.mark.parametrize("caller", list(CALLERS))
-def test_every_lead_route_for_each_caller(request, users, administrator, subject, make_user, api_as, caller, route):
+def test_every_lead_route_for_each_caller(users, administrator, subject, make_user, api_as, caller, route):
     user = _caller(caller, users, administrator, subject, make_user)
     response = _call(api_as(user), route, subject.name)
     body = response.json()
+    stored = CRMLead.objects.filter(pk=subject.pk).first()
     if CALLERS[caller]:
         assert response.status_code == 200, (caller, route, response.content[:300])
         if route in ("list", "search_get", "search_post"):
             assert any(subject.name in json.dumps(row) for row in body["message"]), (caller, route)
         elif route == "value":
             assert body["message"] == {"first_name": "Subject"}
+        elif route == "read":
+            assert (body["message"]["name"], body["message"]["first_name"]) == (subject.name, "Subject")
+        elif route == "patch":
+            assert body["message"]["job_title"] == "CTO" and stored.job_title == "CTO"
+        elif route == "permissions":
+            assert body["message"] == {"permissions": dict.fromkeys(PTYPES, True)}
+        elif route == "rename":
+            assert stored is None and CRMLead.objects.filter(pk=f"{subject.name}-2").exists()
+        elif route == "delete":
+            assert stored is None
         return
     if route in ("list", "search_get", "search_post"):
         assert response.status_code == 200 and body["message"] == [], (caller, route)
@@ -356,10 +410,12 @@ def test_every_lead_route_for_each_caller(request, users, administrator, subject
     else:
         assert response.status_code == 403, (caller, route)
         assert body["message"] == f"No permission for CRM Lead {subject.name}"
+    assert stored is not None and stored.job_title == ""
 
 
 @pytest.mark.parametrize("caller", ["rep", "sysmgr", "norole"])
 def test_create_needs_a_crm_role(users, api_as, caller):
+    """`status` may be left out: the lead defaults it (`AUTO_DEFAULTED_FIELDS`)."""
     response = api_as(users[caller]).post(LEADS, {"first_name": "Fresh", "lead_owner": users["rep"].name}, format="json")
     if caller == "norole":
         assert response.status_code == 403
@@ -368,22 +424,102 @@ def test_create_needs_a_crm_role(users, api_as, caller):
     else:
         assert response.status_code == 200, response.content[:300]
         assert response.json()["message"]["status"] == "New"
+        assert CRMLead.objects.get(first_name="Fresh").owner_id == users[caller].name
 
 
 def test_a_writer_may_hand_the_lead_to_anyone(users, subject, api_as):
-    """`backend/` has no destination check on `lead_owner` (temp A-115): the owner gives
-    the lead to a peer they cannot see, and then loses it."""
+    """`backend/` has no destination check on `lead_owner` (temp A-115): the owner gives the
+    lead to a peer they cannot see. The giver keeps it through their own assignment (the owner
+    sync only adds ToDos), and the new owner can now read it."""
     client = api_as(users["rep"])
     response = client.patch(f"{LEADS}{subject.name}/", {"lead_owner": users["outsider"].name}, format="json")
     assert response.status_code == 200, response.content[:300]
     assert CRMLead.objects.get(pk=subject.pk).lead_owner_id == users["outsider"].name
-    assert client.get(f"{LEADS}{subject.name}/").status_code == 403
+    assert api_as(users["outsider"]).get(f"{LEADS}{subject.name}/").status_code == 200
+    assert client.get(f"{LEADS}{subject.name}/").status_code == 200
+
+
+# --- the record route's writes -----------------------------------------------------------------
+
+
+def test_the_audit_and_cache_fields_are_read_only(users, subject, api_as):
+    response = api_as(users["rep"]).patch(
+        f"{LEADS}{subject.name}/",
+        {"owner": users["outsider"].name, "_assign": [users["outsider"].name], "job_title": "CTO"},
+        format="json",
+    )
+    assert response.status_code == 200, response.content[:300]
+    stored = CRMLead.objects.get(pk=subject.pk)
+    assert (stored.owner_id, stored.job_title) == (users["rep"].name, "CTO")
+    assert users["outsider"].name not in stored._assign
+
+
+def test_create_writes_the_rows_and_saves_the_lead_again(users, api_as):
+    """FINDINGS 8: the lead is saved again once its rows are written, so its totals see them."""
+    response = api_as(users["rep"]).post(
+        LEADS,
+        {"first_name": "Rows", "lead_owner": users["rep"].name,
+         "products": [{"product_name": "Widget", "qty": 2, "rate": 50}]},
+        format="json",
+    )
+    assert response.status_code == 200, response.content[:300]
+    body = response.json()["message"]
+    assert [row["product_name"] for row in body["products"]] == ["Widget"]
+    assert float(body["total"]) == 100
+    assert float(CRMLead.objects.get(pk=body["name"]).net_total) == 100
+
+
+def test_patching_the_rows_replaces_them(users, subject, api_as):
+    client = api_as(users["rep"])
+    client.patch(f"{LEADS}{subject.name}/", {"products": [{"product_name": "A", "qty": 1, "rate": 10}]}, format="json")
+    response = client.patch(
+        f"{LEADS}{subject.name}/", {"products": [{"product_name": "B", "qty": 1, "rate": 20}]}, format="json"
+    )
+    assert [row["product_name"] for row in response.json()["message"]["products"]] == ["B"]
+    assert float(CRMLead.objects.get(pk=subject.pk).total) == 20
+
+
+def test_an_assignment_notification_refuses_the_delete(users, administrator, subject, api_as):
+    """A notification names the lead, so its delete is refused, as `backend/`'s link check."""
+    from activities.assignment import assign_to_user
+
+    assign_to_user("CRM Lead", subject.name, users["outsider"].name, by=administrator.name)
+    response = api_as(administrator).delete(f"{LEADS}{subject.name}/")
+    assert response.status_code == 417, response.content[:300]
+    assert response.json()["message"].startswith(f"Cannot delete or cancel because CRM Lead {subject.name} is linked with CRM Notification")
+    assert CRMLead.objects.filter(pk=subject.pk).exists()
+
+
+def test_a_delete_removes_the_rows_todos_and_versions(users, subject, api_as):
+    from core.models import Version
+    from sales.models import CRMProducts, CRMStatusChangeLog
+
+    client = api_as(users["rep"])
+    client.patch(f"{LEADS}{subject.name}/", {"organization": "Acme", "products": [{"product_name": "A", "qty": 1, "rate": 10}]}, format="json")
+    assert Version.objects.filter(ref_doctype="CRM Lead", docname=subject.name).exists()
+    assert ToDo.objects.filter(reference_type="CRM Lead", reference_name=subject.name).exists()
+
+    assert client.delete(f"{LEADS}{subject.name}/").status_code == 200
+    assert not CRMProducts.objects.filter(parent=subject.name).exists()
+    assert not CRMStatusChangeLog.objects.filter(parent=subject.name).exists()
+    assert not ToDo.objects.filter(reference_type="CRM Lead", reference_name=subject.name).exists()
+    assert not Version.objects.filter(ref_doctype="CRM Lead", docname=subject.name).exists()
+
+
+# --- the shared actions wait for milestone 10 ------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    "path", ["bulk-delete/", "bulk-update/", "export/", "list-view/", "{name}/linked-documents/"]
+    ("method", "path"),
+    [
+        ("post", "bulk-delete/"), ("post", "bulk-update/"), ("post", "{name}/linked-documents/"),
+        ("get", "export/"), ("post", "export/"), ("get", "list-view/"), ("post", "list-view/"),
+        ("get", "{name}/linked-documents/"),
+    ],
 )
-def test_the_shared_actions_wait_for_milestone_10(api_as, administrator, subject, path):
-    """GET: a served bulk action would answer 405, a served export, list view or linked
-    documents 200; until milestone 10 each is a 404."""
-    assert api_as(administrator).get(f"{LEADS}{path.format(name=subject.name)}").status_code == 404
+def test_the_shared_actions_wait_for_milestone_10(api_as, administrator, subject, method, path):
+    """With their real verbs: a GET is a 404; a POST to an unbuilt action path falls to the
+    record route, which takes no POST, so 405 (temp A-126: it serves nothing)."""
+    response = getattr(api_as(administrator), method)(f"{LEADS}{path.format(name=subject.name)}", {}, format="json")
+    expected = 405 if method == "post" else 404
+    assert response.status_code == expected, response.content[:300]
