@@ -278,14 +278,14 @@ the owner, 20 Nov 2026).
 
 | DocType | Kind | Naming | Old protection | Declared fields | Old model | New route | New app | Status |
 |---|---|---|---|---|---|---|---|---|
-| CRM Notification | main | `Hash(10)` | ruled: list rule, object rule; v2: an update may not readdress it (PE-44); a user named in one cannot be deleted (PE-45) | v2 reference field: `to_user` (PE-44) | `crm_app.CRMNotification` | `GET /api/v1/notifications/`, `POST /api/v1/notifications/`, `GET /api/v1/notifications/value/`, `GET /api/v1/notifications/<name>/`, `PATCH /api/v1/notifications/<name>/`, `DELETE /api/v1/notifications/<name>/`, `GET /api/v1/notifications/<name>/permissions/`, `POST /api/v1/notifications/<name>/rename/` (PE-24) | notifications | — |
+| CRM Notification | main | `Hash(10)` | ruled: list rule, object rule; v2: an update may not readdress it (PE-44); a user named in one cannot be deleted (PE-45) | v2 reference field: `to_user` (PE-44) | `crm_app.CRMNotification` | `GET /api/v1/notifications/`, `POST /api/v1/notifications/`, `GET /api/v1/notifications/value/`, `GET /api/v1/notifications/<name>/`, `PATCH /api/v1/notifications/<name>/`, `DELETE /api/v1/notifications/<name>/`, `GET /api/v1/notifications/<name>/permissions/`, `POST /api/v1/notifications/<name>/rename/` (PE-24) | notifications | built |
 
 ### Method paths (2)
 
 | Dotted path | Verbs | Access | Old source | New route | New app | Status |
 |---|---|---|---|---|---|---|
-| `crm.api.notifications.get_notifications` | GET/POST | auth | `crm_app/api/notifications.py:get_notifications` | `GET /api/v1/notifications/inbox/` | notifications | — |
-| `crm.api.notifications.mark_as_read` | GET/POST | auth | `crm_app/api/notifications.py:mark_as_read` | `POST /api/v1/notifications/mark-as-read/` (`doc` in the body) | notifications | — |
+| `crm.api.notifications.get_notifications` | GET/POST | auth | `crm_app/api/notifications.py:get_notifications` | `GET /api/v1/notifications/inbox/` | notifications | built |
+| `crm.api.notifications.mark_as_read` | GET/POST | auth | `crm_app/api/notifications.py:mark_as_read` | `POST /api/v1/notifications/mark-as-read/` (`doc` in the body) | notifications | built |
 
 ## ASSIGNMENTS
 

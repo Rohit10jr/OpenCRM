@@ -368,13 +368,12 @@ Content-Type: application/json
 {"doc": {"organization_name": "ZZ No Doctype"}}
 
 ### 2.4 insert enforces create permission: a Sales User cannot mint a notification -> 403
-# @waiting NOTIFICATIONS
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/method/frappe.client.insert
+POST {{host}}/api/v1/notifications/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doc": {"doctype": "CRM Notification", "type": "Mention", "to_user": "{{manager}}", "from_user": "{{sales}}", "message": "ZZ"}}
+{"type": "Mention", "to_user": "{{manager}}", "from_user": "{{sales}}", "message": "ZZ"}
 
 ### 2.5 frappe.client.get by filters instead of a name -> the document
 # @expect $.message.name == ZZ Inserted

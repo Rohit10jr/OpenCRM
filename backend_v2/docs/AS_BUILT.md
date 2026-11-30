@@ -356,6 +356,20 @@ Its milestone 7 opts Contact and CRM Organization in to the list engine
 doctype's unit until the route is built. They are the first production resources to
 opt in; `get_data`'s route-map row stays unbuilt until SALES and ACTIVITIES opt theirs in.
 
+NOTIFICATIONS (`specs/NOTIFICATIONS.md`) milestone 1 adds `notifications.CRMNotification`
+at `notifications/` with `rename/`. A notification is its recipient's: an ordinary user
+lists, reads, updates, renames and deletes only those addressed to them, and creates none;
+Administrator and System Manager work on every one. `reference_fields = ("to_user",)`
+re-runs the write rule on an update that readdresses one, so a recipient cannot move it
+into another user's bell (PE-44). Both User links are PROTECT, so a user named in a
+notification, as recipient or sender, cannot be deleted while it exists (PE-45).
+`comment` is a plain name column until ACTIVITIES brings Comment. The model carries the
+linked-documents dialog's title and reference-clearing hooks. The bell is
+`notifications/inbox/` and `notifications/mark-as-read/` (`notifications/services.py`):
+both are the caller's own for everyone, Administrator and System Manager included,
+whatever the resource's rule lets them see. `services.notify_user(values, user=...)` is
+how other units raise a notification: never to the actor, never a second identical one.
+
 Django admin exposes `accounts.User` only for enabling and disabling. Identity fields are
 read-only, the Administrator and Guest flags are also read-only, adding and deleting are
 disabled, and there are no bulk actions.

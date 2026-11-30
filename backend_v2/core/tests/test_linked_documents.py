@@ -501,6 +501,9 @@ def test_scan_query_count_does_not_grow_with_target_names(alice):
         assert len(rows) == count * 2
         return len(captured)
 
+    # The first scan reads the caller's roles once for a rule that needs them (CRM
+    # Notification's); `get_roles()` memoises them on the instance, so it is not growth.
+    measure(1)
     assert measure(1) == measure(5)
 
 
