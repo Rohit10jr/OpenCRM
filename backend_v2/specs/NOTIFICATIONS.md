@@ -115,13 +115,13 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
   migration (A-95 Q1). `to_user` and `from_user` are `on_delete=PROTECT` (PE-45, A-96;
   the old model's CASCADE is not kept). `DYNAMIC_LINK_FIELDS` declares both pairs (the
   guard `tests/guards/test_dynamic_link_declarations.py` requires it).
-- **Publishing on save:** `save(user=...)` publishes `crm_notification` to `to_user`
-  straight after the write, before any enclosing transaction commits, as the old backend
-  and upstream (`after_commit=False`, `version-15:frappe/realtime.py:23-83`). Publishing on
-  commit is observable (an event from a write that is then rolled back; a client reloading
-  before the commit) and is **parked for the owner** (`temp` DECISIONS 77). The supervisor
-  and I recommend on-commit as the better design. The call is one line, so the switch is a
-  one-line change.
+- **Publishing on save:** `save(user=...)` publishes `crm_notification` to `to_user` **on
+  commit** (`transaction.on_commit`; at once outside a transaction): PE-47, the owner's
+  decision of 30 Nov 2026 (`temp` DECISIONS 77), as upstream's current code does
+  (`after_commit=True`, commit `328f20ef7`). The old backend and upstream at the port's
+  base publish straight after the write, before the commit. So an event is never sent
+  for a write that rolled back, nor before the row can be read. Bulk delete's messages
+  are not this event and stay as upstream sends them, before each commit.
 - **Resource** `CRMNotificationViewSet(RenameMixin, DocumentViewSet)` at
   `/api/v1/notifications/`, with the rules of §4 and the routes in its PORT_MAP row: list,
   create, `value/`, record, `PATCH`, `DELETE`, `permissions/`, and `rename/` (PE-24:
@@ -212,7 +212,7 @@ and `.json` (read at `port-base`); the framework's `version-15:frappe/realtime.p
 |---|---|---|
 | 1 | `comment` before Comment exists | a nullable plain name column now; the FK with ACTIVITIES |
 | 2 | The method URLs | `GET /api/v1/notifications/inbox/`, `POST /api/v1/notifications/mark-as-read/` |
-| 3 | Publish timing | straight after the save, as the old backend and upstream; on-commit parked for the owner (DECISIONS 77) |
+| 3 | Publish timing | on commit: PE-47, the owner's decision of 30 Nov 2026 (DECISIONS 77), as upstream's current code; the old backend publishes before the commit |
 | 4 | The bulk-delete messages | as upstream (§5); the queued result carried (§7) |
 | 5 | The realtime module | `core/realtime.py` |
 | 6 | The recipient's update to `to_user` | refused, as upstream: PE-44 (DECISIONS 76), through `reference_fields` |

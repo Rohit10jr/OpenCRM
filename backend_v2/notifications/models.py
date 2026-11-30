@@ -1,6 +1,6 @@
 """CRM Notification (specs/NOTIFICATIONS.md section 5; old `crm_app/models/metadata.py:164-222`)."""
 
-from django.db import models
+from django.db import models, transaction
 
 from accounts.models import User
 from core import realtime
@@ -60,12 +60,14 @@ class CRMNotification(BaseDocument):
     def on_update(self) -> None:
         """`crm_notification.py:30-32`: tell the recipient's open tabs to reload the bell.
 
-        Straight after the write, before any enclosing transaction commits, as the old
-        backend and upstream (`after_commit=False`). Publishing on commit is parked for the
-        owner (temp DECISIONS 77); the switch is this one call, wrapped in
-        `transaction.on_commit`. The publish never raises (`core.realtime`)."""
+        When the surrounding transaction commits (PE-47, the owner's decision of 30 Nov
+        2026, DECISIONS 77), as upstream's current code does (`after_commit=True`, commit
+        `328f20ef7`): an event is never sent for a write that rolled back, nor before the
+        row can be read. Outside a transaction `on_commit` runs at once. The publish never
+        raises (`core.realtime`)."""
         if self.to_user_id:
-            realtime.publish("crm_notification", user=self.to_user_id)
+            to_user = self.to_user_id
+            transaction.on_commit(lambda: realtime.publish("crm_notification", user=to_user))
 
     @staticmethod
     def linked_document_title(instance) -> str:

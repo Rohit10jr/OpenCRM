@@ -1022,9 +1022,12 @@ document open and subscribed. From a coroutine use `apublish` / `apublish_to_doc
 - **Group names** come only from `core.realtime.user_group` / `doc_group`, hashed so any
   user or document name is a legal Channels group. Publisher and consumer must agree, and
   a mismatch is silence, not an error.
-- **From a model:** publish straight after the write, before any enclosing transaction
-  commits, as the old backend and upstream do (CRM Notification's `on_update`). Publishing
-  on commit is parked for the owner (temp DECISIONS 77).
+- **From a model:** publish on commit, through `transaction.on_commit` (CRM Notification's
+  `on_update`, PE-47), so no event goes out for a write that rolls back, or before its row
+  can be read; outside a transaction it runs at once. In a test that isn't
+  `django_db(transaction=True)`, the callbacks run only inside
+  `django_capture_on_commit_callbacks(execute=True)`. Bulk delete's `progress` and
+  `msgprint` are sent before each item's commit, as upstream sends them.
 - **From a Celery task:** call `publish` directly; it uses the synchronous entry point.
   Pass the user who enqueued the job, never a global.
 

@@ -3,8 +3,9 @@
 Ported from `backend/tests/test_phase6_realtime.py:178-218,598-608` (REBUILD_PLAN S14);
 expected answers unchanged. The Celery case (`:221`) is INTEGRATIONS' (the ERPNext task).
 
-New, no old test: the event is published before the transaction commits (parity; on-commit
-is parked for the owner, temp DECISIONS 77), and mark-as-read publishes once per row.
+New, no old test: the event waits for the commit (PE-47, the owner's decision of 30 Nov
+2026), a rolled-back save sends nothing, a bare save publishes at once, and mark-as-read
+publishes once per row after its commit.
 """
 
 from __future__ import annotations
@@ -96,27 +97,48 @@ def published(monkeypatch):
     return calls
 
 
-@pytest.mark.django_db
-def test_the_event_is_published_before_the_transaction_commits(alice, administrator, published):
-    """Parity with the old backend and upstream (`after_commit=False`): a save that is
-    rolled back has still published. Parked for the owner: on commit (DECISIONS 77)."""
+@pytest.mark.django_db(transaction=True)
+def test_the_event_waits_for_the_transaction_to_commit(alice, administrator, published):
+    """PE-47 (the owner, 30 Nov 2026): on commit, as upstream's current code
+    (`after_commit=True`). Inside an `atomic()` block nothing is sent until it commits."""
+    from django.db import transaction
+
+    with transaction.atomic():
+        CRMNotification(type="Mention", to_user=alice).save(user=administrator)
+        assert published == []
+    assert published == [("crm_notification", alice.name)]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_rolled_back_save_sends_nothing(alice, administrator, published):
     from django.db import transaction
 
     with pytest.raises(RuntimeError):
         with transaction.atomic():
             CRMNotification(type="Mention", to_user=alice).save(user=administrator)
-            assert published == [("crm_notification", alice.name)]
             raise RuntimeError("rolled back")
     assert not CRMNotification.objects.exists()
+    assert published == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_bare_save_publishes_at_once(alice, administrator, published):
+    """Outside a transaction (autocommit) `on_commit` runs straight away."""
+    CRMNotification(type="Mention", to_user=alice).save(user=administrator)
     assert published == [("crm_notification", alice.name)]
 
 
 @pytest.mark.django_db
-def test_mark_as_read_publishes_once_for_each_row(api_as, alice, administrator, published):
-    """Saved row by row, as the old `mark_as_read`, so each row publishes."""
+def test_mark_as_read_publishes_once_for_each_row(
+    api_as, alice, administrator, published, django_capture_on_commit_callbacks
+):
+    """Saved row by row, as the old `mark_as_read`, so each row publishes, after its
+    commit."""
     for _ in range(2):
         CRMNotification(type="Mention", to_user=alice).save(user=administrator)
-    published.clear()
-    response = api_as(alice).post("/api/v1/notifications/mark-as-read/", {}, format="json")
+    with django_capture_on_commit_callbacks(execute=True) as callbacks:
+        response = api_as(alice).post("/api/v1/notifications/mark-as-read/", {}, format="json")
+        assert published == []
     assert response.status_code == 200
+    assert len(callbacks) == 2
     assert published == [("crm_notification", alice.name)] * 2
