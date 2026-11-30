@@ -1125,6 +1125,25 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   CRM Deal and CRM Task, so no answer and no notification shows the difference
 - **Recorded by:** the ASSIGNMENTS spec, 30 Nov 2026
 
+### PE-47. A notification's live event is sent when its save commits
+
+- **Status:** approved by the owner, 30 Nov 2026 (`temp` DECISIONS 77, A-106); built with
+  this entry
+- **Where:** the `crm_notification` realtime event, sent when a CRM Notification is saved
+  (`notifications/models.py` `CRMNotification.on_update`): every write of one, the bell's
+  mark-as-read included
+- **Old backend:** publishes straight after the save, before any enclosing transaction
+  commits (`backend/crm_app/models/metadata.py:219-222`), as upstream does at the port's
+  base (`crm/fcrm/doctype/crm_notification/crm_notification.py:32`, `port-base`)
+- **backend_v2:** publishes when the surrounding transaction commits
+  (`transaction.on_commit`), at once outside a transaction. A client never receives the
+  event for a write that rolled back, nor before the row can be read
+- **Why:** upstream's current code publishes this event on commit (the `on_update`
+  publish with `after_commit=True`, added in commit `328f20ef7`, 8 Oct 2026), and so does
+  the framework's own bell (`version-15:frappe/desk/doctype/notification_log/notification_log.py:61`,
+  `after_commit=True`). Bulk delete's `progress` and `msgprint` are not affected
+- **Recorded by:** the publish-on-commit follow-up, 30 Nov 2026
+
 ---
 
 ## Candidates — not exceptions yet
