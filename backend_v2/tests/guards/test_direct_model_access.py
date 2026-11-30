@@ -117,6 +117,56 @@ DIRECT_MANAGER_READS = {
         "A cache refresh with update(): writes one document's _assign from its ToDo rows "
         "without bumping modified (old assignment.py:252-264)."
     ),
+    # The assignment engine (old crm_app/assignment_rules.py) runs inside a document's
+    # save, as the server, with no request queryset; Assignment Rule and ToDo have no
+    # route. Each read below is the old engine's own.
+    ("activities/engine.py", "_rule_names", "AssignmentRule._default_manager"): (
+        "The cached list of a doctype's enabled rules by priority (old :72-86)."
+    ),
+    ("activities/engine.py", "_due_rule_names", "AssignmentRule._default_manager"): (
+        "The cached list of a doctype's enabled due-date rules (old :89-104)."
+    ),
+    ("activities/engine.py", "_remember_rule_doctype", "sender._default_manager"): (
+        "A rule's stored document_type before its write, so the cache of the old doctype "
+        "is invalidated too (old :118-126)."
+    ),
+    ("activities/engine.py", "get_assignments", "ToDo._default_manager"): (
+        "The document's current assignments, every ToDo but Cancelled, five at most "
+        "(old :163-171)."
+    ),
+    ("activities/engine.py", "_todos", "_models()[2]._default_manager"): (
+        "The document's ToDos the rule cancels, closes or reopens (old :187-213)."
+    ),
+    ("activities/engine.py", "_load_balancing_user", "ToDo._default_manager"): (
+        "Counts every user's Open ToDos for the doctype, whoever wrote them (old :228-243)."
+    ),
+    ("activities/engine.py", "_user_exists", "User._default_manager"): (
+        "Whether a chosen assignee is a real user (old :246-250, :295)."
+    ),
+    ("activities/engine.py", "_weighted_user", "AssignmentRule._default_manager"): (
+        "Locks the rule (select_for_update) and advances current_index (old :253-276)."
+    ),
+    ("activities/engine.py", "_weighted_user", "AssignmentRuleUser._default_manager"): (
+        "The rule's weighted users in idx order (old :257-262)."
+    ),
+    ("activities/engine.py", "do_assignment", "AssignmentRule._default_manager"): (
+        "Records last_user by update(), Frappe's db_set (old :309-311)."
+    ),
+    ("activities/engine.py", "apply", "AssignmentRule._default_manager"): (
+        "Loads the cached rules by name (old :335)."
+    ),
+    ("activities/engine.py", "_remember_due_values", "AssignmentRule._default_manager"): (
+        "The fields the doctype's due-date rules name (old :400-404)."
+    ),
+    ("activities/engine.py", "_remember_due_values", "sender._default_manager"): (
+        "The saving document's stored due-date values before its write (old :405-410)."
+    ),
+    ("activities/engine.py", "update_due_date", "AssignmentRule._default_manager"): (
+        "The doctype's enabled due-date rules, to move their ToDos (old :419)."
+    ),
+    ("activities/engine.py", "update_due_date", "ToDo._default_manager"): (
+        "The rule's Open ToDos on the document, which follow its due date (old :429-436)."
+    ),
     ("activities/todo_notifications.py", "_full_name", "User._default_manager"): (
         "The notification names the acting user by full name whoever may list that User "
         "row (old async_signals.py:255-263)."
