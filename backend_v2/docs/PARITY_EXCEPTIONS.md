@@ -1147,8 +1147,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 ### PE-48. A holiday list checks its dates and counts its holidays on save
 
 - **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-109,
-  DECISIONS 82, flagged for the owner: the old port left upstream's controller out); to be
-  built in SLA milestone 1
+  DECISIONS 82, flagged for the owner: the old port left upstream's controller out); built in
+  SLA milestone 1 (`sla/models.py`, `CRMHolidayList.validate`)
 - **Where:** every save of a CRM Holiday List (`/api/v1/holiday-lists/...`: create and PATCH;
   old `/api/resource/CRM Holiday List`)
 - **Old backend:** saves any dates and holidays, and keeps `total_holidays` as sent
@@ -1165,8 +1165,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 ### PE-49. Reference data the SLA and SALES screens use needs a CRM role
 
 - **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-110,
-  DECISIONS 83, flagged for the owner); to be built in SLA milestone 1 for CRM Holiday List and
-  CRM Communication Status, and in SALES for CRM Lead Status, CRM Deal Status, CRM Lead
+  DECISIONS 83, flagged for the owner); built in SLA milestone 1 for CRM Holiday List and
+  CRM Communication Status (`sla/permissions.py`), and to be built in SALES for CRM Lead Status, CRM Deal Status, CRM Lead
   Source, CRM Lost Reason and CRM Product
 - **Where:** `/api/v1/holiday-lists/...` and `/api/v1/communication-statuses/...` (and the SALES
   vocabularies' routes when built): list, create, read, PATCH, delete, `value/`, `search/`,
