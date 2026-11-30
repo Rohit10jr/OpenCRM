@@ -8,6 +8,7 @@ The old `/api/resource/<doctype>` paths become the REST routes, `PUT` becomes `P
 of caller (§6), PE-49's CRM-role rule, rename, the two delete refusals.
 """
 
+import json
 from datetime import date, time
 
 import pytest
@@ -100,58 +101,87 @@ def test_each_manager_can_do_everything_to_an_sla(api_as, request, actor_fixture
     assert not CRMServiceLevelAgreement.objects.filter(pk=name).exists()
 
 
-def _every_record_route(client, base, name):
-    """Each served record or action route, as a response (the route matrix, §5)."""
-    return {
-        "read": client.get(f"{base}{name}/"),
-        "patch": client.patch(f"{base}{name}/", {}, format="json"),
-        "permissions": client.get(f"{base}{name}/permissions/"),
-        "rename": client.post(f"{base}{name}/rename/", {"new_name": f"{name} 2"}, format="json"),
-        "delete": client.delete(f"{base}{name}/"),
-    }
+# --- the route matrix (§5): every served route, for each kind of caller ---------------------
+
+#: Each resource: its route, its doctype, the record the fixtures make, a create payload, and
+#: which callers its rule lets in (managers for agreements, a CRM role for the other two).
+RESOURCES = {
+    "agreement": (
+        AGREEMENTS, "CRM Service Level Agreement", "Route Review SLA", "sla_name",
+        {"sla_name": "New SLA", "apply_on": "CRM Deal"},
+        {"administrator", "sales_manager", "system_manager"},
+    ),
+    "holiday_list": (
+        HOLIDAY_LISTS, "CRM Holiday List", "India 2026", "holiday_list_name",
+        {"holiday_list_name": "UK 2026", "from_date": "2026-01-01", "to_date": "2026-12-31"},
+        {"administrator", "sales_manager", "system_manager", "alice"},
+    ),
+    "communication_status": (
+        STATUSES, "CRM Communication Status", "Open", "status",
+        {"status": "Waiting"},
+        {"administrator", "sales_manager", "system_manager", "alice"},
+    ),
+}
+CALLERS = ["administrator", "sales_manager", "system_manager", "alice", "outsider"]
+ROUTES = [
+    "list", "search_get", "search_post", "value", "read", "patch", "permissions",
+    "rename", "delete", "create",
+]
 
 
-def _assert_refused(responses, doctype, name):
-    """403 "No permission for …" on every record route; rename refuses as upstream's
-    `rename_doc` does, 417 (`core/mixins/rename.py`)."""
-    for route, response in responses.items():
-        if route == "rename":
-            assert response.status_code == 417, route
-            assert response.json()["message"] == (
-                f"You need write permission on {doctype} {name} to rename"
-            )
-            continue
+def _call(client, route, base, name, field, payload):
+    if route == "list":
+        return client.get(base, {"filters": json.dumps({"name": name})})
+    if route == "search_get":
+        return client.get(f"{base}search/", {"txt": name[:4]})
+    if route == "search_post":
+        return client.post(f"{base}search/", {"txt": name[:4]}, format="json")
+    if route == "value":
+        return client.get(f"{base}value/", {"fieldname": field, "filters": json.dumps({"name": name})})
+    if route == "read":
+        return client.get(f"{base}{name}/")
+    if route == "patch":
+        return client.patch(f"{base}{name}/", {}, format="json")
+    if route == "permissions":
+        return client.get(f"{base}{name}/permissions/")
+    if route == "rename":
+        return client.post(f"{base}{name}/rename/", {"new_name": f"{name} 2"}, format="json")
+    if route == "delete":
+        return client.delete(f"{base}{name}/")
+    return client.post(base, payload, format="json")
+
+
+@pytest.mark.parametrize("route", ROUTES)
+@pytest.mark.parametrize("resource", list(RESOURCES))
+@pytest.mark.parametrize("caller", CALLERS)
+def test_the_route_matrix(request, api_as, sla_policy, holiday_list, caller, resource, route):
+    base, doctype, name, field, payload, allowed = RESOURCES[resource]
+    client = api_as(request.getfixturevalue(caller))
+    response = _call(client, route, base, name, field, payload)
+    body = response.json()
+
+    if caller in allowed:
+        assert response.status_code == 200, (route, response.content[:300])
+        if route in ("list", "search_get", "search_post"):
+            assert any(name in json.dumps(row) for row in body["message"]), route
+        elif route == "value":
+            assert body["message"] == {field: name}
+        return
+
+    if route in ("list", "search_get", "search_post"):
+        assert response.status_code == 200 and body["message"] == [], route
+    elif route == "value":
+        assert response.status_code == 200 and body["message"] == {}, route
+    elif route == "rename":
+        # As upstream's `rename_doc` refuses (`core/mixins/rename.py`).
+        assert response.status_code == 417
+        assert body["message"] == f"You need write permission on {doctype} {name} to rename"
+    elif route == "create":
+        assert response.status_code == 403
+        assert body["message"] == f"Not permitted to create {doctype}"
+    else:
         assert response.status_code == 403, route
-        assert response.json()["message"] == f"No permission for {doctype} {name}", route
-
-
-def test_a_sales_user_is_refused_every_agreement_record_route(auth_api, sla_policy):
-    _assert_refused(
-        _every_record_route(auth_api, AGREEMENTS, sla_policy.pk),
-        "CRM Service Level Agreement", sla_policy.pk,
-    )
-    assert CRMServiceLevelAgreement.objects.filter(pk=sla_policy.pk).exists()
-
-
-def test_a_sales_user_finds_no_agreement_by_search_or_value(auth_api, sla_policy):
-    assert auth_api.get(f"{AGREEMENTS}search/", {"txt": "Route"}).json()["message"] == []
-    value = auth_api.get(
-        f"{AGREEMENTS}value/", {"fieldname": "sla_name", "filters": '{"name": "Route Review SLA"}'}
-    )
-    assert value.status_code == 200
-    assert value.json()["message"] == {}
-
-
-@pytest.mark.parametrize("actor_fixture", ["administrator", "sales_manager", "system_manager"])
-def test_each_manager_reaches_every_agreement_route(api_as, request, actor_fixture, sla_policy):
-    client = api_as(request.getfixturevalue(actor_fixture))
-    assert client.get(f"{AGREEMENTS}search/", {"txt": "Route"}).json()["message"]
-    responses = _every_record_route(client, AGREEMENTS, sla_policy.pk)
-    for route in ("read", "patch", "permissions"):
-        assert responses[route].status_code == 200, route
-    assert responses["rename"].status_code == 200, responses["rename"].content[:300]
-    renamed = f"{sla_policy.pk} 2"
-    assert client.delete(f"{AGREEMENTS}{renamed}/").status_code == 200
+        assert body["message"] == f"No permission for {doctype} {name}", route
 
 
 def test_the_engine_reads_agreements_whatever_the_caller(alice, sla_policy):
@@ -159,51 +189,19 @@ def test_the_engine_reads_agreements_whatever_the_caller(alice, sla_policy):
     assert CRMServiceLevelAgreement.objects.filter(apply_on="CRM Lead", enabled=True).count() == 1
 
 
-# --- CRM Holiday List and CRM Communication Status: a CRM role (PE-49) ----------------------
-
-
-@pytest.mark.parametrize("base", [HOLIDAY_LISTS, STATUSES])
-def test_an_outsider_is_refused_every_vocabulary_route(outsider, api_as, holiday_list, base):
-    client = api_as(outsider)
-    doctype, name = (
-        ("CRM Holiday List", holiday_list.pk) if base == HOLIDAY_LISTS
-        else ("CRM Communication Status", "Open")
-    )
-    assert client.get(base).json()["message"] == []
-    assert client.get(f"{base}search/", {"txt": name[:3]}).json()["message"] == []
-    _assert_refused(_every_record_route(client, base, name), doctype, name)
-    created = client.post(base, {"status": "Waiting", "holiday_list_name": "X"}, format="json")
-    assert created.status_code == 403
-    assert created.json()["message"] == f"Not permitted to create {doctype}"
-
-
-@pytest.mark.parametrize("role", ["Sales User", "Sales Manager", "System Manager"])
-def test_each_crm_role_uses_holiday_lists_and_communication_statuses(make_user, api_as, role):
-    client = api_as(make_user("crm@example.com", roles=[role]))
-    created = client.post(STATUSES, {"status": "Waiting"}, format="json")
-    assert created.status_code == 200, created.content[:300]
-    assert client.post(f"{STATUSES}Waiting/rename/", {"new_name": "Awaiting"}, format="json").status_code == 200
-    assert client.delete(f"{STATUSES}Awaiting/").status_code == 200
-
-    created = client.post(
-        HOLIDAY_LISTS,
-        {"holiday_list_name": "UK 2026", "from_date": "2026-01-01", "to_date": "2026-12-31",
-         "holidays": [{"date": "2026-12-25", "description": "Christmas"}]},
-        format="json",
-    )
-    assert created.status_code == 200, created.content[:300]
-    assert created.json()["message"]["total_holidays"] == 1
-    assert client.post(f"{HOLIDAY_LISTS}UK 2026/rename/", {"new_name": "UK"}, format="json").status_code == 200
-    assert client.get(f"{HOLIDAY_LISTS}UK/").json()["message"]["holidays"][0]["description"] == "Christmas"
-
-
 # --- what is not served ---------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("base", [AGREEMENTS, HOLIDAY_LISTS, STATUSES])
-@pytest.mark.parametrize("suffix", ["bulk-delete/", "bulk-update/", "export/", "list-view/"])
-def test_the_shared_actions_and_list_view_are_not_served(api_as, administrator, base, suffix):
-    assert api_as(administrator).post(f"{base}{suffix}", {}, format="json").status_code in (404, 405)
+@pytest.mark.parametrize(
+    "path",
+    ["bulk-delete/", "bulk-update/", "export/", "list-view/", "{name}/linked-documents/"],
+)
+def test_the_shared_actions_and_list_view_are_not_served(api_as, administrator, holiday_list, sla_policy, base, path):
+    """GET on each: a served bulk action would answer 405 and a served export, list view or
+    linked documents 200; withheld, each path is a 404 (a record of that name, or no route)."""
+    name = {AGREEMENTS: sla_policy.pk, HOLIDAY_LISTS: holiday_list.pk, STATUSES: "Open"}[base]
+    assert api_as(administrator).get(f"{base}{path.format(name=name)}").status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -232,6 +230,7 @@ def test_a_communication_status_an_sla_names_cannot_be_deleted(api_as, administr
         user=administrator
     )
     response = api_as(administrator).delete(f"{STATUSES}Open/")
+    assert response.status_code == 417, response.content[:300]
     assert response.json()["message"] == (
         "Cannot delete or cancel because CRM Communication Status Open is linked with "
         "CRM Service Level Agreement Route Review SLA"
@@ -297,3 +296,103 @@ def test_sla_children_serialise_inline(api_as, system_manager, sla_policy):
     assert set(child_table_specs(
         CRMServiceLevelAgreement, CRMServiceLevelAgreementSerializer.CHILD_TABLES
     )) == {"working_hours", "priorities"}
+
+
+# --- writes that fail leave nothing behind; rename follows; delete removes the children -----
+
+
+OUT_OF_RANGE = "The holiday on {0} is not between From Date and To Date"
+
+
+def test_a_create_with_an_out_of_range_holiday_leaves_nothing_behind(auth_api):
+    from configuration.models import SystemSettings
+
+    SystemSettings.load_or_create()
+    SystemSettings.objects.update(date_format="yyyy-mm-dd")
+    response = auth_api.post(
+        HOLIDAY_LISTS,
+        {"holiday_list_name": "UK 2026", "from_date": "2026-01-01", "to_date": "2026-12-31",
+         "holidays": [{"date": "2027-01-01", "description": "Too late"}]},
+        format="json",
+    )
+    assert response.status_code == 417, response.content[:300]
+    assert response.json()["message"] == OUT_OF_RANGE.format("2027-01-01")
+    assert not CRMHolidayList.objects.filter(pk="UK 2026").exists()
+    assert not CRMHoliday.objects.filter(description="Too late").exists()
+
+
+def test_a_row_replacement_with_an_out_of_range_holiday_keeps_the_earlier_rows(
+    auth_api, holiday_list, administrator
+):
+    CRMHoliday(
+        parent_holiday_list=holiday_list, date=date(2026, 1, 26), description="Kept", idx=1
+    ).save(user=administrator)
+    response = auth_api.patch(
+        f"{HOLIDAY_LISTS}{holiday_list.pk}/",
+        {"holidays": [{"date": "2027-01-01", "description": "Too late"}]},
+        format="json",
+    )
+    assert response.status_code == 417, response.content[:300]
+    assert list(
+        CRMHoliday.objects.filter(parent_holiday_list=holiday_list).values_list("description", flat=True)
+    ) == ["Kept"]
+
+
+def test_a_crm_role_creates_a_holiday_list_with_its_rows(auth_api):
+    created = auth_api.post(
+        HOLIDAY_LISTS,
+        {"holiday_list_name": "UK 2026", "from_date": "2026-01-01", "to_date": "2026-12-31",
+         "holidays": [{"date": "2026-12-25", "description": "Christmas"}]},
+        format="json",
+    )
+    assert created.status_code == 200, created.content[:300]
+    assert created.json()["message"]["total_holidays"] == 1
+
+
+def test_renaming_a_holiday_list_follows_into_the_agreement(api_as, administrator, holiday_list, sla_policy):
+    sla_policy.holiday_list = holiday_list
+    sla_policy.save(user=administrator)
+    CRMHoliday(
+        parent_holiday_list=holiday_list, date=date(2026, 12, 25), description="Christmas", idx=1
+    ).save(user=administrator)
+    client = api_as(administrator)
+    assert client.post(f"{HOLIDAY_LISTS}{holiday_list.pk}/rename/", {"new_name": "India"}, format="json").status_code == 200
+    sla_policy.refresh_from_db()
+    assert sla_policy.holiday_list_id == "India"
+    assert client.get(f"{HOLIDAY_LISTS}India/").json()["message"]["holidays"][0]["description"] == "Christmas"
+
+
+def test_renaming_a_communication_status_follows_into_the_priority_rows(api_as, administrator, sla_policy):
+    row = CRMServiceLevelPriority(parent_sla=sla_policy, priority_id="Replied", first_response_time=60)
+    row.save(user=administrator)
+    assert api_as(administrator).post(
+        f"{STATUSES}Replied/rename/", {"new_name": "Answered"}, format="json"
+    ).status_code == 200
+    row.refresh_from_db()
+    assert row.priority_id == "Answered"
+
+
+def test_renaming_an_agreement_keeps_its_rows(api_as, administrator, sla_policy):
+    CRMServiceDay(
+        parent_sla=sla_policy, workday="Monday", start_time=time(9), end_time=time(17), idx=1
+    ).save(user=administrator)
+    CRMServiceLevelPriority(parent_sla=sla_policy, priority_id="Open", first_response_time=60).save(
+        user=administrator
+    )
+    client = api_as(administrator)
+    assert client.post(f"{AGREEMENTS}{sla_policy.pk}/rename/", {"new_name": "Gold"}, format="json").status_code == 200
+    data = client.get(f"{AGREEMENTS}Gold/").json()["message"]
+    assert [d["workday"] for d in data["working_hours"]] == ["Monday"]
+    assert [p["priority"] for p in data["priorities"]] == ["Open"]
+
+
+def test_deleting_an_agreement_removes_its_rows(api_as, administrator, sla_policy):
+    CRMServiceDay(
+        parent_sla=sla_policy, workday="Monday", start_time=time(9), end_time=time(17), idx=1
+    ).save(user=administrator)
+    CRMServiceLevelPriority(parent_sla=sla_policy, priority_id="Open", first_response_time=60).save(
+        user=administrator
+    )
+    assert api_as(administrator).delete(f"{AGREEMENTS}{sla_policy.pk}/").status_code == 200
+    assert not CRMServiceDay.objects.exists()
+    assert not CRMServiceLevelPriority.objects.exists()

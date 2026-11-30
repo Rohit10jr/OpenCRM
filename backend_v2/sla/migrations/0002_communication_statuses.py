@@ -29,6 +29,12 @@ def write_communication_statuses(apps, schema_editor):
             modified_by_id="Administrator",
             creation=stamp,
             modified=stamp,
+            idx=0,
+            docstatus=0,
+            _assign=[],
+            _liked_by=[],
+            _comments=[],
+            _user_tags="",
         )
 
 
