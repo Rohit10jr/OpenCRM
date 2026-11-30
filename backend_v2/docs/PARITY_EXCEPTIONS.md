@@ -1106,6 +1106,22 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   (`crm/fcrm/doctype/crm_notification/crm_notification.json`, `crm/hooks.py`)
 - **Recorded by:** the NOTIFICATIONS spec, 30 Nov 2026
 
+### PE-46. A ToDo an Assignment Rule creates on a User save has no assigner
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-102,
+  DECISIONS 80: no client can see it); to be built in ASSIGNMENTS
+- **Where:** the assignment engine's save hook on User (`activities` `ActivitiesConfig.ready()`),
+  for an Assignment Rule whose document type is User
+- **Old backend:** the ToDo's `assigned_by` is the user who saved the User
+  (`backend/frappe_core/assignment.py:194-210`, from the request's current user)
+- **backend_v2:** the ToDo's `assigned_by` is empty: `backend_v2`'s User keeps no writer
+  stamp (`modified_by`), and the hook's actor is the saved row's writer stamp
+  (specs/ASSIGNMENTS.md §5). No fallback is used
+- **Why:** the user is passed as an argument (S16) and a User save carries none to the
+  signal. ToDo has no route, and the assignee's notification is raised only for CRM Lead,
+  CRM Deal and CRM Task, so no answer and no notification shows the difference
+- **Recorded by:** the ASSIGNMENTS spec, 30 Nov 2026
+
 ---
 
 ## Candidates — not exceptions yet
