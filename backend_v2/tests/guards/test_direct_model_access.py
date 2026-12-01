@@ -117,6 +117,14 @@ DIRECT_MANAGER_READS = {
         "A cache refresh with update(): writes one document's _assign from its ToDo rows "
         "without bumping modified (old assignment.py:252-264)."
     ),
+    # The exchange rate a CRM Organization or CRM Deal save sets (A-85 F9; upstream
+    # crm_deal.py:273-280, crm_organization.py:34-41), read as the server during the save.
+    ("configuration/exchange_rate.py", "ExchangeRateMixin.update_exchange_rate", "FCRMSettings._default_manager"): (
+        "The FCRM Settings currency the record's rate is computed against (USD when none)."
+    ),
+    ("configuration/exchange_rate.py", "ExchangeRateMixin._currency_changed", "type(self)._default_manager"): (
+        "The record's own stored currency, to see whether this save changes it (has_value_changed)."
+    ),
     # The Lead/Deal row rules (old permissions/org_hierarchy.py) are the rule itself: they
     # build the queryset filter, so they read the hierarchy and ToDo directly.
     ("sales/permissions.py", "_assigned", "ToDo._default_manager"): (
