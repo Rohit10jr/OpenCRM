@@ -358,3 +358,68 @@ def test_like_on_a_link_matches_the_linked_name(users, administrator, api_as):
     assert [row["name"] for row in rows] == [deal.name]
     found = client.get(f"{DEALS}search/", {"txt": "Widg"}).json()["message"]
     assert any(deal.name in json.dumps(row) for row in found)
+
+
+@pytest.mark.parametrize(("pattern", "empty_kept"), [("%", False), ("%Widg%", True)])
+def test_not_like_on_an_empty_link_treats_it_as_empty_text(users, administrator, api_as, pattern, empty_kept):
+    """PE-53: upstream's `ifnull(column, '') not like pattern`: an empty Link is '', so `%`
+    leaves it out and `%Widg%` keeps it."""
+    from contacts.models import CRMOrganization
+
+    org = CRMOrganization(organization_name="Acme Widgets")
+    org.save(user=administrator)
+    linked = CRMDeal(status=_status(), deal_owner=users["rep"], organization=org)
+    linked.save(user=users["rep"])
+    empty = CRMDeal(status=_status(), deal_owner=users["rep"])
+    empty.save(user=users["rep"])
+    rows = api_as(users["rep"]).get(
+        DEALS, {"filters": json.dumps({"organization": ["not like", pattern]}), "limit_page_length": 0}
+    ).json()["message"]
+    names = {row["name"] for row in rows}
+    assert linked.name not in names
+    assert (empty.name in names) is empty_kept
+
+
+@pytest.mark.parametrize("caller", list(CALLERS))
+def test_create_for_each_caller(users, administrator, hierarchy, enable_hierarchy, make_user, api_as, caller):
+    """Create, for the matrix's callers: any CRM role may create (a candidate payload passes the
+    object rule); a caller with none is refused and no row is written."""
+    enable_hierarchy(True)
+    simple = {
+        "owner": "rep", "manager_above": "manager", "sibling_peer": "sibling", "outside_peer": "outsider",
+        "sales_manager_outside_tree": "outside_manager", "sysmgr": "sysmgr", "norole": "norole",
+    }
+    user = (
+        administrator if caller == "administrator"
+        else users[simple[caller]] if caller in simple
+        else make_user(f"{caller}@example.com", roles=["Sales User"])
+    )
+    response = api_as(user).post(DEALS, {"organization_name": "Created", "deal_owner": user.name}, format="json")
+    if caller == "norole":
+        assert response.status_code == 403
+        assert response.json()["message"] == "Not permitted to create CRM Deal"
+        assert not CRMDeal.objects.filter(organization_name="Created").exists()
+        return
+    assert response.status_code == 200, (caller, response.content[:300])
+    body = response.json()["message"]
+    assert (body["organization_name"], body["status"], body["deal_owner"]) == ("Created", "Qualification", user.name)
+    assert CRMDeal.objects.get(pk=body["name"]).owner_id == user.name
+
+
+def test_a_deals_rolling_responses_go_with_it(users, subject, api_as):
+    from sla.models import CRMRollingResponseTime
+
+    CRMRollingResponseTime(parenttype="CRM Deal", parentfield="rolling_responses", parent=subject.name,
+                           status="Fulfilled").save(user=users["rep"])
+    assert api_as(users["rep"]).delete(f"{DEALS}{subject.name}/").status_code == 200
+    assert not CRMRollingResponseTime.objects.filter(parent=subject.name).exists()
+
+
+def test_deleting_a_contact_removes_its_rows_and_clears_the_deals_link(users, administrator, subject, api_as):
+    """`CRMContacts.contact` CASCADE and `CRMDeal.contact` SET_NULL, as `backend/` (SALES §10)."""
+    contact = _contact(users["rep"], "gone@acme.com")
+    CRMContacts(parent_deal=subject, contact=contact).save(user=users["rep"])
+    CRMDeal.objects.filter(pk=subject.pk).update(contact=contact)
+    assert api_as(administrator).delete(f"/api/v1/contacts/{contact.name}/").status_code == 200
+    assert not CRMContacts.objects.filter(parent_deal=subject).exists()
+    assert CRMDeal.objects.get(pk=subject.pk).contact_id is None
