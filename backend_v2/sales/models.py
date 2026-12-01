@@ -486,6 +486,12 @@ class CRMLead(SalesDocument):
     OWNER_FIELD = "lead_owner"
     SEARCH_FIELD = "lead_name"
     EMAIL_FIELDS = ("email",)
+    #: Text columns checked as links, as the old metadata held them (`crm_lead.json`;
+    #: `backend/tests/test_salutation_gender.py:128`).
+    TEXT_LINK_FIELDS = {
+        "salutation": ("contacts.Salutation", "Salutation"),
+        "gender": ("contacts.Gender", "Gender"),
+    }
 
     @staticmethod
     def get_non_filterable_fields():
@@ -639,7 +645,11 @@ class CRMDeal(ExchangeRateMixin, SalesDocument):
         "deal_owner", "organization", "deal_value", "expected_deal_value",
         "expected_closure_date", "closed_date", "probability", "annual_revenue", "territory",
     )
-    TEXT_LINK_FIELDS = {"currency": ("configuration.Currency", "Currency")}
+    TEXT_LINK_FIELDS = {
+        "currency": ("configuration.Currency", "Currency"),
+        "salutation": ("contacts.Salutation", "Salutation"),
+        "gender": ("contacts.Gender", "Gender"),
+    }
 
     naming_series = models.CharField("Naming Series", max_length=140, blank=True, default="CRM-DEAL-.YYYY.-")
     organization = models.ForeignKey(
