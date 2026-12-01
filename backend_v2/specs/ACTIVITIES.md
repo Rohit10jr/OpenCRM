@@ -196,3 +196,8 @@ From CONTACTS' spec rewrite (`temp` A-42); `CONTACTS.md` §9.
   models, `test_phase4_metadata.py:374-400` (activity badge counts on a Lead kanban card),
   `test_delete_dialog_links.py:143-226` and `test_unlink_linked_docs.py:19` (Call Log, Task),
   `test_reference_doctype_search.py:56-82` (FCRM Note), `test_delete_dependants.py:68`.
+- **From SALES milestone 11**: the Deal cases that need this unit's models,
+  `test_rename.py:70` (Comment), `test_unlink_linked_docs.py:19` (Task),
+  `test_delete_dialog_links.py:55`, `:65`, `:82` (Comment, Task), `test_delete_link_check.py:74`,
+  `:82`, `:97`, `:104`, `:121`, `:160`, `:172`, `:190`, `:202`, `:212`, `test_contact_rules.py:183`,
+  `test_phase4_metadata.py:362`, and the Task, Call Log and Note parameters of `:716` and `:744`.
