@@ -139,54 +139,54 @@ DELETE {{host}}/api/v1/notifications/{{old_n.response.body.$.message[2].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.17 leftover leads -> 200
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 # @name old_l
-GET {{lead}}?fields=["name"]&filters=[["first_name","like","ZZ Timeline%25"]]
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[["first_name","like","ZZ Timeline%25"]]
 Authorization: Bearer {{token}}
 
 ### 0.18 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[0].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.19 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[1].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 # ---- fixtures ----------------------------------------------------------------------------
 
-### 1.1 a lead Administrator owns -> 201
-# @waiting SALES
+### 1.1 a lead Administrator owns -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name lead1_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"first_name": "ZZ Timeline One", "lead_owner": "{{admin}}", "annual_revenue": 1000}
 
 ###
-@lead1 = {{lead1_req.response.body.$.data.name}}
+@lead1 = {{lead1_req.response.body.$.message.name}}
 
-### 1.2 a lead the Sales Manager owns, invisible to ada -> 201
-# @waiting SALES
+### 1.2 a lead the Sales Manager owns, invisible to ada -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name lead2_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{mtoken}}
 Content-Type: application/json
 
 {"first_name": "ZZ Timeline Two", "lead_owner": "{{manager}}"}
 
 ###
-@lead2 = {{lead2_req.response.body.$.data.name}}
+@lead2 = {{lead2_req.response.body.$.message.name}}
 
 ### 1.3 ada cannot see lead2 -> 403
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-GET {{lead}}/{{lead2}}
+GET {{host}}/api/v1/leads/{{lead2_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 
 # ---- comments and mentions -----------------------------------------------------------------------
@@ -208,12 +208,12 @@ Content-Type: application/json
 @c1 = {{c1_req.response.body.$.message.name}}
 
 ### 2.2 the lead's _comments cache follows -> holds the comment, its author and name
-# @waiting SALES
-# @expect $.data._comments count 1
-# @expect $.data._comments[0].by == Administrator
-# @expect $.data._comments[0].name == {{c1}}
-# @expect $.data._comments[0].comment contains ZZ hi
-GET {{lead}}/{{lead1}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message._comments count 1
+# @expect $.message._comments[0].by == Administrator
+# @expect $.message._comments[0].name == {{c1}}
+# @expect $.message._comments[0].comment contains ZZ hi
+GET {{host}}/api/v1/leads/{{lead1_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 2.3 add_comment on a document that does not exist -> 404 DoesNotExistError, as frappe.get_doc raises
@@ -426,9 +426,10 @@ Content-Type: application/json
 {"doctype": "CRM Lead", "name": "{{lead1}}", "add": "Yes"}
 
 ### 4.3 the cache on the document -> _liked_by holds Administrator
-# @waiting SALES
-# @expect $.data._liked_by contains Administrator
-GET {{lead}}/{{lead1}}?fields=["name","_liked_by"]&filters=[["name","=","{{lead1}}"]]
+# @waiting ACTIVITIES
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message._liked_by contains Administrator
+GET {{host}}/api/v1/leads/{{lead1_req.response.body.$.message.name}}/?fields=["name","_liked_by"]&filters=[["name","=","{{lead1}}"]]
 Authorization: Bearer {{token}}
 
 ### 4.4 unlike -> empty
@@ -531,8 +532,8 @@ Content-Type: application/json
 {"name": "{{lead1}}"}
 
 ### 6.2 a tracked field change lands in the timeline -> 200
-# @waiting SALES
-PUT {{lead}}/{{lead1}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+PATCH {{host}}/api/v1/leads/{{lead1_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -550,8 +551,8 @@ Content-Type: application/json
 {"name": "{{lead1}}"}
 
 ### 6.4 a status change is shown from the status log, not from Version -> "changed" with status
-# @waiting SALES
-PUT {{lead}}/{{lead1}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+PATCH {{host}}/api/v1/leads/{{lead1_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -718,8 +719,8 @@ Authorization: Bearer {{token}}
 # ---- deleting a document takes its dependants with it (delete_doc.py:delete_dynamic_links) ---------
 
 ### 7.1 delete lead1 -> 200
-# @waiting SALES
-DELETE {{lead}}/{{lead1}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{lead1_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.2 -> its comments went with it (Comment is in delete_dynamic_links) -> 0
@@ -732,8 +733,8 @@ Authorization: Bearer {{token}}
 # ---- teardown ----------------------------------------------------------------------------------------------
 
 ### 8.1 delete lead2 -> 200
-# @waiting SALES
-DELETE {{lead}}/{{lead2}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{lead2_req.response.body.$.message.name}}/
 Authorization: Bearer {{mtoken}}
 
 ### 8.2 sweep comments left on either lead (none if 7.2 held) -> 200

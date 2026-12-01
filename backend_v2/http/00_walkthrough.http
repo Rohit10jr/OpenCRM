@@ -203,39 +203,37 @@ Authorization: Bearer {{token}}
 # STEP 3 - CRM Lead, then the method endpoints its screen uses
 # =========================================================================================
 
-### 3.1 Create a lead -> 201, name CRM-LEAD-2026-000NN (naming series), status auto-set to "New"
-# @waiting SALES
+### 3.1 Create a lead -> 200, name CRM-LEAD-2026-000NN (naming series), status auto-set to "New"
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # lead_owner is the ACCESS column. Leave it out and a Sales User cannot see their own lead.
 # @name lead
-POST {{host}}/api/resource/CRM%20Lead
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"first_name": "Walkthrough", "last_name": "Lead", "email": "walk@example.test", "organization": "Acme Test Co", "lead_owner": "{{admin}}"}
 
 ###
-@lead_name = {{lead.response.body.$.data.name}}
+@lead_name = {{lead.response.body.$.message.name}}
 
 ### 3.2 Read it -> lead_name was composed by the model ("Walkthrough Lead"), status is "New"
-# @waiting SALES
-GET {{host}}/api/resource/CRM%20Lead/{{lead_name}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+GET {{host}}/api/v1/leads/{{lead.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 3.3 The list screen's real engine: get_data -> data + columns + rows + views in one payload
-# @waiting SALES
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "order_by": "modified desc", "page_length": 5, "view": {"view_type": "list"}}
+{"filters": {}, "order_by": "modified desc", "page_length": 5, "view": {"view_type": "list"}}
 
 ### 3.4 `@me` resolves to the caller -> only leads whose lead_owner is you
-# @waiting SALES
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {"lead_owner": "@me"}, "page_length": 5, "view": {"view_type": "list"}}
+{"filters": {"lead_owner": "@me"}, "page_length": 5, "view": {"view_type": "list"}}
 
 ### 3.5 Assign it to a colleague -> writes a ToDo row, refreshes _assign
 # @waiting ACTIVITIES
@@ -246,11 +244,12 @@ Content-Type: application/json
 {"doctype": "CRM Lead", "name": "{{lead_name}}", "assign_to": ["{{sales}}"]}
 
 ### 3.6 _assign now lists ada -> one row, two columns
-# @waiting SALES
+# @waiting ACTIVITIES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # The detail route (/<DocType>/<name>) always returns the whole document and ignores
 # `fields`, matching Frappe. Field selection is a LIST-route feature, so this reads the
 # one lead through the list route with a name filter.
-GET {{host}}/api/resource/CRM%20Lead?fields=["name","_assign"]&filters=[["name","=","{{lead_name}}"]]
+GET {{host}}/api/v1/leads/?fields=["name","_assign"]&filters=[["name","=","{{lead_name}}"]]
 Authorization: Bearer {{token}}
 
 ### 3.7 Comment on it
@@ -270,35 +269,35 @@ Content-Type: application/json
 {"name": "{{lead_name}}"}
 
 ### 3.9 frappe.client.set_value is CRUD wearing a method name -> same effect as PUT
-# @waiting SALES
-POST {{host}}/api/method/frappe.client.set_value
+# @waiting ACTIVITIES
+PATCH {{host}}/api/v1/leads/{{lead_name}}/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{lead_name}}", "fieldname": "job_title", "value": "CTO"}
+{"job_title": "CTO"}
 
 ### 3.10 Status change -> also writes a CRM Status Change Log child row
-# @waiting SALES
-PUT {{host}}/api/resource/CRM%20Lead/{{lead_name}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+PATCH {{host}}/api/v1/leads/{{lead.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"status": "Contacted"}
 
 ### 3.11 Deals: list the newest two
-# @waiting SALES
-GET {{host}}/api/resource/CRM%20Deal?fields=["name","deal_owner","status","deal_value"]&limit_page_length=2
+# @resource-envelope {"data"}/201 -> {"message"}/200
+GET {{host}}/api/v1/deals/?fields=["name","deal_owner","status","deal_value"]&limit_page_length=2
 Authorization: Bearer {{token}}
 
 ### 3.12 One deal in full, child tables inline (contacts, products)
-# @waiting SALES
-GET {{host}}/api/resource/CRM%20Deal/CRM-DEAL-2026-00101
+# @resource-envelope {"data"}/201 -> {"message"}/200
+GET {{host}}/api/v1/deals/CRM-DEAL-2026-00101/
 Authorization: Bearer {{token}}
 
 ### 3.13 Clean up the walkthrough lead
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{host}}/api/resource/CRM%20Lead/{{lead_name}}
+DELETE {{host}}/api/v1/leads/{{lead.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 # =========================================================================================
@@ -316,16 +315,15 @@ Content-Type: application/json
 @sales_token = {{sales_login.response.body.$.message.access}}
 
 ### 4.2 Her lead list -> only leads she owns or is assigned to (compare the count with 3.3)
-# @waiting SALES
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{sales_token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "page_length": 50, "view": {"view_type": "list"}}
+{"filters": {}, "page_length": 50, "view": {"view_type": "list"}}
 
 ### 4.3 A deal that is not hers -> 403, exc_type PermissionError (404 would mean it does not exist)
-# @waiting SALES
-GET {{host}}/api/resource/CRM%20Deal/CRM-DEAL-2026-00101
+# @resource-envelope {"data"}/201 -> {"message"}/200
+GET {{host}}/api/v1/deals/CRM-DEAL-2026-00101/
 Authorization: Bearer {{sales_token}}
 
 ### 4.4 Organizations have no row rule -> she sees all of them
@@ -333,26 +331,26 @@ Authorization: Bearer {{sales_token}}
 GET {{host}}/api/v1/organizations/?fields=["name"]
 Authorization: Bearer {{sales_token}}
 
-### 4.5 A lead she creates without lead_owner vanishes for her -> 201, then 4.6 is empty
-# @waiting SALES
+### 4.5 A lead she creates without lead_owner vanishes for her -> 200, then 4.6 is empty
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name orphan
-POST {{host}}/api/resource/CRM%20Lead
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{sales_token}}
 Content-Type: application/json
 
 {"first_name": "Orphan", "last_name": "Lead", "email": "orphan@example.test"}
 
 ###
-@orphan_name = {{orphan.response.body.$.data.name}}
+@orphan_name = {{orphan.response.body.$.message.name}}
 
 ### 4.6 -> 403: she created it and cannot read it back. This is upstream's rule, not a bug.
-# @waiting SALES
-GET {{host}}/api/resource/CRM%20Lead/{{orphan_name}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+GET {{host}}/api/v1/leads/{{orphan.response.body.$.message.name}}/
 Authorization: Bearer {{sales_token}}
 
 ### 4.7 Administrator can, and cleans it up
-# @waiting SALES
-DELETE {{host}}/api/resource/CRM%20Lead/{{orphan_name}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{orphan.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 4.8 She may not rewrite the org chart -> 403 (the tree is an input to the permission engine)

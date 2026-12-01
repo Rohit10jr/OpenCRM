@@ -185,13 +185,9 @@ GET {{host}}/api/v1/crm-settings/value/?field=access_key
 Authorization: Bearer {{mtoken}}
 
 ### 1.13 get_single_value on a doctype that is not a singleton -> 417
-# @waiting SALES
 # @expect $.message contains not a single DocType
-POST {{gsv}}
+GET {{host}}/api/v1/leads/value/?field=status
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead", "field": "status"}
 
 ### 1.14 a Sales User may not create a second settings row -> 405
 # @negative

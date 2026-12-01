@@ -106,268 +106,252 @@ DELETE {{host}}/api/v1/sales-hierarchies/{{old_tree.response.body.$.message[2].n
 Authorization: Bearer {{token}}
 
 ### 0.10 leftover leads -> 200
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 # @name old_l
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{token}}
 
 ### 0.11 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[0].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.12 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[1].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.13 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[2].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[2].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.14 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[3].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[3].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.15 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[4].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[4].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.16 leftover deals -> 200
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 # @name old_d
-GET {{deal}}?fields=["name"]&filters=[["next_step","like","ZZ Matrix%25"]]
+GET {{host}}/api/v1/deals/?fields=["name"]&filters=[["next_step","like","ZZ Matrix%25"]]
 Authorization: Bearer {{token}}
 
 ### 0.17 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{deal}}/{{old_d.response.body.$.data[0].name}}
+DELETE {{host}}/api/v1/deals/{{old_d.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.18 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{deal}}/{{old_d.response.body.$.data[1].name}}
+DELETE {{host}}/api/v1/deals/{{old_d.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 # ---- fixtures: one lead per person, two deals -----------------------------------------------------
 
-### 1.1 ada's lead -> 201
-# @waiting SALES
+### 1.1 ada's lead -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name l_ada_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
 {"first_name": "ZZ Matrix Ada", "lead_owner": "{{sales}}", "annual_revenue": 100}
 
 ###
-@l_ada = {{l_ada_req.response.body.$.data.name}}
+@l_ada = {{l_ada_req.response.body.$.message.name}}
 
-### 1.2 alan's lead -> 201
-# @waiting SALES
+### 1.2 alan's lead -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name l_alan_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{s2token}}
 Content-Type: application/json
 
 {"first_name": "ZZ Matrix Alan", "lead_owner": "{{sales2}}", "annual_revenue": 200}
 
 ###
-@l_alan = {{l_alan_req.response.body.$.data.name}}
+@l_alan = {{l_alan_req.response.body.$.message.name}}
 
-### 1.3 grace's lead -> 201
-# @waiting SALES
+### 1.3 grace's lead -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name l_grace_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{mtoken}}
 Content-Type: application/json
 
 {"first_name": "ZZ Matrix Grace", "lead_owner": "{{manager}}", "annual_revenue": 300}
 
 ###
-@l_grace = {{l_grace_req.response.body.$.data.name}}
+@l_grace = {{l_grace_req.response.body.$.message.name}}
 
-### 1.4 Administrator's lead -> 201
-# @waiting SALES
+### 1.4 Administrator's lead -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name l_admin_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"first_name": "ZZ Matrix Admin", "lead_owner": "{{admin}}", "annual_revenue": 400}
 
 ###
-@l_admin = {{l_admin_req.response.body.$.data.name}}
+@l_admin = {{l_admin_req.response.body.$.message.name}}
 
-### 1.5 alan's deal -> 201
-# @waiting SALES
+### 1.5 alan's deal -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name d_alan_req
-POST {{deal}}
+POST {{host}}/api/v1/deals/
 Authorization: Bearer {{s2token}}
 Content-Type: application/json
 
 {"deal_owner": "{{sales2}}", "deal_value": 777777, "next_step": "ZZ Matrix alan"}
 
 ###
-@d_alan = {{d_alan_req.response.body.$.data.name}}
+@d_alan = {{d_alan_req.response.body.$.message.name}}
 
-### 1.6 grace's deal -> 201
-# @waiting SALES
+### 1.6 grace's deal -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name d_grace_req
-POST {{deal}}
+POST {{host}}/api/v1/deals/
 Authorization: Bearer {{mtoken}}
 Content-Type: application/json
 
 {"deal_owner": "{{manager}}", "deal_value": 888888, "next_step": "ZZ Matrix grace"}
 
 ###
-@d_grace = {{d_grace_req.response.body.$.data.name}}
+@d_grace = {{d_grace_req.response.body.$.message.name}}
 
 # ---- hierarchy OFF: Sales Users see their own; a Sales Manager sees everything -----------------------
 
 ### 2.1 ada's list -> her one lead
-# @waiting SALES
-# @expect $.data count 1
-# @expect $.data[0].name == {{l_ada}}
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 1
+# @expect $.message[0].name == {{l_ada}}
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{stoken}}
 
 ### 2.2 alan's list -> his one
-# @waiting SALES
-# @expect $.data count 1
-# @expect $.data[0].name == {{l_alan}}
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 1
+# @expect $.message[0].name == {{l_alan}}
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{s2token}}
 
 ### 2.3 grace, a Sales Manager not in any tree, sees all four
-# @waiting SALES
-# @expect $.data count 4
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 4
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{mtoken}}
 
 ### 2.4 Administrator sees all four
-# @waiting SALES
-# @expect $.data count 4
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 4
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{token}}
 
 ### 2.5 ada reading alan's lead -> 403, exc_type PermissionError (it exists; she may not)
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-GET {{lead}}/{{l_alan}}
+GET {{host}}/api/v1/leads/{{l_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 
 ### 2.6 a lead that does not exist -> 404: the two answers differ on purpose, matching upstream
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == DoesNotExistError
-GET {{lead}}/CRM-LEAD-0000-99999
+GET {{host}}/api/v1/leads/CRM-LEAD-0000-99999/
 Authorization: Bearer {{stoken}}
 
 ### 2.7 fields= cannot widen the list: asking for the money column changes nothing
-# @waiting SALES
-# @expect $.data count 1
-GET {{lead}}?fields=["name","annual_revenue","lead_owner"]&filters=[{{scope}}]&order_by=annual_revenue desc
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 1
+GET {{host}}/api/v1/leads/?fields=["name","annual_revenue","lead_owner"]&filters=[{{scope}}]&order_by=annual_revenue desc
 Authorization: Bearer {{stoken}}
 
 ### 2.8 nor can a filter that names another owner: the rule is AND-ed with hers
-# @waiting SALES
-# @expect $.data count 0
-GET {{lead}}?fields=["name"]&filters=[{{scope}},["lead_owner","=","{{sales2}}"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 0
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}},["lead_owner","=","{{sales2}}"]]
 Authorization: Bearer {{stoken}}
 
 ### 2.9 get_data agrees with the resource route: total_count 1
-# @waiting SALES
 # @expect $.message.total_count == 1
 # @expect $.message.data count 1
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {"first_name": ["like", "ZZ Matrix%"]}, "page_length": 20, "view": {"view_type": "list"}}
+{"filters": {"first_name": ["like", "ZZ Matrix%"]}, "page_length": 20, "view": {"view_type": "list"}}
 
 ### 2.10 the @me token resolves to the caller, never to a supplied name
-# @waiting SALES
 # @expect $.message.data count 1
 # @expect $.message.data[0].lead_owner == ada@example.com
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {"lead_owner": "@me", "first_name": ["like", "ZZ Matrix%"]}, "page_length": 20, "view": {"view_type": "list"}}
+{"filters": {"lead_owner": "@me", "first_name": ["like", "ZZ Matrix%"]}, "page_length": 20, "view": {"view_type": "list"}}
 
 ### 2.11 ada may not edit alan's lead -> 403
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-PUT {{lead}}/{{l_alan}}
+PATCH {{host}}/api/v1/leads/{{l_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
 {"job_title": "taken over"}
 
 ### 2.12 nor delete it -> 403
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-DELETE {{lead}}/{{l_alan}}
+DELETE {{host}}/api/v1/leads/{{l_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 
 ### 2.13 the built-ins share the check: frappe.client.get -> 403
-# @waiting SALES
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/method/frappe.client.get
+GET {{host}}/api/v1/leads/{{l_alan}}/
 Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead", "name": "{{l_alan}}"}
 
 ### 2.14 frappe.client.set_value -> 403
-# @waiting SALES
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/method/frappe.client.set_value
+PATCH {{host}}/api/v1/leads/{{l_alan}}/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{l_alan}}", "fieldname": "job_title", "value": "x"}
+{"job_title": "x"}
 
 ### 2.15 frappe.client.delete -> 403
-# @waiting SALES
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/method/frappe.client.delete
+DELETE {{host}}/api/v1/leads/{{l_alan}}/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{l_alan}}"}
+{}
 
 ### 2.16 frappe.client.get_list is filtered the same way -> only hers
-# @waiting SALES
 # @expect $.message count 1
 # @expect $.message[0].name == {{l_ada}}
-POST {{host}}/api/method/frappe.client.get_list
+GET {{host}}/api/v1/leads/?fields=%5B%22name%22%5D&filters=%5B%5B%22first_name%22%2C%22like%22%2C%22ZZ%20Matrix%25%22%5D%5D
 Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead", "fields": ["name"], "filters": [["first_name", "like", "ZZ Matrix%"]]}
 
 ### 2.17 get_doc_permissions is honest about it -> read false
-# @waiting SALES
 # @expect $.message.permissions.read == false
 # @expect $.message.permissions.write == false
-POST {{host}}/api/method/frappe.client.get_doc_permissions
+GET {{host}}/api/v1/leads/{{l_alan}}/permissions/?docname={{l_alan}}
 Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead", "docname": "{{l_alan}}"}
 
 ### 2.18 delete_bulk_docs refuses the whole batch if one item is not hers -> 403
 # @waiting SHARED_ACTIONS
@@ -379,9 +363,9 @@ Content-Type: application/json
 {"doctype": "CRM Lead", "items": ["{{l_ada}}", "{{l_alan}}"]}
 
 ### 2.19 -> and her own lead survived the refused batch
-# @waiting SALES
-# @expect $.data.name == {{l_ada}}
-GET {{lead}}/{{l_ada}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.name == {{l_ada}}
+GET {{host}}/api/v1/leads/{{l_ada_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 
 # ---- assignment is the only way to widen access, and it needs write on the document ----------------
@@ -405,10 +389,10 @@ Content-Type: application/json
 {"allocated_to": "{{sales}}", "reference_type": "CRM Lead", "reference_name": "{{l_alan}}"}
 
 ### 3.3 nor write _assign directly: it is read-only on the wire -> 200 on her own lead, value unchanged
-# @waiting SALES
-# @expect $.data._assign contains ada@example.com
-# @expect $.data._assign excludes alan@example.com
-PUT {{lead}}/{{l_ada}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message._assign contains ada@example.com
+# @expect $.message._assign excludes alan@example.com
+PATCH {{host}}/api/v1/leads/{{l_ada_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
@@ -423,15 +407,15 @@ Content-Type: application/json
 {"doctype": "CRM Lead", "name": "{{l_alan}}", "assign_to": ["{{sales}}"]}
 
 ### 3.5 now she sees two
-# @waiting SALES
-# @expect $.data count 2
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 2
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{stoken}}
 
 ### 3.6 and may read and write it (write reduces to visibility in this rule) -> 200
-# @waiting SALES
-# @expect $.data.job_title == assigned and edited
-PUT {{lead}}/{{l_alan}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.job_title == assigned and edited
+PATCH {{host}}/api/v1/leads/{{l_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
@@ -446,9 +430,9 @@ Content-Type: application/json
 {"doctype": "CRM Lead", "name": "{{l_alan}}", "assignees": ["{{sales}}"]}
 
 ### 3.8 a cancelled assignment grants nothing -> 403 again
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-GET {{lead}}/{{l_alan}}
+GET {{host}}/api/v1/leads/{{l_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 
 ### 3.9 ignore_permissions on remove_assignments is accepted and ignored (UPSTREAM_BUGS: an escalation upstream) -> 403
@@ -463,45 +447,45 @@ Content-Type: application/json
 # ---- deals follow the same rule on deal_owner --------------------------------------------------------
 
 ### 4.1 ada's deal list -> none of the two
-# @waiting SALES
-# @expect $.data count 0
-GET {{deal}}?fields=["name"]&filters=[["next_step","like","ZZ Matrix%25"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 0
+GET {{host}}/api/v1/deals/?fields=["name"]&filters=[["next_step","like","ZZ Matrix%25"]]
 Authorization: Bearer {{stoken}}
 
 ### 4.2 alan's deal directly -> 403
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-GET {{deal}}/{{d_alan}}
+GET {{host}}/api/v1/deals/{{d_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 
 ### 4.3 grace sees both (not in a tree)
-# @waiting SALES
-# @expect $.data count 2
-GET {{deal}}?fields=["name","deal_value"]&filters=[["next_step","like","ZZ Matrix%25"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 2
+GET {{host}}/api/v1/deals/?fields=["name","deal_value"]&filters=[["next_step","like","ZZ Matrix%25"]]
 Authorization: Bearer {{mtoken}}
 
-### 4.4 a deal created by ada with deal_owner alan is invisible to her afterwards -> 201 then 403
-# @waiting SALES
+### 4.4 a deal created by ada with deal_owner alan is invisible to her afterwards -> 200 then 403
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name d_orphan_req
-POST {{deal}}
+POST {{host}}/api/v1/deals/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
 {"deal_owner": "{{sales2}}", "next_step": "ZZ Matrix orphan"}
 
 ###
-@d_orphan = {{d_orphan_req.response.body.$.data.name}}
+@d_orphan = {{d_orphan_req.response.body.$.message.name}}
 
 ### 4.5 -> 403 (upstream's rule: the owner column decides, not who created it)
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-GET {{deal}}/{{d_orphan}}
+GET {{host}}/api/v1/deals/{{d_orphan_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 
 ### 4.6 alan, its owner, can -> 200
-# @waiting SALES
-# @expect $.data.deal_owner == alan@example.com
-GET {{deal}}/{{d_orphan}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.deal_owner == alan@example.com
+GET {{host}}/api/v1/deals/{{d_orphan_req.response.body.$.message.name}}/
 Authorization: Bearer {{s2token}}
 
 # ---- the org tree: System Manager only, because it is an input to this engine ----------------------
@@ -579,9 +563,9 @@ DELETE {{host}}/api/v1/sales-hierarchies/{{n_ada_req.response.body.$.message.nam
 Authorization: Bearer {{stoken}}
 
 ### 5.9 the tree exists but the feature is OFF: grace still sees everything -> 4
-# @waiting SALES
-# @expect $.data count 4
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 4
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{mtoken}}
 
 # ---- hierarchy ON: the tree now decides ----------------------------------------------------------------
@@ -596,40 +580,40 @@ Content-Type: application/json
 {"enable_sales_hierarchy": 1}
 
 ### 6.2 grace, now IN the tree, loses see-all: own + her subtree (ada) = 2, not alan's or Administrator's
-# @waiting SALES
-# @expect $.data count 2
-# @expect $.data excludes {{l_alan}}
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 2
+# @expect $.message excludes {{l_alan}}
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{mtoken}}
 
 ### 6.3 alan's lead is refused to her directly too -> 403
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-GET {{lead}}/{{l_alan}}
+GET {{host}}/api/v1/leads/{{l_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{mtoken}}
 
 ### 6.4 -> but ada's, in her subtree, is not
-# @waiting SALES
-# @expect $.data.name == {{l_ada}}
-GET {{lead}}/{{l_ada}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.name == {{l_ada}}
+GET {{host}}/api/v1/leads/{{l_ada_req.response.body.$.message.name}}/
 Authorization: Bearer {{mtoken}}
 
 ### 6.5 ada, in the tree with nobody under her -> still her own only
-# @waiting SALES
-# @expect $.data count 1
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 1
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{stoken}}
 
 ### 6.6 alan, not in the tree -> unchanged, his own only
-# @waiting SALES
-# @expect $.data count 1
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 1
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{s2token}}
 
 ### 6.7 Administrator -> everything, always
-# @waiting SALES
-# @expect $.data count 4
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 4
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{token}}
 
 ### 6.8 subtree-assigned: alan assigns his lead to ada -> 200
@@ -641,22 +625,22 @@ Content-Type: application/json
 {"doctype": "CRM Lead", "name": "{{l_alan}}", "assign_to": ["{{sales}}"]}
 
 ### 6.9 -> grace sees it through her subtree member's assignment: 3
-# @waiting SALES
-# @expect $.data count 3
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 3
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{mtoken}}
 
 ### 6.10 -> ada sees it directly: 2
-# @waiting SALES
-# @expect $.data count 2
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 2
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{stoken}}
 
 ### 6.11 deals obey the same tree: grace sees her own deal, not alan's
-# @waiting SALES
-# @expect $.data count 1
-# @expect $.data[0].name == {{d_grace}}
-GET {{deal}}?fields=["name"]&filters=[["next_step","like","ZZ Matrix%25"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 1
+# @expect $.message[0].name == {{d_grace}}
+GET {{host}}/api/v1/deals/?fields=["name"]&filters=[["next_step","like","ZZ Matrix%25"]]
 Authorization: Bearer {{mtoken}}
 
 ### 6.12 a manager in the tree cannot be demoted while she has reports -> 417, crm/api/user.py:172 verbatim
@@ -688,9 +672,9 @@ Content-Type: application/json
 {"enable_sales_hierarchy": 0}
 
 ### 6.15 -> grace is back to seeing everything: 4
-# @waiting SALES
-# @expect $.data count 4
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 4
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{mtoken}}
 
 # ---- teardown ---------------------------------------------------------------------------------------------
@@ -706,42 +690,42 @@ DELETE {{host}}/api/v1/sales-hierarchies/{{n_grace_req.response.body.$.message.n
 Authorization: Bearer {{token}}
 
 ### 7.3 delete the leads -> 200
-# @waiting SALES
-DELETE {{lead}}/{{l_ada}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{l_ada_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.4 -> 200
-# @waiting SALES
-DELETE {{lead}}/{{l_alan}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{l_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.5 -> 200
-# @waiting SALES
-DELETE {{lead}}/{{l_grace}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{l_grace_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.6 -> 200
-# @waiting SALES
-DELETE {{lead}}/{{l_admin}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{l_admin_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.7 delete the deals -> 200
-# @waiting SALES
-DELETE {{deal}}/{{d_alan}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/deals/{{d_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.8 -> 200
-# @waiting SALES
-DELETE {{deal}}/{{d_grace}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/deals/{{d_grace_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.9 -> 200
-# @waiting SALES
-DELETE {{deal}}/{{d_orphan}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/deals/{{d_orphan_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.10 nothing left behind -> 200, empty
-# @waiting SALES
-# @expect $.data count 0
-GET {{lead}}?fields=["name"]&filters=[{{scope}}]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 0
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{token}}

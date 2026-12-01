@@ -89,28 +89,28 @@ DELETE {{host}}/api/v1/organizations/ZZ%20Inserted/
 Authorization: Bearer {{token}}
 
 ### 0.9 leftover leads -> 200
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 # @name old_l
-GET {{lead}}?fields=["name"]&filters=[["first_name","like","ZZ Bulk%25"]]
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[["first_name","like","ZZ Bulk%25"]]
 Authorization: Bearer {{token}}
 
 ### 0.10 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[0].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.11 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[1].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.12 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_l.response.body.$.data[2].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[2].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.13 leftover notes -> 200
@@ -261,17 +261,17 @@ Content-Type: application/json
 
 {"doctype": "CRM Organization", "items": ["ZZ Bulk 1", "ZZ Nobody"]}
 
-### 1.12 a lead with a note hanging off it -> 201
-# @waiting SALES
+### 1.12 a lead with a note hanging off it -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name l1_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"first_name": "ZZ Bulk Lead 1", "lead_owner": "{{admin}}"}
 
 ###
-@l1 = {{l1_req.response.body.$.data.name}}
+@l1 = {{l1_req.response.body.$.message.name}}
 
 ### 1.13 -> 201
 # @waiting ACTIVITIES
@@ -300,17 +300,17 @@ Content-Type: application/json
 GET {{note}}/{{n1}}
 Authorization: Bearer {{token}}
 
-### 1.16 a second lead and note -> 201
-# @waiting SALES
+### 1.16 a second lead and note -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name l2_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"first_name": "ZZ Bulk Lead 2", "lead_owner": "{{admin}}"}
 
 ###
-@l2 = {{l2_req.response.body.$.data.name}}
+@l2 = {{l2_req.response.body.$.message.name}}
 
 ### 1.17 -> 201
 # @waiting ACTIVITIES
@@ -461,17 +461,17 @@ Authorization: Bearer {{stoken}}
 
 # ---- File: the two carve-outs upstream makes (file.py:916, 919) ----------------------------------
 
-### 4.1 a lead the manager owns, invisible to ada -> 201
-# @waiting SALES
+### 4.1 a lead the manager owns, invisible to ada -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name lead_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{mtoken}}
 Content-Type: application/json
 
 {"first_name": "ZZ Bulk File Lead", "lead_owner": "{{manager}}"}
 
 ###
-@lead_name = {{lead_req.response.body.$.data.name}}
+@lead_name = {{lead_req.response.body.$.message.name}}
 
 ### 4.2 a PUBLIC file attached to it -> 201
 # @waiting ACTIVITIES
@@ -566,15 +566,13 @@ GET {{host}}/api/v1/exchange-rate/?from_currency=EUR&to_currency=USD&date=2026-0
 Authorization: Bearer {{token}}
 
 ### 5.4 get_first_lead -> the oldest unconverted lead's name
-# @waiting SALES
 # @expect $.message contains CRM-LEAD-
-POST {{host}}/api/method/crm.api.onboarding.get_first_lead
+GET {{host}}/api/v1/onboarding/first-lead/
 Authorization: Bearer {{token}}
 
 ### 5.5 get_first_deal -> the oldest deal's name
-# @waiting SALES
 # @expect $.message contains CRM-DEAL-
-POST {{host}}/api/method/crm.api.onboarding.get_first_deal
+GET {{host}}/api/v1/onboarding/first-deal/
 Authorization: Bearer {{token}}
 
 ### 5.6 get_assignment_rules_list -> [] (Assignment Rule is a framework doctype the port does not model)
@@ -614,8 +612,8 @@ DELETE {{file}}/{{own}}
 Authorization: Bearer {{stoken}}
 
 ### 6.3 delete the lead -> 200
-# @waiting SALES
-DELETE {{lead}}/{{lead_name}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{lead_req.response.body.$.message.name}}/
 Authorization: Bearer {{mtoken}}
 
 ### 6.4 delete the template, tag, inserted org, surviving note -> 200
@@ -744,29 +742,29 @@ GET {{host}}/api/v1/boot/
 DELETE {{host}}/api/resource/Email%20Template/ZZ%20Render
 Authorization: Bearer {{token}}
 
-### 10.2 a lead to act on -> 201
-# @waiting SALES
+### 10.2 a lead to act on -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name b1
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"first_name": "ZZ Bulk Batch A", "lead_owner": "{{admin}}"}
 
 ###
-@b1n = {{b1.response.body.$.data.name}}
+@b1n = {{b1.response.body.$.message.name}}
 
-### 10.3 and a second -> 201
-# @waiting SALES
+### 10.3 and a second -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name b2
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"first_name": "ZZ Bulk Batch B", "lead_owner": "{{admin}}"}
 
 ###
-@b2n = {{b2.response.body.$.data.name}}
+@b2n = {{b2.response.body.$.message.name}}
 
 ### 10.4 assign both to ada in one call -> 200, and a null body: upstream's add_multiple returns nothing
 # @waiting ACTIVITIES
@@ -820,15 +818,15 @@ Content-Type: application/json
 {"doctype": "CRM Lead", "docnames": ["{{b1n}}", "{{b2n}}"], "action": "update", "data": {"job_title": "ZZ Batch Edited"}}
 
 ### 10.10 -> the field changed on the first
-# @waiting SALES
-# @expect $.data.job_title == ZZ Batch Edited
-GET {{lead}}/{{b1n}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.job_title == ZZ Batch Edited
+GET {{host}}/api/v1/leads/{{b1.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 10.11 -> and on the second
-# @waiting SALES
-# @expect $.data.job_title == ZZ Batch Edited
-GET {{lead}}/{{b2n}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.job_title == ZZ Batch Edited
+GET {{host}}/api/v1/leads/{{b2.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 10.12 "submit" fails every document -> 200, both names come back
@@ -866,7 +864,7 @@ POST {{host}}/api/method/frappe.email.doctype.email_template.email_template.get_
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"template_name": "ZZ Render", "doc": {"first_name": "{{b1.response.body.$.data.first_name}}"}}
+{"template_name": "ZZ Render", "doc": {"first_name": "{{b1.response.body.$.message.first_name}}"}}
 
 ### 10.15 a name the document does not carry comes back as its own placeholder -> 200
 # @waiting ACTIVITIES
@@ -905,17 +903,18 @@ DELETE {{host}}/api/resource/Email%20Template/ZZ%20Render
 Authorization: Bearer {{token}}
 
 ### 10.19 delete the first lead -> 200
-# @waiting SALES
-DELETE {{lead}}/{{b1n}}
+# @waiting ACTIVITIES
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{b1.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 10.20 delete the second -> 200
-# @waiting SALES
-DELETE {{lead}}/{{b2n}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{b2.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 10.21 nothing left behind -> 200, empty
-# @waiting SALES
-# @expect $.data count 0
-GET {{lead}}?fields=["name"]&filters=[["first_name","like","ZZ Bulk Batch%25"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 0
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[["first_name","like","ZZ Bulk Batch%25"]]
 Authorization: Bearer {{token}}
