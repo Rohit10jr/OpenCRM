@@ -13,6 +13,7 @@ import pytest
 from accounts.models import CRMSalesHierarchy
 from activities.models import ToDo
 from configuration.models import FCRMSettings
+from contacts.models import Contact, CRMOrganization
 from sales.models import CRMDeal, CRMLead, CRMLeadStatus
 
 pytestmark = pytest.mark.django_db
@@ -50,7 +51,11 @@ def users(make_user, administrator):
 
 @pytest.fixture
 def lead(users):
-    lead = CRMLead(status=CRMLeadStatus.objects.get(pk="New"), first_name="Convert", lead_owner=users["rep"])
+    # Contact and organization data, so an allowed conversion creates both (Codex R-47).
+    lead = CRMLead(
+        status=CRMLeadStatus.objects.get(pk="New"), first_name="Convert", lead_owner=users["rep"],
+        email="convert@zz.test", mobile_no="555-0199", organization="ZZ Convert Org",
+    )
     lead.save(user=users["rep"])
     return lead
 
@@ -80,18 +85,20 @@ def _caller(name, users, administrator, lead, make_user):
 @pytest.mark.parametrize("caller", list(CALLERS))
 def test_conversion_for_each_caller(users, administrator, lead, make_user, api_as, caller):
     user = _caller(caller, users, administrator, lead, make_user)
+    before = _counts()
     response = api_as(user).post(f"/api/v1/leads/{lead.name}/convert-to-deal/", {}, format="json")
     stored = CRMLead.objects.get(pk=lead.pk)
     if CALLERS[caller]:
         assert response.status_code == 200, (caller, response.content[:300])
         deal = CRMDeal.objects.get(pk=response.json()["message"])
-        assert deal.lead_id == lead.pk
+        assert deal.lead_id == lead.pk and deal.organization_id == "ZZ Convert Org"
         assert stored.converted is True
+        assert Contact.objects.filter(email_id="convert@zz.test").exists()
         return
     assert response.status_code == 403, (caller, response.content[:300])
     assert response.json()["message"] == "Not allowed to convert Lead to Deal"
     assert stored.converted is False
-    assert not CRMDeal.objects.filter(lead=lead).exists()
+    assert _counts() == before, "a refused conversion creates no contact, organization, deal or assignment"
 
 
 @pytest.mark.parametrize("caller", ["rep", "norole"])
@@ -99,3 +106,20 @@ def test_a_missing_lead_is_not_found_for_everyone(users, api_as, caller):
     response = api_as(users[caller]).post("/api/v1/leads/CRM-LEAD-NONE/convert-to-deal/", {}, format="json")
     assert response.status_code == 404
     assert response.json()["message"] == "CRM Lead CRM-LEAD-NONE not found"
+
+
+def _counts():
+    return (
+        Contact.objects.count(), CRMOrganization.objects.count(), CRMDeal.objects.count(), ToDo.objects.count(),
+    )
+
+
+def test_a_lead_name_with_a_slash_reaches_the_action(users, api_as):
+    """The route is an `@action` on the lead resource (as the rebuild's other actions);
+    a name with a slash is addressable through it, as through the record route (A-135)."""
+    lead = CRMLead(name="ZZ/Slashed", status=CRMLeadStatus.objects.get(pk="New"), first_name="Slash",
+                   lead_owner=users["rep"])
+    lead.save(user=users["rep"])
+    response = api_as(users["rep"]).post("/api/v1/leads/ZZ/Slashed/convert-to-deal/", {}, format="json")
+    assert response.status_code == 200, response.content[:300]
+    assert CRMDeal.objects.get(pk=response.json()["message"]).lead_id == "ZZ/Slashed"
