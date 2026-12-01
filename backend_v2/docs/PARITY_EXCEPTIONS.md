@@ -1203,8 +1203,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 ### PE-51. Saving a contact updates its deals' email and mobile number
 
 - **Status:** approved by the owner (`specs/CONTACTS.md` §6 row E and A-48 "Carried forward":
-  "the deal sync is SALES'"; `temp\drafts\5_lists.md` §E; `temp` A-110); to be built in SALES
-  milestone 8
+  "the deal sync is SALES'"; `temp\drafts\5_lists.md` §E; `temp` A-110); built in SALES
+  milestone 8 (`sales/signals.py`, `on_contact_save`)
 - **Where:** every save of a Contact (`/api/v1/contacts/...` create and PATCH, and every
   server path that saves one)
 - **Old backend:** a contact's save leaves the deals that name it unchanged

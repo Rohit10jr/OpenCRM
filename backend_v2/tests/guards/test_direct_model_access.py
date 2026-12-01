@@ -120,6 +120,25 @@ DIRECT_MANAGER_READS = {
     # Converting a lead (old crm_app/conversion.py; upstream crm_lead.py:203-510): the route
     # has checked write on the lead; the conversion then reads and writes as the server,
     # in one transaction, as upstream's db_set and ignore_permissions do.
+    # The deal's contacts panel (old api/deal.py:23-120): the deal named in the path is read
+    # so a missing one answers upstream's refusal sentence, then the write rule is asked.
+    ("sales/deal_contacts.py", "deal_for_write", "CRMDeal._default_manager"): (
+        "The deal named in the path; missing or refused, the same 403 with upstream's sentence."
+    ),
+    ("sales/deal_contacts.py", "get_deal_contacts", "CRMContacts._default_manager"): (
+        "The rows of a deal the caller may read (the record route's check came first)."
+    ),
+    ("sales/deal_contacts.py", "get_deal_contacts", "Contact._default_manager"): (
+        "Each row's contact, flattened to the panel's six keys, as upstream (crm_deal/api.py)."
+    ),
+    # PE-51: a contact's save copies its email and mobile onto its primary deals (upstream
+    # crm/api/contact.py:9-26), as the server, by update().
+    ("sales/signals.py", "on_contact_save", "CRMContacts._default_manager"): (
+        "The deals on which the saved contact is the primary row."
+    ),
+    ("sales/signals.py", "on_contact_save", "CRMDeal._default_manager"): (
+        "Those deals' email and mobile set by update(), as upstream's db.set_value."
+    ),
     ("sales/views.py", "CRMLeadViewSet.convert_to_deal", "CRMLead._default_manager"): (
         "The lead named in the path, so a missing one answers the old 404 sentence before the "
         "write check answers the old 403 one (api/lead.py:63-67)."

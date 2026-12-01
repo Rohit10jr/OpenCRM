@@ -181,6 +181,50 @@ class CRMDealViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
     def has_object_rule(user, document, ptype):
         return DealRules.has_object_rule(user, document, ptype)
 
+    # -- the contacts panel (old api/deal.py:57-120) ---------------------------------------------
+
+    def _contact_change(self, request, pk, denial, change):
+        from core.inputs import build_payload
+
+        from . import deal_contacts
+
+        deal = deal_contacts.deal_for_write(self, request.user, str(pk), denial)
+        contact = build_payload(request).get("contact")
+        return Response(Envelope(change(deal, contact, user=request.user), "message"))
+
+    @action(detail=True, methods=("post",), url_path="add-contact")
+    def add_contact(self, request, pk=None):
+        """The old `crm_deal.add_contact`: "Not allowed to add contact to Deal"."""
+        from . import deal_contacts
+
+        return self._contact_change(request, pk, "Not allowed to add contact to Deal", deal_contacts.add_contact)
+
+    @action(detail=True, methods=("post",), url_path="remove-contact")
+    def remove_contact(self, request, pk=None):
+        """The old `crm_deal.remove_contact`: "Not allowed to remove contact from Deal"."""
+        from . import deal_contacts
+
+        return self._contact_change(
+            request, pk, "Not allowed to remove contact from Deal", deal_contacts.remove_contact
+        )
+
+    @action(detail=True, methods=("post",), url_path="set-primary-contact")
+    def set_primary_contact(self, request, pk=None):
+        """The old `crm_deal.set_primary_contact`: "Not allowed to set primary contact for Deal"."""
+        from . import deal_contacts
+
+        return self._contact_change(
+            request, pk, "Not allowed to set primary contact for Deal", deal_contacts.set_primary_contact
+        )
+
+    @action(detail=True, methods=("get",), url_path="contacts")
+    def deal_contacts(self, request, pk=None):
+        """The old `crm_deal.api.get_deal_contacts`: read on the deal (the record route's 404 and
+        403; upstream asks nothing)."""
+        from . import deal_contacts
+
+        return Response(Envelope(deal_contacts.get_deal_contacts(self._object_by_name("read")), "message"))
+
 
 def _deal_overrides(deal: dict, user) -> dict | None:
     """The convert modal's deal form, as `new_deal.update(deal)` takes it (old
