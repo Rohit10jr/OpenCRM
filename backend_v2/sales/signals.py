@@ -42,7 +42,12 @@ def on_todo_write(sender, instance, created, **kwargs):
 def on_contact_save(sender, instance, raw=False, **kwargs):
     """PE-51: a contact's save copies its `email_id` and `mobile_no` onto each deal where it is
     the primary contact (upstream `crm/api/contact.py:9-26`, the Contact `validate` hook), by
-    `update()` as upstream's `db.set_value`: no deal save, `modified` untouched."""
+    `update()` as upstream's `frappe.db.set_value`: no deal save and no hooks, but the deal's
+    `modified` and `modified_by` are stamped with the contact's writer, as `set_value` does
+    (v15 `database.py:769-778`, `:931-953`). Whether that writer may read the deal does not
+    matter, as upstream."""
+    from django.utils import timezone
+
     from sales.models import CRMContacts, CRMDeal
 
     deals = CRMContacts._default_manager.filter(contact=instance, is_primary=True).values_list(
@@ -50,7 +55,12 @@ def on_contact_save(sender, instance, raw=False, **kwargs):
     )
     CRMDeal._default_manager.filter(pk__in=list(deals)).exclude(
         email=instance.email_id, mobile_no=instance.mobile_no
-    ).update(email=instance.email_id, mobile_no=instance.mobile_no)
+    ).update(
+        email=instance.email_id,
+        mobile_no=instance.mobile_no,
+        modified=timezone.now(),
+        modified_by_id=instance.modified_by_id,
+    )
 
 
 def connect_signals() -> None:
