@@ -313,7 +313,7 @@ routes are ACTIVITIES'.
 | CRM Holiday List | main | `FieldValue('holiday_list_name')` | reviewed-open — reference data - business calendar, read by the SLA engine; v2: a CRM role (PE-49); validation PE-48 |  | `crm_app.CRMHolidayList` | `GET /api/v1/holiday-lists/`, `POST /api/v1/holiday-lists/`, `GET /api/v1/holiday-lists/value/`, `GET /api/v1/holiday-lists/search/`, `POST /api/v1/holiday-lists/search/`, `GET /api/v1/holiday-lists/<name>/`, `PATCH /api/v1/holiday-lists/<name>/`, `DELETE /api/v1/holiday-lists/<name>/`, `GET /api/v1/holiday-lists/<name>/permissions/`, `POST /api/v1/holiday-lists/<name>/rename/` | sla | built |
 | CRM Service Level Agreement | main | `FieldValue('sla_name')` | ruled: list rule, object rule (Administrator, System Manager, Sales Manager; reads included) |  | `crm_app.CRMServiceLevelAgreement` | `GET /api/v1/service-level-agreements/`, `POST /api/v1/service-level-agreements/`, `GET /api/v1/service-level-agreements/value/`, `GET /api/v1/service-level-agreements/search/`, `POST /api/v1/service-level-agreements/search/`, `GET /api/v1/service-level-agreements/<name>/`, `PATCH /api/v1/service-level-agreements/<name>/`, `DELETE /api/v1/service-level-agreements/<name>/`, `GET /api/v1/service-level-agreements/<name>/permissions/`, `POST /api/v1/service-level-agreements/<name>/rename/` | sla | built |
 | CRM Holiday | child | `Hash(10)` | n/a |  | `crm_app.CRMHoliday` | inline in `holidays` | sla | built |
-| CRM Rolling Response Time | child | `Hash(10)` | n/a |  | `crm_app.CRMRollingResponseTime` | inline in Lead and Deal `rolling_responses` (SALES) | sla | — |
+| CRM Rolling Response Time | child | `Hash(10)` | n/a |  | `crm_app.CRMRollingResponseTime` | inline in Lead and Deal `rolling_responses` (SALES) | sla | built |
 | CRM Service Day | child | `Hash(10)` | n/a |  | `crm_app.CRMServiceDay` | inline in `working_hours` | sla | built |
 | CRM Service Level Priority | child | `Hash(10)` | n/a |  | `crm_app.CRMServiceLevelPriority` | inline in `priorities` | sla | built |
 
@@ -330,23 +330,23 @@ routes are ACTIVITIES'.
 | CRM Lead Status | main | `FieldValue('lead_status')` | reviewed-open — reference data - status vocabulary, rendered in every list view; v2: a CRM role on every route (PE-49) |  | `crm_app.CRMLeadStatus` | `GET /api/v1/lead-statuses/`, `POST /api/v1/lead-statuses/`, `GET /api/v1/lead-statuses/value/`, `GET /api/v1/lead-statuses/search/`, `POST /api/v1/lead-statuses/search/`, `GET /api/v1/lead-statuses/<name>/`, `PATCH /api/v1/lead-statuses/<name>/`, `DELETE /api/v1/lead-statuses/<name>/`, `GET /api/v1/lead-statuses/<name>/permissions/`, `POST /api/v1/lead-statuses/<name>/rename/` | sales | built |
 | CRM Lost Reason | main | `FieldValue('lost_reason')` | reviewed-open — reference data - reasons offered when a deal is marked lost; v2: a CRM role on every route (PE-49) |  | `crm_app.CRMLostReason` | `GET /api/v1/lost-reasons/`, `POST /api/v1/lost-reasons/`, `GET /api/v1/lost-reasons/value/`, `GET /api/v1/lost-reasons/search/`, `POST /api/v1/lost-reasons/search/`, `GET /api/v1/lost-reasons/<name>/`, `PATCH /api/v1/lost-reasons/<name>/`, `DELETE /api/v1/lost-reasons/<name>/`, `GET /api/v1/lost-reasons/<name>/permissions/`, `POST /api/v1/lost-reasons/<name>/rename/` | sales | built |
 | CRM Product | main | `FieldValue('product_code')` | reviewed-open — upstream's role table gives every CRM role read, write, create and delete, and upstream adds no row-level hook (hooks.py). Holds the shared product and price catalogue.; v2: a CRM role on every route (PE-49) |  | `crm_app.CRMProduct` | `GET /api/v1/products/`, `POST /api/v1/products/`, `GET /api/v1/products/value/`, `GET /api/v1/products/search/`, `POST /api/v1/products/search/`, `GET /api/v1/products/<name>/`, `PATCH /api/v1/products/<name>/`, `DELETE /api/v1/products/<name>/`, `GET /api/v1/products/<name>/permissions/`, `POST /api/v1/products/<name>/rename/` | sales | built |
-| CRM Contacts | child | `Hash(10)` | n/a |  | `crm_app.CRMContacts` | inline in Deal `contacts` | sales | — |
-| CRM Products | child | `Hash(10)` | n/a |  | `crm_app.CRMProducts` | inline in Lead and Deal `products` | sales | — |
-| CRM Status Change Log | child | `Hash(10)` | n/a |  | `crm_app.CRMStatusChangeLog` | inline in Lead and Deal `status_change_log` | sales | — |
+| CRM Contacts | child | `Hash(10)` | n/a |  | `crm_app.CRMContacts` | inline in Deal `contacts` | sales | built |
+| CRM Products | child | `Hash(10)` | n/a |  | `crm_app.CRMProducts` | inline in Lead and Deal `products` | sales | built |
+| CRM Status Change Log | child | `Hash(10)` | n/a |  | `crm_app.CRMStatusChangeLog` | inline in Lead and Deal `status_change_log` | sales | built |
 
 ### Method paths (9)
 
 | Dotted path | Verbs | Access | Old source | New route | New app | Status |
 |---|---|---|---|---|---|---|
-| `crm.api.contact.get_linked_deals` | GET/POST | auth | `crm_app/api/contact.py:get_linked_deals` (moved from CONTACTS, `temp` A-41; agreed by the owner, 20 Nov 2026) | `GET /api/v1/contacts/<name>/linked-deals/` (an explicit path: a contact named `<name>/linked-deals` is shadowed, the S25 (8) known limit, AS_BUILT) | sales | built |
+| `crm.api.contact.get_linked_deals` | GET/POST | auth | `crm_app/api/contact.py:get_linked_deals` (moved from CONTACTS, `temp` A-41; agreed by the owner, 20 Nov 2026) | `GET /api/v1/contacts/<name>/linked-deals/` (`contact` in the URL; an explicit path: a contact named `<name>/linked-deals` is shadowed, the S25 (8) known limit, AS_BUILT) | sales | built |
 | `crm.api.onboarding.get_first_deal` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_deal` | `GET /api/v1/onboarding/first-deal/` | sales | built |
 | `crm.api.onboarding.get_first_lead` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_lead` | `GET /api/v1/onboarding/first-lead/` | sales | built |
-| `crm.fcrm.doctype.crm_deal.api.get_deal_contacts` | GET/POST | auth | `crm_app/api/deal.py:get_deal_contacts` | `GET /api/v1/deals/<name>/contacts/` (`name` in the path) | sales | built |
-| `crm.fcrm.doctype.crm_deal.crm_deal.add_contact` | POST | auth | `crm_app/api/deal.py:add_contact` | `POST /api/v1/deals/<name>/add-contact/` (`deal` in the path, `contact` in the body) | sales | built |
+| `crm.fcrm.doctype.crm_deal.api.get_deal_contacts` | GET/POST | auth | `crm_app/api/deal.py:get_deal_contacts` | `GET /api/v1/deals/<name>/contacts/` (`name` in the URL) | sales | built |
+| `crm.fcrm.doctype.crm_deal.crm_deal.add_contact` | POST | auth | `crm_app/api/deal.py:add_contact` | `POST /api/v1/deals/<name>/add-contact/` (`deal` in the URL; `contact` in the body) | sales | built |
 | `crm.fcrm.doctype.crm_deal.crm_deal.create_deal` | POST | auth | `crm_app/api/deal.py:create_deal` | `POST /api/v1/deals/create-with-contact/` (`doc` in the body; an explicit path: a deal named `create-with-contact` is shadowed, the S25 (8) known limit, AS_BUILT) | sales | built |
-| `crm.fcrm.doctype.crm_deal.crm_deal.remove_contact` | POST | auth | `crm_app/api/deal.py:remove_contact` | `POST /api/v1/deals/<name>/remove-contact/` (`deal` in the path, `contact` in the body) | sales | built |
-| `crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact` | POST | auth | `crm_app/api/deal.py:set_primary_contact` | `POST /api/v1/deals/<name>/set-primary-contact/` (`deal` in the path, `contact` in the body) | sales | built |
-| `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` | POST | auth | `crm_app/api/lead.py:convert_to_deal` | `POST /api/v1/leads/<name>/convert-to-deal/` (`lead` in the path; `deal`, `existing_contact`, `existing_organization` in the body) | sales | built |
+| `crm.fcrm.doctype.crm_deal.crm_deal.remove_contact` | POST | auth | `crm_app/api/deal.py:remove_contact` | `POST /api/v1/deals/<name>/remove-contact/` (`deal` in the URL; `contact` in the body) | sales | built |
+| `crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact` | POST | auth | `crm_app/api/deal.py:set_primary_contact` | `POST /api/v1/deals/<name>/set-primary-contact/` (`deal` in the URL; `contact` in the body) | sales | built |
+| `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` | POST | auth | `crm_app/api/lead.py:convert_to_deal` | `POST /api/v1/leads/<name>/convert-to-deal/` (`lead` in the URL; `deal`, `existing_contact`, `existing_organization` in the body) | sales | built |
 
 ## ACTIVITIES
 

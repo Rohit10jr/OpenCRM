@@ -731,9 +731,10 @@ GET {{host}}/api/method/crm.api.other.thing?x={{view}}
     assert "# @waiting CONFIGURATION" in blocks[1].lines
 
 
-def test_07s_saved_view_blocks_wait_as_the_spec_says():
-    """CONFIGURATION 4.7's gating: CRM Lead's defaults and status board wait for SALES,
-    `get_data` for milestone 8; the view calls themselves run."""
+def test_07s_saved_view_blocks_run_now_sales_is_built():
+    """CONFIGURATION 4.7's gating, released by SALES milestone 12: CRM Lead's defaults and
+    status board waited for SALES; now every view block runs, and 3.1 and 4.4 hold their
+    checks of the Lead defaults again (no split block)."""
     generated = (Path(__file__).resolve().parents[1] / "http" / "07_views_and_metadata.http")
     blocks = {
         block.title.split(" ", 1)[0]: block.lines
@@ -744,16 +745,23 @@ def test_07s_saved_view_blocks_wait_as_the_spec_says():
     def waits(number):
         return any(line.startswith("# @waiting") for line in blocks[number])
 
-    for number in ("3.1a", "3.4", "4.4a", "4.6", "4.7", "4.8", "8.4"):
-        assert waits(number), number
     for number in (
-        "3.1", "3.2", "3.3", "3.5", "3.8", "3.12", "3.18",
-        "4.1", "4.3", "4.4", "4.5", "4.9", "8.1", "8.2", "8.3",
+        "3.1", "3.2", "3.3", "3.4", "3.5", "3.8", "3.12", "3.18",
+        "4.1", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "8.1", "8.2", "8.3", "8.4",
     ):
         assert not waits(number), number
-    assert "# @expect $.message.columns contains lead_name" not in blocks["3.1"]
-    assert "# @expect $.message[0].columns contains lead_name" not in blocks["4.4"]
-    assert "# @expect $.message.columns contains lead_name" in blocks["4.4a"]
+    assert "3.1a" not in blocks and "4.4a" not in blocks
+    assert "# @expect $.message.columns contains lead_name" in blocks["3.1"]
+    assert "# @expect $.message[0].columns contains lead_name" in blocks["4.4"]
+
+
+def test_a_built_child_table_with_no_route_is_the_generic_404():
+    """SALES milestone 12: a child table served only inline in its parent has no URL; its
+    old resource URL becomes a negative block on the generic 404 (02 10.14)."""
+    generated = (Path(__file__).resolve().parents[1] / "http" / "02_resource_grammar.http")
+    block = generated.read_text(encoding="utf-8").split("### 10.14", 1)[1].split("###", 1)[0]
+    assert "GET {{host}}/api/v1/crm-products/" in block
+    assert "# @negative" in block and "# @waiting" not in block
 
 
 def test_07_5_8_asks_an_unserved_list_view_and_expects_the_generic_404():

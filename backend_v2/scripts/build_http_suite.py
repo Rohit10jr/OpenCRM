@@ -437,6 +437,13 @@ def _rewrite_resource(
     if not entry.built or not entry.new_route:
         _annotate(block, f"# @waiting {entry.unit}")
         return None
+    if not entry.routes:
+        # A built child table served only inline in its parent (SALES' `products`, say)
+        # has no URL of its own: the generic 404, as for an unknown doctype (02 10.14).
+        slug = re.sub(r"[^a-z0-9]+", "-", doctype.lower()).strip("-")
+        _replace_request(block, method, f"{{{{host}}}}/api/v1/{slug}/")
+        _annotate(block, "# @negative")
+        return None
     new_method = "PATCH" if method == "PUT" else method
     if _is_singleton(entry):
         if name is None and new_method == "GET":
@@ -625,11 +632,9 @@ def _number(block: HttpBlock) -> str:
 
 
 #: A block whose route is built but whose expectations need another unit waits for it
-#: (CONFIGURATION section 4.7): 07 4.7 checks CRM Lead's status board, which comes with
-#: SALES' statuses.
-WAITS_FOR_UNIT = {
-    ("07_views_and_metadata.http", "4.7"): "SALES",
-}
+#: (CONFIGURATION section 4.7). Empty since SALES milestone 12: 07 4.7, CRM Lead's status
+#: board, waited for SALES' statuses and now runs.
+WAITS_FOR_UNIT: dict[tuple[str, str], str] = {}
 
 
 def _wait_for_unit(blocks: list[HttpBlock], filename: str) -> None:
@@ -641,25 +646,11 @@ def _wait_for_unit(blocks: list[HttpBlock], filename: str) -> None:
 
 #: An added block that waits for another unit, holding expectations taken out of a block
 #: that runs (CONFIGURATION section 4.7): 07 3.1's and 4.4's checks of CRM Lead's
-#: default columns and rows wait for SALES, and 3.1 and 4.4 run without them. (file,
+#: default columns and rows waited for SALES, and 3.1 and 4.4 ran without them; empty
+#: since SALES milestone 12, so both run with their checks again. (file,
 #: block) -> (title, unit, the variable it reads, the request, the expectations moved;
 #: a pair is the expectation as the rewritten block holds it and as the added one reads).
-SPLIT_EXPECTS = {
-    ("07_views_and_metadata.http", "3.1"): (
-        "3.1a the view 3.1 made holds CRM Lead's default columns and rows -> 200",
-        "SALES",
-        "view1",
-        "GET {{host}}/api/v1/view-settings/{{view1}}/",
-        ("$.message.columns contains lead_name", "$.message.rows contains lead_owner"),
-    ),
-    ("07_views_and_metadata.http", "4.4"): (
-        "4.4a the standard view 4.3 made holds CRM Lead's default columns -> 200",
-        "SALES",
-        "std",
-        "GET {{host}}/api/v1/view-settings/{{std}}/",
-        (("$.message[0].columns contains lead_name", "$.message.columns contains lead_name"),),
-    ),
-}
+SPLIT_EXPECTS: dict[tuple[str, str], tuple] = {}
 
 
 def _split_expects(blocks: list[HttpBlock], filename: str) -> None:
