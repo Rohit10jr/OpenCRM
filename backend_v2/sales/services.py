@@ -148,7 +148,7 @@ def linked_deals(contact_name: str, *, user, deal_queryset, contact_viewset):
     if contact is None or contact_viewset.has_object_rule(user, contact, "read") is False:
         raise APIPermissionError(_("Not permitted"))
     names = list(
-        CRMContacts._default_manager.filter(contact=contact)
+        CRMContacts._default_manager.filter(contact=contact, parenttype="CRM Deal")
         .exclude(parent_deal__isnull=True)
         .values_list("parent_deal_id", flat=True)
         .distinct()

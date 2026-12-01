@@ -964,6 +964,11 @@ document route. Thus `/organizations/R/GA/` reaches the `R/GA` record while
 `/organizations/R/GA/convert/` can reach a declared `convert` action. A collection
 action wins over a record with exactly the same one-segment name; that record is the
 settled S25 (8) known limit.
+The same limit holds for the explicit paths written before a router: SALES milestone 9's
+`deals/create-with-contact/` shadows a deal named `create-with-contact` (its record GET,
+PATCH and DELETE answer 405), and `contacts/<name>/linked-deals/` shadows a contact named
+`<name>/linked-deals` (its record GET answers that contact's deals, or 403 "Not permitted").
+`tests/test_sales_misc_routes.py` pins both.
 
 ### Declaring field access
 
