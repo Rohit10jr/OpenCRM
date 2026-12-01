@@ -39,7 +39,12 @@ def test_each_app_urlconf_is_explicitly_included_under_api_v1():
         for pattern in production_resolver.url_patterns
         if hasattr(pattern, "urlconf_module")
     ]
-    assert [("api/v1/", f"{name}.urls") for name in APP_NAMES] == [
+    # The app order, except that `sales` comes before `contacts`: its explicit path
+    # `contacts/<name>/linked-deals/` must be tried before the contacts record route, which
+    # takes names with slashes (SALES milestone 9; AS_BUILT, S25 (8)).
+    include_order = [name for name in APP_NAMES if name != "sales"]
+    include_order.insert(include_order.index("contacts"), "sales")
+    assert [("api/v1/", f"{name}.urls") for name in include_order] == [
         item for item in includes if item[0] == "api/v1/"
     ]
     assert any(
