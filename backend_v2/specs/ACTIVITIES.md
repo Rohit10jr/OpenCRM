@@ -192,3 +192,7 @@ From CONTACTS' spec rewrite (`temp` A-42); `CONTACTS.md` §9.
   (`backend/crm_app/api/files.py:202-272`; `test_attach_on_save.py:44-47`).
 - **Tests** `CONTACTS.md` §3 hands on: `test_attach_on_save.py:44-47`,
   `test_phase5_async.py:292-304`, `test_rename.py:70-92` (with SALES).
+- **From SALES milestone 10** (`temp` A-143, Codex R-50): the Lead cases that need this unit's
+  models, `test_phase4_metadata.py:374-400` (activity badge counts on a Lead kanban card),
+  `test_delete_dialog_links.py:143-226` and `test_unlink_linked_docs.py:19` (Call Log, Task),
+  `test_reference_doctype_search.py:56-82` (FCRM Note), `test_delete_dependants.py:68`.
