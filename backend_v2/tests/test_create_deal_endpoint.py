@@ -21,10 +21,7 @@ import pytest
 from contacts.models import Contact, ContactEmail, ContactPhone, CRMOrganization
 from sales.models import CRMContacts, CRMDeal
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.skip(reason="the create-with-contact route comes with SALES milestone 9"),
-]
+pytestmark = pytest.mark.django_db
 
 ROUTES = {"crm_deal.create_deal": "/api/v1/deals/create-with-contact/"}
 

@@ -9,9 +9,11 @@ urlpatterns = [
     path("api/v1/", include("core.urls")),
     path("api/v1/", include("accounts.urls")),
     path("api/v1/", include("configuration.urls")),
+    # Before contacts: `contacts/<name>/linked-deals/` is SALES' (it reads deals, which
+    # `contacts` cannot import), and the contacts record route takes names with slashes.
+    path("api/v1/", include("sales.urls")),
     path("api/v1/", include("contacts.urls")),
     path("api/v1/", include("sla.urls")),
-    path("api/v1/", include("sales.urls")),
     path("api/v1/", include("activities.urls")),
     path("api/v1/", include("notifications.urls")),
     path("api/v1/", include("dashboard.urls")),

@@ -139,6 +139,25 @@ DIRECT_MANAGER_READS = {
     ("sales/signals.py", "on_contact_save", "CRMDeal._default_manager"): (
         "Those deals' email and mobile set by update(), as upstream's db.set_value."
     ),
+    # SALES milestone 9 (old api/deal.py:126-241, api/onboarding.py, api/contact.py:29-60).
+    ("sales/services.py", "_contact_exists", "ContactEmail._default_manager"): (
+        "A contact already holding the modal's email, reused rather than duplicated (crm_deal.py:415-425)."
+    ),
+    ("sales/services.py", "_contact_exists", "ContactPhone._default_manager"): (
+        "A contact already holding the modal's mobile number, reused (crm_deal.py:415-425)."
+    ),
+    ("sales/services.py", "_create_organization", "CRMOrganization._default_manager"): (
+        "An organization of the modal's organization_name, reused rather than duplicated (:391-412)."
+    ),
+    ("sales/services.py", "linked_deals", "Contact._default_manager"): (
+        "The contact named in the path; missing or unreadable answers 'Not permitted' (contact.py:26-41)."
+    ),
+    ("sales/services.py", "linked_deals", "CRMContacts._default_manager"): (
+        "The deals naming the contact; read then through the caller's Deal row rule."
+    ),
+    ("sales/views.py", "_rows_for", "model._default_manager"): (
+        "The Lead or Deal list narrowed by its row rule, for onboarding and a contact's deals."
+    ),
     ("sales/views.py", "CRMLeadViewSet.convert_to_deal", "CRMLead._default_manager"): (
         "The lead named in the path, so a missing one answers the old 404 sentence before the "
         "write check answers the old 403 one (api/lead.py:63-67)."
