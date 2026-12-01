@@ -155,9 +155,9 @@ lead's assignees except the deal owner (`:182-259`).
 - **Messages verbatim**, the status-name and status-type `closed_date` quirks, and
   `update_expected_deal_value` never filling an empty value.
 - **Field protections, with their real scope:**
-  - Lead's `image` is left out of the **list-view columns and data** only
-    (`core_sales.py:605-609`, `frappe_core/api/doc.py:285-302`); record and resource responses
-    carry it.
+  - Lead's `image` is left out of the **list-view columns** only (`core_sales.py:605-609`,
+    `frappe_core/api/doc.py:285-302`): it stays in the list view's `rows` and in each row of its
+    `data`, and record and resource responses carry it (Codex R-50).
   - Lead's `converted` is left out of the **filter and group-by menus** the metadata offers
     (`core_sales.py:713-716`, `frappe_core/metadata.py:111-171`); filtering on it stays
     available wherever `backend/` accepts it (onboarding filters on it, `api/onboarding.py:20-26`).

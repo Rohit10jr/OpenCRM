@@ -508,18 +508,32 @@ def test_a_delete_removes_the_rows_todos_and_versions(users, subject, api_as):
 
 # --- the shared actions and the list view (milestone 10), for each kind of caller -------------
 
-SHARED = ["list_view", "export", "linked_get", "linked_post", "bulk_update", "bulk_delete"]
+SHARED = ["export", "linked_get", "unlink", "unlink_delete", "bulk_update", "bulk_delete"]
+#: Who may write (and delete) the deal `rep` owns and the lead links: the lead's callers less
+#: its assignees, whose assignment is on the lead only (Codex R-50).
+DEAL_WRITERS = {"owner", "manager_above", "sales_manager_outside_tree", "sysmgr", "administrator"}
 
 
-def _shared(client, action, name):
-    if action == "list_view":
-        return client.post(f"{LEADS}list-view/", {"filters": {}, "order_by": "modified desc"}, format="json")
+@pytest.fixture
+def linked_deal(users, subject):
+    from sales.models import CRMDeal, CRMDealStatus
+
+    deal = CRMDeal(status=CRMDealStatus.objects.get(pk="Qualification"), deal_owner=users["rep"], lead=subject)
+    deal.save(user=users["rep"])
+    return deal
+
+
+def _shared(client, action, name, deal):
     if action == "export":
         return client.get(f"{LEADS}export/", {"file_format_type": "CSV", "fields": json.dumps(["name"])})
     if action == "linked_get":
         return client.get(f"{LEADS}{name}/linked-documents/")
-    if action == "linked_post":
-        return client.post(f"{LEADS}{name}/linked-documents/", {"items": []}, format="json")
+    if action in ("unlink", "unlink_delete"):
+        return client.post(
+            f"{LEADS}{name}/linked-documents/",
+            {"items": [{"doctype": "CRM Deal", "docname": deal.name}], "delete": action == "unlink_delete"},
+            format="json",
+        )
     if action == "bulk_update":
         return client.post(
             f"{LEADS}bulk-update/",
@@ -531,28 +545,48 @@ def _shared(client, action, name):
 
 @pytest.mark.parametrize("action", SHARED)
 @pytest.mark.parametrize("caller", list(CALLERS))
-def test_every_shared_action_for_each_caller(users, administrator, subject, make_user, api_as, caller, action):
-    """The same rules as the record routes: the list rule for the list view and export, the
-    record's read (GET) or write (POST) rule for its linked documents, and each item's write or
-    delete rule in a bulk action, which fails that item and answers 200."""
+def test_every_shared_action_for_each_caller(
+    users, administrator, subject, linked_deal, make_user, api_as, caller, action
+):
+    """The same rules as the record routes: the list rule for export, the lead's read (GET)
+    or write (POST) rule for its linked documents, then the linked deal's own write rule for
+    the unlink and its delete rule for the delete, and each item's write or delete rule in a
+    bulk action, which fails that item and answers 200."""
+    from sales.models import CRMDeal
+
     user = _caller(caller, users, administrator, subject, make_user)
-    response = _shared(api_as(user), action, subject.name)
+    if action == "bulk_delete":
+        CRMDeal.objects.filter(pk=linked_deal.pk).delete()
+    response = _shared(api_as(user), action, subject.name, linked_deal)
     stored = CRMLead.objects.filter(pk=subject.pk).first()
+    deal = CRMDeal.objects.filter(pk=linked_deal.pk).first()
     allowed = CALLERS[caller]
-    if action in ("linked_get", "linked_post") and not allowed:
+    if action in ("linked_get", "unlink", "unlink_delete") and not allowed:
         assert response.status_code == 403, (caller, action)
         assert response.json()["message"] == f"No permission for CRM Lead {subject.name}"
+        if action != "linked_get":
+            assert deal is not None and deal.lead_id == subject.name, "a refused source changes nothing"
         return
     assert response.status_code == 200, (caller, action, response.content[:300])
-    if action == "list_view":
-        names = [row["name"] for row in response.json()["message"]["data"]]
-        assert names == ([subject.name] if allowed else []), (caller, action)
-    elif action == "export":
+    if action == "export":
         assert (subject.name in response.content.decode()) is allowed, (caller, action)
     elif action == "linked_get":
-        assert response.json()["message"] == []
-    elif action == "linked_post":
+        # The deal is listed only to a caller who may read it (the same callers as write it).
+        expected = [
+            {"doc": "CRM Deal", "title": linked_deal.name, "reference_docname": linked_deal.name,
+             "reference_doctype": "CRM Deal"}
+        ]
+        assert response.json()["message"] == (expected if caller in DEAL_WRITERS else []), caller
+    elif action in ("unlink", "unlink_delete"):
         assert response.json()["message"] == "success"
+        writes = caller in DEAL_WRITERS
+        if action == "unlink":
+            assert deal.lead_id == (None if writes else subject.name), (caller, action)
+        else:
+            # A deal the caller may not write is skipped whole: neither unlinked nor deleted.
+            assert (deal is None) is writes, (caller, action)
+            if not writes:
+                assert deal.lead_id == subject.name
     elif action == "bulk_update":
         assert response.json()["message"] == ([] if allowed else [subject.name]), (caller, action)
         assert stored.job_title == ("CTO" if allowed else "")
@@ -566,6 +600,47 @@ def test_every_shared_action_for_each_caller(users, administrator, subject, make
                 "failed": [{"name": subject.name, "message": f"No permission to delete CRM Lead {subject.name}"}],
             }, (caller, message)
             assert stored is not None
+
+
+LIST_MODES = ["report", "group_by", "kanban"]
+
+
+def _list_view(client, mode):
+    view = {"report": {"view_type": "list"}, "group_by": {"view_type": "group_by", "group_by_field": "status"},
+            "kanban": {"view_type": "kanban"}}[mode]
+    inputs = {"filters": {}, "order_by": "modified desc", "view": view}
+    if mode == "kanban":
+        inputs["column_field"] = "status"
+    response = client.post(f"{LEADS}list-view/", inputs, format="json")
+    assert response.status_code == 200, (mode, response.content[:300])
+    return response.json()["message"]
+
+
+@pytest.mark.parametrize("mode", LIST_MODES)
+@pytest.mark.parametrize("caller", list(CALLERS))
+def test_the_list_view_for_each_caller(users, administrator, subject, make_user, api_as, caller, mode):
+    """The list rule under the list engine, in each of its answers (Codex R-50): the rows and
+    `total_count`; the group-by options, read off the rows; the kanban columns and their
+    counts. A caller with no CRM role gets the none-rule's answer: no rows, no options, and
+    no kanban columns at all (DECISIONS 74)."""
+    user = _caller(caller, users, administrator, subject, make_user)
+    allowed = CALLERS[caller]
+    body = _list_view(api_as(user), mode)
+    if mode == "report":
+        assert [row["name"] for row in body["data"]] == ([subject.name] if allowed else []), caller
+        assert body["total_count"] == (1 if allowed else 0), caller
+    elif mode == "group_by":
+        assert body["group_by_field"]["fieldname"] == "status"
+        assert body["group_by_field"]["options"] == (["New"] if allowed else []), caller
+    elif caller == "norole":
+        assert (body["data"], body["kanban_columns"]) == ([], []), "no columns for the none-rule"
+    else:
+        columns = {entry["column"]["name"]: entry for entry in body["data"]}
+        assert set(columns) == set(CRMLeadStatus.objects.values_list("name", flat=True)), caller
+        new = columns["New"]
+        assert [card["name"] for card in new["data"]] == ([subject.name] if allowed else []), caller
+        assert (new["column"]["count"], new["column"]["all_count"]) == ((1, 1) if allowed else (0, 0)), caller
+        assert all(entry["column"]["all_count"] == 0 for name, entry in columns.items() if name != "New")
 
 
 @pytest.mark.parametrize("caller", list(CALLERS))
