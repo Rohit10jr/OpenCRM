@@ -1186,7 +1186,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 ### PE-50. Leads and deals need a CRM role
 
 - **Status:** approved by the owner (`temp\drafts\5_lists.md` §E, SALES row: "no CRM role, no
-  access for Lead and Deal"; `temp` A-110); to be built in SALES milestones 4 (Lead) and 6 (Deal)
+  access for Lead and Deal"; `temp` A-110); built in SALES milestones 4 (Lead) and 6 (Deal), `sales/permissions.py`
 - **Where:** `/api/v1/leads/...` and `/api/v1/deals/...`: list, create, read, PATCH, delete,
   `value/`, `search/`, `permissions/`, rename, the shared bulk actions, export, linked
   documents, the list view, the lead and deal action routes, and realtime subscribe (old

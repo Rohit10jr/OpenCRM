@@ -129,6 +129,11 @@ def _op_like(model, path, fieldname, value):
     field = _get_field(model, fieldname)
     if isinstance(field, JSONField) and lookup in ("iexact", "istartswith", "iendswith"):
         lookup = "icontains"
+    if isinstance(field, (ForeignKey, OneToOneField)):
+        # A Link stores the target's name: compare that text. Django refuses a pattern
+        # lookup on the foreign key itself (`<fk>_id__icontains`); through the target's
+        # key (`<fk>__<pk>`) it filters the local column, without a join.
+        path = f"{field.name}__{field.target_field.name}"
     return Q(**{f"{path}__{lookup}": operand})
 
 

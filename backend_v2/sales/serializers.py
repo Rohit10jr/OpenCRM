@@ -2,7 +2,7 @@
 
 from core.serializers import DocumentSerializer
 
-from .models import CRMDealStatus, CRMLead, CRMLeadSource, CRMLeadStatus, CRMLostReason, CRMProduct
+from .models import CRMDeal, CRMDealStatus, CRMLead, CRMLeadSource, CRMLeadStatus, CRMLostReason, CRMProduct
 
 DOCUMENT_FIELDS = (
     "name",
@@ -107,3 +107,58 @@ class CRMLeadSerializer(DocumentSerializer):
     class Meta:
         model = CRMLead
         fields = (*DOCUMENT_FIELDS, *LEAD_FIELDS, "products", "status_change_log", "rolling_responses")
+
+
+#: The old Deal's columns, in its order (`crm_app/models/core_sales.py:783-855`).
+DEAL_FIELDS = (
+    "naming_series",
+    "organization",
+    "organization_name",
+    "probability",
+    "annual_revenue",
+    "website",
+    "next_step",
+    "lead",
+    "erpnext_customer",
+    "deal_owner",
+    "email",
+    "mobile_no",
+    "phone",
+    "status",
+    "territory",
+    "source",
+    "industry",
+    "no_of_employees",
+    "job_title",
+    "lead_name",
+    "salutation",
+    "first_name",
+    "last_name",
+    "gender",
+    "contact",
+    "currency",
+    "total",
+    "net_total",
+    "deal_value",
+    "lost_reason",
+    "lost_notes",
+    "exchange_rate",
+    "expected_deal_value",
+    "expected_closure_date",
+    "closed_date",
+    *SLA_FIELDS,
+)
+
+
+class CRMDealSerializer(DocumentSerializer):
+    """The deal and its inline `contacts`, `products`, `status_change_log` and
+    `rolling_responses`. The route saves the deal again once the rows are written (FINDINGS 8),
+    so its primary contact, totals and SLA see them; a row's Link may be given by name."""
+
+    CHILD_TABLES = {"contacts": ("sales.CRMContacts", "parent_deal")}
+
+    class Meta:
+        model = CRMDeal
+        fields = (
+            *DOCUMENT_FIELDS, *DEAL_FIELDS, "contacts", "products", "status_change_log", "rolling_responses",
+        )
