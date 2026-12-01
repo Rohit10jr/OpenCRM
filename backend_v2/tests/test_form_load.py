@@ -221,9 +221,15 @@ def test_pe14_a_withheld_doctype_is_not_found(auth_api):
     assert response.json()["message"] == "DocType Version not found"
 
 
-def test_a_doctype_in_the_file_with_no_model_is_not_found(auth_api):
-    assert field_meta.has_meta("CRM Deal")
-    assert load(auth_api, "CRM Deal").status_code == 404
+def test_a_doctype_in_the_file_with_no_model_is_not_found(auth_api, monkeypatch):
+    """Independent of the build order (CI on #123): every doctype the file holds gets a model in
+    some unit (CRM Deal, this test's first example, in SALES milestone 6), so the entry with no
+    model is a synthetic one added to the file's contents."""
+    entries = dict(field_meta._raw())
+    entries["ZZ Unbuilt Doctype"] = {"fields": []}
+    monkeypatch.setattr(field_meta, "_raw", lambda: entries)
+    assert field_meta.has_meta("ZZ Unbuilt Doctype")
+    assert load(auth_api, "ZZ Unbuilt Doctype").status_code == 404
 
 
 def test_pe16_a_restricted_field_is_left_out_for_a_non_manager(auth_api, api_as, make_user):
