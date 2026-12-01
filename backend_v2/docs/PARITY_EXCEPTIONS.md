@@ -1211,7 +1211,9 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   (`backend/crm_app/models` has no such hook; `specs/CONTACTS.md` §5)
 - **backend_v2:** as upstream's `update_deals_email_mobile_no` (`crm/api/contact.py:9-26`,
   `port-base`): each deal on which the contact is the primary row gets the contact's email and
-  mobile number
+  mobile number, written as upstream's `frappe.db.set_value`: no deal save or hook, the deal's
+  `modified` and `modified_by` stamped with the contact's writer (v15 `database.py:769-778`,
+  `:931-953`), whether or not that writer may read the deal; on a contact's create too
 - **Why:** the owner's answer; upstream does it, and the deal list shows the primary contact's
   email and mobile from the deal's own columns
 - **Recorded by:** the SALES spec, 30 Nov 2026

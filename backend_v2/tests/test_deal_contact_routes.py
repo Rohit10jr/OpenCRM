@@ -172,7 +172,38 @@ def test_a_contacts_save_updates_the_deals_where_it_is_primary(users, deal, api_
 
     stored = CRMDeal.objects.get(pk=deal.pk)
     assert (stored.email, stored.mobile_no) == ("new@acme.com", "111")
-    assert stored.modified == before, "a set_value, not a deal save"
+    # A `set_value`, not a deal save: the deal's stamps move to the contact's writer
+    # (Codex R-48), and no save hook runs (no status log row, no new version).
+    assert stored.modified > before and stored.modified_by_id == users["rep"].name
+
+
+def test_a_writer_who_cannot_read_the_deal_still_updates_it(users, deal, api_as):
+    """As upstream: the sync is the server's, whoever saves the contact."""
+    contact = _contact(users["rep"], "old@acme.com")
+    CRMContacts(parent_deal=deal, contact=contact, is_primary=True).save(user=users["rep"])
+    deal.save(user=users["rep"])
+    assert api_as(users["outsider"]).get(f"{DEALS}{deal.name}/").status_code == 403
+
+    response = api_as(users["outsider"]).patch(
+        f"/api/v1/contacts/{contact.name}/", {"email_ids": [{"email_id": "outsider@acme.com", "is_primary": 1}]},
+        format="json",
+    )
+    assert response.status_code == 200, response.content[:300]
+    stored = CRMDeal.objects.get(pk=deal.pk)
+    assert (stored.email, stored.modified_by_id) == ("outsider@acme.com", users["outsider"].name)
+
+
+def test_a_new_contact_reaches_no_deal(users, deal, api_as):
+    """A contact's create runs the sync too (upstream's `validate` runs on insert); a contact
+    that is nobody's primary row changes no deal."""
+    before = CRMDeal.objects.get(pk=deal.pk)
+    response = api_as(users["rep"]).post(
+        "/api/v1/contacts/", {"first_name": "Fresh", "email_ids": [{"email_id": "fresh@acme.com", "is_primary": 1}]},
+        format="json",
+    )
+    assert response.status_code == 200, response.content[:300]
+    after = CRMDeal.objects.get(pk=deal.pk)
+    assert (after.email, after.modified, after.modified_by_id) == (before.email, before.modified, before.modified_by_id)
 
 
 def test_a_contact_that_is_not_primary_leaves_the_deal_alone(users, deal):
