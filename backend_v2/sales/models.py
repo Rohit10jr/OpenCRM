@@ -6,7 +6,7 @@ Milestone 1: the vocabularies, ported from `backend/crm_app/models/taxonomy.py:1
 
 from decimal import Decimal
 
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 from accounts.models import User
@@ -415,10 +415,13 @@ class SalesDocument(StatusLifecycleMixin, OwnerAssignmentMixin, SLAFieldsMixin, 
     """What Lead and Deal share: the save order of the old `core_sales.py:684-705` and
     `:1008-1043`.
 
-    On a full save: the `Open` communication status default and the SLA selection; then,
-    inside a transaction for a full update, the status default, the record's validation, the
-    SLA engine and the write; then the status change log, the owner sync and the Assignment
-    Rules. A partial save (`update_fields`, Frappe's hook-free `db_set`) runs none of it.
+    Every save: the status default (create only), the record's validation, the write, the
+    status change log (when the status moved), the owner sync. A partial save
+    (`update_fields`) skips exactly what the old helpers that read the save's kwargs skip
+    (Codex R-44): the `Open` default and the SLA selection (`set_sla_before_validation`), the
+    transaction (`_sla_save_needs_transaction`), the SLA engine (`apply_sla`), the exchange
+    rate (`update_exchange_rate`, Deal) and the Assignment Rules (`run_assignment_rules`). A full
+    update of an existing record runs inside `transaction.atomic`.
     """
 
     class Meta(BaseDocument.Meta):
@@ -431,38 +434,43 @@ class SalesDocument(StatusLifecycleMixin, OwnerAssignmentMixin, SLAFieldsMixin, 
         if CRMCommunicationStatus._default_manager.filter(pk="Open").exists():
             self.communication_status_id = "Open"
 
-    def run_validate(self, *, ignore_mandatory: bool = False) -> None:
-        """The record's own `validate`; `ignore_mandatory` is Frappe's flag (data import)."""
+    def run_validate(self, *, ignore_mandatory: bool = False, partial: bool = False) -> None:
+        """The record's own `validate`; `ignore_mandatory` is Frappe's flag (data import);
+        `partial` is a save with `update_fields`."""
 
     def before_write(self, *, status_moved: bool) -> None:
         """After the SLA engine, just before the row is written (Deal's Won date)."""
 
     def save(self, *args, user, **kwargs):
-        if kwargs.get("update_fields"):
-            return super().save(*args, user=user, **kwargs)
+        partial = bool(kwargs.get("update_fields"))
         ignore_mandatory = kwargs.pop("ignore_mandatory", False)
-        self.validate_communication_status()
-        base_save = super().save
         user_name = getattr(user, "pk", user)
+        if not partial:
+            self.validate_communication_status()
+            self.set_sla()
 
-        def write(*args, user, **kwargs):
+        def body():
+            self.validate_status()
+            self.run_validate(ignore_mandatory=ignore_mandatory, partial=partial)
+            if not partial:
+                self.apply_sla(user=user)
             creating = self._state.adding
             status_moved = creating or self.status_id != getattr(self, "_loaded_status", None)
             self.before_write(status_moved=status_moved)
-            result = base_save(*args, user=user, **kwargs)
+            result = super(SalesDocument, self).save(*args, user=user, **kwargs)
             if status_moved:
                 self.add_status_change_log(created=creating, user=user)
             self._loaded_status = self.status_id
             self.sync_owner_assignment(created=creating, by=user_name)
             self._loaded_owner = self._owner_value()
-            self.run_assignment_rules(by=user_name)
+            if not partial:
+                self.run_assignment_rules(by=user_name)
             return result
 
-        def validate():
-            self.validate_status()
-            self.run_validate(ignore_mandatory=ignore_mandatory)
-
-        return self.save_with_sla(write, validate, *args, user=user, **kwargs)
+        if partial or self._state.adding:
+            return body()
+        with transaction.atomic():
+            return body()
 
 
 class CRMLead(SalesDocument):
@@ -591,7 +599,7 @@ class CRMLead(SalesDocument):
         if self.lost_reason_id == "Other" and not self.lost_notes:
             raise ValidationError(_("Please specify the reason for losing the lead."))
 
-    def run_validate(self, *, ignore_mandatory: bool = False) -> None:
+    def run_validate(self, *, ignore_mandatory: bool = False, partial: bool = False) -> None:
         """Upstream's `validate()` order: the full name first, so it short-circuits the
         fallbacks."""
         self.set_full_name()
@@ -701,11 +709,14 @@ class CRMDeal(ExchangeRateMixin, SalesDocument):
         if self.lost_reason_id == "Other" and not self.lost_notes:
             raise ValidationError(_("Please specify the reason for losing the deal."))
 
-    @staticmethod
-    def _settings_flag(name: str) -> bool:
+    def _settings_flag(self, name: str) -> bool:
+        """The FCRM Settings flag, the row loaded or created as the old `FCRMSettings.load()`
+        does (Codex R-44), by the user saving the deal (Administrator outside a save)."""
+        from accounts.roles import ADMINISTRATOR
         from configuration.models import FCRMSettings
 
-        return bool(FCRMSettings._default_manager.values_list(name, flat=True).first())
+        settings = FCRMSettings.load_or_create(user=self._writer() or ADMINISTRATOR)
+        return bool(getattr(settings, name, False))
 
     def validate_forecasting(self, forecasting_enabled: bool | None = None) -> None:
         """Upstream `crm_deal.py:249-253`: `MandatoryError`, which the frontend branches on."""
@@ -784,10 +795,10 @@ class CRMDeal(ExchangeRateMixin, SalesDocument):
         self._row_writer = user
         return super().save(*args, user=user, **kwargs)
 
-    def run_validate(self, *, ignore_mandatory: bool = False) -> None:
+    def run_validate(self, *, ignore_mandatory: bool = False, partial: bool = False) -> None:
         """Old `core_sales.py:1013-1027`: on update, the primary contact and its details (the
         rows exist only once the deal does); the forecasting chain; the lost reason; the
-        exchange rate on a full save."""
+        exchange rate on a full save only (the old helper reads the save's kwargs)."""
         if not self._state.adding:
             self.set_primary_contact()
             self.set_primary_email_mobile_no()
@@ -797,7 +808,8 @@ class CRMDeal(ExchangeRateMixin, SalesDocument):
         self.validate_forecasting()
         self.validate_lost_reason()
         self._validate_text_links()
-        self.update_exchange_rate(self._row_writer)
+        if not partial:
+            self.update_exchange_rate(self._row_writer)
 
     def before_write(self, *, status_moved: bool) -> None:
         """Upstream `crm_deal.py:91-93`: a status whose *type* is Won sets today's date,

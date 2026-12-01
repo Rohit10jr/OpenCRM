@@ -320,3 +320,29 @@ def test_a_guest_is_refused(api):
 
 def test_post_is_not_served(auth_api):
     assert auth_api.post(ENDPOINT, {}, format="json").status_code == 405
+
+
+def test_the_refresh_command_rates_rows_saved_before_the_rule(http, alice):
+    """Ported from `backend/tests/test_exchange_rate.py:176-194` (SALES milestone 5, Codex
+    R-44); expected answers unchanged; `objects.create` becomes `save(user=...)`. A deal saved
+    before FINDINGS 63 holds 1 in any currency, an organization holds nothing; the command
+    writes what upstream's save would have, one call per currency."""
+    from django.core.management import call_command
+
+    from contacts.models import CRMOrganization
+    from sales.models import CRMDeal, CRMDealStatus
+
+    http.answers = {FRANKFURTER: {"rates": {"USD": 1.09}}}
+    deal = CRMDeal(deal_owner=alice, status=CRMDealStatus.objects.get(pk="Qualification"), currency="USD")
+    deal.save(user=alice)
+    org = CRMOrganization(organization_name="ZZ Old", currency="USD")
+    org.save(user=alice)
+    CRMDeal.objects.filter(pk=deal.pk).update(currency="EUR", exchange_rate=1)
+    CRMOrganization.objects.filter(pk=org.pk).update(currency="EUR", exchange_rate=None)
+    http.calls.clear()
+
+    call_command("refresh_exchange_rates", stdout=None)
+
+    assert CRMDeal.objects.get(pk=deal.pk).exchange_rate == 1.09
+    assert CRMOrganization.objects.get(pk=org.pk).exchange_rate == 1.09
+    assert [url for url, _ in http.calls] == [FRANKFURTER], "one call, the second from the cache"
