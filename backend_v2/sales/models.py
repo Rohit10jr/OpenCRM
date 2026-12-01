@@ -626,6 +626,12 @@ class CRMDeal(ExchangeRateMixin, SalesDocument):
     routes it."""
 
     DOCTYPE = "CRM Deal"
+
+    @staticmethod
+    def linked_document_title(instance) -> str:
+        """A deal in another document's linked list is titled by its organization, else its
+        name (old `api/doc.py:465-466`; upstream `crm/api/doc.py:700-708`)."""
+        return instance.organization_id or str(instance.pk)
     NAME_STRATEGY = NamingSeries("CRM-DEAL-.YYYY.-")
     ROW_RULES = "sales.permissions.DealRules"
     #: Filled by `validate_status` on create, so a client may leave it out.
