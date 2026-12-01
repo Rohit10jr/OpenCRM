@@ -443,6 +443,14 @@ scan alone do not admit a doctype there. Assignment Rule (withheld, `ROW_RULES`)
 out of it until ACTIVITIES routes it; the delete refusal for a linked record (`core/delete.py`)
 is unaffected.
 
+SALES milestone 5 adds CRM Deal (withheld until milestone 6 routes it) and its `contacts` rows
+(CRM Contacts, fetching five fields from the Contact on every save). Deal uses `SalesDocument`'s
+save order with its own `run_validate` (on update the primary contact and its details; the
+forecasting chain; the lost reason; the exchange rate) and `before_write` (a Won-type status sets
+today's `closed_date`). `configuration.exchange_rate.ExchangeRateMixin` is the one
+`update_exchange_rate` that CRM Organization and CRM Deal share. The contact-row helpers take the
+acting user (`set_primary_contact(..., user=)`, `sync_contact_fields(user=)`).
+
 SALES milestone 4 routes CRM Lead (`leads/`): list, record, `value/`, `search/` (`name` and
 `lead_name`), `permissions/` and rename, under the row rule; `status` may be left out on create
 (`AUTO_DEFAULTED_FIELDS`). A writer may set `lead_owner` to anyone, as `backend/`. The shared
