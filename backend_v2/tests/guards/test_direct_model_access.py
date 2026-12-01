@@ -117,6 +117,40 @@ DIRECT_MANAGER_READS = {
         "A cache refresh with update(): writes one document's _assign from its ToDo rows "
         "without bumping modified (old assignment.py:252-264)."
     ),
+    # Converting a lead (old crm_app/conversion.py; upstream crm_lead.py:203-510): the route
+    # has checked write on the lead; the conversion then reads and writes as the server,
+    # in one transaction, as upstream's db_set and ignore_permissions do.
+    ("sales/views.py", "CRMLeadViewSet.convert_to_deal", "CRMLead._default_manager"): (
+        "The lead named in the path, so a missing one answers the old 404 sentence before the "
+        "write check answers the old 403 one (api/lead.py:63-67)."
+    ),
+    ("sales/conversion.py", "contact_exists", "ContactEmail._default_manager"): (
+        "A Contact Email row holding the lead's email, to reuse that contact (crm_lead.py:278-301)."
+    ),
+    ("sales/conversion.py", "contact_exists", "ContactPhone._default_manager"): (
+        "A Contact Phone row holding the lead's phone or mobile, to reuse that contact (:278-301)."
+    ),
+    ("sales/conversion.py", "convert_to_deal", "CRMCommunicationStatus._default_manager"): (
+        "Whether the Replied communication status exists, before the lead is moved to it (:489-510)."
+    ),
+    ("sales/conversion.py", "convert_to_deal", "CRMLead._default_manager"): (
+        "The lead marked converted by update(), upstream's db_set: no validation, no log row."
+    ),
+    ("sales/conversion.py", "convert_to_deal", "CRMLeadStatus._default_manager"): (
+        "Whether the Qualified lead status exists, before the lead is moved to it (:489-510)."
+    ),
+    ("sales/conversion.py", "create_organization", "CRMLead._default_manager"): (
+        "The resolved organization recorded on the lead by update(), upstream's db_set (:240-262)."
+    ),
+    ("sales/conversion.py", "create_organization", "CRMOrganization._default_manager"): (
+        "An organization of the lead's organization name, reused rather than duplicated (:240-262)."
+    ),
+    ("sales/conversion.py", "update_lead_contact", "CRMLead._default_manager"): (
+        "The matched contact's details copied onto the lead by update(), upstream's set_value."
+    ),
+    ("sales/conversion.py", "update_lead_contact", "Contact._default_manager"): (
+        "The matched contact itself, whose details are copied onto the lead (crm_lead.py:264-276)."
+    ),
     # The exchange rate a CRM Organization or CRM Deal save sets (A-85 F9; upstream
     # crm_deal.py:273-280, crm_organization.py:34-41), read as the server during the save.
     ("configuration/exchange_rate.py", "ExchangeRateMixin.update_exchange_rate", "FCRMSettings._default_manager"): (

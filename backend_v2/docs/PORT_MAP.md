@@ -346,7 +346,7 @@ routes are ACTIVITIES'.
 | `crm.fcrm.doctype.crm_deal.crm_deal.create_deal` | POST | auth | `crm_app/api/deal.py:create_deal` | `POST /api/v1/deals/create-with-contact/` (`doc` in the body) | sales | — |
 | `crm.fcrm.doctype.crm_deal.crm_deal.remove_contact` | POST | auth | `crm_app/api/deal.py:remove_contact` | `POST /api/v1/deals/<name>/remove-contact/` (`deal` in the path, `contact` in the body) | sales | — |
 | `crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact` | POST | auth | `crm_app/api/deal.py:set_primary_contact` | `POST /api/v1/deals/<name>/set-primary-contact/` (`deal` in the path, `contact` in the body) | sales | — |
-| `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` | POST | auth | `crm_app/api/lead.py:convert_to_deal` | `POST /api/v1/leads/<name>/convert-to-deal/` (`lead` in the path; `deal`, `existing_contact`, `existing_organization` in the body) | sales | — |
+| `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` | POST | auth | `crm_app/api/lead.py:convert_to_deal` | `POST /api/v1/leads/<name>/convert-to-deal/` (`lead` in the path; `deal`, `existing_contact`, `existing_organization` in the body) | sales | built |
 
 ## ACTIVITIES
 
