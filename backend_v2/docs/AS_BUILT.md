@@ -451,6 +451,13 @@ today's `closed_date`). `configuration.exchange_rate.ExchangeRateMixin` is the o
 `update_exchange_rate` that CRM Organization and CRM Deal share. The contact-row helpers take the
 acting user (`set_primary_contact(..., user=)`, `sync_contact_fields(user=)`).
 
+SALES milestone 7 adds lead conversion: `sales/conversion.py` (the old `crm_app/conversion.py`, one
+transaction; the lead is marked converted and moved by `update()`, as upstream's `db_set`, so no
+log row) and `POST /api/v1/leads/<name>/convert-to-deal/` on `CRMLeadViewSet` (a missing lead
+404 "CRM Lead {name} not found", no write 403 "Not allowed to convert Lead to Deal"; the modal's
+`deal` form through the deal serializer). The deal copies the old seven-field SLA block when the
+lead was responded to.
+
 SALES milestone 6 routes CRM Deal (`deals/`) as milestone 4 routes Lead: list, record, `value/`,
 `search/` (`name` and `organization`), `permissions/` and rename under the row rule, with the
 `contacts`, `products`, `status_change_log` and `rolling_responses` rows inline; the shared actions
