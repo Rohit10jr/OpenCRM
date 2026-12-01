@@ -486,6 +486,12 @@ class CRMLead(SalesDocument):
     OWNER_FIELD = "lead_owner"
     SEARCH_FIELD = "lead_name"
     EMAIL_FIELDS = ("email",)
+
+    @staticmethod
+    def get_non_filterable_fields():
+        """Old `core_sales.py:713-716` (upstream `crm_lead.py:409-410`): left out of the
+        filter and group-by field lists."""
+        return ["converted"]
     ATTACH_FIELDS = ("image",)
     POLYMORPHIC_CHILD_TABLES = {
         "products": "sales.CRMProducts",

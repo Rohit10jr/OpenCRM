@@ -506,23 +506,66 @@ def test_a_delete_removes_the_rows_todos_and_versions(users, subject, api_as):
     assert not Version.objects.filter(ref_doctype="CRM Lead", docname=subject.name).exists()
 
 
-# --- the shared actions wait for milestone 10 ------------------------------------------------
+# --- the shared actions and the list view (milestone 10), for each kind of caller -------------
+
+SHARED = ["list_view", "export", "linked_get", "linked_post", "bulk_update", "bulk_delete"]
 
 
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [
-        ("post", "bulk-delete/"), ("post", "bulk-update/"), ("post", "{name}/linked-documents/"),
-        ("get", "export/"), ("post", "export/"), ("get", "list-view/"), ("post", "list-view/"),
-        ("get", "{name}/linked-documents/"),
-    ],
-)
-def test_the_shared_actions_wait_for_milestone_10(api_as, administrator, subject, method, path):
-    """With their real verbs: a GET is a 404; a POST to an unbuilt action path falls to the
-    record route, which takes no POST, so 405 (temp A-126: it serves nothing)."""
-    response = getattr(api_as(administrator), method)(f"{LEADS}{path.format(name=subject.name)}", {}, format="json")
-    expected = 405 if method == "post" else 404
-    assert response.status_code == expected, response.content[:300]
+def _shared(client, action, name):
+    if action == "list_view":
+        return client.post(f"{LEADS}list-view/", {"filters": {}, "order_by": "modified desc"}, format="json")
+    if action == "export":
+        return client.get(f"{LEADS}export/", {"file_format_type": "CSV", "fields": json.dumps(["name"])})
+    if action == "linked_get":
+        return client.get(f"{LEADS}{name}/linked-documents/")
+    if action == "linked_post":
+        return client.post(f"{LEADS}{name}/linked-documents/", {"items": []}, format="json")
+    if action == "bulk_update":
+        return client.post(
+            f"{LEADS}bulk-update/",
+            {"docnames": json.dumps([name]), "action": "update", "data": json.dumps({"job_title": "CTO"})},
+            format="json",
+        )
+    return client.post(f"{LEADS}bulk-delete/", {"items": json.dumps([name])}, format="json")
+
+
+@pytest.mark.parametrize("action", SHARED)
+@pytest.mark.parametrize("caller", list(CALLERS))
+def test_every_shared_action_for_each_caller(users, administrator, subject, make_user, api_as, caller, action):
+    """The same rules as the record routes: the list rule for the list view and export, the
+    record's read (GET) or write (POST) rule for its linked documents, and each item's write or
+    delete rule in a bulk action, which fails that item and answers 200."""
+    user = _caller(caller, users, administrator, subject, make_user)
+    response = _shared(api_as(user), action, subject.name)
+    stored = CRMLead.objects.filter(pk=subject.pk).first()
+    allowed = CALLERS[caller]
+    if action in ("linked_get", "linked_post") and not allowed:
+        assert response.status_code == 403, (caller, action)
+        assert response.json()["message"] == f"No permission for CRM Lead {subject.name}"
+        return
+    assert response.status_code == 200, (caller, action, response.content[:300])
+    if action == "list_view":
+        names = [row["name"] for row in response.json()["message"]["data"]]
+        assert names == ([subject.name] if allowed else []), (caller, action)
+    elif action == "export":
+        assert (subject.name in response.content.decode()) is allowed, (caller, action)
+    elif action == "linked_get":
+        assert response.json()["message"] == []
+    elif action == "linked_post":
+        assert response.json()["message"] == "success"
+    elif action == "bulk_update":
+        assert response.json()["message"] == ([] if allowed else [subject.name]), (caller, action)
+        assert stored.job_title == ("CTO" if allowed else "")
+    else:
+        message = response.json()["message"]
+        if allowed:
+            assert message == {"deleted": [subject.name], "failed": []} and stored is None, (caller, message)
+        else:
+            assert message == {
+                "deleted": [],
+                "failed": [{"name": subject.name, "message": f"No permission to delete CRM Lead {subject.name}"}],
+            }, (caller, message)
+            assert stored is not None
 
 
 @pytest.mark.parametrize("caller", list(CALLERS))
