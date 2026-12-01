@@ -451,6 +451,11 @@ today's `closed_date`). `configuration.exchange_rate.ExchangeRateMixin` is the o
 `update_exchange_rate` that CRM Organization and CRM Deal share. The contact-row helpers take the
 acting user (`set_primary_contact(..., user=)`, `sync_contact_fields(user=)`).
 
+SALES milestone 10 gives `CRMLeadViewSet` the shared actions (bulk delete, bulk update, linked
+documents, export) and the list view, through the Lead rules (PE-50, then the hierarchy rule);
+`sales/list_views.py` holds `LeadListView`, the old definition verbatim, and `CRMLead` leaves
+`converted` out of the filter and group-by lists.
+
 SALES milestone 9 adds three explicit routes in `sales/urls.py` (`sales/services.py`):
 `deals/create-with-contact/` (the "Create Deal" modal: the Deal create check, then a contact and an
 organization made or reused, each new one only past its own resource's create rule, DECISIONS 84),
