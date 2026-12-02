@@ -515,6 +515,23 @@ on a task follows the task's rule in the list too: the integer key is compared a
 Notification's `comment` is the Comment foreign key (SET_NULL; `notifications/0002` clears names
 pointing at no comment, `0003` alters the column).
 
+ACTIVITIES milestone 5 adds Communication (`communications/`, migration `activities/0007`): the
+record routes and `search/`; no rename (PE-24); the send naming no record is act-9's. A
+communication follows the document it hangs off exactly as a comment does
+(`activities.permissions.CommunicationRules`: the same deferring list and object rules and the
+destination re-check), with no CRM role asked first. Deleting a record clears its
+communications' reference and keeps the email (`core/children.py`, `clear`). On every
+Communication save on a lead or deal, `activities/signals.py` writes the parent once with
+`update()`, inside the save (no save of the parent, so no SLA engine and no `modified_by`; SLA's
+seam): `modified` when `update_timestamp_on_new_communication` is on, and `communication_status`
+Open for a Received one (`auto_reopen_on_new_communication`) or Replied for a Sent one
+(`auto_mark_replied_on_response`), only when it is the parent's latest communication by
+`creation` and the status row exists. Every save also publishes `docinfo_update` with key
+`communications`, on commit (PE-47). The kanban badge counts come from
+`activities/kanban_counts.py`: one grouped query per kind per column, counting Communication
+(types Communication and Automated Message), Comment (type Comment), Task and Note rows naming
+each card, not filtered by the caller's rules, as `backend/`.
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as

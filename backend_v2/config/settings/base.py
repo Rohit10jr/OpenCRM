@@ -244,6 +244,6 @@ CHANNEL_LAYERS = {
 # means the settings-configured account only.
 MAIL_ACCOUNT_PROVIDER = "configuration.mail"
 
-# The module giving a kanban card's four badge counts (spec CONFIGURATION 4.8); empty
-# means 0 for each, until ACTIVITIES names its own.
-KANBAN_COUNTS_PROVIDER = ""
+# The module giving a kanban card's four badge counts (spec CONFIGURATION 4.8, ACTIVITIES
+# milestone 5); empty means 0 for each. `activities.E001` fails when it names anything else.
+KANBAN_COUNTS_PROVIDER = "activities.kanban_counts"

@@ -1,4 +1,4 @@
-"""Comment's receivers (ACTIVITIES act-4; act-5 adds Communication's).
+"""Comment's and Communication's receivers (ACTIVITIES act-4, act-5).
 
 What a Comment's save and delete do besides the row itself (specs/ACTIVITIES.md §3.1, §3.5):
 
@@ -15,16 +15,35 @@ What a Comment's save and delete do besides the row itself (specs/ACTIVITIES.md 
   reference_name}, key, action}`, `action` "add" on insert and "update" after; not on
   delete, as `backend/` connects post_save only (`:414`).
 
-The event and the queued bump go out **when the transaction commits** (PE-47, extended by the
-supervisor on the owner's behalf, `temp` A-162): `backend/` sends them inside the save, so a
-listener could read before the row is there, and a rolled-back save still announced itself.
+What a Communication's save does (old `async_signals.py:123-205`; upstream
+`crm/utils/__init__.py:261-290`, `on_communication_update`, wired `crm/hooks.py:168-171`):
+
+- **One column write on its CRM Lead or CRM Deal**, on every save, the first included, by
+  `update()`: no save, so no validation, no SLA engine and no `modified_by` (SLA's seam,
+  `specs/SLA.md:235-236`). `modified` is set to now when `update_timestamp_on_new_communication`
+  is on; `communication_status` is set to Open (a Received one, `auto_reopen_on_new_communication`)
+  or Replied (a Sent one, `auto_mark_replied_on_response`), only when this communication is the
+  parent's latest by `creation`, and only when that status row exists.
+- **`docinfo_update`** with key `communications` to the parent's subscribers, on every save,
+  whatever the parent's doctype, as the old receiver.
+
+The events, and a comment's queued bump, go out **when the transaction commits** (PE-47,
+extended by the supervisor on the owner's behalf, `temp` A-162, and to a communication's event
+in act-5): `backend/` sends them inside the save, so a listener could read before the row is
+there, and a rolled-back save still announced itself. A communication's column write is not
+an event but part of the write, so it stays in the save, as `backend/`, and rolls back with it.
 """
+
+import logging
 
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save
+from django.utils import timezone
 
 from core import realtime
 from core.doctypes import model_for_doctype
+
+logger = logging.getLogger(__name__)
 
 #: `comment.py:130-131`: the preview is truncated, not the stored comment.
 COMMENT_PREVIEW_LIMIT = 100
@@ -42,6 +61,8 @@ DOCINFO_KEYS = {
     "Assignment": "assignments",
     "Attachment": "attachments",
 }
+#: A communication's docinfo key (old `async_signals.py:205`).
+COMMUNICATIONS_KEY = "communications"
 
 
 def _truncate(content: str) -> str:
@@ -100,12 +121,16 @@ def should_update_modified(reference_doctype: str, reference_name: str) -> bool:
     return timestamp_updates_enabled()
 
 
+def _docinfo_snapshot(row, key: str, created: bool) -> tuple:
+    """What `docinfo_update` announces, taken at the save: the event is sent on commit, and a
+    later save in the same transaction must not change what an earlier one announces (Codex
+    R-58)."""
+    return (str(row.pk), row.reference_doctype, str(row.reference_name), key, "add" if created else "update")
+
+
 def _publish_docinfo(name: str, reference_doctype: str, reference_name: str, key: str, action: str) -> None:
     """`docinfo_update` to the parent's subscribers (old `async_signals.py:68-107`). The
-    payload is the three fields `Activities.vue:590-596` reads, not the serialised row. It
-    takes the values as they were at the save, not the row: the event is sent on commit, and
-    a later save in the same transaction must not change what an earlier one announces
-    (Codex R-58)."""
+    payload is the three fields `Activities.vue:590-596` reads, not the serialised row."""
     if not (reference_doctype and reference_name and key):
         return
     realtime.publish_to_doc(
@@ -133,13 +158,7 @@ def on_comment_save(sender, instance, created, **kwargs):
             transaction.on_commit(lambda: update_modified_background.delay(doctype, name))
     key = DOCINFO_KEYS.get(instance.comment_type)
     if key:
-        snapshot = (
-            str(instance.pk),
-            instance.reference_doctype,
-            str(instance.reference_name),
-            key,
-            "add" if created else "update",
-        )
+        snapshot = _docinfo_snapshot(instance, key, created)
         transaction.on_commit(lambda: _publish_docinfo(*snapshot))
 
 
@@ -150,8 +169,80 @@ def on_comment_delete(sender, instance, **kwargs):
         rebuild_comment_cache(instance.reference_doctype, instance.reference_name)
 
 
+# -- Communication (act-5) --------------------------------------------------------------------
+
+
+def communication_status_for(instance) -> str | None:
+    """`_get_communication_status` (`crm/utils/__init__.py:174-193`; old
+    `async_signals.py:123-147`): Open for a Received communication when
+    `auto_reopen_on_new_communication` is on, Replied for a Sent one when
+    `auto_mark_replied_on_response` is on (FINDINGS 60). Both are off by default, and no
+    settings row means both off."""
+    if not (instance.reference_doctype and instance.reference_name):
+        return None
+    if instance.sent_or_received not in ("Sent", "Received"):
+        return None
+    from configuration.models import FCRMSettings
+
+    auto_reopen, auto_replied = FCRMSettings._default_manager.values_list(
+        "auto_reopen_on_new_communication", "auto_mark_replied_on_response"
+    ).first() or (False, False)
+    if instance.sent_or_received == "Received" and auto_reopen:
+        return "Open"
+    if instance.sent_or_received == "Sent" and auto_replied:
+        return "Replied"
+    return None
+
+
+def apply_communication_update(instance) -> None:
+    """`on_communication_update` (old `async_signals.py:150-199`): one column write on the
+    lead or deal (`frappe.db.set_value(..., update_modified=False)` upstream), in this save.
+
+    The status moves only when this communication is the parent's latest (`frappe.get_last_doc`,
+    `creation desc`), so an older thread edited later does not undo what a newer one set. A
+    status the `CRM Communication Status` table lacks is skipped and logged: the column is a
+    foreign key, where upstream's `set_value` would store the dangling name (`sla/0002` writes
+    both rows)."""
+    doctype, name = instance.reference_doctype, instance.reference_name
+    if not (doctype and name) or doctype not in TIMESTAMP_DOCTYPES:
+        return
+    from activities.models import Communication
+    from sla.models import CRMCommunicationStatus
+
+    values: dict = {}
+    if timestamp_updates_enabled():
+        values["modified"] = timezone.now()
+    status = communication_status_for(instance)
+    if status:
+        latest = (
+            Communication._default_manager.filter(reference_doctype=doctype, reference_name=name)
+            .order_by("-creation")
+            .values_list("pk", flat=True)
+            .first()
+        )
+        if latest == instance.pk:
+            if CRMCommunicationStatus._default_manager.filter(pk=status).exists():
+                values["communication_status_id"] = status
+            else:
+                logger.warning("communication status %r is not a CRM Communication Status", status)
+    model = model_for_doctype(doctype)
+    if values and model is not None:
+        model._default_manager.filter(pk=name).update(**values)
+
+
+def on_communication_save(sender, instance, created, **kwargs):
+    """The old `async_signals.on_communication_write` (`:202-205`): the column write in the
+    save, the event on commit (PE-47)."""
+    apply_communication_update(instance)
+    snapshot = _docinfo_snapshot(instance, COMMUNICATIONS_KEY, created)
+    transaction.on_commit(lambda: _publish_docinfo(*snapshot))
+
+
 def connect_signals() -> None:
-    from activities.models import Comment
+    from activities.models import Comment, Communication
 
     post_save.connect(on_comment_save, sender=Comment, dispatch_uid="activities.comment.save")
     post_delete.connect(on_comment_delete, sender=Comment, dispatch_uid="activities.comment.delete")
+    post_save.connect(
+        on_communication_save, sender=Communication, dispatch_uid="activities.communication.save"
+    )
