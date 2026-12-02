@@ -113,3 +113,15 @@ class CommentRules:
     @staticmethod
     def has_object_rule(user, document, ptype):
         return deferring_object_rule(user, document, ptype, "reference_doctype", "reference_name")
+
+
+class CommunicationRules:
+    """Communication (`attachments.py:177-182`): `CommunicationViewSet` calls these two."""
+
+    @staticmethod
+    def list_rule(user):
+        return deferring_list_rule(user, "reference_doctype", "reference_name")
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return deferring_object_rule(user, document, ptype, "reference_doctype", "reference_name")

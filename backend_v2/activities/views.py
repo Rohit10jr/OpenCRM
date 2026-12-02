@@ -25,16 +25,18 @@ from core.views import BaseAPIView, DocumentViewSet
 from . import call_logs, phone
 from .list_views import CallLogListView, NoteListView, TaskListView
 from .models import CRMCallLog, CRMTask, FCRMNote
-from .permissions import CommentRules
+from .permissions import CommentRules, CommunicationRules
 from .serializers import (
     CALL_LOG_FIELDS,
     COMMENT_FIELDS,
+    COMMUNICATION_FIELDS,
     DOCUMENT_FIELDS,
     NOTE_FIELDS,
     TASK_FIELDS,
     CRMCallLogSerializer,
     CRMTaskSerializer,
     CommentSerializer,
+    CommunicationSerializer,
     FCRMNoteSerializer,
 )
 
@@ -204,6 +206,32 @@ class CommentViewSet(LinkSearchMixin, DocumentViewSet):
     @staticmethod
     def has_object_rule(user, document, ptype):
         return CommentRules.has_object_rule(user, document, ptype)
+
+
+class CommunicationViewSet(LinkSearchMixin, DocumentViewSet):
+    """Communications (act-5), the old generic `/api/resource/Communication`: the record routes
+    and `search/`. A communication follows the document it hangs off (`CommunicationRules`; old
+    `crm_app/permissions/attachments.py`): read with the parent's read, write, create and
+    delete with its write; no CRM role asked first (PE-55 leaves Communication on the old rule).
+    A PATCH that moves it is checked again at the destination (`reference_fields`; 403 "Not
+    permitted to move Communication there"). No rename: version-15 `communication.json` sets no
+    `allow_rename` (PE-24). The send naming no record, `communications/send-email/`, is act-9's."""
+
+    access = Access.ruled()
+    serializer_class = CommunicationSerializer
+    readable_fields = (*DOCUMENT_FIELDS, *COMMUNICATION_FIELDS)
+    filterable_fields = readable_fields
+    sortable_fields = readable_fields
+    searchable_fields = ()
+    reference_fields = ("reference_doctype", "reference_name")
+
+    @staticmethod
+    def list_rule(user):
+        return CommunicationRules.list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return CommunicationRules.has_object_rule(user, document, ptype)
 
 
 def _require_crm_role(user) -> None:
