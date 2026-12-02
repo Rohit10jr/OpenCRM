@@ -73,12 +73,7 @@ class BulkUpdateMixin:
         parsed = parse_json_param(inputs.get("docnames"), []) or []
         if not isinstance(parsed, list):
             parsed = [parsed]
-        # A name is reported back in `failed` as the caller sent it, as the old backend does
-        # (`backend/crm_app/bulk_update.py:65-106`): an integer-keyed task's stays an integer.
-        names = [
-            name if isinstance(name, int) and not isinstance(name, bool) else str(name)
-            for name in parsed
-        ]
+        names = [str(name) for name in parsed]
         action_name = inputs.get("action", "submit")
         data = parse_json_param(inputs.get("data"), None)
 

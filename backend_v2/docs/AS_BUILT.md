@@ -464,7 +464,8 @@ settings verbatim); no rename (PE-24). The rule is a CRM role (PE-55, `core/role
 nothing more: a task never follows the lead or deal it names. `assigned_to` is an assignment:
 a save that sets it assigns, one that changes it cancels the previous user's ToDo and assigns
 the new one, one that clears it cancels (`CRMTask.save`, through `activities/assignment.py`).
-A bulk update reports a failed name as the caller sent it, so a task's stays an integer.
+A bulk action reports a task's name as a string, as the old route does
+(`backend/crm_app/api/bulk_update.py:60`).
 
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
