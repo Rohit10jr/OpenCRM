@@ -22,3 +22,11 @@ class TaskListView(ListView):
         "title_field": "title",
         "kanban_fields": '["description", "priority", "creation"]',
     }
+
+
+class NoteListView(ListView):
+    """No columns: the Notes page is a card grid that reads the rows (the list engine then
+    offers Name and Last Modified, FINDINGS 16)."""
+
+    columns = ()
+    rows = ("name", "title", "content", "reference_doctype", "reference_docname", "owner", "modified")

@@ -467,6 +467,11 @@ the new one, one that clears it cancels (`CRMTask.save`, through `activities/ass
 A bulk action reports a task's name as a string, as the old route does
 (`backend/crm_app/api/bulk_update.py:60`).
 
+ACTIVITIES milestone 2 adds FCRM Note (`notes/`): the record routes, `search/` (by `name` and its
+`SEARCH_FIELD`, `title`), rename (PE-24), export and the list view (`NoteListView`: no columns,
+the old rows). The same rule as Task: a CRM role (PE-55), never the note's lead or deal. A note
+keeps no version history, as `backend/`; a new note names a lead by default.
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as

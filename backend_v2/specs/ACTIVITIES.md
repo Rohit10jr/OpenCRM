@@ -495,5 +495,6 @@ Each item names the milestone that builds it.
   Log parameters: act-3, when all three exist), `:121` (act-3), `:160` (act-4), `:172`, `:190`,
   `:202`, `:212` (act-1); `:97` and `:104` are WhatsApp Message's (INTEGRATIONS);
   `test_contact_rules.py:183`, a comment on a missing document (act-8); `test_phase4_metadata.py:362`,
-  the task status kanban (act-1); and the Task, Call Log and Note parameters of `:716` and `:744`
-  (act-1, act-3, act-2).
+  the task status kanban (act-1); the Task, Call Log and Note parameters of `:716` (act-1, act-3,
+  act-2), and the Task parameter of `:744` (act-1; `:743` parametrises it over Lead, Deal and Task
+  only).
