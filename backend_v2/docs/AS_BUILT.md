@@ -451,6 +451,13 @@ today's `closed_date`). `configuration.exchange_rate.ExchangeRateMixin` is the o
 `update_exchange_rate` that CRM Organization and CRM Deal share. The contact-row helpers take the
 acting user (`set_primary_contact(..., user=)`, `sync_contact_fields(user=)`).
 
+SALES milestone 8 adds the deal's contacts panel on `CRMDealViewSet` (`sales/deal_contacts.py`):
+`add-contact/`, `remove-contact/` and `set-primary-contact/` need write on the deal (a missing or
+refused deal answers upstream's sentence, 403) and rewrite the rows through the shared
+`replace_children` before saving the deal; `contacts/` needs read and answers the panel's six keys.
+PE-51: a Contact's save copies its email and mobile onto the deals where it is the primary row
+(`sales/signals.py`, by `update()`).
+
 SALES milestone 7 adds lead conversion: `sales/conversion.py` (the old `crm_app/conversion.py`, one
 transaction; the lead is marked converted and moved by `update()`, as upstream's `db_set`, so no
 log row) and `POST /api/v1/leads/<name>/convert-to-deal/` on `CRMLeadViewSet` (a missing lead

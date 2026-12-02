@@ -1203,15 +1203,17 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 ### PE-51. Saving a contact updates its deals' email and mobile number
 
 - **Status:** approved by the owner (`specs/CONTACTS.md` §6 row E and A-48 "Carried forward":
-  "the deal sync is SALES'"; `temp\drafts\5_lists.md` §E; `temp` A-110); to be built in SALES
-  milestone 8
+  "the deal sync is SALES'"; `temp\drafts\5_lists.md` §E; `temp` A-110); built in SALES
+  milestone 8 (`sales/signals.py`, `on_contact_save`)
 - **Where:** every save of a Contact (`/api/v1/contacts/...` create and PATCH, and every
   server path that saves one)
 - **Old backend:** a contact's save leaves the deals that name it unchanged
   (`backend/crm_app/models` has no such hook; `specs/CONTACTS.md` §5)
 - **backend_v2:** as upstream's `update_deals_email_mobile_no` (`crm/api/contact.py:9-26`,
   `port-base`): each deal on which the contact is the primary row gets the contact's email and
-  mobile number
+  mobile number, written as upstream's `frappe.db.set_value`: no deal save or hook, the deal's
+  `modified` and `modified_by` stamped with the contact's writer (v15 `database.py:769-778`,
+  `:931-953`), whether or not that writer may read the deal; on a contact's create too
 - **Why:** the owner's answer; upstream does it, and the deal list shows the primary contact's
   email and mobile from the deal's own columns
 - **Recorded by:** the SALES spec, 30 Nov 2026
