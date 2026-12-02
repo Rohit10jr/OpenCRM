@@ -492,6 +492,22 @@ narrowed by the Lead or Contact rule, as `backend/`), served at
 `telephony/contact-by-number/` and `telephony/record-by-number/` to a CRM role only (PE-55,
 else 403 "Not permitted"), and `parse_call_log` / `seconds_to_duration`.
 
+ACTIVITIES milestone 4 adds Comment (`comments/`, migration `activities/0006`): the record routes
+and `search/`; no rename (PE-24). A comment follows the document it hangs off, with no CRM role
+asked first (`activities.permissions.CommentRules`, the old `attachments.py` rule): read with
+the parent's read, write, create and delete with the parent's write; a comment with no parent,
+on an unknown doctype or on another Comment passes, one on a parent that does not exist passes
+for Administrator only. The list rule is one subquery per parent doctype whose resource declares
+a list rule (`_ruled_targets`), so such a comment drops out of every list but Administrator's.
+A PATCH that moves a comment is re-checked at the destination (`reference_fields`). Deleting a
+record deletes its comments (`core/children.py`). `activities/signals.py` rebuilds the parent's
+`_comments` on every save and delete (by `update()`), queues
+`activities.update_modified_background` when a `Comment`-type row is added to a lead or deal and
+FCRM Settings' `update_timestamp_on_new_communication` is on, and publishes `docinfo_update`
+to the parent's subscribers on every save of a Comment, Like, Assignment or Attachment row; the
+event and the queued bump go out when the transaction commits (PE-47, `temp` A-162). A comment
+on a task follows the task's rule in the list too: the integer key is compared as text.
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as

@@ -5,11 +5,19 @@ Assignment Rule (old `backend/crm_app/permissions/assignment_rule.py`): v15
 and the old backend adds Administrator. Declared as `ROW_RULES` until ACTIVITIES routes the
 doctype, whose ViewSet then carries the same two rules; the linked-documents scan reads
 them meanwhile (a rule names a user through `last_user` and its user tables).
+
+Comment (act-4; Communication and File follow in act-5 and act-6) follows the document it
+hangs off (old `backend/crm_app/permissions/attachments.py`): `CommentRules`, the deferring
+list and object rules, below.
 """
 
-from django.db.models import Q
+from django.db.models import CharField, Q
+from django.db.models.functions import Cast
 
 from accounts.roles import ADMINISTRATOR, ROLE_SYSTEM_MANAGER
+from core.doctypes import declared_doctypes, is_child_table, model_for_doctype
+from core.query import by_name
+from core.resources import rules_for
 
 
 def _is_admin(user) -> bool:
@@ -24,3 +32,84 @@ class AssignmentRuleRules:
     @staticmethod
     def has_object_rule(user, document, ptype):
         return _is_admin(user)
+
+
+#: The doctypes this rule governs, left out of each other's checks so nothing recurses.
+DEFERRING_DOCTYPES = ("Comment", "Communication", "File", "WhatsApp Message")
+
+
+def _declares_a_list_rule(rules) -> bool:
+    """A routed resource that kept the base `list_rule` declares none; a `ROW_RULES`
+    provider always does (`core/resources.py` requires it)."""
+    from core.views import DocumentViewSet
+
+    return getattr(rules, "list_rule", None) is not DocumentViewSet.list_rule
+
+
+def _ruled_targets():
+    """Each parent doctype whose resource declares a list rule: its doctype, model and
+    rules. A doctype with an integer key (CRM Task) is compared as text: `backend/` left it out
+    (Postgres refuses `varchar = bigint`, `attachments.py:83-88`), so a comment on a task was
+    listed to a caller its record route refused; v2's list agrees with the record rule (`temp`
+    A-162, PE-55)."""
+    for doctype, model in declared_doctypes().items():
+        if doctype in DEFERRING_DOCTYPES or is_child_table(model):
+            continue
+        rules = rules_for(model)
+        if rules is None or not _declares_a_list_rule(rules):
+            continue
+        yield doctype, model, rules
+
+
+def deferring_list_rule(user, dt_field: str, name_field: str):
+    """`attachments.py:93-117`: drop the rows whose parent the caller may not list, or
+    whose parent of a ruled doctype does not exist."""
+    if user.name == ADMINISTRATOR:
+        return None
+    hidden = Q()
+    for doctype, model, rules in _ruled_targets():
+        rule = rules.list_rule(user)
+        visible = model._default_manager.all()
+        if rule is not None:
+            visible = visible.filter(rule)
+        if isinstance(model._meta.pk, CharField):
+            names = visible.values("pk")
+        else:
+            names = visible.annotate(_name_text=Cast("pk", CharField())).values("_name_text")
+        hidden |= Q(**{dt_field: doctype}) & ~Q(**{f"{name_field}__in": names})
+    # An empty Q is no filter; negating it would hide everything.
+    return ~hidden if hidden else None
+
+
+def deferring_object_rule(user, document, ptype: str, dt_field: str, name_field: str) -> bool:
+    """`attachments.py:120-151`."""
+    if user.name == ADMINISTRATOR:
+        return True
+    ref_doctype = getattr(document, dt_field, "") or ""
+    ref_name = getattr(document, name_field, "") or ""
+    if not ref_doctype or not ref_name:
+        return True
+    model = model_for_doctype(ref_doctype)
+    if ref_doctype in DEFERRING_DOCTYPES or model is None:
+        return True
+    parent = by_name(model, ref_name).first()
+    if parent is None:
+        # A parent that does not exist grants nothing: else it would be the way around.
+        return False
+    rules = rules_for(model)
+    if rules is None:
+        return True
+    needed = "write" if ptype in ("write", "create", "delete") else "read"
+    return rules.has_object_rule(user, parent, needed) is not False
+
+
+class CommentRules:
+    """Comment (`attachments.py:169-174`): `CommentViewSet` calls these two."""
+
+    @staticmethod
+    def list_rule(user):
+        return deferring_list_rule(user, "reference_doctype", "reference_name")
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return deferring_object_rule(user, document, ptype, "reference_doctype", "reference_name")

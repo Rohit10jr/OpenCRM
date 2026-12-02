@@ -25,13 +25,16 @@ from core.views import BaseAPIView, DocumentViewSet
 from . import call_logs, phone
 from .list_views import CallLogListView, NoteListView, TaskListView
 from .models import CRMCallLog, CRMTask, FCRMNote
+from .permissions import CommentRules
 from .serializers import (
     CALL_LOG_FIELDS,
+    COMMENT_FIELDS,
     DOCUMENT_FIELDS,
     NOTE_FIELDS,
     TASK_FIELDS,
     CRMCallLogSerializer,
     CRMTaskSerializer,
+    CommentSerializer,
     FCRMNoteSerializer,
 )
 
@@ -175,6 +178,32 @@ class CRMCallLogViewSet(
         return Response(
             Envelope(call_logs.add_task_to_call_log(call, inputs.get("task"), user=request.user), "message")
         )
+
+
+class CommentViewSet(LinkSearchMixin, DocumentViewSet):
+    """Comments (act-4), the old generic `/api/resource/Comment`: the record routes and
+    `search/`. A comment follows the document it hangs off (`CommentRules`; old
+    `crm_app/permissions/attachments.py`): read with the parent's read, write, create and delete
+    with its write; no CRM role asked first (PE-55 leaves Comment on the old rule). A PATCH
+    that moves it is checked again at the destination (`reference_fields`; 403 "Not permitted
+    to move Comment there"). No rename: upstream's `comment.json` sets no `allow_rename`
+    (PE-24)."""
+
+    access = Access.ruled()
+    serializer_class = CommentSerializer
+    readable_fields = (*DOCUMENT_FIELDS, *COMMENT_FIELDS)
+    filterable_fields = readable_fields
+    sortable_fields = readable_fields
+    searchable_fields = ()
+    reference_fields = ("reference_doctype", "reference_name")
+
+    @staticmethod
+    def list_rule(user):
+        return CommentRules.list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return CommentRules.has_object_rule(user, document, ptype)
 
 
 def _require_crm_role(user) -> None:
