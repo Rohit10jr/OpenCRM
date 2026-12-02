@@ -116,7 +116,7 @@ the alias `refresh_token`, all in the body. The old paths also answered a second
 | `frappe.client.delete` | DELETE/POST | auth | `crm_app/api/client.py:client_delete` | each resource's, in its unit | core | built |
 | `frappe.client.get_doc_permissions` | GET/POST | auth | `crm_app/api/client.py:client_get_doc_permissions` | `GET /api/v1/<resource>/<name>/permissions/` | core | built |
 | `frappe.client.get_list` | GET/POST | auth | `crm_app/api/client.py:client_get_list` | each resource's, in its unit | core | built |
-| `frappe.client.get_single_value` | GET/POST | auth | `crm_app/api/client.py:client_get_single_value` | `GET /api/v1/<settings>/value/` | core | built |
+| `frappe.client.get_single_value` | GET/POST | auth | `crm_app/api/client.py:client_get_single_value` | `GET /api/v1/<settings>/value/` (a settings record only; a doctype that is not one has no REST form, PE-54) | core | built |
 | `frappe.client.get_value` | GET/POST | auth | `crm_app/api/client.py:client_get_value` | `GET /api/v1/<resource>/value/` | core | built |
 | `frappe.client.get` | GET/POST | auth | `crm_app/api/client.py:client_get` | by `name`: each resource's, in its unit. By `filters`: **not served: no caller** (PE-3) | core | built |
 | `frappe.client.insert` | POST | auth | `crm_app/api/client.py:client_insert` | each resource's, in its unit | core | built |

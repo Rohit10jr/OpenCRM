@@ -1267,11 +1267,12 @@ for another unit. It exits non-zero if any block fails. `--new` overrides the de
 `12`) has not run: the owner postponed it until the comparison database of D-16 exists (a fresh,
 seeded old-backend database, not `opencrm`). The exact commands are in `specs/SALES.md` §7.
 SALES' `.http` blocks are replayed against v2 alone meanwhile.
-Four of those blocks expect values the old file took from the database it was written
-against, not from the old code, which both backends share: `04` 2.1 (a new deal's
-`probability` 0; both seed Qualification at 10), `07` 5.1 (six lead statuses; both seed
-seven), `07` 7.4 and 7.6 (one bare form script; v2's migration ships the standard Lead
-script). They fail against v2 and are left for the diff to settle. `03` reruns: while
+The generator's `EXPECT_REWRITES` replaces six expectations the old files took from the
+database they were written against with what the old code and its seed answer, each block
+naming its source (Codex R-52): `04` 2.1, `07` 5.1, 7.4, 7.6, 9.5, `12` 1.1. Generic shared
+actions (`rename_doc`, `delete_bulk_docs`, `submit_cancel_or_update_docs`,
+`get_linked_docs_of_document`, `export_query`) resolve to the named doctype's own route;
+`remove_linked_doc_reference` names no source record and keeps waiting. `03` reruns: while
 `03` 4.4 (`remove_assignments`) waits for ACTIVITIES, each run leaves lead 3 with its
 assignee's notification, which refuses the next run's leftover cleanup (`03` 0.3).
 
