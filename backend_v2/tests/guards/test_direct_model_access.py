@@ -12,6 +12,43 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 # A direct manager read is correct only where the row-rule queryset is deliberately not
 # the operation being performed. Keys are (relative file, qualified function, access).
 DIRECT_MANAGER_READS = {
+    ("activities/phone.py", "get_contact", "ContactPhone._default_manager"): (
+        "Who a phone number belongs to: every contact's numbers, as the old get_contact "
+        "(integrations/phone.py:130-148), for the CRM-role lookups (PE-55) and the call-log "
+        "parser; the answer is one name and label, never the rows."
+    ),
+    ("activities/phone.py", "get_contact", "CRMContacts._default_manager"): (
+        "Whether a matched contact is a deal's primary contact, as the old get_contact "
+        "(phone.py:150-160); a server-side step of the number lookup."
+    ),
+    ("activities/phone.py", "get_contact", "CRMLead._default_manager"): (
+        "Unconverted leads by mobile number, as the old get_contact (phone.py:163-175); "
+        "the number lookup is upstream's and backend/'s, unnarrowed by the Lead row rule."
+    ),
+    ("activities/phone.py", "_user_label", "User._default_manager"): (
+        "A call row's caller or receiver label: the user's full name and image, as the old "
+        "parse_call_log (models/telephony.py:225-233)."
+    ),
+    ("activities/call_logs.py", "has_link", "DynamicLink._default_manager"): (
+        "Whether the call already has this links row, for the idempotent append, after the "
+        "call-log route's checks (old integrations/call_log.py:36-45)."
+    ),
+    ("activities/call_logs.py", "link_with_reference_doc", "DynamicLink._default_manager"): (
+        "Counts the call's own links rows for the next idx, after the call-log route's "
+        "checks (old integrations/call_log.py:61-66)."
+    ),
+    ("activities/call_logs.py", "get_links", "DynamicLink._default_manager"): (
+        "The links rows of one call the caller may read, for details/ (old "
+        "integrations/call_log.py:78-87); a child table has no resource of its own."
+    ),
+    ("activities/call_logs.py", "set_reference", "type(call_log)._default_manager"): (
+        "A write-only update of the call's reference pair, unstamped, as the old "
+        "set_reference (integrations/call_log.py:90-103)."
+    ),
+    ("activities/call_logs.py", "add_note_to_call_log", "FCRMNote._default_manager"): (
+        "add-note replaces an existing note's content by a plain update, unstamped, as "
+        "the old add_note_to_call_log (integrations/api.py:130-134), after the call's checks."
+    ),
     (
         "accounts/authentication.py",
         "bump_token_version",

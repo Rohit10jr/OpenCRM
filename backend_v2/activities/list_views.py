@@ -30,3 +30,30 @@ class NoteListView(ListView):
 
     columns = ()
     rows = ("name", "title", "content", "reference_doctype", "reference_docname", "owner", "modified")
+
+
+class CallLogListView(ListView):
+    """Old `telephony.py:140-175`: every row goes through `parse_call_log`, which the Call
+    Logs page and the timeline's call area read (`_duration`, `_caller`, `_receiver`,
+    `activity_type`)."""
+
+    columns = (
+        {"label": "Caller", "type": "Link", "key": "caller", "options": "User", "width": "9rem"},
+        {"label": "Receiver", "type": "Link", "key": "receiver", "options": "User", "width": "9rem"},
+        {"label": "Type", "type": "Select", "key": "type", "width": "9rem"},
+        {"label": "Status", "type": "Select", "key": "status", "width": "9rem"},
+        {"label": "Duration", "type": "Duration", "key": "duration", "width": "6rem"},
+        {"label": "From (number)", "type": "Data", "key": "from", "width": "9rem"},
+        {"label": "To (number)", "type": "Data", "key": "to", "width": "9rem"},
+        {"label": "Created On", "type": "Datetime", "key": "creation", "width": "8rem"},
+    )
+    rows = (
+        "name", "caller", "receiver", "type", "status", "duration", "from", "to", "note",
+        "recording_url", "reference_doctype", "reference_docname", "creation",
+    )
+
+    @classmethod
+    def parse(cls, data: list[dict]) -> list[dict]:
+        from .phone import parse_call_log
+
+        return [parse_call_log(call) for call in data] if data else []

@@ -5,12 +5,14 @@ resource route: assignments are created only by the document assignment services
 model and rule hooks, with their documented authorization (`core/withheld.py`).
 """
 
+import secrets
+
 from django.db import models
 
 from accounts.models import User
 from core.exceptions import MandatoryError, ValidationError
 from core.models import AutoIncrementDocument, BaseDocument
-from core.naming import Hash, Prompt
+from core.naming import FieldValue, Hash, Prompt
 
 TODO_STATUS_CHOICES = [("Open", "Open"), ("Closed", "Closed"), ("Cancelled", "Cancelled")]
 TODO_PRIORITY_CHOICES = [("High", "High"), ("Medium", "Medium"), ("Low", "Low")]
@@ -309,3 +311,78 @@ class FCRMNote(BaseDocument):
         indexes = [
             models.Index(fields=["reference_doctype", "reference_docname"], name="fcrm_note_reference_idx"),
         ]
+
+
+# -- CRM Call Log (ACTIVITIES act-3) -------------------------------------------------------
+
+CALL_STATUS_CHOICES = [
+    (status, status)
+    for status in (
+        "Initiated", "Ringing", "In Progress", "Completed", "Failed", "Busy", "No Answer",
+        "Queued", "Canceled",
+    )
+]
+CALL_TYPE_CHOICES = [("Incoming", "Incoming"), ("Outgoing", "Outgoing")]
+TELEPHONY_MEDIUM_CHOICES = [("", ""), ("Manual", "Manual"), ("Twilio", "Twilio"), ("Exotel", "Exotel")]
+
+
+class CRMCallLog(BaseDocument):
+    """A call (old `backend/crm_app/models/telephony.py:84-198`; specs/ACTIVITIES.md §3.4).
+
+    Named by `id` (`autoname=field:id`): a provider's call id is kept, and a blank one gets
+    12 hex characters on create, as does a blank `telephony_medium` "Manual"
+    (`crm_call_log.py:50-54`), so a call logged by hand names itself. Never follows its lead
+    or deal (PE-55, spec §4). `links` is the Dynamic Link table: the lead, deal, note and
+    task rows `activities/call_logs.py` appends. `from` and `to` are Python keywords,
+    installed below with `add_to_class`."""
+
+    DOCTYPE = "CRM Call Log"
+    NAME_STRATEGY = FieldValue("id", label="ID")
+    DYNAMIC_LINK_FIELDS = (("reference_doctype", "reference_docname"),)
+    POLYMORPHIC_CHILD_TABLES = {"links": "contacts.DynamicLink"}
+
+    @staticmethod
+    def linked_document_title(instance) -> str:
+        """A call in another document's linked list (old `api/doc.py:461-464`; upstream
+        `crm/api/doc.py:700-708`)."""
+        return f"Call from {getattr(instance, 'from')} to {getattr(instance, 'to')}"
+
+    id = models.CharField(max_length=140, blank=True, default="")
+    status = models.CharField(max_length=20, choices=CALL_STATUS_CHOICES)
+    type = models.CharField(max_length=20, choices=CALL_TYPE_CHOICES)
+    medium = models.CharField(max_length=140, blank=True, default="")
+    telephony_medium = models.CharField(
+        max_length=20, choices=TELEPHONY_MEDIUM_CHOICES, blank=True, default=""
+    )
+    start_time = models.DateTimeField(null=True, blank=True)
+    end_time = models.DateTimeField(null=True, blank=True)
+    #: Duration, in seconds.
+    duration = models.IntegerField(null=True, blank=True)
+    recording_url = models.TextField(blank=True, default="")
+    note = models.ForeignKey(FCRMNote, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    receiver = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="received_calls"
+    )
+    caller = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="placed_calls"
+    )
+    reference_doctype = models.CharField(max_length=140, blank=True, default="CRM Lead", db_index=True)
+    reference_docname = models.CharField(max_length=140, blank=True, default="", db_index=True)
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["-creation"]
+        indexes = [
+            models.Index(fields=["reference_doctype", "reference_docname"], name="call_log_reference_idx"),
+        ]
+
+    def save(self, *args, user, **kwargs):
+        if self._state.adding:
+            if not self.id:
+                self.id = secrets.token_hex(6)  # upstream's generate_hash(length=12)
+            if not self.telephony_medium:
+                self.telephony_medium = "Manual"
+        return super().save(*args, user=user, **kwargs)
+
+
+CRMCallLog.add_to_class("from", models.CharField(max_length=140))
+CRMCallLog.add_to_class("to", models.CharField(max_length=140))

@@ -472,6 +472,26 @@ ACTIVITIES milestone 2 adds FCRM Note (`notes/`): the record routes, `search/` (
 the old rows). The same rule as Task: a CRM role (PE-55), never the note's lead or deal. A note
 keeps no version history, as `backend/`; a new note names a lead by default.
 
+ACTIVITIES milestone 3 adds CRM Call Log (`call-logs/`, migration `activities/0005`): the record
+routes, `search/`, rename (PE-24), bulk delete, linked documents, export and the list view
+(`CallLogListView`, the old definition; every row goes through `parse_call_log`). Not bulk
+update (`CallLogsListView.vue:175-183`). The rule is Task's and Note's: a CRM role (PE-55),
+never the call's lead or deal. A call is named by `id`; a blank `id` gets 12 hex characters
+and a blank `telephony_medium` "Manual" on create (`CRMCallLog.save`). `links` is the Dynamic
+Link table (`POLYMORPHIC_CHILD_TABLES`), so a record a call's link row names is refused on
+delete "at Row: <idx>", and the call's linked-document title is "Call from {from} to {to}".
+`activities/call_logs.py` holds the links path (`link_with_reference_doc`, idempotent;
+`set_reference` by `update()`; `resolve_and_link`, which INTEGRATIONS' `record_call` will
+call) and the four actions: `details/` (the old `get_call_log`; `recording_url_path` keeps
+the old string, spec §8 row 10), `create-lead/`, `add-note/`, `add-task/`. A missing call is
+404 before any permission question; a caller with no CRM role then gets the record route's
+403 "No permission for CRM Call Log {name}", before each action's old write check and its
+old sentence. `activities/phone.py` holds the number lookups (`phonenumbers`, region `IN`; a
+deal's primary contact, then an unconverted lead, then a plain contact, newest first; not
+narrowed by the Lead or Contact rule, as `backend/`), served at
+`telephony/contact-by-number/` and `telephony/record-by-number/` to a CRM role only (PE-55,
+else 403 "Not permitted"), and `parse_call_log` / `seconds_to_duration`.
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as
