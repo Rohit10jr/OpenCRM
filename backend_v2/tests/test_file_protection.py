@@ -1,6 +1,5 @@
 """File's rule through every route (specs/ACTIVITIES.md §3.5, §6 matrix, act-6).
 
-
 A file follows the document it is attached to (old `backend/crm_app/permissions/attachments.py:
 120-151`), with the File short-circuits (`:154-166`, `:193-223`): a public file is readable by
 anyone; the file's owner passes every operation; a private file attached to nothing is its
@@ -9,8 +8,9 @@ attached to a parent the caller may list. No CRM role is asked first (PE-55 leav
 the old rule). New tests: `backend/` tests the rule against one deal
 (`test_attachment_access.py`, ported in `test_file_carried.py`); this is the SALES matrix of
 callers over every kind of parent, on every route: the record routes and `search/`, the
-resource's create, `<resource>/upload/` and `files/upload/`, `/private/files/` (with `fid`)
-and `/files/`.
+resource's create, `files/upload/`, `/private/files/` (with `fid`) and `/files/`. A record's
+own `<resource>/upload/` and the 29 ported cases of `backend/tests/test_upload_file.py` come
+with act-6b (`test_upload_resources.py`, `test_upload_file.py`).
 
 The callers are `test_comment_protection.py`'s, with the sales hierarchy on (boss -> manager
 -> rep, `sibling` beside rep under manager), over a lead and a deal owned by `rep`; an

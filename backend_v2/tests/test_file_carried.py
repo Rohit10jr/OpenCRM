@@ -1,6 +1,5 @@
 """File's carried cases (specs/ACTIVITIES.md §6, §9, §12, §13; act-6).
 
-
 Ported (REBUILD_PLAN S14) from `backend/tests/`, expected answers unchanged:
 
 - `test_attachment_access.py:69` (the File parameter), `:83`, `:169`, `:179`, `:193`, `:210`
@@ -12,8 +11,8 @@ Ported (REBUILD_PLAN S14) from `backend/tests/`, expected answers unchanged:
 - `test_delete_dependants.py:68` (deleting a lead removes its Comment, ToDo, Version and
   File rows and clears its Communication; SALES' carried case, spec §13).
 
-`test_upload_file.py:301` (a note's delete clears its files' bytes) is ported with the other
-28 in `test_upload_file.py`.
+`test_upload_file.py:301` (a note's delete clears its files' bytes) comes with the other 28 of
+that file in act-6b's `test_upload_file.py`: they upload through the resources' `upload/`.
 
 New, no old test: ACCOUNTS' carried case (spec §12), deleting a User cleans the File and
 Comment rows attached to it, as `backend/` (`crm_app/apps.py:30-34`); and three File
