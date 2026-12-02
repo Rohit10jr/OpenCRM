@@ -5,14 +5,23 @@ resource route: assignments are created only by the document assignment services
 model and rule hooks, with their documented authorization (`core/withheld.py`).
 """
 
+import re
 import secrets
+import shutil
+from html import escape
+from urllib.parse import quote, unquote
 
+from django.conf import settings
 from django.db import models
 
 from accounts.models import User
-from core.exceptions import MandatoryError, ValidationError
+from activities import files as file_store
+from core.doctypes import model_for_doctype
+from core.exceptions import MandatoryError, ValidationError, throw
 from core.models import AutoIncrementDocument, BaseDocument
 from core.naming import FieldValue, Hash, Prompt
+from core.query import by_name
+from core.translate import _
 
 TODO_STATUS_CHOICES = [("Open", "Open"), ("Closed", "Closed"), ("Cancelled", "Cancelled")]
 TODO_PRIORITY_CHOICES = [("High", "High"), ("Medium", "Medium"), ("Low", "Low")]
@@ -474,3 +483,342 @@ class Communication(BaseDocument):
         indexes = [
             models.Index(fields=["reference_doctype", "reference_name"], name="communication_reference_idx"),
         ]
+
+
+# -- File (ACTIVITIES act-6) ---------------------------------------------------------------
+
+
+#: `file.py:189`: what may not appear in `attached_to_field`.
+_SPECIAL_CHAR_PATTERN = re.compile(r"[\W]", flags=re.UNICODE)
+
+
+class File(BaseDocument):
+    """An attachment, and the bytes behind it (old `backend/frappe_platform/models.py:1015-1378`;
+    specs/ACTIVITIES.md §3.5).
+
+    `file_url` is a URL string, not a `FileField`: `/files/<name>` or `/private/files/<name>`
+    under `MEDIA_ROOT` (`activities/files.py`), or a remote `http(s)://` link stored as is. It
+    follows the document it is attached to (`activities.permissions.FileRules`, through
+    `FileViewSet`), with the File short-circuits: public is readable by anyone, the owner may
+    do anything, a private file attached to nothing is its owner's alone.
+
+    The insert pipeline is upstream's `file.py:103-138` and `858-940`: the content is hashed,
+    deduplicated against a row with the same hash and privacy, named without collisions and
+    written; then an `Attachment` Comment on the parent, when the parent exists. A privacy flip
+    on an existing row moves the bytes and repoints the parent's Attach field (`313-394`).
+    Deleting the last row that names a file deletes the bytes (`activities/signals.py`,
+    pre_delete, so a parent's cascade, which deletes by queryset, is covered); a direct delete
+    with a user also writes "Attachment Removed" on the parent.
+
+    **Not ported, deliberately, as `backend/`:** upstream refuses a row whose local `file_url`
+    names nothing on disk (`validate_file_on_disk`, `file.py:462-470`). A row with a URL and no
+    content is how a comment or an email copies an attachment; it is metadata, and when its
+    file is on disk the hash and size are filled from it.
+    """
+
+    DOCTYPE = "File"
+    NAME_STRATEGY = Hash()
+    DYNAMIC_LINK_FIELDS = (("attached_to_doctype", "attached_to_name"),)
+
+    file_name = models.CharField(max_length=280, blank=True, default="")
+    file_url = models.CharField(max_length=500, blank=True, default="")
+    is_private = models.BooleanField(default=False)
+    attached_to_doctype = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    attached_to_name = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    attached_to_field = models.CharField(max_length=140, blank=True, default="")
+    folder = models.CharField(max_length=280, blank=True, default="")
+    file_size = models.BigIntegerField(default=0)
+    content_hash = models.CharField(max_length=140, blank=True, default="")
+
+    #: The bytes to store, set by the uploader before `save()`. Never a column: upstream's
+    #: `content` is the same transient attribute (`file.py:78-84`).
+    _content: bytes | None = None
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["-creation"]
+        indexes = [
+            models.Index(fields=["attached_to_doctype", "attached_to_name"], name="file_attached_to_idx"),
+        ]
+
+    # ------------------------------------------------------------------ lifecycle
+
+    @property
+    def is_remote_file(self) -> bool:
+        """`file.py:87-90`."""
+        if self.file_url:
+            return self.file_url.startswith(file_store.URL_PREFIXES)
+        return not self._content
+
+    def save(self, *args, user, **kwargs):
+        creating = self._state.adding
+        if creating:
+            self._before_insert()
+        else:
+            self._handle_is_private_changed(user)
+        self._validate()
+        result = super().save(*args, user=user, **kwargs)
+        if creating:
+            self._create_attachment_record(user)
+        return result
+
+    def delete(self, *args, user=None, **kwargs):
+        """`file.py:240-248` (`on_trash`). The bytes go in the pre_delete receiver, so a
+        cascade from the parent's deletion clears them too. "Attachment Removed" is written
+        only on a direct delete by a user (the record route passes it): in the cascade the
+        document that would carry it is itself going, and the old queryset deletes
+        (`delete_attachment`) write none either."""
+        if user is not None:
+            self._add_comment_in_reference_doc("Attachment Removed", self.file_name, user)
+        return super().delete(*args, **kwargs)
+
+    def _before_insert(self) -> None:
+        """`file.py:103-138`, minus the folder tree, the extension whitelist and the
+        attachment limit, as `backend/`."""
+        if self.attached_to_doctype and not self.attached_to_name:
+            self.attached_to_doctype = ""
+            self.attached_to_field = ""
+        self.file_url = unquote(self.file_url) if self.file_url else ""
+        if not self.folder:
+            self.folder = "Home/Attachments" if self.attached_to_doctype else "Home"
+        if not self.is_private and self.file_url:
+            self.is_private = self.file_url.startswith("/private")
+        self._set_file_name()
+        if self.is_remote_file:
+            self._validate_remote_file()
+        else:
+            self._save_file(self._get_content())
+        self._validate_duplicate_entry()
+
+    def _validate(self) -> None:
+        """`file.py:167-182`: the reference and URL checks (not `validate_file_on_disk`)."""
+        if self.attached_to_doctype and self.attached_to_field:
+            if _SPECIAL_CHAR_PATTERN.search(self.attached_to_field):
+                throw(_("The fieldname you've specified in Attached To Field is invalid"))
+        self._validate_file_path()
+        self._validate_file_url()
+
+    # ------------------------------------------------------------------ naming and URL
+
+    def _set_file_name(self) -> None:
+        """`file.py:524-533`."""
+        if not self.file_name and not self.file_url:
+            throw(_("Fields `file_name` or `file_url` must be set for File"), exc=MandatoryError)
+        elif not self.file_name and self.file_url:
+            self.file_name = self.file_url.split("/")[-1].split("?")[0]
+        else:
+            self.file_name = re.sub(r"/", "", self.file_name)
+
+    def _validate_remote_file(self) -> None:
+        """`file.py:434-438`: a URL on this very site is a local file after all."""
+        site_url = settings.SITE_URL
+        if self.file_url and "/files/" in self.file_url and self.file_url.startswith(site_url):
+            self.file_url = self.file_url.split(site_url, 1)[1]
+
+    def _validate_file_path(self) -> None:
+        """`file.py:291-299`: a local URL must stay inside its folder."""
+        if self.is_remote_file or not file_store.is_local_url(self.file_url):
+            return
+        if file_store.path_for_url(self.file_url) is None:
+            throw(_("The File URL you've entered is incorrect"), title=_("Invalid File URL"))
+
+    def _validate_file_url(self) -> None:
+        """`file.py:302-311`."""
+        if self.is_remote_file or not self.file_url:
+            return
+        if not self.file_url.startswith((file_store.PUBLIC_URL, file_store.PRIVATE_URL)):
+            throw(_("URL must start with http:// or https://"), title=_("Invalid URL"))
+
+    # ------------------------------------------------------------------ the bytes
+
+    def _disk_path(self):
+        return file_store.path_for_url(self.file_url)
+
+    def _exists_on_disk(self) -> bool:
+        """`file.py:764-765`."""
+        path = self._disk_path()
+        return bool(path is not None and path.exists())
+
+    def _get_content(self) -> bytes | None:
+        """`file.py:767-804`, for bytes: the content handed in, else the file the URL names,
+        else nothing (the class docstring says why not an error)."""
+        if self._content:
+            return self._content
+        path = self._disk_path()
+        if path is not None and path.is_file():
+            self._content = path.read_bytes()
+        return self._content
+
+    def _check_max_file_size(self, content: bytes) -> int:
+        """`file.py:942-954`."""
+        limit = file_store.max_file_size()
+        size = len(content)
+        if size > limit:
+            throw(_("File size exceeded the maximum allowed size of {0} MB").format(limit / 1048576))
+        return size
+
+    def _save_file(self, content: bytes | None) -> None:
+        """`file.py:858-940`: hash, deduplicate, name and write. A row with the same bytes
+        and privacy whose file is on disk lends its URL; else a collision-free name."""
+        if self.is_remote_file or not content:
+            return
+        self.is_private = bool(self.is_private)
+        self.file_size = self._check_max_file_size(content)
+        self.content_hash = file_store.get_content_hash(content)
+
+        duplicates = File._default_manager.filter(content_hash=self.content_hash, is_private=self.is_private)
+        if self.pk:
+            duplicates = duplicates.exclude(pk=self.pk)
+        duplicate = next((row for row in duplicates if row._exists_on_disk()), None)
+        if duplicate is not None:
+            if not self._exists_on_disk() or not self.file_url:
+                self.file_url = duplicate.file_url
+            return
+
+        self.file_name = file_store.generate_file_name(
+            name=self.file_name,
+            suffix=self.content_hash[-6:],
+            is_private=self.is_private,
+            content_hash=self.content_hash,
+        )
+        safe_name = file_store.get_safe_file_name(self.file_name)
+        self.file_url = file_store.file_url(safe_name, self.is_private)
+        self._write_file(content)
+
+    def _write_file(self, content: bytes) -> None:
+        """`file.py:840-856`."""
+        path = self._disk_path()
+        if path is None:
+            throw(_("There is some problem with the file url: {0}").format(self.file_url))
+        file_store.write_file(path, content)
+
+    def _generate_content_hash(self) -> None:
+        """`file.py:535-544`, without the "File does not exist" error (class docstring)."""
+        if self.content_hash or not self.file_url or self.is_remote_file:
+            return
+        path = self._disk_path()
+        if path is not None and path.is_file():
+            self.content_hash = file_store.get_content_hash(path.read_bytes())
+
+    def _validate_duplicate_entry(self) -> None:
+        """`file.py:494-522`: the same bytes already attached to the same document keep
+        their URL."""
+        if not self.content_hash:
+            self._generate_content_hash()
+        if not self.content_hash:
+            return
+        rows = File._default_manager.filter(content_hash=self.content_hash, is_private=self.is_private)
+        if self.pk:
+            rows = rows.exclude(pk=self.pk)
+        if self.attached_to_doctype and self.attached_to_name:
+            rows = rows.filter(attached_to_doctype=self.attached_to_doctype, attached_to_name=self.attached_to_name)
+        duplicate = rows.first()
+        if duplicate is not None and duplicate._exists_on_disk():
+            self.file_url = duplicate.file_url
+
+    def _handle_is_private_changed(self, user) -> None:
+        """`file.py:313-394`: a flipped `is_private` moves the bytes between the folders and
+        rewrites the URL, then repoints the parent's Attach field. A file other rows still
+        name is copied, not moved. "Cannot find file" is a 417 here (upstream raises a bare
+        FileNotFoundError), as `backend/`."""
+        stored = File._default_manager.filter(pk=self.pk).values_list("is_private", "file_url").first()
+        if stored is None:
+            return
+        was_private, old_url = stored
+        if bool(was_private) == bool(self.is_private) or self.is_remote_file:
+            return
+        file_name = self.file_url.split("/")[-1]
+        source = file_store.get_files_path(file_name, is_private=not self.is_private)
+        target = file_store.get_files_path(file_name, is_private=bool(self.is_private))
+        updated_url = file_store.file_url(file_name, bool(self.is_private))
+        if updated_url == old_url:
+            return
+        if not source.exists():
+            throw(_("Cannot find file {0} on disk").format(source))
+        if target.exists():
+            target_name = file_store.generate_file_name(name=file_name, is_private=bool(self.is_private))
+            target = file_store.get_files_path(target_name, is_private=bool(self.is_private))
+            updated_url = file_store.file_url(target_name, bool(self.is_private))
+        other_refs_exist = bool(self.content_hash) and (
+            File._default_manager.filter(content_hash=self.content_hash, file_url=self.file_url)
+            .exclude(pk=self.pk)
+            .exists()
+        )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if other_refs_exist:
+            shutil.copy2(source, target)
+        else:
+            shutil.move(source, target)
+        self.file_url = updated_url
+        self._repoint_attach_field(old_url, user)
+
+    def _repoint_attach_field(self, old_url: str, user) -> None:
+        """`file.py:378-405`: the Attach field that held the old URL gets the new one, saved
+        as `user`. `User` is not a BaseDocument (no `modified_by`; its save ignores `user`),
+        so the update names only the stamp columns the parent has."""
+        if not (self.attached_to_doctype and self.attached_to_name):
+            return
+        model = model_for_doctype(self.attached_to_doctype)
+        if model is None:
+            return
+        reference = by_name(model, self.attached_to_name).first()
+        if reference is None:
+            return
+        concrete = {f.name for f in reference._meta.concrete_fields}
+        field = self.attached_to_field
+        if not field:
+            for candidate in reference._meta.concrete_fields:
+                if not candidate.is_relation and getattr(reference, candidate.attname, None) == old_url:
+                    field = candidate.name
+                    break
+            if not field:
+                return
+            self.attached_to_field = field
+        if field not in concrete:
+            return
+        setattr(reference, field, self.file_url)
+        update_fields = [field, *(name for name in ("modified", "modified_by") if name in concrete)]
+        reference.save(user=user, update_fields=update_fields)
+
+    def _delete_file_on_disk(self) -> None:
+        """`file.py:680-694`: the bytes go only when no other row names them."""
+        if not self.content_hash:
+            return
+        shared = (
+            File._default_manager.filter(content_hash=self.content_hash, file_url=self.file_url)
+            .exclude(pk=self.pk)
+            .exists()
+        )
+        if not shared:
+            file_store.delete_file(self.file_url)
+
+    # ------------------------------------------------------------------ the timeline
+
+    def _create_attachment_record(self, user) -> None:
+        """`file.py:978-986`."""
+        icon = ' <i class="fa fa-lock text-warning"></i>' if self.is_private else ""
+        url = quote(self.file_url, safe="/:") if self.file_url else self.file_name
+        name = escape(self.file_name or self.file_url)
+        self._add_comment_in_reference_doc("Attachment", f"<a href='{url}' target='_blank'>{name}</a>{icon}", user)
+
+    def _add_comment_in_reference_doc(self, comment_type: str, text: str, user) -> None:
+        """`file.py:988-994`: a timeline entry on the document the file hangs off, only if it
+        exists (upstream swallows the DoesNotExistError the same way). `comment_email` is
+        the user's name, `comment_by` their full name, else their name (old `:1357-1368`)."""
+        if not (self.attached_to_doctype and self.attached_to_name):
+            return
+        model = model_for_doctype(self.attached_to_doctype)
+        if model is None or not by_name(model, self.attached_to_name).exists():
+            return
+        if isinstance(user, models.Model):
+            user_name, full_name = str(user.pk), getattr(user, "full_name", "")
+        else:
+            user_name = str(user)
+            full_name = User._default_manager.filter(pk=user_name).values_list("full_name", flat=True).first()
+        Comment(
+            comment_type=comment_type,
+            reference_doctype=self.attached_to_doctype,
+            reference_name=str(self.attached_to_name),
+            content=text,
+            comment_email=user_name,
+            comment_by=full_name or user_name,
+        ).save(user=user)

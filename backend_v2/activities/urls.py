@@ -11,6 +11,7 @@ from .views import (
     CommentViewSet,
     CommunicationViewSet,
     FCRMNoteViewSet,
+    FileViewSet,
     RecordByNumberView,
 )
 
@@ -20,6 +21,7 @@ router.register("notes", FCRMNoteViewSet, basename="note")
 router.register("call-logs", CRMCallLogViewSet, basename="call-log")
 router.register("comments", CommentViewSet, basename="comment")
 router.register("communications", CommunicationViewSet, basename="communication")
+router.register("files", FileViewSet, basename="file")
 urlpatterns = [
     re_path(r"^telephony/contact-by-number/?$", ContactByNumberView.as_view(), name="telephony-contact-by-number"),
     re_path(r"^telephony/record-by-number/?$", RecordByNumberView.as_view(), name="telephony-record-by-number"),

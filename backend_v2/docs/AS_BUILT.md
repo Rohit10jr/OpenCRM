@@ -532,6 +532,28 @@ Open for a Received one (`auto_reopen_on_new_communication`) or Replied for a Se
 (types Communication and Automated Message), Comment (type Comment), Task and Note rows naming
 each card, not filtered by the caller's rules, as `backend/`.
 
+ACTIVITIES milestone 6a adds File (`files/`, migration `activities/0008`): the record routes,
+`search/`, `upload/` (a file attached to nothing: `FileViewSet` sets `upload_attaches = False`, so
+no record is checked) and `uploader-defaults/` (a constant; `doctype` accepted and not required,
+PE-58); no rename (PE-24). A file follows the document it is attached to
+(`activities.permissions.FileRules`: the deferring rule on `attached_to_doctype` /
+`attached_to_name`) behind three short-circuits: a public file is readable by anyone, the file's
+owner passes every operation (the destination re-check included), a private file attached to
+nothing is its owner's alone but for create. The list rule is public, or the caller's own, or
+attached to a parent the caller may list. The bytes live under `MEDIA_ROOT/files` and
+`MEDIA_ROOT/private/files` (`activities/files.py`; `MEDIA_ROOT` is `backend_v2/media/`, ignored by
+`backend_v2/.gitignore`, a temporary folder under test); `File.save` runs the old insert pipeline
+(hash, deduplicate, collision-free name, write; the old messages), moves the bytes and repoints the
+parent's Attach field on a privacy flip, and writes an `Attachment` comment on a parent that
+exists; `File.delete(user=...)` (the record route) writes "Attachment Removed". A pre_delete
+receiver (`activities/signals.py`) removes the bytes when no other row shares hash and URL, so the
+cleanup table's queryset delete of a parent's files (`core/children.py`, User included) takes them
+too. Upstream's on-disk validation is not ported, as `backend/`. `/files/<path>` (public, no
+session) and `/private/files/<path>` (bearer header, else the `access_token` cookie, then the File
+rule on the rows at that URL, `fid` narrowing them) are plain Django views outside `/api/v1/`
+(`activities/file_views.py`, `file_urls.py`). `core.mixins.UploadMixin` holds the upload action;
+the other resources opt in with milestone 6b.
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as

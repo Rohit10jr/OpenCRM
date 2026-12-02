@@ -12,6 +12,11 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 # A direct manager read is correct only where the row-rule queryset is deliberately not
 # the operation being performed. Keys are (relative file, qualified function, access).
 DIRECT_MANAGER_READS = {
+    ("activities/file_views.py", "find_file_by_url", "File._default_manager"): (
+        "The private-file route's lookup: every File row at the requested URL, each then "
+        "asked the File rule for read, so the bytes are served when any one row is "
+        "readable (old frappe_platform/files.py:161-176, upstream utils.py:494-507)."
+    ),
     ("activities/signals.py", "communication_status_for", "FCRMSettings._default_manager"): (
         "FCRM Settings' two communication-status switches, read as the server inside a "
         "Communication save (old async_signals.py:136-141)."

@@ -1,11 +1,13 @@
 """ACTIVITIES' resources (specs/ACTIVITIES.md §5)."""
 
+from django.db import transaction
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from configuration.export_fields import export_field_info_for
 from configuration.mixins import ListViewMixin
 from core.access import Access
+from core.delete import check_dynamic_links, check_static_links
 from core.exceptions import DoesNotExistError, PermissionError as APIPermissionError
 from core.inputs import build_payload
 from core.mixins import (
@@ -15,6 +17,7 @@ from core.mixins import (
     LinkSearchMixin,
     ListExportMixin,
     RenameMixin,
+    UploadMixin,
 )
 from core.query import by_name
 from core.renderers import Envelope
@@ -22,15 +25,16 @@ from core.roles import crm_role_list_rule, has_crm_role
 from core.translate import _
 from core.views import BaseAPIView, DocumentViewSet
 
-from . import call_logs, phone
+from . import call_logs, files, phone
 from .list_views import CallLogListView, NoteListView, TaskListView
 from .models import CRMCallLog, CRMTask, FCRMNote
-from .permissions import CommentRules, CommunicationRules
+from .permissions import CommentRules, CommunicationRules, FileRules
 from .serializers import (
     CALL_LOG_FIELDS,
     COMMENT_FIELDS,
     COMMUNICATION_FIELDS,
     DOCUMENT_FIELDS,
+    FILE_FIELDS,
     NOTE_FIELDS,
     TASK_FIELDS,
     CRMCallLogSerializer,
@@ -38,6 +42,7 @@ from .serializers import (
     CommentSerializer,
     CommunicationSerializer,
     FCRMNoteSerializer,
+    FileSerializer,
 )
 
 
@@ -232,6 +237,51 @@ class CommunicationViewSet(LinkSearchMixin, DocumentViewSet):
     @staticmethod
     def has_object_rule(user, document, ptype):
         return CommunicationRules.has_object_rule(user, document, ptype)
+
+
+class FileViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
+    """Files (act-6), the old generic `/api/resource/File`: the record routes, `search/`,
+    `upload/` (the old `upload_file` with no doctype: a file attached to nothing, no record
+    checked) and `uploader-defaults/` (the old `get_file_uploader_defaults`). A file follows
+    the document it is attached to, with the File short-circuits (`FileRules`; old
+    `crm_app/permissions/attachments.py`); no CRM role asked first (PE-55 leaves File on the
+    old rule). A PATCH that moves it is checked again at the destination (403 "Not permitted
+    to move File there"). No rename: version-15 `file.json` sets no `allow_rename` (PE-24).
+    The bytes are `activities/files.py`'s; the URLs that serve them `activities/file_views.py`."""
+
+    upload_attaches = False
+    access = Access.ruled()
+    serializer_class = FileSerializer
+    readable_fields = (*DOCUMENT_FIELDS, *FILE_FIELDS)
+    filterable_fields = readable_fields
+    sortable_fields = readable_fields
+    searchable_fields = ()
+    reference_fields = ("attached_to_doctype", "attached_to_name")
+
+    @staticmethod
+    def list_rule(user):
+        return FileRules.list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return FileRules.has_object_rule(user, document, ptype)
+
+    def destroy(self, request, *args, **kwargs):
+        """The base delete, with the user handed to `File.delete`, which notes "Attachment
+        Removed" on the parent (old `frappe_platform/models.py:1091-1098`)."""
+        document = self._object_by_name("delete")
+        with transaction.atomic():
+            check_static_links(document)
+            check_dynamic_links(document)
+            document.delete(user=request.user)
+        return Response(Envelope(None, "message"))
+
+    @action(detail=False, methods=("get",), url_path="uploader-defaults")
+    def uploader_defaults(self, request):
+        """The old `crm.api.get_file_uploader_defaults` (`misc.py:152-172`): a constant.
+        `doctype` is accepted and unused; a missing one answers the same (PE-58: the old call
+        raised on the missing argument, a 500)."""
+        return Response(Envelope(files.uploader_defaults(), "message"))
 
 
 def _require_crm_role(user) -> None:

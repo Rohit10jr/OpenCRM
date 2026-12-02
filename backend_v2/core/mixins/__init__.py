@@ -6,6 +6,7 @@ from core.mixins.export import ListExportMixin
 from core.mixins.linked import LinkedDocumentsMixin
 from core.mixins.rename import RenameMixin
 from core.mixins.search import LinkSearchMixin
+from core.mixins.upload import UploadMixin
 
 __all__ = (
     "BulkDeleteMixin",
@@ -14,4 +15,5 @@ __all__ = (
     "LinkSearchMixin",
     "ListExportMixin",
     "RenameMixin",
+    "UploadMixin",
 )

@@ -2,7 +2,7 @@
 
 from core.serializers import DocumentSerializer
 
-from .models import CRMCallLog, CRMTask, Comment, Communication, FCRMNote
+from .models import Comment, Communication, CRMCallLog, CRMTask, FCRMNote, File
 
 DOCUMENT_FIELDS = (
     "name", "owner", "modified_by", "creation", "modified", "idx", "docstatus",
@@ -72,3 +72,18 @@ class CommunicationSerializer(DocumentSerializer):
     class Meta:
         model = Communication
         fields = (*DOCUMENT_FIELDS, *COMMUNICATION_FIELDS)
+
+
+FILE_FIELDS = (
+    "file_name", "file_url", "is_private", "attached_to_doctype", "attached_to_name",
+    "attached_to_field", "folder", "file_size", "content_hash",
+)
+
+
+class FileSerializer(DocumentSerializer):
+    """Every concrete field, as the old generated serializer exposed them (the upload
+    answers this)."""
+
+    class Meta:
+        model = File
+        fields = (*DOCUMENT_FIELDS, *FILE_FIELDS)

@@ -125,3 +125,37 @@ class CommunicationRules:
     @staticmethod
     def has_object_rule(user, document, ptype):
         return deferring_object_rule(user, document, ptype, "reference_doctype", "reference_name")
+
+
+class FileRules:
+    """File (`attachments.py:154-166`, `:193-223`): the deferring rule on
+    `attached_to_doctype` / `attached_to_name`, behind three short-circuits. A public file is
+    readable by anyone; the file's owner passes every operation, wherever it is attached; a
+    private file attached to nothing is its owner's alone, for every operation but create
+    (FINDINGS 22). `FileViewSet`, the serving route and the upload's library copy call these."""
+
+    @staticmethod
+    def list_rule(user):
+        """Public, or the caller's own, or attached to a parent the caller may list
+        (`attachments.py:193-205`)."""
+        if user.name == ADMINISTRATOR:
+            return None
+        base = deferring_list_rule(user, "attached_to_doctype", "attached_to_name")
+        allowed = Q(is_private=False) | Q(owner=user.pk)
+        attached = ~Q(attached_to_doctype="") & ~Q(attached_to_name="")
+        via_parent = attached if base is None else (attached & base)
+        return allowed | via_parent
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        if user.name == ADMINISTRATOR:
+            return True
+        if not getattr(document, "is_private", True) and ptype in ("read", "select"):
+            return True
+        owner = getattr(document, "owner_id", None)
+        if owner and str(owner) == str(user.pk):
+            return True
+        attached = getattr(document, "attached_to_doctype", "") and getattr(document, "attached_to_name", "")
+        if ptype != "create" and not attached:
+            return False
+        return deferring_object_rule(user, document, ptype, "attached_to_doctype", "attached_to_name")

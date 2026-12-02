@@ -98,6 +98,11 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Uploaded files (ACTIVITIES act-6): `MEDIA_ROOT/files` is served at `/files/`,
+# `MEDIA_ROOT/private/files` at `/private/files/` (activities/files.py), as
+# backend/config/settings/base.py:141. The size limit is `MAX_FILE_SIZE`, 25 MB unless set.
+MEDIA_ROOT = BASE_DIR / "media"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
@@ -132,6 +137,10 @@ LOGIN_MAX_CONSECUTIVE_ATTEMPTS = env.int(
 LOGIN_LOCK_INTERVAL_SECONDS = env.int("LOGIN_LOCK_INTERVAL_SECONDS", default=60)
 
 FRONTEND_ORIGIN = env("FRONTEND_ORIGIN", default="http://localhost:8080")
+
+# This backend's own public URL, `frappe.utils.get_url()` (backend/config/settings/base.py:
+# 178-182): a File URL starting with it is a local file after all.
+SITE_URL = env("SITE_URL", default="http://localhost:8001")
 CORS_ALLOWED_ORIGINS = [FRONTEND_ORIGIN]
 CORS_ALLOW_CREDENTIALS = True
 

@@ -18,6 +18,8 @@ urlpatterns = [
     path("api/v1/", include("notifications.urls")),
     path("api/v1/", include("dashboard.urls")),
     path("api/v1/", include("integrations.urls")),
+    # The stored file URLs, outside `api/v1/` (activities/file_urls.py; spec §8 row 6).
+    path("", include("activities.file_urls")),
     re_path(r"^.*$", not_found),
 ]
 

@@ -1348,6 +1348,20 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   so no screen sees a difference
 - **Recorded by:** the ACTIVITIES milestone 3 build, 3 Dec 2026
 
+### PE-58. `uploader-defaults/` answers without a `doctype`
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-165; it only
+  replaces a 500, as PE-61 for `get_chart`'s `type`); built in ACTIVITIES milestone 6
+- **Where:** `GET /api/v1/files/uploader-defaults/` (old `crm.api.get_file_uploader_defaults`)
+- **Old backend:** `doctype` is a required argument the function never reads; without it the
+  dispatcher's call raises on the missing argument, a 500 (`backend/frappe_core/whitelist.py:75-92`,
+  `backend/crm_app/api/misc.py:159-172`)
+- **backend_v2:** `doctype` is accepted and not required; with or without it the answer is the
+  old constant
+- **Why:** a crash is not an answer; the file picker always sends the doctype, so no screen
+  sees a difference
+- **Recorded by:** the ACTIVITIES milestone 6 build, 3 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet
