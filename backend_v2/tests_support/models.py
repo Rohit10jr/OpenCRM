@@ -18,6 +18,7 @@ from core.naming import (
     NamingSeries,
     Prompt,
 )
+from sla.models import SLAFieldsMixin
 
 
 class SeriesDocument(BaseDocument):
@@ -382,3 +383,24 @@ class StrayContact(BaseDocument):
     pointer = models.ForeignKey(
         PointingDocument, on_delete=models.CASCADE, related_name="contacts"
     )
+
+
+
+
+class SLARecord(SLAFieldsMixin, BaseDocument):
+    """The record SLA's engine works on until SALES brings Lead and Deal (specs/SLA.md §8
+    Q2). It carries the mixin, the two fields the tests' editor conditions name, the save
+    order Lead and Deal will follow, and its own rolling-response declaration."""
+
+    DOCTYPE = "Foundation SLA Record"
+    NAME_STRATEGY = Hash()
+    POLYMORPHIC_CHILD_TABLES = {"rolling_responses": "sla.CRMRollingResponseTime"}
+
+    status = models.CharField(max_length=140, blank=True, default="")
+    organization = models.CharField(max_length=140, blank=True, default="")
+
+    def validate(self) -> None:
+        """Lead and Deal run their own validation here (SALES)."""
+
+    def save(self, *args, user, **kwargs):
+        return self.save_with_sla(super().save, self.validate, *args, user=user, **kwargs)
