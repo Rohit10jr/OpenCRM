@@ -386,6 +386,18 @@ per eligible model, User included, connected in `ActivitiesConfig.ready()`; the 
 the saved row's writer stamp. A model that sets `RUNS_ASSIGNMENT_RULES_AFTER_OWNER_SYNC`
 calls `engine.run_after_save(instance, by=...)` itself (SALES' Lead and Deal).
 
+SLA (`specs/SLA.md`) milestone 1 adds the `sla` app's seven models: CRM Communication Status
+(moved from SALES; `Open` and `Replied` written by `sla/0002`), CRM Holiday List with its
+`holidays`, CRM Service Level Agreement with `working_hours` and `priorities`, and CRM Rolling
+Response Time, whose parents declare it in `POLYMORPHIC_CHILD_TABLES`. Three resources:
+`service-level-agreements/` (Administrator, System Manager and Sales Manager only, reads
+included; `sla/permissions.py`), `holiday-lists/` and `communication-statuses/` (a CRM role,
+PE-49). Each serves list, record, `value/`, `search/`, `permissions/` and rename; no shared
+bulk action, export, linked documents or list view. An agreement validates its default and
+its `condition_json` on a full save; a condition on a doctype with no model answers 404
+"DocType {0} not found". A holiday list runs upstream's `validate` (PE-48) on a full save,
+which the route repeats after writing the rows.
+
 Django admin exposes `accounts.User` only for enabling and disabling. Identity fields are
 read-only, the Administrator and Guest flags are also read-only, adding and deleting are
 disabled, and there are no bulk actions.
