@@ -297,3 +297,131 @@ def test_the_call_log_writes_are_post_only(api_as, alice, call):
         response = client.get(f"{CALLS}{call.pk}/{action}/")
         assert response.status_code == 405, (action, response.content[:300])
         assert response.json()["exc_type"] == "MethodNotAllowed"
+
+
+# --- Codex R-57 F2 --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("lookup, key, missing", [
+    ("contact-by-number", "phone_number", {"mobile_no": None}),
+    ("record-by-number", "number", [None, None]),
+])
+def test_a_missing_or_null_number_answers_nobody(api_as, alice, lookup, key, missing):
+    """PE-56: a missing number answers as a number nobody has (the old dispatcher: 500);
+    `null` keeps the old decoding (None) and so the same answer."""
+    client = api_as(alice)
+    for params in ({}, {key: "null"}):
+        response = client.get(f"{TELEPHONY}{lookup}/", params)
+        assert response.status_code == 200, (params, response.content[:300])
+        assert response.json() == {"message": missing}, params
+
+
+@pytest.mark.parametrize("lookup, key", [("contact-by-number", "phone_number"), ("record-by-number", "number")])
+def test_an_all_digit_number_is_looked_up_as_text(api_as, alice, hidden_parents, lookup, key):
+    """PE-56: `919876543210` is JSON-decodable to an int; v2 looks the digits up (old: 500)."""
+    lead, _deal = hidden_parents
+    response = api_as(alice).get(f"{TELEPHONY}{lookup}/", {key: "919876543210"})
+    assert response.status_code == 200, response.content[:300]
+    body = response.json()["message"]
+    if lookup == "contact-by-number":
+        assert body["lead"] == lead.pk and body["name"] == lead.pk
+    else:
+        assert body == [lead.pk, "CRM Lead"]
+
+
+def test_a_quoted_number_keeps_the_old_decoding(api_as, alice, hidden_parents):
+    """A JSON-decodable value that is not all digits is decoded as before: a quoted number is
+    unquoted, so it matches."""
+    lead, _deal = hidden_parents
+    response = api_as(alice).get(f"{TELEPHONY}record-by-number/", {"number": '"+919876543210"'})
+    assert response.status_code == 200, response.content[:300]
+    assert response.json()["message"] == [lead.pk, "CRM Lead"]
+
+
+def test_an_all_digit_call_id_is_refused_by_create_lead(api_as, alice, administrator):
+    """The old `call_log` input is JSON-parsed (`call_log.py:93-101`); a 12-digit id reads as
+    a number, so it is no name: 417, as `backend/` (kept, not a PE)."""
+    row = CRMCallLog(id="123456789012", status="Completed", type="Incoming", **{"from": "+1 1", "to": "+1 2"})
+    row.save(user=administrator)
+    response = api_as(alice).post(f"{CALLS}123456789012/create-lead/", {}, format="json")
+    assert response.status_code == 417, response.content[:300]
+    assert response.json()["message"] == "A valid call log is required."
+    assert not CRMLead.objects.filter(first_name__startswith="Lead from call").exists()
+
+
+@pytest.mark.parametrize("action, key", [("add-note", "note"), ("add-task", "task")])
+def test_a_non_object_body_still_fails_as_the_old_one(api_as, alice, call, action, key):
+    """`integrations/api.py:122`, `:146`: `note.get` on a string; the old answer is a 500."""
+    client = api_as(alice)
+    client.raise_request_exception = False
+    response = client.post(f"{CALLS}{call.pk}/{action}/", {key: "not an object"}, format="json")
+    assert response.status_code == 500
+    assert not DynamicLink.objects.filter(parenttype="CRM Call Log", parent=call.pk).exists()
+
+
+def test_add_note_on_an_existing_note_changes_only_its_content(api_as, alice, administrator, call):
+    """`api.py:129-134`: an existing note's `content` by `update()`: title and stamps kept."""
+    note = FCRMNote(title="ZZ Kept title", content="<p>old</p>")
+    note.save(user=administrator)
+    before = FCRMNote.objects.get(pk=note.pk)
+    response = api_as(alice).post(
+        f"{CALLS}{call.pk}/add-note/",
+        {"note": {"name": note.pk, "title": "ZZ Ignored", "content": "<p>new</p>"}},
+        format="json",
+    )
+    assert response.status_code == 200, response.content[:300]
+    assert response.json()["message"] == {"name": note.pk, "title": "ZZ Kept title", "content": "<p>new</p>"}
+    after = FCRMNote.objects.get(pk=note.pk)
+    assert (after.title, after.content) == ("ZZ Kept title", "<p>new</p>")
+    assert (after.modified, after.modified_by_id) == (before.modified, before.modified_by_id)
+    assert DynamicLink.objects.filter(parenttype="CRM Call Log", parent=call.pk, link_name=note.pk).exists()
+
+
+def test_add_task_on_an_existing_task_sets_its_six_fields(api_as, alice, administrator, call):
+    """`api.py:157-165`: all six fields overwritten (blank when omitted) and saved."""
+    task = CRMTask(title="ZZ Old", description="d", status="Backlog", priority="High")
+    task.save(user=administrator)
+    response = api_as(alice).post(
+        f"{CALLS}{call.pk}/add-task/", {"task": {"name": task.pk, "title": "ZZ New", "status": "Todo"}}, format="json"
+    )
+    assert response.status_code == 200, response.content[:300]
+    assert response.json()["message"] == {
+        "name": task.pk, "title": "ZZ New", "description": "", "status": "Todo", "priority": "",
+    }
+    after = CRMTask.objects.get(pk=task.pk)
+    assert (after.title, after.description, after.status, after.priority) == ("ZZ New", "", "Todo", "")
+    assert after.modified_by_id == alice.pk
+    assert DynamicLink.objects.filter(parenttype="CRM Call Log", parent=call.pk, link_name=str(task.pk)).exists()
+
+
+def test_each_match_class_answers_its_newest_row(api_as, alice, administrator):
+    """`phone.py:131-183`: newest-modified first in each class."""
+    from contacts.models import Contact, ContactPhone
+
+    older = CRMLead(first_name="ZZ Older", lead_owner=alice, mobile_no="+919811111111")
+    older.save(user=alice)
+    newer = CRMLead(first_name="ZZ Newer", lead_owner=alice, mobile_no="+919811111111")
+    newer.save(user=alice)
+    response = api_as(alice).get(f"{TELEPHONY}record-by-number/", {"number": "+919811111111"})
+    assert response.json()["message"] == [newer.pk, "CRM Lead"]
+
+    first = Contact.objects.create_for_user(user=administrator, first_name="ZZ First")
+    ContactPhone(parent_contact=first, phone="+919822222222", idx=1).save(user=administrator)
+    second = Contact.objects.create_for_user(user=administrator, first_name="ZZ Second")
+    ContactPhone(parent_contact=second, phone="+919822222222", idx=1).save(user=administrator)
+    response = api_as(alice).get(f"{TELEPHONY}record-by-number/", {"number": "+919822222222"})
+    assert response.json()["message"] == [second.pk, "Contact"]
+
+
+def test_post_is_refused_on_the_reads(api_as, alice, call):
+    """`details/` and the two lookups are read-only: POST 405 (API_CONTRACT §5)."""
+    client = api_as(alice)
+    for path in (f"{CALLS}{call.pk}/details/", f"{TELEPHONY}contact-by-number/", f"{TELEPHONY}record-by-number/"):
+        response = client.post(path, {}, format="json")
+        assert response.status_code == 405, (path, response.content[:300])
+
+
+def test_bulk_update_is_not_served(api_as, administrator):
+    """`CallLogsListView.vue:175-183` hides bulk update; the route does not exist."""
+    response = api_as(administrator).post(f"{CALLS}bulk-update/", {"docnames": [], "action": "update"}, format="json")
+    assert response.status_code in (404, 405), response.content[:300]

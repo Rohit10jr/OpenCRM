@@ -186,12 +186,13 @@ def _require_crm_role(user) -> None:
 
 
 def _number_input(request, inputs, key):
-    """The number as the client sent it. The merged inputs JSON-decode a query value, so a
-    number with no `+` or leading zero (`9876543210`) would arrive as an int, which
-    `phonenumbers` cannot parse; the old dispatcher crashed on that (500). The raw query
-    string is the number the client meant."""
-    if key in request.query_params:
-        return request.query_params.get(key)
+    """The number as the old dispatcher decoded it, with one change (PE-56): a query value
+    of digits only (`9876543210`) is JSON-decoded to an int, which `phonenumbers` cannot
+    parse (the old answer was a 500), so that value alone is passed as the text the client
+    sent. Any other value keeps the old decoding (`null` is None, a quoted number unquoted)."""
+    raw = request.query_params.get(key)
+    if raw is not None and raw.isascii() and raw.isdigit():
+        return raw
     return inputs.get(key)
 
 

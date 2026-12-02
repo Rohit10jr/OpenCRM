@@ -1317,8 +1317,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-56. The phone lookups answer a missing or all-digit number instead of failing
 
-- **Status:** proposed — ACTIVITIES milestone 3 (`temp` Q-104), for the supervisor on the
-  owner's behalf (it only replaces a 500)
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-163,
+  DECISIONS 93; it only replaces a 500); built in ACTIVITIES milestone 3
 - **Where:** `GET /api/v1/telephony/contact-by-number/` (`phone_number`) and
   `GET /api/v1/telephony/record-by-number/` (`number`) (old
   `crm.integrations.api.get_contact_by_phone_number`, `get_contact_lead_or_deal_from_number`)
@@ -1326,9 +1326,11 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   (`backend/frappe_core/whitelist.py:75-92`); a query value of digits only (`9876543210`) is
   JSON-decoded to an integer, which `phonenumbers` cannot parse, a 500 too
   (`backend/frappe_core/query.py:47-59`, `backend/crm_app/integrations/phone.py:102-128`)
-- **backend_v2:** a missing number answers `{"mobile_no": null}` / `[null, null]`, the answer
-  for a number nobody has; a query value is read as the text the client sent, so the digits
-  are looked up (`activities/views.py` `_number_input`)
+- **backend_v2:** only those two change. A missing number answers `{"mobile_no": null}` /
+  `[null, null]`, the answer for a number nobody has; a query value of digits only is read as
+  the text the client sent, so the digits are looked up (`activities/views.py`
+  `_number_input`). Every other value keeps the old decoding: `null` is None, a quoted
+  number is unquoted
 - **Why:** a crash is not an answer a client can act on; the screens send `+`-prefixed numbers,
   so no screen sees a difference
 - **Recorded by:** the ACTIVITIES milestone 3 build, 3 Dec 2026
