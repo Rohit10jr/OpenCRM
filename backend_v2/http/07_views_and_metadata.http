@@ -134,61 +134,41 @@ Authorization: Bearer {{token}}
 # ---- the field lists behind the list screen's menus -----------------------------------------
 
 ### 1.1 sort_options -> every column, with label / value / fieldname, plus the standard fields
-# @waiting SALES
 # @expect $.message contains "fieldname": "lead_name"
 # @expect $.message contains "fieldname": "modified"
 # @expect $.message[0].label exists
 # @expect $.message[0].value exists
-POST {{host}}/api/method/crm.api.doc.sort_options
+GET {{host}}/api/v1/meta/sort-options/?doctype=CRM%20Lead
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead"}
 
 ### 1.2 get_filterable_fields -> Links, Selects, Data, dates ... and the standard nine
-# @waiting SALES
 # `converted` is excluded by CRMLead.get_non_filterable_fields (crm_lead.py:409)
 # @expect $.message contains "fieldname": "status"
 # @expect $.message contains "fieldname": "_assign"
 # @expect $.message contains "fieldname": "owner"
 # @expect $.message excludes "fieldname": "converted"
-POST {{host}}/api/method/crm.api.doc.get_filterable_fields
+GET {{host}}/api/v1/meta/filterable-fields/?doctype=CRM%20Lead
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead"}
 
 ### 1.3 a Link field carries its target doctype as options
-# @waiting SALES
 # @expect $.message contains "options": "CRM Lead Status"
-POST {{host}}/api/method/crm.api.doc.get_filterable_fields
+GET {{host}}/api/v1/meta/filterable-fields/?doctype=CRM%20Lead
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead"}
 
 ### 1.4 get_group_by_fields -> no free text (lost_notes is Text), standard fields appended
-# @waiting SALES
 # @expect $.message contains "fieldname": "status"
 # @expect $.message contains "fieldname": "_assign"
 # @expect $.message excludes "fieldname": "lost_notes"
 # @expect $.message excludes "fieldname": "converted"
-POST {{host}}/api/method/crm.api.doc.get_group_by_fields
+GET {{host}}/api/v1/meta/group-by-fields/?doctype=CRM%20Lead
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead"}
 
 ### 1.5 get_fields -> a descriptor per column with fieldname, fieldtype, label
-# @waiting SALES
 # @expect $.message[0].fieldname exists
 # @expect $.message[0].fieldtype exists
 # @expect $.message[0].label exists
-POST {{host}}/api/method/crm.api.doc.get_fields
+GET {{host}}/api/v1/meta/fields/?doctype=CRM%20Lead&allow_all_fieldtypes=true
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead", "allow_all_fieldtypes": true}
 
 ### 1.6 an unknown doctype -> 404 DoesNotExistError, as frappe.get_meta raises it
 # @expect $.exc_type == DoesNotExistError
@@ -199,15 +179,11 @@ Authorization: Bearer {{token}}
 # ---- quick filters ------------------------------------------------------------------------------
 
 ### 2.1 get_quick_filters for a lead -> the in_standard_filter fields, minus `converted`
-# @waiting SALES
 # @expect $.message contains "fieldname": "status"
 # @expect $.message contains "fieldname": "email"
 # @expect $.message excludes "fieldname": "converted"
-POST {{host}}/api/method/crm.api.doc.get_quick_filters
+GET {{host}}/api/v1/meta/quick-filters/?doctype=CRM%20Lead&cached=true
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead", "cached": true}
 
 ### 2.2 for a task: title, priority, assigned_to, status, due_date; a Select gets a blank first option
 # @waiting ACTIVITIES
@@ -259,6 +235,8 @@ Authorization: Bearer {{token}}
 # @expect $.message.label == ZZ Hot leads
 # @expect $.message.user == Administrator
 # @expect $.message.public == false
+# @expect $.message.columns contains lead_name
+# @expect $.message.rows contains lead_owner
 # @expect $.message.route_name == Leads
 POST {{host}}/api/v1/view-settings/create-view/
 Authorization: Bearer {{token}}
@@ -268,13 +246,6 @@ Content-Type: application/json
 
 ###
 @view1 = {{view1_req.response.body.$.message.name}}
-
-### 3.1a the view 3.1 made holds CRM Lead's default columns and rows -> 200
-# @waiting SALES
-# @expect $.message.columns contains lead_name
-# @expect $.message.rows contains lead_owner
-GET {{host}}/api/v1/view-settings/{{view1}}/
-Authorization: Bearer {{token}}
 
 ### 3.2 update it -> 200, the label changed
 # @expect $.message.label == ZZ Hot leads (renamed)
@@ -291,7 +262,6 @@ GET {{host}}/api/v1/views/?doctype=CRM%20Lead
 Authorization: Bearer {{token}}
 
 ### 3.4 get_data with explicit columns is a custom view: is_default false, columns as given
-# @waiting SALES
 # @expect $.message.is_default == false
 # @expect $.message.columns count 1
 # @expect $.message.columns[0].key == lead_name
@@ -299,11 +269,11 @@ Authorization: Bearer {{token}}
 # @expect $.message.total_count exists
 # @expect $.message.row_count exists
 # @expect $.message.views contains ZZ Hot leads (renamed)
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "columns": [{"label": "Full Name", "type": "Data", "key": "lead_name", "width": "12rem"}], "rows": ["name", "lead_name"], "page_length": 5, "view": {"view_type": "list", "custom_view_name": "{{view1}}"}}
+{"filters": {}, "columns": [{"label": "Full Name", "type": "Data", "key": "lead_name", "width": "12rem"}], "rows": ["name", "lead_name"], "page_length": 5, "view": {"view_type": "list", "custom_view_name": "{{view1}}"}}
 
 ### 3.5 pin -> 200
 POST {{host}}/api/v1/view-settings/{{view1}}/pin/
@@ -458,17 +428,12 @@ Content-Type: application/json
 # @expect $.message count 1
 # @expect $.message[0].is_default == true
 # @expect $.message[0].label == List
+# @expect $.message[0].columns contains lead_name
 GET {{host}}/api/v1/view-settings/?fields=["name","is_default","label","columns","rows"]&filters=[["dt","=","CRM Lead"],["is_standard","=",1],["user","=","Administrator"],["type","=","list"]]
 Authorization: Bearer {{token}}
 
 ###
 @std = {{std_req.response.body.$.message[0].name}}
-
-### 4.4a the standard view 4.3 made holds CRM Lead's default columns -> 200
-# @waiting SALES
-# @expect $.message.columns contains lead_name
-GET {{host}}/api/v1/view-settings/{{std}}/
-Authorization: Bearer {{token}}
 
 ### 4.5 only one default per user: view1 was public and never default, the new one is -> 200
 # @resource-envelope {"data"}/201 -> {"message"}/200
@@ -477,17 +442,15 @@ GET {{host}}/api/v1/view-settings/?fields=["name"]&filters=[["user","=","Adminis
 Authorization: Bearer {{token}}
 
 ### 4.6 get_data now loads the standard view (step 3 of get_data): is_default false, saved columns
-# @waiting SALES
 # @expect $.message.is_default == false
 # @expect $.message.columns contains lead_name
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "page_length": 5, "view": {"view_type": "list"}}
+{"filters": {}, "page_length": 5, "view": {"view_type": "list"}}
 
 ### 4.7 create_or_update_standard_view for a kanban syncs the columns from CRM Lead Status -> 200
-# @waiting SALES
 # @name kstd_req
 # @expect $.message.type == kanban
 # @expect $.message.column_field == status
@@ -503,7 +466,6 @@ Content-Type: application/json
 @kstd = {{kstd_req.response.body.$.message.name}}
 
 ### 4.8 fetch_and_update_kanban_columns: nothing new, so the same columns come back -> 200
-# @waiting SALES
 # @expect $.message contains New
 # @expect $.message excludes "delete"
 POST {{host}}/api/v1/view-settings/{{kstd}}/kanban-columns/
@@ -523,29 +485,28 @@ Content-Type: application/json
 # ---- get_data in its three modes ------------------------------------------------------------------
 
 ### 5.1 kanban: one entry per status column, each with its cards -> 200
-# @waiting SALES
+# expectation from the old code, not the old file's database: seven lead statuses in both seeds (backend/crm_app/setup.py:67-75)
 # @expect $.message.view_type == kanban
-# @expect $.message.kanban_columns count 6
+# @expect $.message.kanban_columns count 7
 # @expect $.message.data[0].column.name == New
 # @expect $.message.data[0].fields contains lead_name
 # @expect $.message.data[0].data exists
 # @expect $.message.title_field == lead_name
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "column_field": "status", "title_field": "lead_name", "kanban_fields": ["name", "lead_name", "email"], "page_length": 5, "view": {"view_type": "kanban"}}
+{"filters": {}, "column_field": "status", "title_field": "lead_name", "kanban_fields": ["name", "lead_name", "email"], "page_length": 5, "view": {"view_type": "kanban"}}
 
 ### 5.2 kanban with explicit columns: only those, in that order
-# @waiting SALES
 # @expect $.message.kanban_columns count 2
 # @expect $.message.data[0].column.name == Contacted
 # @expect $.message.data[1].column.name == New
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "column_field": "status", "kanban_columns": [{"name": "Contacted"}, {"name": "New"}], "kanban_fields": ["name"], "page_length": 5, "view": {"view_type": "kanban"}}
+{"filters": {}, "column_field": "status", "kanban_columns": [{"name": "Contacted"}, {"name": "New"}], "kanban_fields": ["name"], "page_length": 5, "view": {"view_type": "kanban"}}
 
 ### 5.3 kanban on a Select column (task status) -> the Select's options become columns
 # @waiting ACTIVITIES
@@ -558,36 +519,33 @@ Content-Type: application/json
 {"doctype": "CRM Task", "filters": {}, "column_field": "status", "kanban_fields": ["name", "title"], "page_length": 5, "view": {"view_type": "kanban"}}
 
 ### 5.4 group_by: the field descriptor comes back with its options resolved from the data
-# @waiting SALES
 # @expect $.message.view_type == group_by
 # @expect $.message.group_by_field.fieldname == status
 # @expect $.message.group_by_field.options exists
 # @expect $.message.rows contains status
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "page_length": 50, "view": {"view_type": "group_by", "group_by_field": "status"}}
+{"filters": {}, "page_length": 50, "view": {"view_type": "group_by", "group_by_field": "status"}}
 
 ### 5.5 page_length and page_length_count are echoed; total_count ignores paging
-# @waiting SALES
 # @expect $.message.page_length == 2
 # @expect $.message.page_length_count == 2
 # @expect $.message.row_count == 2
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "page_length": 2, "page_length_count": 2, "view": {"view_type": "list"}}
+{"filters": {}, "page_length": 2, "page_length_count": 2, "view": {"view_type": "list"}}
 
 ### 5.6 a hidden field (CRM Lead.image, crm_lead.py get_hidden_fields) is dropped from columns
-# @waiting SALES
 # @expect $.message.columns excludes "key": "image"
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "columns": [{"label": "Image", "type": "Data", "key": "image"}, {"label": "Name", "type": "Data", "key": "lead_name"}], "rows": ["name"], "page_length": 1, "view": {"view_type": "list"}}
+{"filters": {}, "columns": [{"label": "Image", "type": "Data", "key": "image"}, {"label": "Name", "type": "Data", "key": "lead_name"}], "rows": ["name"], "page_length": 1, "view": {"view_type": "list"}}
 
 ### 5.7 the standard fields are always appended to rows
 # @expect $.message.rows contains _assign
@@ -619,14 +577,10 @@ Content-Type: application/json
 {"doctype": "CRM Task", "type": "Quick Entry"}
 
 ### 6.2 the side panel for a lead (a saved row exists) -> sections with expanded fields
-# @waiting SALES
 # @expect $.message[0].name exists
 # @expect $.message[0].columns[0].fields[0].fieldname exists
-POST {{host}}/api/method/{{fl}}.get_sidepanel_sections
+GET {{host}}/api/v1/fields-layouts/sidepanel-sections/?doctype=CRM%20Lead
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead"}
 
 ### 6.3 no side panel configured for a task -> empty list
 # @waiting ACTIVITIES
@@ -709,14 +663,16 @@ Content-Type: application/json
 {"dt": "CRM Lead", "view": "Form", "enabled": 1, "script": "1"}
 
 ### 7.4 get_data hands the script to the browser as a bare string when there is one
-# @waiting SALES
-# @expect $.message.form_script == console.log('zz')
+# expectation from the old code, not the old file's database: the seeded standard Lead form script (backend/crm_app/setup.py:550-553) and the custom one: a list
+# @expect $.message.form_script count 2
+# @expect $.message.form_script contains class CRMLead
+# @expect $.message.form_script contains console.log('zz')
 # @expect $.message.list_script == null
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "page_length": 1, "view": {"view_type": "list"}}
+{"filters": {}, "page_length": 1, "view": {"view_type": "list"}}
 
 ### 7.5 a disabled script is not served -> 200
 # @resource-envelope {"data"}/201 -> {"message"}/200
@@ -727,13 +683,14 @@ Content-Type: application/json
 {"enabled": 0}
 
 ### 7.6 -> form_script null
-# @waiting SALES
-# @expect $.message.form_script == null
-POST {{host}}/api/method/crm.api.doc.get_data
+# expectation from the old code, not the old file's database: the custom script disabled leaves the seeded standard one, a bare string (backend/crm_app/setup.py:550-553)
+# @expect $.message.form_script contains class CRMLead
+# @expect $.message.form_script excludes console.log('zz')
+POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "filters": {}, "page_length": 1, "view": {"view_type": "list"}}
+{"filters": {}, "page_length": 1, "view": {"view_type": "list"}}
 
 # ---- doctype metadata and saved user settings -------------------------------------------------------
 #
@@ -748,7 +705,6 @@ Content-Type: application/json
 # everybody else, and upstream has no endpoint that deletes one either.
 
 ### 9.1 getdoctype for CRM Deal: the deal's meta, then one per child table, in field order -> 200
-# @waiting SALES
 # @expect $.message == null
 # @expect $.docs count 5
 # @expect $.docs[0].name == CRM Deal
@@ -756,51 +712,37 @@ Content-Type: application/json
 # @expect $.docs[0].fields[0].fieldname exists
 # @expect $.docs[0].fields[0].idx == 1
 # @expect $.user_settings exists
-POST {{host}}/api/method/frappe.desk.form.load.getdoctype
+GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Deal&with_parent=1&cached_timestamp=null
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Deal", "with_parent": 1, "cached_timestamp": null}
 
 ### 9.2 a child table with with_parent: the parent's bundle, parent_dt naming it -> 200
-# @waiting SALES
 # @expect $.parent_dt == CRM Deal
 # @expect $.docs[0].name == CRM Deal
 # @expect $.docs[1].name == CRM Contacts
 # @expect $.docs[1].istable == 1
 # @expect $.docs[1].editable_grid == 1
-POST {{host}}/api/method/frappe.desk.form.load.getdoctype
+GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Contacts&with_parent=1&cached_timestamp=null
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Contacts", "with_parent": 1, "cached_timestamp": null}
 
 ### 9.3 the same child table without with_parent answers for itself -> 200
-# @waiting SALES
 # @expect $.parent_dt absent
 # @expect $.docs count 1
 # @expect $.docs[0].name == CRM Contacts
-POST {{host}}/api/method/frappe.desk.form.load.getdoctype
+GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Contacts&cached_timestamp=null
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Contacts", "cached_timestamp": null}
 
 ### 9.4 a field descriptor carries what the form controls read -> 200
-# @waiting SALES
 # @expect $.docs[0].fields[0].fieldtype == Link
 # @expect $.docs[0].fields[0].options == CRM Organization
 # @expect $.docs[0].fields[0].label == Organization
 # @expect $.docs[0].sort_field == modified
 # @expect $.docs[0].is_submittable == 0
-POST {{host}}/api/method/frappe.desk.form.load.getdoctype
+GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Deal&with_parent=1&cached_timestamp=null
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Deal", "with_parent": 1, "cached_timestamp": null}
 
 ### 9.5 a platform doctype has no DocType JSON, so its fields come from the model -> 200
-# @expect $.docs count 1
+# expectation from the old code, not the old file's database: Contact with its two child tables, Contact Email and Contact Phone
+# @expect $.docs count 3
 # @expect $.docs[0].name == Contact
 # @expect $.docs[0].fields[0].fieldname exists
 GET {{host}}/api/v1/meta/doctype/?doctype=Contact&with_parent=1&cached_timestamp=null
@@ -821,14 +763,10 @@ Content-Type: application/json
 {"doctype": "CRM Deal", "user_settings": "{\"GridView\": {\"CRM Contacts\": [\"email\", \"mobile_no\"]}}"}
 
 ### 9.8 getdoctype hands the saved string back, for the parent doctype it was saved under -> 200
-# @waiting SALES
 # @expect $.user_settings contains GridView
 # @expect $.user_settings contains mobile_no
-POST {{host}}/api/method/frappe.desk.form.load.getdoctype
+GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Contacts&with_parent=1&cached_timestamp=null
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Contacts", "with_parent": 1, "cached_timestamp": null}
 
 ### 9.9 a second save merges at the top level - update_user_settings, not a replace -> 200
 # @expect $.message.List exists
@@ -839,14 +777,10 @@ Content-Type: application/json
 {"doctype": "CRM Deal", "user_settings": "{\"List\": {\"page_length\": 40}}"}
 
 ### 9.10 both keys are there: the second save did not drop the first -> 200
-# @waiting SALES
 # @expect $.user_settings contains GridView
 # @expect $.user_settings contains page_length
-POST {{host}}/api/method/frappe.desk.form.load.getdoctype
+GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Deal&with_parent=1&cached_timestamp=null
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Deal", "with_parent": 1, "cached_timestamp": null}
 
 ### 9.11 user_settings.get returns the same string -> 200
 # @expect $.message contains GridView
@@ -854,13 +788,9 @@ GET {{host}}/api/v1/user-settings/?doctype=CRM%20Deal
 Authorization: Bearer {{token}}
 
 ### 9.12 settings are per doctype: the deal's GridView is not visible anywhere else -> 200
-# @waiting SLA
 # @expect $.user_settings excludes GridView
-POST {{host}}/api/method/frappe.desk.form.load.getdoctype
+GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Holiday%20List&with_parent=1&cached_timestamp=null
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Holiday List", "with_parent": 1, "cached_timestamp": null}
 
 ### 9.13 Administrator saves settings on a doctype no UI writes grid state for -> 200
 POST {{host}}/api/v1/user-settings/
@@ -870,22 +800,14 @@ Content-Type: application/json
 {"doctype": "CRM Holiday List", "user_settings": "{\"List\": {\"page_length\": 40}}"}
 
 ### 9.14 the Sales User sees their own row, which is empty - one row per (user, doctype) -> 200
-# @waiting SLA
 # @expect $.user_settings == {}
-POST {{host}}/api/method/frappe.desk.form.load.getdoctype
+GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Holiday%20List&with_parent=1&cached_timestamp=null
 Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"doctype": "CRM Holiday List", "with_parent": 1, "cached_timestamp": null}
 
 ### 9.15 metadata needs a session, and nothing more - upstream checks no permission -> 200
-# @waiting SALES
 # @expect $.docs[0].name == CRM Deal
-POST {{host}}/api/method/frappe.desk.form.load.getdoctype
+GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Deal&with_parent=1&cached_timestamp=null
 Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"doctype": "CRM Deal", "with_parent": 1, "cached_timestamp": null}
 
 # ---- teardown -------------------------------------------------------------------------------------------
 
@@ -909,7 +831,6 @@ DELETE {{host}}/api/v1/view-settings/{{std_req.response.body.$.message[0].name}}
 Authorization: Bearer {{token}}
 
 ### 8.4 -> 200
-# @waiting SALES
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/view-settings/{{kstd_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}

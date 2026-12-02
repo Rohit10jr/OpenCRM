@@ -112,22 +112,22 @@ DELETE {{call}}/ZZ-CALL-1
 Authorization: Bearer {{token}}
 
 ### 0.14 leftover leads: the fixture lead and the one 4.7c creates from a call -> 200
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 # @name old_leads
-GET {{lead}}?fields=["name"]&filters=[["first_name","in",["ZZ Task Lead","ZZ Call Lead"]]]
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[["first_name","in",["ZZ Task Lead","ZZ Call Lead"]]]
 Authorization: Bearer {{token}}
 
 ### 0.15 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_leads.response.body.$.data[0].name}}
+DELETE {{host}}/api/v1/leads/{{old_leads.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.15b -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{lead}}/{{old_leads.response.body.$.data[1].name}}
+DELETE {{host}}/api/v1/leads/{{old_leads.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.16 cleanup contact -> 200|404
@@ -138,17 +138,17 @@ Authorization: Bearer {{token}}
 
 # ---- fixtures ----------------------------------------------------------------------------
 
-### 1.1 a lead to hang things off -> 201
-# @waiting SALES
+### 1.1 a lead to hang things off -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name lead_req
-POST {{lead}}
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"first_name": "ZZ Task Lead", "lead_owner": "{{admin}}", "mobile_no": "+49 30 8"}
 
 ###
-@lead_name = {{lead_req.response.body.$.data.name}}
+@lead_name = {{lead_req.response.body.$.message.name}}
 
 ### 1.2 a contact with a mobile number, for the phone lookups -> 200
 # @resource-envelope {"data"}/201 -> {"message"}/200
@@ -401,10 +401,10 @@ Content-Type: application/json
 @calllead = {{calllead_req.response.body.$.message}}
 
 ### 4.7d -> mobile from the call, owner the caller, and the call now links to the lead
-# @waiting SALES
-# @expect $.data.mobile_no == +49 30 5
-# @expect $.data.lead_owner == Administrator
-GET {{lead}}/{{calllead}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.mobile_no == +49 30 5
+# @expect $.message.lead_owner == Administrator
+GET {{host}}/api/v1/leads/{{calllead_req.response.body.$.message}}/
 Authorization: Bearer {{token}}
 
 ### 4.7e -> the link row on the call
@@ -489,15 +489,14 @@ Content-Type: application/json
 # ---- linked documents ------------------------------------------------------------------------
 
 ### 6.1 everything hanging off the lead: the task, the note, the call log -> 200
-# @waiting SHARED_ACTIONS
 # @expect $.message contains CRM Task
 # @expect $.message contains FCRM Note
 # @expect $.message contains CRM Call Log
-POST {{host}}/api/method/crm.api.doc.get_linked_docs_of_document
+POST {{host}}/api/v1/leads/%7B%7Blead_name%7D%7D/linked-documents/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "docname": "{{lead_name}}"}
+{}
 
 ### 6.2 remove_linked_doc_reference blanks the reference, keeps the row -> "success"
 # @waiting SHARED_ACTIONS
@@ -530,16 +529,15 @@ GET {{call}}/{{call1}}
 Authorization: Bearer {{token}}
 
 ### 6.6 nothing but the assignment notifications is still linked -> no task, note or call log in the list
-# @waiting SHARED_ACTIONS
 # (upstream lists CRM Notification rows among linked documents, titled by their message: doc.py:707)
 # @expect $.message excludes "doc": "CRM Task"
 # @expect $.message excludes "doc": "CRM Call Log"
 # @expect $.message excludes "doc": "FCRM Note"
-POST {{host}}/api/method/crm.api.doc.get_linked_docs_of_document
+POST {{host}}/api/v1/leads/%7B%7Blead_name%7D%7D/linked-documents/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "docname": "{{lead_name}}"}
+{}
 
 # ---- teardown ----------------------------------------------------------------------------------
 
@@ -579,13 +577,13 @@ DELETE {{host}}/api/v1/contacts/ZZ%20Caller/
 Authorization: Bearer {{token}}
 
 ### 7.8 delete the lead -> 200
-# @waiting SALES
-DELETE {{lead}}/{{lead_name}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{lead_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.8b delete the lead 4.7c made from the call -> 200
-# @waiting SALES
-DELETE {{lead}}/{{calllead}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{calllead_req.response.body.$.message}}/
 Authorization: Bearer {{token}}
 
 ### 7.9 nothing left behind -> 200, empty

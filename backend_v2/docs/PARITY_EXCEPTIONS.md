@@ -1257,6 +1257,23 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ---
 
+### PE-54. `get_single_value` has no REST form for a doctype that is not a settings record
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-149,
+  DECISIONS 89, flagged); recorded in SALES milestone 12 (no code: the route never existed)
+- **Where:** the old `frappe.client.get_single_value` called with a doctype that is not a
+  settings record (`12_settings_singletons.http` 1.13 asks it about CRM Lead)
+- **Old backend:** answers 417 "<DocType> is not a single DocType"
+  (`backend/crm_app/api/client.py:278-280`)
+- **backend_v2:** `GET /api/v1/<settings>/value/` is the only form of the call, so a doctype
+  that is not a settings record has no URL to ask it at; a resource's own `value/` is
+  `get_value`, another call. The `.http` block is marked not served
+- **Why:** the REST API names the settings record in the URL; no client asks a non-settings
+  doctype for its single value
+- **Recorded by:** the SALES milestone 12 review (Codex R-52), 2 Dec 2026
+
+---
+
 ## Candidates — not exceptions yet
 
 One candidate from `specs/KNOWN_ISSUES.md` §7, for ACTIVITIES: `assign_to.remove_multiple`

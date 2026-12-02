@@ -110,7 +110,8 @@ Content-Type: application/json
 
 ### 1.1 a Sales User reads the settings (the timeline needs them on every screen) -> 200
 # @resource-envelope {"data"}/201 -> {"message"}/200
-# @expect $.message.name == Settings
+# expectation from the old code, not the old file's database: the settings row is named after its doctype, FCRM Settings
+# @expect $.message.name == FCRM Settings
 # @expect $.message.enable_forecasting exists
 # @expect $.message.currency exists
 GET {{host}}/api/v1/crm-settings/
@@ -185,13 +186,8 @@ GET {{host}}/api/v1/crm-settings/value/?field=access_key
 Authorization: Bearer {{mtoken}}
 
 ### 1.13 get_single_value on a doctype that is not a singleton -> 417
-# @waiting SALES
 # @expect $.message contains not a single DocType
-POST {{gsv}}
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead", "field": "status"}
+# @not-served PE-54: get_single_value of a doctype that is not a settings record has no REST route
 
 ### 1.14 a Sales User may not create a second settings row -> 405
 # @negative

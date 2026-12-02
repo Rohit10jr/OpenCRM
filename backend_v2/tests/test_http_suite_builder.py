@@ -731,9 +731,10 @@ GET {{host}}/api/method/crm.api.other.thing?x={{view}}
     assert "# @waiting CONFIGURATION" in blocks[1].lines
 
 
-def test_07s_saved_view_blocks_wait_as_the_spec_says():
-    """CONFIGURATION 4.7's gating: CRM Lead's defaults and status board wait for SALES,
-    `get_data` for milestone 8; the view calls themselves run."""
+def test_07s_saved_view_blocks_run_now_sales_is_built():
+    """CONFIGURATION 4.7's gating, released by SALES milestone 12: CRM Lead's defaults and
+    status board waited for SALES; now every view block runs, and 3.1 and 4.4 hold their
+    checks of the Lead defaults again (no split block)."""
     generated = (Path(__file__).resolve().parents[1] / "http" / "07_views_and_metadata.http")
     blocks = {
         block.title.split(" ", 1)[0]: block.lines
@@ -744,16 +745,23 @@ def test_07s_saved_view_blocks_wait_as_the_spec_says():
     def waits(number):
         return any(line.startswith("# @waiting") for line in blocks[number])
 
-    for number in ("3.1a", "3.4", "4.4a", "4.6", "4.7", "4.8", "8.4"):
-        assert waits(number), number
     for number in (
-        "3.1", "3.2", "3.3", "3.5", "3.8", "3.12", "3.18",
-        "4.1", "4.3", "4.4", "4.5", "4.9", "8.1", "8.2", "8.3",
+        "3.1", "3.2", "3.3", "3.4", "3.5", "3.8", "3.12", "3.18",
+        "4.1", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8", "4.9", "8.1", "8.2", "8.3", "8.4",
     ):
         assert not waits(number), number
-    assert "# @expect $.message.columns contains lead_name" not in blocks["3.1"]
-    assert "# @expect $.message[0].columns contains lead_name" not in blocks["4.4"]
-    assert "# @expect $.message.columns contains lead_name" in blocks["4.4a"]
+    assert "3.1a" not in blocks and "4.4a" not in blocks
+    assert "# @expect $.message.columns contains lead_name" in blocks["3.1"]
+    assert "# @expect $.message[0].columns contains lead_name" in blocks["4.4"]
+
+
+def test_a_built_child_table_with_no_route_is_the_generic_404():
+    """SALES milestone 12: a child table served only inline in its parent has no URL; its
+    old resource URL becomes a negative block on the generic 404 (02 10.14)."""
+    generated = (Path(__file__).resolve().parents[1] / "http" / "02_resource_grammar.http")
+    block = generated.read_text(encoding="utf-8").split("### 10.14", 1)[1].split("###", 1)[0]
+    assert "GET {{host}}/api/v1/crm-products/" in block
+    assert "# @negative" in block and "# @waiting" not in block
 
 
 def test_07_5_8_asks_an_unserved_list_view_and_expects_the_generic_404():
@@ -840,3 +848,89 @@ Content-Type: application/json
     assert "# @waiting SALES" in future
     assert "POST {{host}}/api/v1/fields-layouts/save/" in unknown
     assert "@waiting" not in unknown
+
+
+def _generated_blocks(filename):
+    generated = Path(__file__).resolve().parents[1] / "http" / filename
+    return {
+        block.title.split(" ", 1)[0]: block.lines
+        for block in parse_http(generated.read_text(encoding="utf-8")).blocks
+        if block.title
+    }
+
+
+def test_blocks_that_read_a_waiting_blocks_state_wait_with_it():
+    """SALES milestone 12's replay: 03 7.3 deletes the lead only after 4.4 cancelled its
+    assignment (and so its notification), and waits with it while 4.4 waits."""
+    leads = _generated_blocks("03_leads.http")
+    assert "# @waiting ACTIVITIES" in leads["7.3"] and "# @waiting ACTIVITIES" in leads["4.4"]
+
+
+def test_shared_actions_answer_on_the_doctypes_own_route():
+    """Codex R-52 F1: the generic rename and bulk delete resolve to the named doctype's own
+    route, so 05's renames and the blocks that read them run, and 04 7.14 runs too. Only
+    calls with no REST form still wait (remove_linked_doc_reference names no source record;
+    a bulk delete with no doctype has no URL)."""
+    contacts = _generated_blocks("05_contacts_organizations.http")
+    assert "POST {{host}}/api/v1/organizations/ZZ%20Contact%20Org/rename/" in contacts["5.1"]
+    assert "POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/rename/" in contacts["5.3"]
+    for number in ("5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "6.3"):
+        assert not any(line.startswith("# @waiting") for line in contacts[number]), number
+    assert "POST {{host}}/api/v1/deals/bulk-delete/" in _generated_blocks("04_deals.http")["7.14"]
+    waiting = [
+        (path.name, block.title.split(" ", 1)[0])
+        for path in sorted((Path(__file__).resolve().parents[1] / "http").glob("*.http"))
+        for block in parse_http(path.read_text(encoding="utf-8")).blocks
+        if block.title and "# @waiting SHARED_ACTIONS" in block.lines
+    ]
+    assert waiting == [
+        ("06_tasks_notes_calls.http", "6.2"),
+        ("06_tasks_notes_calls.http", "6.4"),
+        ("13_bulk_and_misc.http", "1.9"),
+    ]
+
+
+def test_a_trailing_slash_is_not_part_of_the_name():
+    """Codex R-52 F5: 02 10.2's old URL ends `ZZ%20Grammar%20Alpha/`; the name is without it."""
+    block = _generated_blocks("02_resource_grammar.http")["10.2"]
+    assert "GET {{host}}/api/v1/organizations/ZZ%20Grammar%20Alpha/" in block
+
+
+@pytest.mark.parametrize(
+    ("filename", "number", "expected"),
+    [
+        ("04_deals.http", "2.1", ["$.message.probability == 10"]),
+        ("07_views_and_metadata.http", "5.1", ["$.message.kanban_columns count 7"]),
+        (
+            "07_views_and_metadata.http",
+            "7.4",
+            [
+                "$.message.form_script count 2",
+                "$.message.form_script contains class CRMLead",
+                "$.message.form_script contains console.log('zz')",
+            ],
+        ),
+        (
+            "07_views_and_metadata.http",
+            "7.6",
+            ["$.message.form_script contains class CRMLead", "$.message.form_script excludes console.log('zz')"],
+        ),
+        ("07_views_and_metadata.http", "9.5", ["$.docs count 3"]),
+        ("12_settings_singletons.http", "1.1", ["$.message.name == FCRM Settings"]),
+    ],
+)
+def test_stale_expectations_come_from_the_old_code(filename, number, expected):
+    """Codex R-52 F6: six expectations the old files took from their database are replaced
+    by the old code's answer, and the block names the source."""
+    block = _generated_blocks(filename)[number]
+    for item in expected:
+        assert f"# @expect {item}" in block, item
+    assert any(line.startswith("# expectation from the old code") for line in block)
+
+
+def test_get_single_value_of_a_non_settings_doctype_is_not_served():
+    """12 1.13 asks get_single_value about CRM Lead: the route map serves that call only as a
+    settings record's `value/`, and the lead resource's `value/` is get_value."""
+    block = _generated_blocks("12_settings_singletons.http")["1.13"]
+    assert any(line.startswith("# @not-served PE-54: get_single_value") for line in block)
+    assert not any(line.startswith(("GET ", "POST ")) for line in block)

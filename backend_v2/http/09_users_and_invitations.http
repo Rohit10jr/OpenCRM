@@ -80,16 +80,16 @@ DELETE {{host}}/api/v1/invitations/{{old_inv.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.8 leftover leads -> 200
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 # @name old_l
-GET {{host}}/api/resource/CRM%20Lead?fields=["name"]&filters=[["first_name","like","ZZ Attach%25"]]
+GET {{host}}/api/v1/leads/?fields=["name"]&filters=[["first_name","like","ZZ Attach%25"]]
 Authorization: Bearer {{token}}
 
 ### 0.9 -> 200|404
-# @waiting SALES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
-DELETE {{host}}/api/resource/CRM%20Lead/{{old_l.response.body.$.data[0].name}}
+DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 # ---- the session endpoints ---------------------------------------------------------------------
@@ -547,17 +547,17 @@ Content-Type: application/json
 
 # ---- delete_attachment ------------------------------------------------------------------------------
 
-### 7.1 a lead the manager owns -> 201
-# @waiting SALES
+### 7.1 a lead the manager owns -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name lead_req
-POST {{host}}/api/resource/CRM%20Lead
+POST {{host}}/api/v1/leads/
 Authorization: Bearer {{mtoken}}
 Content-Type: application/json
 
 {"first_name": "ZZ Attach Lead", "lead_owner": "{{manager}}"}
 
 ###
-@lead = {{lead_req.response.body.$.data.name}}
+@lead = {{lead_req.response.body.$.message.name}}
 
 ### 7.2 a File row attached to it (metadata only; nothing serves bytes in this port) -> 201
 # @waiting ACTIVITIES
@@ -602,8 +602,8 @@ Authorization: Bearer {{mtoken}}
 # ---- teardown ---------------------------------------------------------------------------------------
 
 ### 8.1 delete the lead -> 200
-# @waiting SALES
-DELETE {{host}}/api/resource/CRM%20Lead/{{lead}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+DELETE {{host}}/api/v1/leads/{{lead_req.response.body.$.message.name}}/
 Authorization: Bearer {{mtoken}}
 
 ### 8.2 delete the invitation -> 200

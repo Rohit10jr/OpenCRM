@@ -437,7 +437,7 @@ Authorization: Bearer {{token}}
 
 ### 10.2 trailing slash is tolerated -> 200
 # @resource-envelope {"data"}/201 -> {"message"}/200
-GET {{host}}/api/v1/organizations/ZZ%20Grammar%20Alpha//
+GET {{host}}/api/v1/organizations/ZZ%20Grammar%20Alpha/
 Authorization: Bearer {{token}}
 
 ### 10.3 PUT is partial: one field changes, the rest stay -> 200
@@ -546,8 +546,8 @@ GET {{host}}/api/v1/no-such-doctype/
 Authorization: Bearer {{token}}
 
 ### 10.14 a child table has no route of its own -> 404, indistinguishable from 10.13
-# @waiting SALES
-GET {{host}}/api/resource/CRM%20Products
+# @negative
+GET {{host}}/api/v1/crm-products/
 Authorization: Bearer {{token}}
 
 ### 10.15 no token on the list route -> 401
