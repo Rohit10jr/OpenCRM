@@ -46,7 +46,7 @@ from configuration.serializers import (
 from core.access import Access
 from core.exceptions import PermissionError, ValidationError
 from core.inputs import build_payload
-from core.mixins import LinkSearchMixin
+from core.mixins import LinkSearchMixin, UploadMixin
 from core.mixins.rename import RenameMixin
 from core.query import parse_json_param
 from core.renderers import Envelope, WithResponseKeys
@@ -228,7 +228,7 @@ def _read_all_write_admin(user, ptype) -> bool:
     return _is_system_admin(user)
 
 
-class CountryViewSet(LinkSearchMixin, DocumentViewSet):
+class CountryViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
     """Old `platform_docs.py:458-466`. Every column readable, filterable and sortable."""
 
     access = Access.ruled()
@@ -247,7 +247,7 @@ class CountryViewSet(LinkSearchMixin, DocumentViewSet):
         return _read_all_write_admin(user, ptype)
 
 
-class LanguageViewSet(LinkSearchMixin, DocumentViewSet):
+class LanguageViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
     """Old `platform_docs.py:484-496`. Every column readable, filterable and sortable."""
 
     access = Access.ruled()
@@ -270,7 +270,7 @@ def _reads_currency(user) -> bool:
     return _is_system_admin(user) or bool(user.get_roles() & CURRENCY_READERS)
 
 
-class CurrencyViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CurrencyViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """Read by System Manager, Administrator and the CRM and accounting roles above; a
     caller with none gets an empty list and 403 by name (old `platform_docs.py:504-529`).
     Every column readable, filterable and sortable."""
@@ -332,7 +332,7 @@ class ExchangeRateView(BaseAPIView):
         )
 
 
-class EmailAccountViewSet(RenameMixin, DocumentViewSet):
+class EmailAccountViewSet(UploadMixin, RenameMixin, DocumentViewSet):
     """System Manager or Administrator lists, reads, creates, writes, renames and deletes
     an Email Account; anyone else gets an empty list and 403 (PE-27). Saved through the
     resource without validation, service defaults or the name check, as in `backend/`
@@ -459,7 +459,7 @@ def _is_admin_or_manager(user) -> bool:
     )
 
 
-class CRMFieldsLayoutViewSet(RenameMixin, DocumentViewSet):
+class CRMFieldsLayoutViewSet(UploadMixin, RenameMixin, DocumentViewSet):
     """Everyone reads a layout; Administrator or the manager pair creates, writes and
     deletes one (old `metadata_docs.py:126-132`). A layout's field lists hold fieldnames
     (PE-18). Every column readable, filterable and sortable."""
@@ -523,7 +523,7 @@ class CRMFieldsLayoutViewSet(RenameMixin, DocumentViewSet):
         return Response(Envelope(stored, "message"))
 
 
-class CRMFormScriptViewSet(RenameMixin, DocumentViewSet):
+class CRMFormScriptViewSet(UploadMixin, RenameMixin, DocumentViewSet):
     """Everyone lists and reads a form script; System Manager or Administrator creates,
     changes and deletes one (PE-17). Every column readable, filterable and sortable."""
 
@@ -545,7 +545,7 @@ class CRMFormScriptViewSet(RenameMixin, DocumentViewSet):
         return _is_system_admin(user)
 
 
-class CRMGlobalSettingsViewSet(DocumentViewSet):
+class CRMGlobalSettingsViewSet(UploadMixin, DocumentViewSet):
     """Open to every role, as upstream's role table (`crm_global_settings.json`). Every
     column readable, filterable and sortable."""
 
@@ -575,7 +575,7 @@ class CRMGlobalSettingsViewSet(DocumentViewSet):
         return rows
 
 
-class CRMViewSettingsViewSet(DocumentViewSet):
+class CRMViewSettingsViewSet(UploadMixin, DocumentViewSet):
     """Saved views (spec section 4.7). Read: own, ownerless and public views, every view
     for Administrator and System Manager; create: everyone, the view belonging to the
     caller; write and delete: the owner, Sales Manager on a public view, Administrator
