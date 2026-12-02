@@ -980,6 +980,15 @@ PATCH and DELETE answer 405), and `contacts/<name>/linked-deals/` shadows a cont
 `<name>/linked-deals` (its record GET answers that contact's deals, or 403 "Not permitted").
 `tests/test_sales_misc_routes.py` pins both.
 
+### Refusing a list input
+
+`fields`, `filters`, `or_filters`, `order_by` and `group_by` refuse a name in the old order: a
+field hidden from the caller first ("Cannot filter on ...", "Field ... is not readable",
+"Cannot order by ...", "Cannot group by ..."), then a name the model does not have ("Unknown
+field ... for this document type", "Cannot order by unknown field ...", "Cannot group by
+unknown field ..."), then a real field the resource has not opted in, which answers the first
+kind again (`core/filters.py`, `core/query.py`). A filter refusal is 400, the others 417.
+
 ### Declaring field access
 
 Declare access rules as model class attributes. `SENSITIVE_FIELDS` are never readable;
@@ -1275,6 +1284,17 @@ actions (`rename_doc`, `delete_bulk_docs`, `submit_cancel_or_update_docs`,
 `remove_linked_doc_reference` names no source record and keeps waiting. `03` reruns: while
 `03` 4.4 (`remove_assignments`) waits for ACTIVITIES, each run leaves lead 3 with its
 assignee's notification, which refuses the next run's leftover cleanup (`03` 0.3).
+
+**Known state of `11` and `13`** (replayed against v2 on 2 Dec 2026; later work L-10, `temp`
+A-150). Stale under an approved exception: `11` 2.18 and `13` 1.4, 1.7, 1.11 expect the old
+whole-batch bulk delete and its `"success"` (PE-40 answers item by item), and `11` 2.18's
+per-item delete removes a lead the rest of that file reads, so its later counts and reads fail
+with it; `11`'s `get_doc_permissions` for a refused caller expects the map (PE-39 answers 403).
+Possible real differences, not yet diagnosed: `11` 7.9 (a deal's delete refused by an
+assignment notification) and `13` 5.3 (an exchange rate where "no provider configured" expects
+1; this environment may have a provider). Data only: `13` 2.9 pages over "Globex", an
+organization of the old database that no file creates. Generator: `13` 10.10, 10.11 and 10.21
+read 10.9's bulk edit, which waits for ACTIVITIES, and need a waits-with.
 
 For a body comparison, the old backend must be the `backend/` application in the
 **main checkout**, not the `backend/` directory in this rebuild worktree: the worktree's
