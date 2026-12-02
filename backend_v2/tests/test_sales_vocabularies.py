@@ -93,6 +93,7 @@ ROUTES = [
     "list", "search_get", "search_post", "value", "read", "patch", "permissions",
     "rename", "delete", "create",
 ]
+LEAD_SOURCE_WRITES = ("patch", "rename", "delete", "create")
 
 
 @pytest.fixture
@@ -154,8 +155,10 @@ def test_the_vocabulary_route_matrix(request, api_as, product, caller, resource,
                 "lost-reasons": "Poor Fit", "products": "WIDGET-1"}[resource]
     response = _call(api_as(request.getfixturevalue(caller)), route, base, name, field, payload)
     body = response.json()
+    # PE-49 option B (L-11): a Sales User only reads lead sources; managers write them.
+    read_only = resource == "lead-sources" and caller == "alice" and route in LEAD_SOURCE_WRITES
 
-    if caller != "outsider":
+    if caller != "outsider" and not read_only:
         assert response.status_code == 200, (route, response.content[:300])
         if route in ("list", "search_get", "search_post"):
             assert any(name in json.dumps(row) for row in body["message"]), route
@@ -178,9 +181,31 @@ def test_the_vocabulary_route_matrix(request, api_as, product, caller, resource,
         assert body["message"] == f"No permission for {doctype} {name}", route
 
 
+@pytest.mark.parametrize(
+    "caller, writes",
+    [("administrator", True), ("sales_manager", True), ("system_manager", True), ("alice", False)],
+)
+def test_lead_source_permissions_and_rows_for_each_caller(request, api_as, caller, writes):
+    """PE-49 option B (L-11): the permission map a Sales User gets, and that her refused
+    create, rename and delete leave the rows as they were."""
+    client = api_as(request.getfixturevalue(caller))
+    body = client.get("/api/v1/lead-sources/Email/permissions/").json()["message"]["permissions"]
+    assert body["read"] and body["share"] and body["print"] and body["email"]
+    assert (body["write"], body["create"], body["delete"]) == (writes, writes, writes)
+
+    client.post("/api/v1/lead-sources/", {"source_name": "Podcast"}, format="json")
+    client.post("/api/v1/lead-sources/Walk In/rename/", {"new_name": "Walk In 2"}, format="json")
+    client.delete("/api/v1/lead-sources/Email/")
+    names = set(CRMLeadSource.objects.values_list("pk", flat=True))
+    if writes:
+        assert "Podcast" in names and "Walk In 2" in names and "Email" not in names
+    else:
+        assert "Podcast" not in names and {"Walk In", "Email"} <= names and "Walk In 2" not in names
+
+
 @pytest.mark.parametrize("resource", list(VOCABULARIES))
 @pytest.mark.parametrize(
-    "path", ["bulk-delete/", "bulk-update/", "export/", "list-view/", "{name}/linked-documents/"]
+    "path", ["bulk-delete/","bulk-update/", "export/", "list-view/", "{name}/linked-documents/"]
 )
 def test_the_shared_actions_and_list_view_are_not_served(api_as, administrator, product, resource, path):
     """GET: a served bulk action would answer 405, a served export, list view or linked

@@ -20,7 +20,7 @@ from core.mixins import (
     ListExportMixin,
     RenameMixin,
 )
-from core.roles import crm_role_list_rule, has_crm_role
+from core.roles import crm_role_list_rule, has_crm_role, is_manager
 from core.views import BaseAPIView, DocumentViewSet
 
 from .list_views import DealListView, LeadListView
@@ -71,6 +71,11 @@ class CRMDealStatusViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
 
 
 class CRMLeadSourceViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
+    """PE-49 option B (owner, 2 Dec 2026; L-11): any CRM role reads and searches; only a
+    manager creates, writes, renames and deletes, as upstream's role table
+    (`crm/fcrm/doctype/crm_lead_source/crm_lead_source.json:39-70`: a Sales User keeps
+    read, share, print and email)."""
+
     access = Access.ruled()
     serializer_class = CRMLeadSourceSerializer
     readable_fields = filterable_fields = sortable_fields = CRMLeadSourceSerializer.Meta.fields
@@ -82,6 +87,8 @@ class CRMLeadSourceViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
 
     @staticmethod
     def has_object_rule(user, document, ptype):
+        if ptype in ("write", "create", "delete"):
+            return is_manager(user)
         return has_crm_role(user)
 
 

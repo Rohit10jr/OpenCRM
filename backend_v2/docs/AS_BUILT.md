@@ -391,7 +391,7 @@ SLA (`specs/SLA.md`) milestone 1 adds the `sla` app's seven models: CRM Communic
 `holidays`, CRM Service Level Agreement with `working_hours` and `priorities`, and CRM Rolling
 Response Time, whose parents declare it in `POLYMORPHIC_CHILD_TABLES`. Three resources:
 `service-level-agreements/` (Administrator, System Manager and Sales Manager only, reads
-included; `sla/permissions.py`), `holiday-lists/` and `communication-statuses/` (a CRM role,
+included; `core/roles.py`), `holiday-lists/` and `communication-statuses/` (a CRM role,
 PE-49). Each serves list, record, `value/`, `search/`, `permissions/` and rename; no shared
 bulk action, export, linked documents or list view. An agreement validates its default and
 its `condition_json` on a full save; a condition on a doctype with no model answers 404
@@ -417,6 +417,12 @@ statuses, 14 sources, 9 lost reasons) are written by `sales/0002` from `sales/re
 Each resource (`lead-statuses/`, `deal-statuses/`, `lead-sources/`, `lost-reasons/`,
 `products/`) serves list, record, `value/`, `search/`, `permissions/` and rename to a caller with
 a CRM role (PE-49), and no shared bulk action, export or list view.
+
+The CRM-role check those resources and CONTACTS, SLA and SALES share is one module,
+`core/roles.py` (L-9): `has_crm_role`, `is_manager`, and their list rules
+`crm_role_list_rule` and `manager_list_rule`. `lead-sources/` splits it as upstream's role
+table does (PE-49 option B, L-11): a CRM role reads, a manager creates, writes, renames and
+deletes.
 
 SALES milestone 2 adds the two child tables Lead and Deal share, both polymorphic (string
 `parent`/`parenttype`; each parent declares them in `POLYMORPHIC_CHILD_TABLES`): CRM Products,
@@ -1290,9 +1296,13 @@ A-150). Stale under an approved exception: `11` 2.18 and `13` 1.4, 1.7, 1.11 exp
 whole-batch bulk delete and its `"success"` (PE-40 answers item by item), and `11` 2.18's
 per-item delete removes a lead the rest of that file reads, so its later counts and reads fail
 with it; `11`'s `get_doc_permissions` for a refused caller expects the map (PE-39 answers 403).
-Possible real differences, not yet diagnosed: `11` 7.9 (a deal's delete refused by an
-assignment notification) and `13` 5.3 (an exchange rate where "no provider configured" expects
-1; this environment may have a provider). Data only: `13` 2.9 pages over "Globex", an
+Stale expectation, same behaviour (read, `temp` Q-95, A-154): `11` 7.9 expects 200 for a
+deal whose assignment notification names it; `backend/` refuses that delete too
+(`backend/crm_app/async_signals.py:341-377`, `backend/frappe_core/delete_doc.py:39-55`,
+`backend/tests/test_delete_link_check.py:137-157`), and the file predates that check. `13` 5.3
+expects 1 for EUR to USD; both backends ask the configured provider when
+`ENABLE_EXCHANGE_RATE_API` is on and answer the real rate, and the file predates the provider
+port; its `EXPECT_REWRITES` entry waits for L-10. Data only: `13` 2.9 pages over "Globex", an
 organization of the old database that no file creates. Generator: `13` 10.10, 10.11 and 10.21
 read 10.9's bulk edit, which waits for ACTIVITIES, and need a waits-with.
 
