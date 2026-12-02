@@ -6,10 +6,15 @@ readable, filterable and sortable. Each class declares its access decision itsel
 """
 
 from core.access import Access
+from core.renderers import Envelope
+from core.translate import _
+from rest_framework.decorators import action
+from rest_framework.response import Response
 from core.mixins import LinkSearchMixin, RenameMixin
 from core.views import DocumentViewSet
 from sla.permissions import crm_role_list_rule, has_crm_role
 
+from .models import CRMLead
 from .permissions import DealRules, LeadRules
 from .serializers import (
     DEAL_FIELDS,
@@ -122,6 +127,37 @@ class CRMLeadViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
     def has_object_rule(user, document, ptype):
         return LeadRules.has_object_rule(user, document, ptype)
 
+    @action(detail=True, methods=("post",), url_path="convert-to-deal")
+    def convert_to_deal(self, request, pk=None):
+        """The old `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` (`api/lead.py:55-77`):
+        a missing lead is 404 "CRM Lead {name} not found"; a caller who may not write it, 403
+        "Not allowed to convert Lead to Deal" (upstream's sentence). `deal` is the modal's
+        deal form, a dict or its JSON; its deal fields go through the deal serializer as on
+        create (FINDINGS 73). Answers the new deal's name."""
+        from core.exceptions import DoesNotExistError, PermissionError as APIPermissionError
+        from core.inputs import build_payload
+        from core.query import parse_json_param
+
+        from .conversion import convert_to_deal
+
+        lead = CRMLead._default_manager.filter(pk=str(pk)).first()
+        if lead is None:
+            raise DoesNotExistError(_("CRM Lead {0} not found").format(pk))
+        if self.has_object_rule(request.user, lead, "write") is False:
+            raise APIPermissionError(_("Not allowed to convert Lead to Deal"))
+        inputs = build_payload(request)
+        deal = inputs.get("deal")
+        overrides = parse_json_param(deal, deal) if deal else None
+        overrides = _deal_overrides(overrides, request.user) if isinstance(overrides, dict) else None
+        created = convert_to_deal(
+            lead,
+            user=request.user,
+            deal=overrides,
+            existing_contact=inputs.get("existing_contact") or None,
+            existing_organization=inputs.get("existing_organization") or None,
+        )
+        return Response(Envelope(created.pk, "message"))
+
 
 class CRMDealViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
     """Deals (specs/SALES.md §4, milestone 6): a CRM role first (PE-50), then the hierarchy
@@ -144,3 +180,25 @@ class CRMDealViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
     @staticmethod
     def has_object_rule(user, document, ptype):
         return DealRules.has_object_rule(user, document, ptype)
+
+
+def _deal_overrides(deal: dict, user) -> dict | None:
+    """The convert modal's deal form, as `new_deal.update(deal)` takes it (old
+    `api/lead.py:20-52`, FINDINGS 73): the keys that are deal fields go through the deal
+    serializer, with its read-only rules and validation, a Link arriving as its name; the rest
+    (`__newDocument`, `doctype`) are dropped. Keyed as `create_deal` builds its payload."""
+    from .models import CRMDeal
+
+    concrete = {f.name: f for f in CRMDeal._meta.get_fields() if getattr(f, "concrete", False)}
+    data = {key: value for key, value in deal.items() if key in concrete}
+    if not data:
+        return None
+    serializer = CRMDealSerializer(data=data, partial=True, context={"user": user})
+    serializer.is_valid(raise_exception=True)
+    overrides: dict = {}
+    for name, value in serializer.validated_data.items():
+        field = concrete.get(name)
+        if field is None:
+            continue
+        overrides[f"{name}_id" if field.is_relation else name] = getattr(value, "pk", value) if field.is_relation else value
+    return overrides or None
