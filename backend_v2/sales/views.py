@@ -10,10 +10,20 @@ from core.renderers import Envelope
 from core.translate import _
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from core.mixins import LinkSearchMixin, RenameMixin
+from configuration.export_fields import export_field_info_for
+from configuration.mixins import ListViewMixin
+from core.mixins import (
+    BulkDeleteMixin,
+    BulkUpdateMixin,
+    LinkedDocumentsMixin,
+    LinkSearchMixin,
+    ListExportMixin,
+    RenameMixin,
+)
 from core.views import BaseAPIView, DocumentViewSet
 from sla.permissions import crm_role_list_rule, has_crm_role
 
+from .list_views import LeadListView
 from .models import CRMLead
 from .permissions import DealRules, LeadRules
 from .serializers import (
@@ -105,13 +115,24 @@ class CRMProductViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
         return has_crm_role(user)
 
 
-class CRMLeadViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
-    """Leads (specs/SALES.md §4, milestone 4): a CRM role first (PE-50), then the hierarchy
-    rule (`sales/permissions.py`), through every route. The inline tables are read and
-    written with the lead, never filtered or sorted on; link search matches `name` and
-    `lead_name`. A writer may set `lead_owner` to anyone, as `backend/` (no destination
-    check, temp A-115). The shared actions and the list view come with milestone 10."""
+class CRMLeadViewSet(
+    ListViewMixin,
+    BulkDeleteMixin,
+    BulkUpdateMixin,
+    LinkedDocumentsMixin,
+    LinkSearchMixin,
+    ListExportMixin,
+    RenameMixin,
+    DocumentViewSet,
+):
+    """Leads (specs/SALES.md §4, milestones 4 and 10): a CRM role first (PE-50), then the
+    hierarchy rule (`sales/permissions.py`), through every route, the shared actions and
+    the list view included. The inline tables are read and written with the lead, never
+    filtered or sorted on; link search matches `name` and `lead_name`. A writer may set
+    `lead_owner` to anyone, as `backend/` (no destination check, temp A-115)."""
 
+    export_field_info = staticmethod(export_field_info_for(CRMLead))
+    list_view_class = LeadListView
     access = Access.ruled()
     serializer_class = CRMLeadSerializer
     readable_fields = (*DOCUMENT_FIELDS, *LEAD_FIELDS)

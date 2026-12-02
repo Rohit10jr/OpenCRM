@@ -155,9 +155,9 @@ lead's assignees except the deal owner (`:182-259`).
 - **Messages verbatim**, the status-name and status-type `closed_date` quirks, and
   `update_expected_deal_value` never filling an empty value.
 - **Field protections, with their real scope:**
-  - Lead's `image` is left out of the **list-view columns and data** only
-    (`core_sales.py:605-609`, `frappe_core/api/doc.py:285-302`); record and resource responses
-    carry it.
+  - Lead's `image` is left out of the **list-view columns** only (`core_sales.py:605-609`,
+    `frappe_core/api/doc.py:285-302`): it stays in the list view's `rows` and in each row of its
+    `data`, and record and resource responses carry it (Codex R-50).
   - Lead's `converted` is left out of the **filter and group-by menus** the metadata offers
     (`core_sales.py:713-716`, `frappe_core/metadata.py:111-171`); filtering on it stays
     available wherever `backend/` accepts it (onboarding filters on it, `api/onboarding.py:20-26`).
@@ -290,10 +290,10 @@ PATCH that moves `lead_owner` / `deal_owner` is **not** refused: `backend/` decl
 |---|---|---|
 | list; record GET, PATCH, DELETE; `value/`; `permissions/`; create (candidate payload); PATCH changing the owner | sales-4 (Lead), sales-6 (Deal) | `test_lead_protection.py::test_every_record_route`, `test_deal_protection.py::test_every_record_route`; `::test_create_and_owner_change` |
 | `search/`; rename | sales-4 / sales-6 | same files, `::test_search_and_rename` |
-| list view, bulk update, bulk delete, export, linked documents | sales-10 (Lead), sales-11 (Deal) | `test_lead_shared_actions.py`, `test_deal_shared_actions.py`, `::test_every_shared_action_for_each_caller` |
+| list view, bulk update, bulk delete, export, linked documents | sales-10 (Lead), sales-11 (Deal) | `test_lead_protection.py::test_every_shared_action_for_each_caller`, `test_deal_protection.py::test_every_shared_action_for_each_caller`; the carried old cases in `test_lead_shared_actions.py`, `test_deal_shared_actions.py` |
 | `convert-to-deal/` | sales-7 | `test_conversion_routes.py::test_conversion_for_each_caller` |
 | `add-contact/`, `remove-contact/`, `set-primary-contact/`, `contacts/` | sales-8 | `test_deal_contact_routes.py::test_each_action_for_each_caller` |
-| `create-with-contact/`, onboarding, `contacts/<name>/linked-deals/` | sales-9 | `test_create_deal_routes.py`, `test_onboarding_routes.py`, `test_linked_deals.py`, each `::..._for_each_caller` |
+| `create-with-contact/`, onboarding, `contacts/<name>/linked-deals/` | sales-9 | `test_sales_misc_routes.py::test_create_with_contact_for_each_caller`, `::test_onboarding_answers_only_what_the_caller_may_read`, `::test_linked_deals_for_each_caller` |
 | realtime `doc_subscribe` to a Lead / Deal | sales-4 / sales-6 | `test_realtime_socket.py` Lead and Deal cases (NOTIFICATIONS §7) |
 
 ## 7. Milestones (small: one resource or one behaviour each)
@@ -309,8 +309,8 @@ PATCH that moves `lead_owner` / `deal_owner` is **not** refused: `backend/` decl
 | sales-6 | **Deal routes and protection** | `test_permissions.py` Deal parts, `test_deal_endpoints.py` record cases, `test_deal_protection.py` |
 | sales-7 | conversion and `convert-to-deal/` | `test_conversion.py` (22), `test_conversion_routes.py` |
 | sales-8 | the deal-contact actions and `contacts/`; the contact-to-deal sync (PE-51) | `test_deal_endpoints.py:119-132` and the contact actions, `test_deal_contact_routes.py`, `test_contact_rules.py:121-191` parts |
-| sales-9 | `create-with-contact/`, onboarding, `linked-deals/` | `test_deal_endpoints.py` create cases, `test_create_deal_routes.py`, `test_onboarding_routes.py`, `test_linked_deals.py` |
-| sales-10 | Lead's shared actions and list view, with their carried tests | §9, §11 Lead parts; `test_lead_shared_actions.py` |
+| sales-9 | `create-with-contact/`, onboarding, `linked-deals/` | `test_deal_endpoints.py` create cases (`test_create_deal_endpoint.py`), `test_sales_misc_routes.py` |
+| sales-10 | Lead's shared actions and list view, with their carried tests | §9, §11 Lead parts; `test_lead_protection.py::test_every_shared_action_for_each_caller`, `test_lead_shared_actions.py` |
 | sales-11 | Deal's shared actions and list view, with their carried tests | §9, §10, §11 Deal parts; `test_deal_shared_actions.py` |
 | sales-12 | the `.http` blocks (`03`, `04`, `02`, and the waiting blocks of `05`, `07`, `12`) and the body diff | the `.http` runner |
 
