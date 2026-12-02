@@ -848,3 +848,31 @@ Content-Type: application/json
     assert "# @waiting SALES" in future
     assert "POST {{host}}/api/v1/fields-layouts/save/" in unknown
     assert "@waiting" not in unknown
+
+
+def _generated_blocks(filename):
+    generated = Path(__file__).resolve().parents[1] / "http" / filename
+    return {
+        block.title.split(" ", 1)[0]: block.lines
+        for block in parse_http(generated.read_text(encoding="utf-8")).blocks
+        if block.title
+    }
+
+
+def test_blocks_that_read_a_waiting_blocks_state_wait_with_it():
+    """SALES milestone 12's replay: 03 7.3 deletes the lead only after 4.4 cancelled its
+    assignment (and so its notification); 05 5.2-5.5 and 6.3 read the names 5.1 and 5.3
+    give by renaming. Each waits with the block it reads, on that block's unit."""
+    leads = _generated_blocks("03_leads.http")
+    assert "# @waiting ACTIVITIES" in leads["7.3"] and "# @waiting ACTIVITIES" in leads["4.4"]
+    contacts = _generated_blocks("05_contacts_organizations.http")
+    for number in ("5.1", "5.2", "5.3", "5.4", "5.5", "6.3"):
+        assert "# @waiting SHARED_ACTIONS" in contacts[number], number
+
+
+def test_get_single_value_of_a_non_settings_doctype_is_not_served():
+    """12 1.13 asks get_single_value about CRM Lead: the route map serves that call only as a
+    settings record's `value/`, and the lead resource's `value/` is get_value."""
+    block = _generated_blocks("12_settings_singletons.http")["1.13"]
+    assert any(line.startswith("# @not-served get_single_value") for line in block)
+    assert not any(line.startswith(("GET ", "POST ")) for line in block)

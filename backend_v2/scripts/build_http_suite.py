@@ -355,6 +355,11 @@ def _rewrite_generic(
     if not resource.built or not resource.new_route or not doctype:
         _annotate(block, f"# @waiting {resource.unit or entry.unit}")
         return True
+    if path == "frappe.client.get_single_value" and not _is_singleton(resource):
+        # The route map serves get_single_value only as a settings record's `value/`; a
+        # resource's own `value/` is get_value, another call (12 1.13; SALES milestone 12).
+        _comment_not_served(block, "get_single_value of a doctype that is not a settings record has no REST route")
+        return True
 
     # get_doc_permissions names its record `docname`, not `name` (A-85 finding 2).
     name = payload.get("name") or payload.get("docname")
@@ -406,14 +411,13 @@ def _rewrite_generic(
     return True
 
 
-def _comment_not_served(block: HttpBlock) -> None:
+PE3_NOT_SERVED = "PE-3: frappe.client.get by filters has no REST route"
+
+
+def _comment_not_served(block: HttpBlock, reason: str = PE3_NOT_SERVED) -> None:
     index = block.request_index
     assert index is not None
-    block.lines = (
-        block.lines[:index]
-        + ["# @not-served PE-3: frappe.client.get by filters has no REST route"]
-        + _tail(block)
-    )
+    block.lines = block.lines[:index] + [f"# @not-served {reason}"] + _tail(block)
 
 
 def _rewrite_resource(
@@ -740,6 +744,16 @@ WAITS_WITH = {
     ("07_views_and_metadata.http", "4.8"): "4.7",
     ("07_views_and_metadata.http", "8.4"): "4.7",
     ("02_resource_grammar.http", "10.11"): "1.2",
+    # 03 7.3 deletes lead 3 once 4.4 has cancelled the assignment 4.2 made, which removes
+    # the assignee's notification; while 4.4 waits, that notification refuses the delete
+    # (SALES milestone 12).
+    ("03_leads.http", "7.3"): "4.4",
+    # 05 5.2 and 6.3 read the organization 5.1 renames, 5.4 and 5.5 the contact 5.3 renames;
+    # the renames wait for SHARED_ACTIONS (SALES milestone 12).
+    ("05_contacts_organizations.http", "5.2"): "5.1",
+    ("05_contacts_organizations.http", "6.3"): "5.1",
+    ("05_contacts_organizations.http", "5.4"): "5.3",
+    ("05_contacts_organizations.http", "5.5"): "5.3",
 }
 
 

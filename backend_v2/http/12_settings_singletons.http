@@ -186,8 +186,7 @@ Authorization: Bearer {{mtoken}}
 
 ### 1.13 get_single_value on a doctype that is not a singleton -> 417
 # @expect $.message contains not a single DocType
-GET {{host}}/api/v1/leads/value/?field=status
-Authorization: Bearer {{token}}
+# @not-served get_single_value of a doctype that is not a settings record has no REST route
 
 ### 1.14 a Sales User may not create a second settings row -> 405
 # @negative

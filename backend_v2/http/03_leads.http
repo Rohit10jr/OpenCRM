@@ -604,6 +604,7 @@ DELETE {{host}}/api/v1/leads/{{lead2_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.3 delete lead 3 -> 200
+# @waiting ACTIVITIES
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/leads/{{lead3_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}

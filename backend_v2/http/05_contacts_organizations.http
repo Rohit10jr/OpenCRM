@@ -462,6 +462,7 @@ Content-Type: application/json
 {"doctype": "CRM Organization", "old_name": "ZZ Contact Org", "new_name": "ZZ Renamed Org"}
 
 ### 5.2 -> the deal's Link was repointed (rename_doc.py:update_link_field_values)
+# @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message.organization == ZZ Renamed Org
 GET {{host}}/api/v1/deals/{{deal_req.response.body.$.message.name}}/
@@ -477,6 +478,7 @@ Content-Type: application/json
 {"doctype": "Contact", "old_name": "ZZ Jane Roe", "new_name": "ZZ Jane Renamed"}
 
 ### 5.4 -> the contact kept its own email and phone rows
+# @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message.email_ids count 2
 # @expect $.message.phone_nos count 2
@@ -484,6 +486,7 @@ GET {{host}}/api/v1/contacts/ZZ%20Jane%20Renamed/
 Authorization: Bearer {{token}}
 
 ### 5.5 -> and the deal still links to it, under the new name
+# @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message.contacts count 1
 # @expect $.message.contacts[0].contact == ZZ Jane Renamed
@@ -526,6 +529,7 @@ GET {{host}}/api/v1/territories/ZZ%20World/
 Authorization: Bearer {{token}}
 
 ### 6.3 `descendants of` finds the organization two levels down -> 200, one row
+# @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message count 1
 # @expect $.message[0].name == ZZ Renamed Org
