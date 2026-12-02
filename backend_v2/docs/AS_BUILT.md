@@ -457,6 +457,15 @@ today's `closed_date`). `configuration.exchange_rate.ExchangeRateMixin` is the o
 `update_exchange_rate` that CRM Organization and CRM Deal share. The contact-row helpers take the
 acting user (`set_primary_contact(..., user=)`, `sync_contact_fields(user=)`).
 
+ACTIVITIES (`specs/ACTIVITIES.md`) milestone 1 adds CRM Task (`activities/models.py`, an
+integer key): `tasks/` with the record routes, `search/`, the shared bulk delete, bulk update,
+linked documents and export, and the list view (`TaskListView`, the old definition and kanban
+settings verbatim); no rename (PE-24). The rule is a CRM role (PE-55, `core/roles.py`) and
+nothing more: a task never follows the lead or deal it names. `assigned_to` is an assignment:
+a save that sets it assigns, one that changes it cancels the previous user's ToDo and assigns
+the new one, one that clears it cancels (`CRMTask.save`, through `activities/assignment.py`).
+A bulk update reports a failed name as the caller sent it, so a task's stays an integer.
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as

@@ -9,7 +9,7 @@ from django.db import models
 
 from accounts.models import User
 from core.exceptions import MandatoryError, ValidationError
-from core.models import BaseDocument
+from core.models import AutoIncrementDocument, BaseDocument
 from core.naming import Hash, Prompt
 
 TODO_STATUS_CHOICES = [("Open", "Open"), ("Closed", "Closed"), ("Cancelled", "Cancelled")]
@@ -217,3 +217,70 @@ class AssignmentRule(BaseDocument):
         self._validate_conditions()
         self._validate_days_are_given()
         return super().save(*args, user=user, **kwargs)
+
+
+# -- CRM Task (ACTIVITIES act-1) -----------------------------------------------------------
+
+TASK_PRIORITY_CHOICES = [("Low", "Low"), ("Medium", "Medium"), ("High", "High")]
+TASK_STATUS_CHOICES = [
+    ("Backlog", "Backlog"),
+    ("Todo", "Todo"),
+    ("In Progress", "In Progress"),
+    ("Done", "Done"),
+    ("Canceled", "Canceled"),
+]
+
+
+class CRMTask(AutoIncrementDocument):
+    """A task (old `backend/crm_app/models/core_sales.py:1135-1242`; specs/ACTIVITIES.md §3.2).
+
+    Never follows its lead or deal: `reference_doctype` / `reference_docname` are a plain
+    reference, and who may use a task is the resource's rule alone (PE-55). **`assigned_to` is
+    an assignment** (FINDINGS 15): a create with it assigns, a change re-assigns, a clear cancels
+    the previous user's ToDo (`:1218-1229`; UPSTREAM_BUGS 58)."""
+
+    DOCTYPE = "CRM Task"
+    DYNAMIC_LINK_FIELDS = (("reference_doctype", "reference_docname"),)
+
+    title = models.CharField(max_length=280)
+    description = models.TextField(blank=True, default="")
+    priority = models.CharField(max_length=20, choices=TASK_PRIORITY_CHOICES, blank=True, default="")
+    status = models.CharField(max_length=20, choices=TASK_STATUS_CHOICES, blank=True, default="")
+    start_date = models.DateField(null=True, blank=True)
+    due_date = models.DateTimeField(null=True, blank=True)
+    assigned_to = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="crm_tasks"
+    )
+    reference_doctype = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    reference_docname = models.CharField(max_length=140, blank=True, default="", db_index=True)
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["-modified"]
+        indexes = [
+            models.Index(fields=["reference_doctype", "reference_docname"], name="crm_task_reference_idx"),
+        ]
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._loaded_assigned_to = instance.assigned_to_id
+        return instance
+
+    def save(self, *args, user, **kwargs):
+        from activities.assignment import assign_to_user, cancel_assignment
+
+        creating = self._state.adding
+        previous = getattr(self, "_loaded_assigned_to", None)
+        super().save(*args, user=user, **kwargs)
+        by = user.pk if isinstance(user, models.Model) else str(user)
+        if creating or (self.assigned_to_id and previous != self.assigned_to_id):
+            if not creating and previous:
+                cancel_assignment(self.DOCTYPE, self.pk, [previous], by=by)
+            if self.assigned_to_id:
+                assign_to_user(
+                    self.DOCTYPE, self.pk, self.assigned_to_id, by=by,
+                    description=self.title or self.description,
+                )
+        elif not self.assigned_to_id and previous:
+            cancel_assignment(self.DOCTYPE, self.pk, [previous], by=by)
+        self._loaded_assigned_to = self.assigned_to_id
