@@ -1166,7 +1166,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 - **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-110,
   DECISIONS 83, flagged for the owner); built in SLA milestone 1 for CRM Holiday List and
-  CRM Communication Status (`sla/permissions.py`), and in SALES milestone 1 (`sales/views.py`) for CRM Lead Status, CRM Deal Status, CRM Lead
+  CRM Communication Status (`sla/views.py`, the checks in `core/roles.py`), and in SALES milestone 1 (`sales/views.py`) for CRM Lead Status, CRM Deal Status, CRM Lead
   Source, CRM Lost Reason and CRM Product
 - **Where:** `/api/v1/holiday-lists/...` and `/api/v1/communication-statuses/...` (and the SALES
   vocabularies' routes when built): list, create, read, PATCH, delete, `value/`, `search/`,

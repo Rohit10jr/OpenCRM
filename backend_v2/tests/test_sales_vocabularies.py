@@ -94,6 +94,26 @@ ROUTES = [
     "rename", "delete", "create",
 ]
 LEAD_SOURCE_WRITES = ("patch", "rename", "delete", "create")
+#: A real change for each PATCH (Codex R-54 F2: an empty body proved nothing).
+PATCHES = {
+    "lead-statuses": ("color", "orange"),
+    "deal-statuses": ("color", "orange"),
+    "lead-sources": ("details", "ZZ changed"),
+    "lost-reasons": ("description", "ZZ changed"),
+    "products": ("description", "ZZ changed"),
+}
+MODELS = {
+    "lead-statuses": CRMLeadStatus,
+    "deal-statuses": CRMDealStatus,
+    "lead-sources": CRMLeadSource,
+    "lost-reasons": CRMLostReason,
+    "products": CRMProduct,
+}
+
+
+def _rows(resource):
+    """Every row of the vocabulary, every column: what a refused write must leave as it was."""
+    return sorted(json.dumps(row, sort_keys=True, default=str) for row in MODELS[resource].objects.values())
 
 
 @pytest.fixture
@@ -119,7 +139,7 @@ def product(administrator):
     return row
 
 
-def _call(client, route, base, name, field, payload):
+def _call(client, route, base, name, field, payload, patch):
     if route == "list":
         return client.get(base, {"filters": json.dumps({"name": name})})
     if route == "search_get":
@@ -131,7 +151,7 @@ def _call(client, route, base, name, field, payload):
     if route == "read":
         return client.get(f"{base}{name}/")
     if route == "patch":
-        return client.patch(f"{base}{name}/", {}, format="json")
+        return client.patch(f"{base}{name}/", {patch[0]: patch[1]}, format="json")
     if route == "permissions":
         return client.get(f"{base}{name}/permissions/")
     if route == "rename":
@@ -153,10 +173,13 @@ def test_the_vocabulary_route_matrix(request, api_as, product, caller, resource,
         # A row of each kind that nothing links to, so delete and rename are free to go.
         name = {"lead-statuses": "Junk", "deal-statuses": "Lost", "lead-sources": "Walk In",
                 "lost-reasons": "Poor Fit", "products": "WIDGET-1"}[resource]
-    response = _call(api_as(request.getfixturevalue(caller)), route, base, name, field, payload)
+    before = _rows(resource)
+    patch = PATCHES[resource]
+    response = _call(api_as(request.getfixturevalue(caller)), route, base, name, field, payload, patch)
     body = response.json()
     # PE-49 option B (L-11): a Sales User only reads lead sources; managers write them.
     read_only = resource == "lead-sources" and caller == "alice" and route in LEAD_SOURCE_WRITES
+    model = MODELS[resource]
 
     if caller != "outsider" and not read_only:
         assert response.status_code == 200, (route, response.content[:300])
@@ -164,7 +187,25 @@ def test_the_vocabulary_route_matrix(request, api_as, product, caller, resource,
             assert any(name in json.dumps(row) for row in body["message"]), route
         elif route == "value":
             assert body["message"] == {field: name}
+        elif route == "read":
+            assert body["message"]["name"] == name
+        elif route == "patch":
+            assert body["message"][patch[0]] == patch[1]
+            assert getattr(model.objects.get(pk=name), patch[0]) == patch[1]
+        elif route == "permissions":
+            assert body["message"]["permissions"]["read"] is True
+        elif route == "rename":
+            assert body["message"] == f"{name} 2"
+            assert model.objects.filter(pk=f"{name} 2").exists() and not model.objects.filter(pk=name).exists()
+        elif route == "delete":
+            assert not model.objects.filter(pk=name).exists()
+        elif route == "create":
+            created = next(iter(payload.values()))
+            assert body["message"]["name"] == created and model.objects.filter(pk=created).exists()
         return
+
+    # Refused, or read-only: the rows are exactly as they were.
+    assert _rows(resource) == before, (caller, route)
 
     if route in ("list", "search_get", "search_post"):
         assert response.status_code == 200 and body["message"] == [], route

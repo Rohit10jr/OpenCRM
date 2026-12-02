@@ -66,8 +66,8 @@ class CRMDealStatus(BaseDocument):
 
 
 class CRMLeadSource(BaseDocument):
-    """Where a lead came from (a CRM role, PE-49; upstream's Sales User read-only split is
-    not built)."""
+    """Where a lead came from (PE-49 option B: a CRM role reads, a manager
+    writes, as upstream's role table)."""
 
     DOCTYPE = "CRM Lead Source"
     NAME_STRATEGY = FieldValue("source_name", label="Source Name")
