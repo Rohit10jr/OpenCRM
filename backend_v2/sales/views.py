@@ -20,8 +20,8 @@ from core.mixins import (
     ListExportMixin,
     RenameMixin,
 )
+from core.roles import crm_role_list_rule, has_crm_role
 from core.views import BaseAPIView, DocumentViewSet
-from sla.permissions import crm_role_list_rule, has_crm_role
 
 from .list_views import DealListView, LeadListView
 from .models import CRMDeal, CRMLead
