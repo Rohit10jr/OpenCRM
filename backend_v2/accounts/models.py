@@ -106,8 +106,9 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def save(self, *args, user=None, **kwargs):
         # The resource recipe passes the actor (`save(user=...)`); `User` keeps no
-        # owner/modified_by stamps (specs/ACCOUNTS.md section 4.1), so it is ignored.
-        del user
+        # owner/modified_by stamps (specs/ACCOUNTS.md section 4.1). Attach-on-save reads it
+        # after the save (`activities/signals.py`): a File row it creates is the saver's.
+        self._saved_by = user
         if self._state.adding:
             # As BaseDocument does: a create never turns into an update of a row whose
             # name differs only by case once lowercased below.

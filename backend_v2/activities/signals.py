@@ -1,4 +1,4 @@
-"""Comment's and Communication's receivers (ACTIVITIES act-4, act-5).
+"""Comment's, Communication's and File's receivers, and attach-on-save (ACTIVITIES act-4 to act-7).
 
 What a Comment's save and delete do besides the row itself (specs/ACTIVITIES.md §3.1, §3.5):
 
@@ -36,12 +36,13 @@ an event but part of the write, so it stays in the save, as `backend/`, and roll
 
 import logging
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save, pre_delete
 from django.utils import timezone
 
 from core import realtime
-from core.doctypes import model_for_doctype
+from core.doctypes import declared_doctypes, doctype_of, is_child_table, model_for_doctype
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +246,28 @@ def on_file_delete(sender, instance, **kwargs):
     instance._delete_file_on_disk()
 
 
+# -- Attach-on-save (act-7) --------------------------------------------------------------------
+
+
+def _saved_by(instance):
+    """The user a document's save ran as: the `modified_by` that save just stamped. `User`
+    keeps no stamps; its save keeps the `user` it was handed (`accounts/models.py`), and with
+    none the user's own row stands in."""
+    if isinstance(instance, get_user_model()):
+        return getattr(instance, "_saved_by", None) or instance.pk
+    return getattr(instance, "modified_by_id", None)
+
+
+def on_attach_field_save(sender, instance, raw=False, **kwargs):
+    """The old receiver (`files.py:269-272`): the files the Attach fields name become this
+    document's attachments."""
+    if raw:
+        return
+    from activities.attachments import attach_files_to_document
+
+    attach_files_to_document(instance, doctype_of(sender), sender.ATTACH_FIELDS, user=_saved_by(instance))
+
+
 def connect_signals() -> None:
     from activities.models import Comment, Communication, File
 
@@ -254,3 +277,10 @@ def connect_signals() -> None:
         on_communication_save, sender=Communication, dispatch_uid="activities.communication.save"
     )
     pre_delete.connect(on_file_delete, sender=File, dispatch_uid="activities.file.delete")
+    # Only a model that declares an Attach field gets the receiver (old `files.py:259-267`);
+    # `tests/test_attach_on_save.py` holds `ATTACH_FIELDS` equal to the field metadata.
+    for model in declared_doctypes().values():
+        if getattr(model, "ATTACH_FIELDS", ()) and not is_child_table(model):
+            post_save.connect(
+                on_attach_field_save, sender=model, dispatch_uid=f"activities.attach.{model._meta.label}"
+            )
