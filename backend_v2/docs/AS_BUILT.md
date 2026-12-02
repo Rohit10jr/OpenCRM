@@ -418,6 +418,14 @@ Each resource (`lead-statuses/`, `deal-statuses/`, `lead-sources/`, `lost-reason
 `products/`) serves list, record, `value/`, `search/`, `permissions/` and rename to a caller with
 a CRM role (PE-49), and no shared bulk action, export or list view.
 
+SALES milestone 2 adds the two child tables Lead and Deal share, both polymorphic (string
+`parent`/`parenttype`; each parent declares them in `POLYMORPHIC_CHILD_TABLES`): CRM Products,
+whose save computes `amount`, `discount_amount` and `net_amount` and then rewrites the
+parent's `total` and `net_total` with an `update()` that leaves `modified` alone
+(`sales.models.recalculate_parent_totals`, the old server-side port of upstream's form
+script), and CRM Status Change Log, whose `from` and `to` columns are installed with
+`add_to_class`. `tests_support.ProductHolder` stands in as their parent until Lead and Deal.
+
 Django admin exposes `accounts.User` only for enabling and disabling. Identity fields are
 read-only, the Administrator and Guest flags are also read-only, adding and deleting are
 disabled, and there are no bulk actions.
