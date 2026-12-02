@@ -164,6 +164,12 @@ mechanism is tested on `tests_support`; the cases below prove it on real records
   remove that entry and the guard's withheld-set member, and give the ViewSet its static
   `list_rule` / `has_object_rule` and `access` declaration (AS_BUILT "Writing a row
   rule"), matching `backend/`'s permission rule for Assignment Rule.
+- **The linked-document scan and its unlink and delete actions take only routed doctypes**
+  (`core/mixins/linked.py` `_served_rules`, Codex R-42, SALES milestone 3). Until this unit
+  routes Assignment Rule, a rule that names a user is left out of that user's linked
+  documents (`tests/test_linked_documents_unrouted.py`); the delete refusal for a linked rule
+  is unchanged (`tests/test_assignment_rule_model.py::test_a_user_named_in_a_rule_cannot_be_deleted`).
+  When the routes land, add a case that the scan lists a readable rule.
 
 ## 10. Carried from ACCOUNTS
 

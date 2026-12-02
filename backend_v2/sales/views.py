@@ -10,7 +10,11 @@ from core.mixins import LinkSearchMixin, RenameMixin
 from core.views import DocumentViewSet
 from sla.permissions import crm_role_list_rule, has_crm_role
 
+from .permissions import LeadRules
 from .serializers import (
+    DOCUMENT_FIELDS,
+    LEAD_FIELDS,
+    CRMLeadSerializer,
     CRMDealStatusSerializer,
     CRMLeadSourceSerializer,
     CRMLeadStatusSerializer,
@@ -92,3 +96,26 @@ class CRMProductViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
     @staticmethod
     def has_object_rule(user, document, ptype):
         return has_crm_role(user)
+
+
+class CRMLeadViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
+    """Leads (specs/SALES.md §4, milestone 4): a CRM role first (PE-50), then the hierarchy
+    rule (`sales/permissions.py`), through every route. The inline tables are read and
+    written with the lead, never filtered or sorted on; link search matches `name` and
+    `lead_name`. A writer may set `lead_owner` to anyone, as `backend/` (no destination
+    check, temp A-115). The shared actions and the list view come with milestone 10."""
+
+    access = Access.ruled()
+    serializer_class = CRMLeadSerializer
+    readable_fields = (*DOCUMENT_FIELDS, *LEAD_FIELDS)
+    filterable_fields = readable_fields
+    sortable_fields = readable_fields
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return LeadRules.list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return LeadRules.has_object_rule(user, document, ptype)

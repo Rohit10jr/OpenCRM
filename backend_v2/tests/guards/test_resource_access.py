@@ -186,9 +186,8 @@ def test_withheld_document_types_are_exact_current_models_with_reasons():
         len(reason.strip()) > 30 for reason in WITHHELD_DOCUMENT_TYPES.values()
     ), "Every withheld document type needs a real reason"
     # ToDo since ASSIGNMENTS (no route: specs/ASSIGNMENTS.md section 4); Assignment Rule
-    # joins in its milestone 2 until ACTIVITIES routes it; CRM Lead for SALES milestone 3
-    # only, until milestone 4 routes it.
-    assert set(WITHHELD_DOCUMENT_TYPES) == {"Version", "ToDo", "Assignment Rule", "CRM Lead"}
+    # joins in its milestone 2 until ACTIVITIES routes it.
+    assert set(WITHHELD_DOCUMENT_TYPES) == {"Version", "ToDo", "Assignment Rule"}
 
 
 def test_test_model_exclusions_are_installed_and_reasoned():

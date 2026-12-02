@@ -437,6 +437,17 @@ assignee the owner, a cancelled one clears it, by `update()`. `sales/permissions
 row rule, `ROW_RULES` on the model: a CRM role first (PE-50), then the old hierarchy rule,
 assignment read from ToDo with Cancelled excluded.
 
+The linked-document scan and its unlink and delete actions take only doctypes that have a
+route (`core/mixins/linked.py` `_served_rules`, Codex R-42): `ROW_RULES` declared for the link
+scan alone do not admit a doctype there. Assignment Rule (withheld, `ROW_RULES`) is therefore
+out of it until ACTIVITIES routes it; the delete refusal for a linked record (`core/delete.py`)
+is unaffected.
+
+SALES milestone 4 routes CRM Lead (`leads/`): list, record, `value/`, `search/` (`name` and
+`lead_name`), `permissions/` and rename, under the row rule; `status` may be left out on create
+(`AUTO_DEFAULTED_FIELDS`). A writer may set `lead_owner` to anyone, as `backend/`. The shared
+actions and the list view come with milestone 10.
+
 Django admin exposes `accounts.User` only for enabling and disabling. Identity fields are
 read-only, the Administrator and Guest flags are also read-only, adding and deleting are
 disabled, and there are no bulk actions.
