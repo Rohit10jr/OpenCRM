@@ -1216,6 +1216,28 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   email and mobile from the deal's own columns
 - **Recorded by:** the SALES spec, 30 Nov 2026
 
+### PE-52. A status change log row keeps its identity when the status changes again
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-123,
+  DECISIONS 85, flagged); built in SALES milestone 3
+- **Where:** the `status_change_log` rows of a CRM Lead (and of a CRM Deal, milestone 5),
+  written by every save that changes the status; read inline with the record
+- **Old backend:** each change rebuilds the whole table: every row is deleted and written
+  again (`backend/crm_app/models/core_sales.py:320-373`, `frappe_core/children.py:221-250`), so
+  every earlier row gets a new `name` and the current user's `owner`, `creation` and
+  `modified`
+- **backend_v2:** the open row is updated in place (its `to`, `to_date`, `duration`,
+  `log_owner`, and `modified` by the saving user) and one row is appended; every earlier row
+  keeps its `name`, `owner`, `creation` and `modified`. The values the screens show (`from`,
+  `to`, the dates, the duration) are the same
+- **Why:** this is upstream's behaviour: it changes the last log row in place and appends one
+  (`crm/fcrm/doctype/crm_status_change_log/crm_status_change_log.py:67-78`, `port-base`), and
+  the framework's parent save keeps existing child rows, deleting only those no longer in the
+  document and updating the rest (`version-15:frappe/model/document.py:471-501`; a row is
+  inserted only when new, `base_document.py:618-619`). The old port's wholesale replacement
+  is the difference (sources read by the supervisor, `temp` A-123)
+- **Recorded by:** the SALES milestone 3 review (Codex R-42), 30 Nov 2026
+
 ---
 
 ## Candidates — not exceptions yet

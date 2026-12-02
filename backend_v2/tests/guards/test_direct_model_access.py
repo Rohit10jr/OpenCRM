@@ -117,6 +117,29 @@ DIRECT_MANAGER_READS = {
         "A cache refresh with update(): writes one document's _assign from its ToDo rows "
         "without bumping modified (old assignment.py:252-264)."
     ),
+    # The Lead/Deal row rules (old permissions/org_hierarchy.py) are the rule itself: they
+    # build the queryset filter, so they read the hierarchy and ToDo directly.
+    ("sales/permissions.py", "_assigned", "ToDo._default_manager"): (
+        "The records assigned to the users, Cancelled excluded (old org_hierarchy.py:123-143)."
+    ),
+    ("sales/permissions.py", "_hierarchy_bounds", "CRMSalesHierarchy._default_manager"): (
+        "The caller's own nodes' lft/rgt bounds in the sales hierarchy (old :81-115)."
+    ),
+    ("sales/permissions.py", "_hierarchy_enabled", "FCRMSettings._default_manager"): (
+        "FCRM Settings' enable_sales_hierarchy flag, read by the rule (old :45-55)."
+    ),
+    ("sales/permissions.py", "_in_hierarchy", "CRMSalesHierarchy._default_manager"): (
+        "Whether the caller has a CRM Sales Hierarchy row at all (old org_hierarchy.py:66-75)."
+    ),
+    ("sales/permissions.py", "_team_members", "CRMSalesHierarchy._default_manager"): (
+        "The users inside the caller's subtrees, as a subquery of the list rule (old :81-115)."
+    ),
+    ("sales/permissions.py", "has_object_rule", "type(document)._default_manager"): (
+        "The list rule re-run on the one document, so list and object answers agree (old :226-231)."
+    ),
+    ("sales/signals.py", "_set_owner", "model._default_manager"): (
+        "A ToDo write moves the Lead or Deal owner with a bare update, no save (old async_signals.py:246-252)."
+    ),
     # The SLA engine (old crm_app/sla.py) runs inside a Lead or Deal save, as the server:
     # the agreements' manager rule limits their routes, never the engine (specs/SLA.md §4).
     ("sla/engine.py", "get_sla", "CRMServiceLevelAgreement._default_manager"): (

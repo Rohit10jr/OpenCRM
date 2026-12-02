@@ -22,7 +22,7 @@ from core.exceptions import LinkExistsError
 from core.inputs import build_payload
 from core.query import parse_json_param
 from core.renderers import Envelope
-from core.resources import rules_for
+from core.resources import routed_rule_map, rules_for
 
 
 def _parent_fk(model):
@@ -47,6 +47,14 @@ def _rules_or_raise(model, urlconf=None):
             "but has no routed or declared row rules"
         )
     return rules
+
+
+def _served_rules(model, urlconf=None):
+    """The rules of `model`'s routed resource, or None when it has no route (a withheld or
+    unrouted doctype). The linked-document scan and its unlink and delete actions take only
+    routed doctypes: a caller may use a record there only where its own route lets them.
+    Rules declared for the link scan alone (`ROW_RULES`) do not make a doctype routed."""
+    return routed_rule_map(urlconf).get(model)
 
 
 def _source_spec(model, target_model=None):
@@ -135,7 +143,9 @@ def linked_documents(target_model, names, user, urlconf=None):
             if parent_fk is not None:
                 rows = rows.select_related(parent_fk.name)
         else:
-            rules = _rules_or_raise(model, urlconf)
+            rules = _served_rules(model, urlconf)
+            if rules is None:
+                continue
             list_rule = rules.list_rule(user)
             if list_rule is not None:
                 rows = rows.filter(list_rule)
@@ -235,8 +245,8 @@ def linked_documents(target_model, names, user, urlconf=None):
         ):
             continue
         if via_child:
-            rules = _rules_or_raise(parent_model, urlconf)
-            if rules.has_object_rule(user, parent, "read") is False:
+            rules = _served_rules(parent_model, urlconf)
+            if rules is None or rules.has_object_rule(user, parent, "read") is False:
                 continue
         visible.append((sort_key, parent_doctype, parent))
 
@@ -380,7 +390,7 @@ class LinkedDocumentsMixin:
                 if not item_doctype or not item_name:
                     continue
                 model = model_for_doctype(item_doctype)
-                rules = rules_for(model, urlconf) if model is not None else None
+                rules = _served_rules(model, urlconf) if model is not None else None
                 if model is None or rules is None:
                     continue
                 instance = model._default_manager.filter(pk=item_name).first()
