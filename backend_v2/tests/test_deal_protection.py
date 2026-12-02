@@ -440,33 +440,49 @@ def _list_view(client, mode):
     return response.json()["message"]
 
 
+#: Which of the two deals each caller lists (Codex R-51): `subject`, rep's, in the tree; and
+#: `hidden`, the outside Sales User's, in another status. The unscoped see both, the outside
+#: peer only its own, the scoped ones only the subject, the refused neither.
+VISIBLE = {
+    "owner": {"subject"}, "manager_above": {"subject"}, "assigned_open": {"subject"},
+    "assigned_closed": {"subject"}, "sales_manager_outside_tree": {"subject", "hidden"},
+    "sysmgr": {"subject", "hidden"}, "administrator": {"subject", "hidden"},
+    "sibling_peer": set(), "outside_peer": {"hidden"}, "assigned_cancelled": set(), "norole": set(),
+}
+
+
 @pytest.mark.parametrize("mode", LIST_MODES)
 @pytest.mark.parametrize("caller", list(CALLERS))
 def test_the_list_view_for_each_caller(users, administrator, subject, make_user, api_as, caller, mode):
-    """The list rule under the list engine, in each of its answers (Codex R-50): the rows and
-    `total_count`; the group-by options; the kanban columns and their counts. A caller with no
-    CRM role gets the none-rule's answer: no rows, no options, no columns (DECISIONS 74)."""
+    """The list rule under the list engine, in each of its answers, with a visible and a
+    hidden deal (Codex R-50, R-51): the rows and `total_count`; the group-by options, read off
+    the rows; each kanban column's cards, `count` and `all_count`. A caller with no CRM role
+    gets the none-rule's answer: no rows, no options, no columns (DECISIONS 74)."""
     from sales.models import CRMDealStatus
 
+    subject_status = CRMDeal.objects.get(pk=subject.pk).status_id
+    other = CRMDealStatus.objects.exclude(pk=subject_status).filter(type="Ongoing").order_by("position", "name").first()
+    hidden = CRMDeal(status=other, deal_owner=users["outsider"])
+    hidden.save(user=users["outsider"])
     user = _caller(caller, users, administrator, subject, make_user)
-    allowed = CALLERS[caller]
-    status = CRMDeal.objects.get(pk=subject.pk).status_id
+    docs = {"subject": (subject.name, subject_status), "hidden": (hidden.name, other.pk)}
+    seen = {docs[key] for key in VISIBLE[caller]}
     body = _list_view(api_as(user), mode)
     if mode == "report":
-        assert [row["name"] for row in body["data"]] == ([subject.name] if allowed else []), caller
-        assert body["total_count"] == (1 if allowed else 0), caller
+        assert {row["name"] for row in body["data"]} == {name for name, _ in seen}, caller
+        assert body["total_count"] == len(seen), caller
     elif mode == "group_by":
         assert body["group_by_field"]["fieldname"] == "status"
-        assert body["group_by_field"]["options"] == ([status] if allowed else []), caller
+        assert body["group_by_field"]["options"] == sorted(status for _, status in seen), caller
     elif caller == "norole":
         assert (body["data"], body["kanban_columns"]) == ([], []), "no columns for the none-rule"
     else:
         columns = {entry["column"]["name"]: entry for entry in body["data"]}
         assert set(columns) == set(CRMDealStatus.objects.values_list("name", flat=True)), caller
-        own = columns[status]
-        assert [card["name"] for card in own["data"]] == ([subject.name] if allowed else []), caller
-        assert (own["column"]["count"], own["column"]["all_count"]) == ((1, 1) if allowed else (0, 0)), caller
-        assert all(entry["column"]["all_count"] == 0 for name, entry in columns.items() if name != status)
+        for name, entry in columns.items():
+            expected = [doc for doc, status in seen if status == name]
+            assert [card["name"] for card in entry["data"]] == expected, (caller, name)
+            assert (entry["column"]["count"], entry["column"]["all_count"]) == (len(expected),) * 2, (caller, name)
 
 
 def test_like_on_a_link_matches_the_linked_name(users, administrator, api_as):

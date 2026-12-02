@@ -17,8 +17,10 @@ pytestmark = pytest.mark.django_db
 def test_a_lead_is_held_to_the_same_rule(alice):
     """The lead's columns are text too; the rule comes from its metadata, not a list."""
     status = CRMLeadStatus.objects.get(pk="New")
-    with pytest.raises(LinkValidationError, match="Could not find"):
+    with pytest.raises(LinkValidationError) as refused:
         CRMLead(first_name="ZZ Lead", lead_owner=alice, salutation="Sir", status=status).save(user=alice)
+    # The whole message, as `test_salutation_gender.py:104-125` pins it (Codex R-51).
+    assert str(refused.value.message) == "Could not find Salutation: Sir"
     lead = CRMLead(first_name="ZZ Lead", lead_owner=alice, salutation="Dr", gender="Female", status=status)
     lead.save(user=alice)
     assert (lead.salutation, lead.gender) == ("Dr", "Female")
@@ -26,11 +28,25 @@ def test_a_lead_is_held_to_the_same_rule(alice):
 
 def test_a_deal_is_held_to_the_same_rule(alice):
     status = CRMDealStatus.objects.get(pk="Qualification")
-    with pytest.raises(LinkValidationError, match="Could not find"):
+    with pytest.raises(LinkValidationError) as refused:
         CRMDeal(deal_owner=alice, gender="Robot", status=status).save(user=alice)
+    assert str(refused.value.message) == "Could not find Gender: Robot"
     deal = CRMDeal(deal_owner=alice, salutation="Dr", gender="Female", status=status)
     deal.save(user=alice)
     assert (deal.salutation, deal.gender) == ("Dr", "Female")
+
+
+@pytest.mark.parametrize("model", ["lead", "deal"])
+def test_both_bad_links_are_named_in_one_message(alice, model):
+    """As `test_salutation_gender.py:118-125`, on a lead and on a deal."""
+    if model == "lead":
+        document = CRMLead(first_name="ZZ Two", lead_owner=alice, status=CRMLeadStatus.objects.get(pk="New"))
+    else:
+        document = CRMDeal(deal_owner=alice, status=CRMDealStatus.objects.get(pk="Qualification"))
+    document.salutation, document.gender = "Sir", "Robot"
+    with pytest.raises(LinkValidationError) as refused:
+        document.save(user=alice)
+    assert str(refused.value.message) == "Could not find Salutation: Sir, Gender: Robot"
 
 
 # --- new: the two flows that copy them onto a contact and a deal (temp A-144) -----------------
@@ -74,5 +90,5 @@ def test_create_with_contact_refuses_an_unknown_salutation(auth_api, alice):
         format="json",
     )
     assert response.status_code == 417
-    assert "Could not find" in response.json()["message"]
+    assert response.json()["message"] == "Could not find Salutation: Sir"
     assert not CRMDeal.objects.filter(salutation="Sir").exists()
