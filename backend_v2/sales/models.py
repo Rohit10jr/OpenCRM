@@ -6,12 +6,14 @@ Milestone 1: the vocabularies, ported from `backend/crm_app/models/taxonomy.py:1
 
 from decimal import Decimal
 
-from django.db import models
+from django.db import models, transaction
+from django.utils import timezone
 
 from accounts.models import User
 
-from contacts.models import CRMIndustry, CRMTerritory
-from core.exceptions import ValidationError
+from configuration.exchange_rate import ExchangeRateMixin
+from contacts.models import Contact, CRMIndustry, CRMOrganization, CRMTerritory
+from core.exceptions import MandatoryError, ValidationError
 from core.models import BaseDocument
 from core.naming import FieldValue, Hash, NamingSeries
 from core.translate import _
@@ -413,10 +415,13 @@ class SalesDocument(StatusLifecycleMixin, OwnerAssignmentMixin, SLAFieldsMixin, 
     """What Lead and Deal share: the save order of the old `core_sales.py:684-705` and
     `:1008-1043`.
 
-    On a full save: the `Open` communication status default and the SLA selection; then,
-    inside a transaction for a full update, the status default, the record's validation, the
-    SLA engine and the write; then the status change log, the owner sync and the Assignment
-    Rules. A partial save (`update_fields`, Frappe's hook-free `db_set`) runs none of it.
+    Every save: the status default (create only), the record's validation, the write, the
+    status change log (when the status moved), the owner sync. A partial save
+    (`update_fields`) skips exactly what the old helpers that read the save's kwargs skip
+    (Codex R-44): the `Open` default and the SLA selection (`set_sla_before_validation`), the
+    transaction (`_sla_save_needs_transaction`), the SLA engine (`apply_sla`), the exchange
+    rate (`update_exchange_rate`, Deal) and the Assignment Rules (`run_assignment_rules`). A full
+    update of an existing record runs inside `transaction.atomic`.
     """
 
     class Meta(BaseDocument.Meta):
@@ -429,34 +434,43 @@ class SalesDocument(StatusLifecycleMixin, OwnerAssignmentMixin, SLAFieldsMixin, 
         if CRMCommunicationStatus._default_manager.filter(pk="Open").exists():
             self.communication_status_id = "Open"
 
-    def run_validate(self, *, ignore_mandatory: bool = False) -> None:
-        """The record's own `validate`; `ignore_mandatory` is Frappe's flag (data import)."""
+    def run_validate(self, *, ignore_mandatory: bool = False, partial: bool = False) -> None:
+        """The record's own `validate`; `ignore_mandatory` is Frappe's flag (data import);
+        `partial` is a save with `update_fields`."""
+
+    def before_write(self, *, status_moved: bool) -> None:
+        """After the SLA engine, just before the row is written (Deal's Won date)."""
 
     def save(self, *args, user, **kwargs):
-        if kwargs.get("update_fields"):
-            return super().save(*args, user=user, **kwargs)
+        partial = bool(kwargs.get("update_fields"))
         ignore_mandatory = kwargs.pop("ignore_mandatory", False)
-        self.validate_communication_status()
-        base_save = super().save
         user_name = getattr(user, "pk", user)
+        if not partial:
+            self.validate_communication_status()
+            self.set_sla()
 
-        def write(*args, user, **kwargs):
+        def body():
+            self.validate_status()
+            self.run_validate(ignore_mandatory=ignore_mandatory, partial=partial)
+            if not partial:
+                self.apply_sla(user=user)
             creating = self._state.adding
             status_moved = creating or self.status_id != getattr(self, "_loaded_status", None)
-            result = base_save(*args, user=user, **kwargs)
+            self.before_write(status_moved=status_moved)
+            result = super(SalesDocument, self).save(*args, user=user, **kwargs)
             if status_moved:
                 self.add_status_change_log(created=creating, user=user)
             self._loaded_status = self.status_id
             self.sync_owner_assignment(created=creating, by=user_name)
             self._loaded_owner = self._owner_value()
-            self.run_assignment_rules(by=user_name)
+            if not partial:
+                self.run_assignment_rules(by=user_name)
             return result
 
-        def validate():
-            self.validate_status()
-            self.run_validate(ignore_mandatory=ignore_mandatory)
-
-        return self.save_with_sla(write, validate, *args, user=user, **kwargs)
+        if partial or self._state.adding:
+            return body()
+        with transaction.atomic():
+            return body()
 
 
 class CRMLead(SalesDocument):
@@ -585,10 +599,266 @@ class CRMLead(SalesDocument):
         if self.lost_reason_id == "Other" and not self.lost_notes:
             raise ValidationError(_("Please specify the reason for losing the lead."))
 
-    def run_validate(self, *, ignore_mandatory: bool = False) -> None:
+    def run_validate(self, *, ignore_mandatory: bool = False, partial: bool = False) -> None:
         """Upstream's `validate()` order: the full name first, so it short-circuits the
         fallbacks."""
         self.set_full_name()
         self.set_lead_name(ignore_mandatory)
         self.validate_email()
         self.validate_lost_reason()
+
+
+class CRMDeal(ExchangeRateMixin, SalesDocument):
+    """A deal (old `core_sales.py:761-1094`; upstream `crm_deal.py`). Who may see it: a CRM
+    role, then the hierarchy rule (`sales/permissions.py`, PE-50). Withheld until milestone 6
+    routes it."""
+
+    DOCTYPE = "CRM Deal"
+    NAME_STRATEGY = NamingSeries("CRM-DEAL-.YYYY.-")
+    ROW_RULES = "sales.permissions.DealRules"
+    #: Filled by `validate_status` on create, so a client may leave it out.
+    AUTO_DEFAULTED_FIELDS = ("status",)
+    DEFAULT_STATUS = "Qualification"
+    OWNER_FIELD = "deal_owner"
+    #: `title_field` in crm_deal.json: the organization's name it stores.
+    SEARCH_FIELD = "organization"
+    EMAIL_FIELDS = ("email",)
+    POLYMORPHIC_CHILD_TABLES = {
+        "products": "sales.CRMProducts",
+        "status_change_log": "sales.CRMStatusChangeLog",
+        "rolling_responses": "sla.CRMRollingResponseTime",
+    }
+    #: The old port's timeline fields (upstream tracks all): the money matters most here.
+    TRACKED_FIELDS = (
+        "deal_owner", "organization", "deal_value", "expected_deal_value",
+        "expected_closure_date", "closed_date", "probability", "annual_revenue", "territory",
+    )
+    TEXT_LINK_FIELDS = {"currency": ("configuration.Currency", "Currency")}
+
+    naming_series = models.CharField("Naming Series", max_length=140, blank=True, default="CRM-DEAL-.YYYY.-")
+    organization = models.ForeignKey(
+        CRMOrganization, on_delete=models.PROTECT, null=True, blank=True, related_name="deals",
+        verbose_name="Organization",
+    )
+    organization_name = models.CharField("Organization Name", max_length=140, blank=True, default="")
+    probability = models.FloatField("Probability", null=True, blank=True)
+    annual_revenue = models.DecimalField("Annual Revenue", max_digits=18, decimal_places=6, null=True, blank=True)
+    website = models.CharField("Website", max_length=280, blank=True, default="")
+    next_step = models.CharField("Next Step", max_length=280, blank=True, default="")
+    lead = models.ForeignKey(
+        CRMLead, on_delete=models.SET_NULL, null=True, blank=True, related_name="deals", verbose_name="Lead"
+    )
+    # A runtime Custom Field upstream when ERPNext is enabled; an ordinary column here.
+    erpnext_customer = models.CharField("ERPNext Customer", max_length=140, blank=True, default="", db_index=True)
+    deal_owner = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="owned_deals",
+        db_index=True, verbose_name="Deal Owner",
+    )
+    email = models.CharField("Email", max_length=140, blank=True, default="")
+    mobile_no = models.CharField("Mobile No", max_length=140, blank=True, default="")
+    phone = models.CharField("Phone", max_length=140, blank=True, default="")
+    status = models.ForeignKey(CRMDealStatus, on_delete=models.PROTECT, related_name="deals", verbose_name="Status")
+    territory = models.ForeignKey(
+        CRMTerritory, on_delete=models.PROTECT, null=True, blank=True, related_name="+", verbose_name="Territory"
+    )
+    source = models.ForeignKey(
+        CRMLeadSource, on_delete=models.PROTECT, null=True, blank=True, related_name="+", verbose_name="Source"
+    )
+    industry = models.ForeignKey(
+        CRMIndustry, on_delete=models.PROTECT, null=True, blank=True, related_name="+", verbose_name="Industry"
+    )
+    no_of_employees = models.CharField(
+        "No. of Employees", max_length=20, choices=EMPLOYEE_COUNT_CHOICES, blank=True, default=""
+    )
+    job_title = models.CharField("Job Title", max_length=140, blank=True, default="")
+    lead_name = models.CharField("Lead Name", max_length=280, blank=True, default="")
+    salutation = models.CharField("Salutation", max_length=140, blank=True, default="")
+    first_name = models.CharField("First Name", max_length=140, blank=True, default="")
+    last_name = models.CharField("Last Name", max_length=140, blank=True, default="")
+    gender = models.CharField("Gender", max_length=140, blank=True, default="")
+    contact = models.ForeignKey(
+        Contact, on_delete=models.SET_NULL, null=True, blank=True, related_name="primary_for_deals",
+        verbose_name="Contact",
+    )
+    currency = models.CharField("Currency", max_length=140, blank=True, default="")
+    total = models.DecimalField("Total", max_digits=18, decimal_places=6, null=True, blank=True)
+    net_total = models.DecimalField("Net Total", max_digits=18, decimal_places=6, null=True, blank=True)
+    deal_value = models.DecimalField("Deal Value", max_digits=18, decimal_places=6, null=True, blank=True)
+    lost_reason = models.ForeignKey(
+        CRMLostReason, on_delete=models.PROTECT, null=True, blank=True, related_name="+", verbose_name="Lost Reason"
+    )
+    lost_notes = models.TextField("Lost Notes", blank=True, default="")
+    exchange_rate = models.FloatField("Exchange Rate", default=1)
+    expected_deal_value = models.DecimalField(
+        "Expected Deal Value", max_digits=18, decimal_places=6, null=True, blank=True
+    )
+    expected_closure_date = models.DateField("Expected Closure Date", null=True, blank=True)
+    closed_date = models.DateField("Closed Date", null=True, blank=True)
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["-modified"]
+
+    # -- the save's validation (upstream `crm_deal.py`, old `core_sales.py:876-1006`) ---------
+
+    def validate_lost_reason(self) -> None:
+        """Upstream `crm_deal.py:256-263`: "deal", not "lead"."""
+        if not self.status_id or getattr(self.status, "type", None) != "Lost":
+            return
+        if not self.lost_reason_id:
+            raise ValidationError(_("Please specify a reason for losing the deal."))
+        if self.lost_reason_id == "Other" and not self.lost_notes:
+            raise ValidationError(_("Please specify the reason for losing the deal."))
+
+    def _settings_flag(self, name: str) -> bool:
+        """The FCRM Settings flag, the row loaded or created as the old `FCRMSettings.load()`
+        does (Codex R-44), by the user saving the deal (Administrator outside a save)."""
+        from accounts.roles import ADMINISTRATOR
+        from configuration.models import FCRMSettings
+
+        settings = FCRMSettings.load_or_create(user=self._writer() or ADMINISTRATOR)
+        return bool(getattr(settings, name, False))
+
+    def validate_forecasting(self, forecasting_enabled: bool | None = None) -> None:
+        """Upstream `crm_deal.py:249-253`: `MandatoryError`, which the frontend branches on."""
+        if forecasting_enabled is None:
+            forecasting_enabled = self._settings_flag("enable_forecasting")
+        if not forecasting_enabled:
+            return
+        if not self.expected_deal_value:
+            raise MandatoryError(_("Expected deal value is required."))
+        if not self.expected_closure_date:
+            raise MandatoryError(_("Expected closure date is required."))
+
+    def update_closed_date(self) -> None:
+        """Upstream `crm_deal.py:220-225`: compares the status *name* to "Won"; the save also
+        sets it by the status *type* (`before_write`). Both upstream, ported as they are."""
+        if self.status_id == "Won" and not self.closed_date:
+            self.closed_date = timezone.localdate()
+
+    def update_default_probability(self) -> None:
+        """Upstream `crm_deal.py:227-232`: the status's probability when none is set."""
+        if self.probability:
+            return
+        self.probability = (
+            CRMDealStatus._default_manager.filter(pk=self.status_id).values_list("probability", flat=True).first()
+            or 0
+        )
+
+    def update_expected_deal_value(self) -> None:
+        """Upstream `crm_deal.py:234-243`: keeps an already set value in step with the product
+        total; it never fills an empty one (faithful, user-visible either way)."""
+        if not self._settings_flag("auto_update_expected_deal_value"):
+            return
+        total = self.net_total or self.total
+        if total and self.expected_deal_value:
+            self.expected_deal_value = total
+
+    def _writer(self, user=None):
+        """The user stamping the contact rows this deal rewrites (S16): the caller's, else
+        the one saving the deal, else the deal's last writer."""
+        return user or getattr(self, "_row_writer", None) or self.modified_by_id
+
+    def set_primary_contact(self, contact=None, *, user=None) -> None:
+        """Upstream `crm_deal.py:114-125`: one contact and no choice makes it primary; a named
+        contact is made primary and the rest demoted (a contact not on the deal demotes all)."""
+        rows = list(self.contacts.all())
+        if not rows:
+            return
+        if not contact and len(rows) == 1:
+            rows[0].is_primary = True
+            rows[0].save(user=self._writer(user), update_fields=["is_primary", "modified", "modified_by"])
+            return
+        if contact:
+            for row in rows:
+                row.is_primary = row.contact_id == contact
+                row.save(user=self._writer(user), update_fields=["is_primary", "modified", "modified_by"])
+
+    def set_primary_email_mobile_no(self) -> None:
+        """Upstream `crm_deal.py:127-149`: the primary contact's details, cleared when there is
+        none."""
+        rows = list(self.contacts.all())
+        if not rows:
+            self.email = self.mobile_no = self.phone = ""
+            return
+        primaries = [row for row in rows if row.is_primary]
+        if len(primaries) > 1:
+            raise ValidationError(_("Only one Contact can be set as primary."))
+        if not primaries:
+            self.email = self.mobile_no = self.phone = ""
+            return
+        primary = primaries[0]
+        self.email = (primary.email or "").strip()
+        self.mobile_no = (primary.mobile_no or "").strip()
+        self.phone = (primary.phone or "").strip()
+
+    def save(self, *args, user, **kwargs):
+        self._row_writer = user
+        return super().save(*args, user=user, **kwargs)
+
+    def run_validate(self, *, ignore_mandatory: bool = False, partial: bool = False) -> None:
+        """Old `core_sales.py:1013-1027`: on update, the primary contact and its details (the
+        rows exist only once the deal does); the forecasting chain; the lost reason; the
+        exchange rate on a full save only (the old helper reads the save's kwargs)."""
+        if not self._state.adding:
+            self.set_primary_contact()
+            self.set_primary_email_mobile_no()
+        self.update_closed_date()
+        self.update_default_probability()
+        self.update_expected_deal_value()
+        self.validate_forecasting()
+        self.validate_lost_reason()
+        self._validate_text_links()
+        if not partial:
+            self.update_exchange_rate(self._row_writer)
+
+    def before_write(self, *, status_moved: bool) -> None:
+        """Upstream `crm_deal.py:91-93`: a status whose *type* is Won sets today's date,
+        overwriting."""
+        if status_moved and getattr(self.status, "type", None) == "Won":
+            self.closed_date = timezone.localdate()
+
+    def sync_contact_fields(self, *, user) -> None:
+        """For callers that change the contact rows outside a save (conversion, the contact
+        actions): the primary contact and its details, written by `update()`."""
+        self.set_primary_contact(user=user)
+        self.set_primary_email_mobile_no()
+        type(self)._default_manager.filter(pk=self.pk).update(
+            email=self.email, mobile_no=self.mobile_no, phone=self.phone
+        )
+
+
+class CRMContacts(BaseDocument):
+    """A contact on a deal (`contacts`). One parent, so a real FK (old `core_sales.py:1097-1132`).
+    Five fields are fetched from the Contact on every save (`crm_contacts.json` fetch_from).
+    Deleting the Contact removes the row (CASCADE), as `backend/`."""
+
+    DOCTYPE = "CRM Contacts"
+    NAME_STRATEGY = Hash()
+    IS_CHILD_TABLE = True
+    FETCH_FROM = {
+        "full_name": ("contact", "full_name"),
+        "email": ("contact", "email_id"),
+        "mobile_no": ("contact", "mobile_no"),
+        "phone": ("contact", "phone"),
+        "gender": ("contact", "gender"),
+    }
+    CHILD_FIELDS = (
+        *CHILD_STANDARD, "parent_deal", "parenttype", "parentfield",
+        "contact", "full_name", "email", "mobile_no", "phone", "gender", "is_primary",
+    )
+
+    parent_deal = models.ForeignKey(CRMDeal, on_delete=models.CASCADE, related_name="contacts", null=True, blank=True)
+    parenttype = models.CharField(max_length=140, default="CRM Deal")
+    parentfield = models.CharField(max_length=140, default="contacts")
+    contact = models.ForeignKey(
+        Contact, on_delete=models.CASCADE, null=True, blank=True, related_name="+", verbose_name="Contact"
+    )
+    full_name = models.CharField("Full Name", max_length=280, blank=True, default="")
+    email = models.CharField("Email", max_length=140, blank=True, default="")
+    mobile_no = models.CharField("Mobile No", max_length=140, blank=True, default="")
+    phone = models.CharField("Phone", max_length=140, blank=True, default="")
+    gender = models.CharField("Gender", max_length=140, blank=True, default="")
+    is_primary = models.BooleanField("Is Primary", default=False)
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["idx"]
