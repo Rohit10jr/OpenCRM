@@ -9,7 +9,8 @@ App `sales`. **The largest unit**, and the one the frontend's two main screens d
 The `PORT_MAP.md` rows under **SALES**:
 
 - **Doctypes:** CRM Lead, CRM Deal; the reference data CRM Lead Status, CRM Deal Status,
-  CRM Lead Source, CRM Lost Reason, CRM Communication Status, CRM Product (CRM Territory
+  CRM Lead Source, CRM Lost Reason, CRM Product (CRM Communication Status moved to SLA,
+  DECISIONS 81; CRM Territory
   moved to CONTACTS, owner 20 Nov 2026, `CONTACTS.md` §11.1; Lead and Deal `territory`
   point at `contacts.CRMTerritory`); child tables CRM Products, CRM Contacts (a deal's contacts), CRM Status
   Change Log

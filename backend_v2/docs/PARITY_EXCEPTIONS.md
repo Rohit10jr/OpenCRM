@@ -1144,6 +1144,45 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   `after_commit=True`). Bulk delete's `progress` and `msgprint` are not affected
 - **Recorded by:** the publish-on-commit follow-up, 30 Nov 2026
 
+### PE-48. A holiday list checks its dates and counts its holidays on save
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-109,
+  DECISIONS 82, flagged for the owner: the old port left upstream's controller out); to be
+  built in SLA milestone 1
+- **Where:** every save of a CRM Holiday List (`/api/v1/holiday-lists/...`: create and PATCH;
+  old `/api/resource/CRM Holiday List`)
+- **Old backend:** saves any dates and holidays, and keeps `total_holidays` as sent
+  (`backend/crm_app/models/sla.py:34-46`: no controller logic)
+- **backend_v2:** as upstream's `validate` (`crm/fcrm/doctype/crm_holiday_list/crm_holiday_list.py:33-35`,
+  `:58-65`, `port-base`): a list whose From Date is after its To Date is refused with "To Date
+  cannot be before From Date"; a holiday outside the range is refused with "The holiday on {0}
+  is not between From Date and To Date" (the date in the System Settings format); and
+  `total_holidays` is set to the number of holiday rows on every save. Upstream's
+  `get_weekly_off_dates` is not ported: only upstream's Desk form calls it
+- **Why:** the 29 Nov rule: where the old port left upstream out, follow upstream and record it
+- **Recorded by:** the SLA spec, 30 Nov 2026
+
+### PE-49. Reference data the SLA and SALES screens use needs a CRM role
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-110,
+  DECISIONS 83, flagged for the owner); to be built in SLA milestone 1 for CRM Holiday List and
+  CRM Communication Status, and in SALES for CRM Lead Status, CRM Deal Status, CRM Lead
+  Source, CRM Lost Reason and CRM Product
+- **Where:** `/api/v1/holiday-lists/...` and `/api/v1/communication-statuses/...` (and the SALES
+  vocabularies' routes when built): list, create, read, PATCH, delete, `value/`, `search/`,
+  `permissions/`, rename, and every other route that reads the list or the object rule (old
+  `/api/resource/<doctype>`)
+- **Old backend:** registers no rule for these doctypes: every signed-in user may do
+  everything (`backend/crm_app/permissions/__init__.py`; `backend/tests/test_route_surface.py:51-52`)
+- **backend_v2:** a caller with a CRM role (Sales User, Sales Manager, System Manager, or
+  Administrator) may do everything; any other caller lists nothing and is refused every record
+  action, as PE-29 does for the CONTACTS resources. Upstream's role tables grant the CRM roles;
+  upstream gives a Sales User read only on CRM Lead Source (`crm_lead_source.json:39-70`), and
+  that split is not built
+- **Why:** upstream protects these doctypes with role tables that neither Django backend has
+  (CLAUDE.md rule 15); the same reading as PE-29, which names only the CONTACTS resources
+- **Recorded by:** the SLA spec, 30 Nov 2026 (SALES extends it)
+
 ---
 
 ## Candidates — not exceptions yet
