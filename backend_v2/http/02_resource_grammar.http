@@ -437,7 +437,7 @@ Authorization: Bearer {{token}}
 
 ### 10.2 trailing slash is tolerated -> 200
 # @resource-envelope {"data"}/201 -> {"message"}/200
-GET {{host}}/api/v1/organizations/ZZ%20Grammar%20Alpha//
+GET {{host}}/api/v1/organizations/ZZ%20Grammar%20Alpha/
 Authorization: Bearer {{token}}
 
 ### 10.3 PUT is partial: one field changes, the rest stay -> 200

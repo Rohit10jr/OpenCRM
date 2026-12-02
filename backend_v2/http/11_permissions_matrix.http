@@ -354,13 +354,12 @@ GET {{host}}/api/v1/leads/{{l_alan}}/permissions/?docname={{l_alan}}
 Authorization: Bearer {{stoken}}
 
 ### 2.18 delete_bulk_docs refuses the whole batch if one item is not hers -> 403
-# @waiting SHARED_ACTIONS
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/method/crm.api.doc.delete_bulk_docs
+POST {{host}}/api/v1/leads/bulk-delete/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "items": ["{{l_ada}}", "{{l_alan}}"]}
+{"items": ["{{l_ada}}", "{{l_alan}}"]}
 
 ### 2.19 -> and her own lead survived the refused batch
 # @resource-envelope {"data"}/201 -> {"message"}/200

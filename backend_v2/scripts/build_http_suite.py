@@ -358,7 +358,7 @@ def _rewrite_generic(
     if path == "frappe.client.get_single_value" and not _is_singleton(resource):
         # The route map serves get_single_value only as a settings record's `value/`; a
         # resource's own `value/` is get_value, another call (12 1.13; SALES milestone 12).
-        _comment_not_served(block, "get_single_value of a doctype that is not a settings record has no REST route")
+        _comment_not_served(block, "PE-54: get_single_value of a doctype that is not a settings record has no REST route")
         return True
 
     # get_doc_permissions names its record `docname`, not `name` (A-85 finding 2).
@@ -432,6 +432,10 @@ def _rewrite_resource(
         return None
     doctype = unquote(match.group(1))
     name = match.group(2)
+    if name and name.endswith("/"):
+        # A trailing slash is the URL's, not the name's (02 10.2, Codex R-52 F5); a slash
+        # inside a name stays.
+        name = name[:-1] or None
     entry = routes.doctypes.get(doctype)
     if entry is None:
         slug = re.sub(r"[^a-z0-9]+", "-", doctype.lower()).strip("-")
@@ -780,6 +784,122 @@ UNKNOWN_PATH_BLOCKS = {
 }
 
 
+#: Expectations the old files took from the database they were written against, not from
+#: the old code; each is replaced by what the old code and its seed answer, with a comment
+#: naming the source (Codex R-52 F6, SALES milestone 12): (file, block) -> (source,
+#: [(old expectation, new expectations)]).
+EXPECT_REWRITES = {
+    ("04_deals.http", "2.1"): (
+        "Qualification's probability, 10 in both seeds (backend/crm_app/setup.py:78), inherited "
+        "by a deal with none (core_sales.py:926-933)",
+        [("$.message.probability == 0", ["$.message.probability == 10"])],
+    ),
+    ("07_views_and_metadata.http", "5.1"): (
+        "seven lead statuses in both seeds (backend/crm_app/setup.py:67-75)",
+        [("$.message.kanban_columns count 6", ["$.message.kanban_columns count 7"])],
+    ),
+    ("07_views_and_metadata.http", "7.4"): (
+        "the seeded standard Lead form script (backend/crm_app/setup.py:550-553) and the custom one: a list",
+        [(
+            "$.message.form_script == console.log('zz')",
+            [
+                "$.message.form_script count 2",
+                "$.message.form_script contains class CRMLead",
+                "$.message.form_script contains console.log('zz')",
+            ],
+        )],
+    ),
+    ("07_views_and_metadata.http", "7.6"): (
+        "the custom script disabled leaves the seeded standard one, a bare string "
+        "(backend/crm_app/setup.py:550-553)",
+        [(
+            "$.message.form_script == null",
+            ["$.message.form_script contains class CRMLead", "$.message.form_script excludes console.log('zz')"],
+        )],
+    ),
+    ("07_views_and_metadata.http", "9.5"): (
+        "Contact with its two child tables, Contact Email and Contact Phone",
+        [("$.docs count 1", ["$.docs count 3"])],
+    ),
+    ("12_settings_singletons.http", "1.1"): (
+        "the settings row is named after its doctype, FCRM Settings",
+        [("$.message.name == Settings", ["$.message.name == FCRM Settings"])],
+    ),
+}
+
+
+def _rewrite_expectations(blocks: list[HttpBlock], filename: str) -> None:
+    for block in blocks:
+        rewrite = EXPECT_REWRITES.get((filename, _number(block)))
+        if rewrite is None:
+            continue
+        source, pairs = rewrite
+        for old, new in pairs:
+            line = f"# @expect {old}"
+            if line not in block.lines:
+                raise SuiteBuildError(f"{filename}: block {_number(block)} lacks {line!r}")
+            index = block.lines.index(line)
+            block.lines[index : index + 1] = [f"# @expect {item}" for item in new]
+        first = next(i for i, item in enumerate(block.lines) if item.startswith("# @expect "))
+        block.lines.insert(first, f"# expectation from the old code, not the old file's database: {source}")
+
+
+#: The shared actions the old backend served as generic calls naming a doctype; each
+#: resource that opts in serves them at its own route (S24): (route suffix, the input that
+#: becomes `<name>`, or None for a collection action). `remove_linked_doc_reference` is
+#: not here: its inputs name no source record, which the REST route takes in its URL
+#: (DECISIONS 73), so its blocks keep waiting (SALES milestone 12, Codex R-52 F1).
+SHARED_ACTION_CALLS = {
+    "frappe.client.rename_doc": ("rename", "old_name"),
+    "crm.api.doc.delete_bulk_docs": ("bulk-delete", None),
+    "frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs": ("bulk-update", None),
+    "crm.api.doc.get_linked_docs_of_document": ("linked-documents", "docname"),
+    "frappe.desk.reportview.export_query": ("export", None),
+}
+
+
+def _rewrite_shared_action(
+    block: HttpBlock, method: str, url: str, entry: RouteEntry, routes: RouteMap
+) -> None:
+    """A generic shared action answers on the named doctype's own route once that resource
+    is built and opts in; until then it waits for the resource's unit."""
+    suffix, name_key = SHARED_ACTION_CALLS[_method_path(url)]
+    payload = _payload(block, url)
+    doctype = payload.get("doctype")
+    resource = routes.doctypes.get(doctype) if isinstance(doctype, str) else None
+    if resource is None or not resource.built:
+        _annotate(block, f"# @waiting {(resource.unit if resource else '') or entry.unit}")
+        return
+    named = name_key is not None
+    candidates = [
+        (verb, path)
+        for verb, path in resource.routes
+        if path.rstrip("/").endswith("/" + suffix) and ("<name>" in path) == named
+    ]
+    if not candidates:
+        raise SuiteBuildError(f"line {block.start_line}: {doctype} serves no {suffix}/ route")
+    verbs = {verb for verb, _ in candidates}
+    new_method = method if method in verbs else ("GET" if "GET" in verbs else candidates[0][0])
+    route = next(path for verb, path in candidates if verb == new_method)
+    body = {key: value for key, value in payload.items() if key != "doctype"}
+    if named:
+        if name_key not in body:
+            raise SuiteBuildError(f"line {block.start_line}: no {name_key} for {route}")
+        route = route.replace("<name>", quote(str(body.pop(name_key)), safe="/"))
+    if new_method == "GET":
+        query = _query_string(body)
+        _replace_request(block, "GET", "{{host}}" + route + (f"?{query}" if query else ""))
+        _drop_body(block)
+    else:
+        _replace_request(block, new_method, "{{host}}" + route, body)
+
+
+def _method_path(url: str) -> str:
+    match = METHOD_URL_RE.search(url)
+    assert match is not None
+    return unquote(match.group(1))
+
+
 def rewrite_http(text: str, route_map: RouteMap, filename: str = "fixture.http") -> str:
     document = parse_http(text)
     _mark_cleanup_blocks(document.blocks)
@@ -811,6 +931,8 @@ def rewrite_http(text: str, route_map: RouteMap, filename: str = "fixture.http")
                 _rewrite_search_link(block, method, resolved_url, entry, route_map)
             elif path == "crm.api.doc.get_data":
                 _rewrite_list_view(block, method, resolved_url, entry, route_map)
+            elif path in SHARED_ACTION_CALLS:
+                _rewrite_shared_action(block, method, resolved_url, entry, route_map)
             elif path in GENERIC_CALLS:
                 if (
                     filename == "13_bulk_and_misc.http"
@@ -829,6 +951,7 @@ def rewrite_http(text: str, route_map: RouteMap, filename: str = "fixture.http")
                 resource_names.add(name)
 
     _split_expects(document.blocks, filename)
+    _rewrite_expectations(document.blocks, filename)
     _wait_for_unit(document.blocks, filename)
     _wait_after_waiting(document.blocks, filename)
     _wait_with_named(document.blocks, filename)

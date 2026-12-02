@@ -485,8 +485,9 @@ Content-Type: application/json
 # ---- get_data in its three modes ------------------------------------------------------------------
 
 ### 5.1 kanban: one entry per status column, each with its cards -> 200
+# expectation from the old code, not the old file's database: seven lead statuses in both seeds (backend/crm_app/setup.py:67-75)
 # @expect $.message.view_type == kanban
-# @expect $.message.kanban_columns count 6
+# @expect $.message.kanban_columns count 7
 # @expect $.message.data[0].column.name == New
 # @expect $.message.data[0].fields contains lead_name
 # @expect $.message.data[0].data exists
@@ -662,7 +663,10 @@ Content-Type: application/json
 {"dt": "CRM Lead", "view": "Form", "enabled": 1, "script": "1"}
 
 ### 7.4 get_data hands the script to the browser as a bare string when there is one
-# @expect $.message.form_script == console.log('zz')
+# expectation from the old code, not the old file's database: the seeded standard Lead form script (backend/crm_app/setup.py:550-553) and the custom one: a list
+# @expect $.message.form_script count 2
+# @expect $.message.form_script contains class CRMLead
+# @expect $.message.form_script contains console.log('zz')
 # @expect $.message.list_script == null
 POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
@@ -679,7 +683,9 @@ Content-Type: application/json
 {"enabled": 0}
 
 ### 7.6 -> form_script null
-# @expect $.message.form_script == null
+# expectation from the old code, not the old file's database: the custom script disabled leaves the seeded standard one, a bare string (backend/crm_app/setup.py:550-553)
+# @expect $.message.form_script contains class CRMLead
+# @expect $.message.form_script excludes console.log('zz')
 POST {{host}}/api/v1/leads/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -735,7 +741,8 @@ GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Deal&with_parent=1&cached_timest
 Authorization: Bearer {{token}}
 
 ### 9.5 a platform doctype has no DocType JSON, so its fields come from the model -> 200
-# @expect $.docs count 1
+# expectation from the old code, not the old file's database: Contact with its two child tables, Contact Email and Contact Phone
+# @expect $.docs count 3
 # @expect $.docs[0].name == Contact
 # @expect $.docs[0].fields[0].fieldname exists
 GET {{host}}/api/v1/meta/doctype/?doctype=Contact&with_parent=1&cached_timestamp=null

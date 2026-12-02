@@ -200,9 +200,10 @@ Content-Type: application/json
 ### 2.1 minimal deal -> 200; series name, status Qualification, probability 0, exchange_rate 1
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @name deal1_req
+# expectation from the old code, not the old file's database: Qualification's probability, 10 in both seeds (backend/crm_app/setup.py:78), inherited by a deal with none (core_sales.py:926-933)
 # @expect $.message.name contains CRM-DEAL-
 # @expect $.message.status == Qualification
-# @expect $.message.probability == 0
+# @expect $.message.probability == 10
 # @expect $.message.exchange_rate == 1
 # @expect $.message.deal_owner == Administrator
 # @expect $.message.closed_date == null
@@ -756,7 +757,6 @@ GET {{host}}/api/v1/deals/?fields=["name"]&filters=[["next_step","like","ZZ%25"]
 Authorization: Bearer {{token}}
 
 ### 7.14 delete what 7.13 listed, by name -> 200|417
-# @waiting SHARED_ACTIONS
 # A helper for hand testing. Deals made while trying things keep 7.9 and 7.10 red,
 # because the organization and the status are still linked to them. Paste the names
 # 7.13 listed into the list, send, then run 7.9 to 7.13 again; empty the list after.
@@ -768,8 +768,8 @@ Authorization: Bearer {{token}}
 # Example body, three names as 7.13 lists them (the example must stay up here: a line
 # below the blank one is part of the body and would be sent):
 #   {"doctype": "CRM Deal", "items": ["CRM-DEAL-2026-00290", "CRM-DEAL-2026-00291", "CRM-DEAL-2026-00292"]}
-POST {{host}}/api/method/crm.api.doc.delete_bulk_docs
+POST {{host}}/api/v1/deals/bulk-delete/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Deal", "items": []}
+{"items": []}

@@ -453,32 +453,28 @@ Authorization: Bearer {{sales_token}}
 # contact deletes its email and phone rows and its deal links (CASCADE).
 
 ### 5.1 rename the organization the deal points at -> 200, the new name
-# @waiting SHARED_ACTIONS
 # @expect $.message == ZZ Renamed Org
-POST {{host}}/api/method/frappe.client.rename_doc
+POST {{host}}/api/v1/organizations/ZZ%20Contact%20Org/rename/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Organization", "old_name": "ZZ Contact Org", "new_name": "ZZ Renamed Org"}
+{"new_name": "ZZ Renamed Org"}
 
 ### 5.2 -> the deal's Link was repointed (rename_doc.py:update_link_field_values)
-# @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message.organization == ZZ Renamed Org
 GET {{host}}/api/v1/deals/{{deal_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 5.3 rename the linked contact -> 200
-# @waiting SHARED_ACTIONS
 # @expect $.message == ZZ Jane Renamed
-POST {{host}}/api/method/frappe.client.rename_doc
+POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/rename/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "Contact", "old_name": "ZZ Jane Roe", "new_name": "ZZ Jane Renamed"}
+{"new_name": "ZZ Jane Renamed"}
 
 ### 5.4 -> the contact kept its own email and phone rows
-# @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message.email_ids count 2
 # @expect $.message.phone_nos count 2
@@ -486,7 +482,6 @@ GET {{host}}/api/v1/contacts/ZZ%20Jane%20Renamed/
 Authorization: Bearer {{token}}
 
 ### 5.5 -> and the deal still links to it, under the new name
-# @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message.contacts count 1
 # @expect $.message.contacts[0].contact == ZZ Jane Renamed
@@ -494,22 +489,20 @@ GET {{host}}/api/v1/deals/{{deal_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 5.6 rename onto a name that exists -> 417, validate_rename's sentence
-# @waiting SHARED_ACTIONS
 # @expect $.message == Another Contact with name ZZ Acme Only exists, select another name
-POST {{host}}/api/method/frappe.client.rename_doc
+POST {{host}}/api/v1/contacts/ZZ%20John%20Doe/rename/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "Contact", "old_name": "ZZ John Doe", "new_name": "ZZ Acme Only"}
+{"new_name": "ZZ Acme Only"}
 
 ### 5.7 merge is refused rather than silently ignored -> 417 (port decision, client.py)
-# @waiting SHARED_ACTIONS
 # @expect $.message == Merging documents is not supported
-POST {{host}}/api/method/frappe.client.rename_doc
+POST {{host}}/api/v1/contacts/ZZ%20John%20Doe/rename/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "Contact", "old_name": "ZZ John Doe", "new_name": "ZZ Acme Only", "merge": 1}
+{"new_name": "ZZ Acme Only", "merge": 1}
 
 # ---- the territory tree --------------------------------------------------------------------
 
@@ -529,7 +522,6 @@ GET {{host}}/api/v1/territories/ZZ%20World/
 Authorization: Bearer {{token}}
 
 ### 6.3 `descendants of` finds the organization two levels down -> 200, one row
-# @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message count 1
 # @expect $.message[0].name == ZZ Renamed Org
@@ -660,7 +652,6 @@ GET {{host}}/api/v1/contacts/?fields=["name"]&filters=[["name","like","ZZ %25"]]
 Authorization: Bearer {{token}}
 
 ### 8.14 delete what 8.13 listed, by name -> 200|417
-# @waiting SHARED_ACTIONS
 # A helper for hand testing. Creating a fixture contact a second time while the first
 # still exists gives "ZZ Primary-1", "ZZ Second-2" and so on (contact.py:54 appends -N
 # on a name collision), and nothing in the teardown knows those names. Paste the names
@@ -673,8 +664,8 @@ Authorization: Bearer {{token}}
 # Example body (it must stay up here: a line below the blank one is part of the body
 # and would be sent):
 #   {"doctype": "Contact", "items": ["ZZ Jane Renamed", "ZZ Primary-1", "ZZ Second-1"]}
-POST {{host}}/api/method/crm.api.doc.delete_bulk_docs
+POST {{host}}/api/v1/contacts/bulk-delete/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "Contact", "items": []}
+{"items": []}

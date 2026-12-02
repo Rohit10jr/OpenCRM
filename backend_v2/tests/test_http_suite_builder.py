@@ -861,18 +861,76 @@ def _generated_blocks(filename):
 
 def test_blocks_that_read_a_waiting_blocks_state_wait_with_it():
     """SALES milestone 12's replay: 03 7.3 deletes the lead only after 4.4 cancelled its
-    assignment (and so its notification); 05 5.2-5.5 and 6.3 read the names 5.1 and 5.3
-    give by renaming. Each waits with the block it reads, on that block's unit."""
+    assignment (and so its notification), and waits with it while 4.4 waits."""
     leads = _generated_blocks("03_leads.http")
     assert "# @waiting ACTIVITIES" in leads["7.3"] and "# @waiting ACTIVITIES" in leads["4.4"]
+
+
+def test_shared_actions_answer_on_the_doctypes_own_route():
+    """Codex R-52 F1: the generic rename and bulk delete resolve to the named doctype's own
+    route, so 05's renames and the blocks that read them run, and 04 7.14 runs too. Only
+    calls with no REST form still wait (remove_linked_doc_reference names no source record;
+    a bulk delete with no doctype has no URL)."""
     contacts = _generated_blocks("05_contacts_organizations.http")
-    for number in ("5.1", "5.2", "5.3", "5.4", "5.5", "6.3"):
-        assert "# @waiting SHARED_ACTIONS" in contacts[number], number
+    assert "POST {{host}}/api/v1/organizations/ZZ%20Contact%20Org/rename/" in contacts["5.1"]
+    assert "POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/rename/" in contacts["5.3"]
+    for number in ("5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7", "6.3"):
+        assert not any(line.startswith("# @waiting") for line in contacts[number]), number
+    assert "POST {{host}}/api/v1/deals/bulk-delete/" in _generated_blocks("04_deals.http")["7.14"]
+    waiting = [
+        (path.name, block.title.split(" ", 1)[0])
+        for path in sorted((Path(__file__).resolve().parents[1] / "http").glob("*.http"))
+        for block in parse_http(path.read_text(encoding="utf-8")).blocks
+        if block.title and "# @waiting SHARED_ACTIONS" in block.lines
+    ]
+    assert waiting == [
+        ("06_tasks_notes_calls.http", "6.2"),
+        ("06_tasks_notes_calls.http", "6.4"),
+        ("13_bulk_and_misc.http", "1.9"),
+    ]
+
+
+def test_a_trailing_slash_is_not_part_of_the_name():
+    """Codex R-52 F5: 02 10.2's old URL ends `ZZ%20Grammar%20Alpha/`; the name is without it."""
+    block = _generated_blocks("02_resource_grammar.http")["10.2"]
+    assert "GET {{host}}/api/v1/organizations/ZZ%20Grammar%20Alpha/" in block
+
+
+@pytest.mark.parametrize(
+    ("filename", "number", "expected"),
+    [
+        ("04_deals.http", "2.1", ["$.message.probability == 10"]),
+        ("07_views_and_metadata.http", "5.1", ["$.message.kanban_columns count 7"]),
+        (
+            "07_views_and_metadata.http",
+            "7.4",
+            [
+                "$.message.form_script count 2",
+                "$.message.form_script contains class CRMLead",
+                "$.message.form_script contains console.log('zz')",
+            ],
+        ),
+        (
+            "07_views_and_metadata.http",
+            "7.6",
+            ["$.message.form_script contains class CRMLead", "$.message.form_script excludes console.log('zz')"],
+        ),
+        ("07_views_and_metadata.http", "9.5", ["$.docs count 3"]),
+        ("12_settings_singletons.http", "1.1", ["$.message.name == FCRM Settings"]),
+    ],
+)
+def test_stale_expectations_come_from_the_old_code(filename, number, expected):
+    """Codex R-52 F6: six expectations the old files took from their database are replaced
+    by the old code's answer, and the block names the source."""
+    block = _generated_blocks(filename)[number]
+    for item in expected:
+        assert f"# @expect {item}" in block, item
+    assert any(line.startswith("# expectation from the old code") for line in block)
 
 
 def test_get_single_value_of_a_non_settings_doctype_is_not_served():
     """12 1.13 asks get_single_value about CRM Lead: the route map serves that call only as a
     settings record's `value/`, and the lead resource's `value/` is get_value."""
     block = _generated_blocks("12_settings_singletons.http")["1.13"]
-    assert any(line.startswith("# @not-served get_single_value") for line in block)
+    assert any(line.startswith("# @not-served PE-54: get_single_value") for line in block)
     assert not any(line.startswith(("GET ", "POST ")) for line in block)
