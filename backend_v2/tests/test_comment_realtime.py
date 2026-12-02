@@ -1,7 +1,6 @@
 """A comment tells the parent's subscribers (specs/ACTIVITIES.md §3.5; old
 `backend/crm_app/async_signals.py:57-120`).
 
-TARGET: backend_v2/tests/test_comment_realtime.py
 
 Ported (REBUILD_PLAN S14) from `backend/tests/test_phase6_realtime.py:411` (the comment
 payload), expected answer unchanged; the like case `:452` is act-8's. Conventions as
@@ -144,3 +143,33 @@ async def test_a_type_with_no_docinfo_key_publishes_nothing(alice, administrator
 
     assert await communicator.receive_nothing(timeout=1)
     await communicator.disconnect()
+
+
+def test_each_event_carries_the_parent_of_its_own_save(alice, administrator, monkeypatch):
+    """Codex R-58 F1: the events go out on commit; two saves in one transaction that move the
+    comment announce each move as it was, not the row's last state."""
+    from django.db import transaction
+
+    from activities.models import Comment
+    from core import realtime
+    from sales.models import CRMLead, CRMLeadStatus
+
+    if not CRMLeadStatus.objects.filter(pk="New").exists():
+        CRMLeadStatus(lead_status="New", type="Open").save(user=administrator)
+    first = CRMLead(first_name="First", lead_owner=alice)
+    first.save(user=alice)
+    second = CRMLead(first_name="Second", lead_owner=alice)
+    second.save(user=alice)
+    sent = []
+    monkeypatch.setattr(realtime, "publish_to_doc", lambda doctype, name, event, **kw: sent.append((doctype, name, kw["message"])))
+    with transaction.atomic():
+        comment = Comment(content="hi", reference_doctype="CRM Lead", reference_name=first.name)
+        comment.save(user=alice)
+        comment.reference_name = second.name
+        comment.save(user=alice)
+        assert sent == [], "nothing before the commit"
+    assert [(name, message["doc"]["reference_name"], message["action"]) for _dt, name, message in sent] == [
+        (first.name, first.name, "add"),
+        (second.name, second.name, "update"),
+    ]
+

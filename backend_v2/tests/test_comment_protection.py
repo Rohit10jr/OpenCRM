@@ -312,3 +312,115 @@ def test_rename_is_not_served(world, administrator, api_as):
     row = _comment(administrator, ("", ""))
     response = api_as(administrator).post(f"{COMMENTS}{row.pk}/rename/", {"new_name": "zz-renamed"}, format="json")
     assert response.status_code in (404, 405)
+
+
+# --- every branch of the rule (Codex R-58 F3; old `attachments.py:93-151`) -------------------
+
+
+def _listed(client, content):
+    rows = client.get(COMMENTS, {"fields": json.dumps(["name", "content"]), "limit_page_length": 0}).json()["message"]
+    return content in [row["content"] for row in rows]
+
+
+def _branch_parents(administrator):
+    """Each kind of reference the rule tells apart, with what a Sales User (not Administrator)
+    gets: (listed, readable)."""
+    todo = ToDo(reference_type="", reference_name="", description="ZZ todo")
+    todo.save(user=administrator)
+    return {
+        # Comment is one of the deferring doctypes: one hop, its own parent is never asked.
+        "missing comment": (("Comment", "zz-no-such-comment"), (True, True)),
+        # No model for the doctype: nothing to defer to.
+        "unregistered doctype": (("ZZ No Such Doctype", "x"), (True, True)),
+        # ToDo has a model but no rule: an existing record passes; a missing one is refused on
+        # the record (the old `get(pk=)` first) and kept in the list (no subquery for it).
+        "existing record, no rule": (("ToDo", todo.pk), (True, True)),
+        "missing record, no rule": (("ToDo", "zz-no-such-todo"), (True, False)),
+        # One reference field blank: the record passes (nothing to defer to); the list's
+        # subquery still names the ruled doctype, so the row drops out, as the old one.
+        "doctype, no name": (("CRM Lead", ""), (False, True)),
+        "name, no doctype": (("", "CRM-LEAD-2026-00001"), (True, True)),
+    }
+
+
+def test_every_branch_of_the_rule_for_a_sales_user(world, administrator, api_as):
+    rep = world["users"]["rep"]
+    client = api_as(rep)
+    for label, (parent, (listed, readable)) in _branch_parents(administrator).items():
+        Comment.objects.all().delete()
+        comment = _comment(administrator, parent, name="zz-branch-comment")
+        assert _listed(client, CONTENT) is listed, label
+        response = client.get(f"{COMMENTS}{comment.pk}/")
+        assert response.status_code == (200 if readable else 403), (label, response.content[:300])
+
+
+def test_administrator_passes_every_branch(world, administrator, api_as):
+    client = api_as(administrator)
+    for label, (parent, _expected) in _branch_parents(administrator).items():
+        Comment.objects.all().delete()
+        comment = _comment(administrator, parent, name="zz-branch-comment")
+        assert _listed(client, CONTENT), label
+        assert client.get(f"{COMMENTS}{comment.pk}/").status_code == 200, label
+
+
+def test_create_and_move_in_each_branch(world, administrator, api_as):
+    """Create and the destination re-check ask the same object rule (write): a branch that
+    refuses the record refuses creating there and moving there."""
+    rep = world["users"]["rep"]
+    client = api_as(rep)
+    home = _comment(administrator, ("CRM Lead", world["lead"].name), content="ZZ Home", name="zz-home")
+    for label, (parent, (_listed_too, readable)) in _branch_parents(administrator).items():
+        doctype, docname = parent
+        created = client.post(
+            COMMENTS,
+            {"content": f"ZZ {label}", "reference_doctype": doctype, "reference_name": docname},
+            format="json",
+        )
+        moved = client.patch(f"{COMMENTS}{home.pk}/", {"reference_doctype": doctype, "reference_name": docname}, format="json")
+        stored = Comment.objects.get(pk=home.pk)
+        if readable:
+            assert created.status_code == 200, (label, created.content[:300])
+            assert moved.status_code == 200, (label, moved.content[:300])
+            assert (stored.reference_doctype, stored.reference_name) == (doctype, docname), label
+            Comment.objects.filter(pk=home.pk).update(reference_doctype="CRM Lead", reference_name=world["lead"].name)
+        else:
+            assert created.status_code == 403 and created.json()["message"] == "Not permitted to create Comment", label
+            assert not Comment.objects.filter(content=f"ZZ {label}").exists(), label
+            assert moved.status_code == 403, (label, moved.content[:300])
+            assert moved.json()["message"] == "Not permitted to move Comment there", label
+            assert (stored.reference_doctype, stored.reference_name) == ("CRM Lead", world["lead"].name), label
+
+
+def test_the_comment_fields_are_writable_and_owner_is_not(world, administrator, api_as):
+    """The old serializer: every concrete field writable but the standard read-only ones
+    (`frappe_core/serializers.py:40-66`)."""
+    rep = world["users"]["rep"]
+    comment = _comment(rep, ("CRM Lead", world["lead"].name), name="zz-fields")
+    response = api_as(rep).patch(
+        f"{COMMENTS}{comment.pk}/",
+        {"comment_type": "Info", "comment_by": "ZZ Someone", "comment_email": "zz@example.com",
+         "owner": administrator.name},
+        format="json",
+    )
+    assert response.status_code == 200, response.content[:300]
+    stored = Comment.objects.get(pk=comment.pk)
+    assert (stored.comment_type, stored.comment_by, stored.comment_email) == ("Info", "ZZ Someone", "zz@example.com")
+    assert stored.owner_id == rep.name
+
+
+def test_the_list_costs_the_same_for_two_comments_or_twenty(world, administrator, api_as):
+    """One subquery per ruled parent doctype, never a query per row (`attachments.py:96-99`)."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    client = api_as(world["users"]["rep"])
+    counts = []
+    for total in (2, 20):
+        Comment.objects.all().delete()
+        for index in range(total):
+            _comment(administrator, ("CRM Lead", world["lead"].name), content=f"ZZ {index}")
+        with CaptureQueriesContext(connection) as queries:
+            assert client.get(COMMENTS, {"fields": json.dumps(["name"]), "limit_page_length": 0}).status_code == 200
+        counts.append(len(queries))
+    assert counts[0] == counts[1], counts
+

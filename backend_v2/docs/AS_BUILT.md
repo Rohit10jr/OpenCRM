@@ -495,10 +495,15 @@ else 403 "Not permitted"), and `parse_call_log` / `seconds_to_duration`.
 ACTIVITIES milestone 4 adds Comment (`comments/`, migration `activities/0006`): the record routes
 and `search/`; no rename (PE-24). A comment follows the document it hangs off, with no CRM role
 asked first (`activities.permissions.CommentRules`, the old `attachments.py` rule): read with
-the parent's read, write, create and delete with the parent's write; a comment with no parent,
-on an unknown doctype or on another Comment passes, one on a parent that does not exist passes
-for Administrator only. The list rule is one subquery per parent doctype whose resource declares
-a list rule (`_ruled_targets`), so such a comment drops out of every list but Administrator's.
+the parent's read, write, create and delete with the parent's write. By branch, for everyone
+but Administrator, who passes all of them: a comment with no reference doctype passes, in the
+list and on the record; one naming a doctype whose resource declares a list rule but no record
+passes on the record and is dropped from the list, as the old subquery does; one on a doctype with no model, or on another Comment, Communication or
+File, passes both (one hop); one on a record of a doctype with a model but no rule passes both
+when the record exists, and is listed but refused on the record when it does not; one on a
+record of a doctype whose resource declares a list rule is listed only when that record is in
+the caller's list (`_ruled_targets`: one subquery per such doctype), so a missing record drops
+it from the list and refuses the record.
 A PATCH that moves a comment is re-checked at the destination (`reference_fields`). Deleting a
 record deletes its comments (`core/children.py`). `activities/signals.py` rebuilds the parent's
 `_comments` on every save and delete (by `update()`), queues

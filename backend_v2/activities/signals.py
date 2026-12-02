@@ -100,23 +100,20 @@ def should_update_modified(reference_doctype: str, reference_name: str) -> bool:
     return timestamp_updates_enabled()
 
 
-def _publish_docinfo(comment, key: str, action: str) -> None:
+def _publish_docinfo(name: str, reference_doctype: str, reference_name: str, key: str, action: str) -> None:
     """`docinfo_update` to the parent's subscribers (old `async_signals.py:68-107`). The
-    payload is the three fields `Activities.vue:590-596` reads, not the serialised row."""
-    reference_doctype = comment.reference_doctype
-    reference_name = comment.reference_name
+    payload is the three fields `Activities.vue:590-596` reads, not the serialised row. It
+    takes the values as they were at the save, not the row: the event is sent on commit, and
+    a later save in the same transaction must not change what an earlier one announces
+    (Codex R-58)."""
     if not (reference_doctype and reference_name and key):
         return
     realtime.publish_to_doc(
         reference_doctype,
-        str(reference_name),
+        reference_name,
         "docinfo_update",
         message={
-            "doc": {
-                "name": str(comment.pk),
-                "reference_doctype": reference_doctype,
-                "reference_name": str(reference_name),
-            },
+            "doc": {"name": name, "reference_doctype": reference_doctype, "reference_name": reference_name},
             "key": key,
             "action": action,
         },
@@ -136,8 +133,14 @@ def on_comment_save(sender, instance, created, **kwargs):
             transaction.on_commit(lambda: update_modified_background.delay(doctype, name))
     key = DOCINFO_KEYS.get(instance.comment_type)
     if key:
-        action = "add" if created else "update"
-        transaction.on_commit(lambda: _publish_docinfo(instance, key, action))
+        snapshot = (
+            str(instance.pk),
+            instance.reference_doctype,
+            str(instance.reference_name),
+            key,
+            "add" if created else "update",
+        )
+        transaction.on_commit(lambda: _publish_docinfo(*snapshot))
 
 
 def on_comment_delete(sender, instance, **kwargs):

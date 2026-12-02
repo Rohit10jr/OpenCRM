@@ -356,6 +356,7 @@ def test_comment_defaults_to_the_countable_type(alice):
 def test_platform_doctypes_carry_the_standard_fields(model):
     names = {f.name for f in model._meta.get_fields() if getattr(f, "concrete", False)}
     assert {"name", "owner", "modified_by", "creation", "modified", "idx", "docstatus"} <= names
+    assert {"_assign", "_liked_by", "_comments", "_user_tags"} <= names
 
 
 # --- test_permissions.py:757-870 (the registered-rule set), the Comment part -----------------
