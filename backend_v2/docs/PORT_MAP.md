@@ -321,32 +321,32 @@ routes are ACTIVITIES'.
 
 ### Doctypes (10)
 
-| DocType | Kind | Naming | Old protection | Declared fields | Old model | New app | Status |
-|---|---|---|---|---|---|---|---|
-| CRM Deal | main | `NamingSeries('CRM-DEAL-.YYYY.-')` | ruled: list rule, object rule |  | `crm_app.CRMDeal` | sales | — |
-| CRM Deal Status | main | `FieldValue('deal_status')` | reviewed-open — reference data - status vocabulary, rendered in every list view |  | `crm_app.CRMDealStatus` | sales | — |
-| CRM Lead | main | `NamingSeries('CRM-LEAD-.YYYY.-')` | ruled: list rule, object rule |  | `crm_app.CRMLead` | sales | — |
-| CRM Lead Source | main | `FieldValue('source_name')` | reviewed-open — reference data - source vocabulary, shown on every lead form |  | `crm_app.CRMLeadSource` | sales | — |
-| CRM Lead Status | main | `FieldValue('lead_status')` | reviewed-open — reference data - status vocabulary, rendered in every list view |  | `crm_app.CRMLeadStatus` | sales | — |
-| CRM Lost Reason | main | `FieldValue('lost_reason')` | reviewed-open — reference data - reasons offered when a deal is marked lost |  | `crm_app.CRMLostReason` | sales | — |
-| CRM Product | main | `FieldValue('product_code')` | reviewed-open — upstream's role table gives every CRM role read, write, create and delete, and upstream adds no row-level hook (hooks.py). Holds the shared product and price catalogue. |  | `crm_app.CRMProduct` | sales | — |
-| CRM Contacts | child | `Hash(10)` | n/a |  | `crm_app.CRMContacts` | sales | — |
-| CRM Products | child | `Hash(10)` | n/a |  | `crm_app.CRMProducts` | sales | — |
-| CRM Status Change Log | child | `Hash(10)` | n/a |  | `crm_app.CRMStatusChangeLog` | sales | — |
+| DocType | Kind | Naming | Old protection | Declared fields | Old model | New route | New app | Status |
+|---|---|---|---|---|---|---|---|---|
+| CRM Deal | main | `NamingSeries('CRM-DEAL-.YYYY.-')` | ruled: list rule, object rule; v2: a CRM role first (PE-50), then the hierarchy rule |  | `crm_app.CRMDeal` | `GET /api/v1/deals/`, `POST /api/v1/deals/`, `GET /api/v1/deals/value/`, `GET /api/v1/deals/search/`, `POST /api/v1/deals/search/`, `GET /api/v1/deals/<name>/`, `PATCH /api/v1/deals/<name>/`, `DELETE /api/v1/deals/<name>/`, `GET /api/v1/deals/<name>/permissions/`, `POST /api/v1/deals/<name>/rename/`, `POST /api/v1/deals/bulk-delete/`, `POST /api/v1/deals/bulk-update/`, `GET /api/v1/deals/<name>/linked-documents/`, `POST /api/v1/deals/<name>/linked-documents/`, `GET /api/v1/deals/export/`, `POST /api/v1/deals/export/`, `GET /api/v1/deals/list-view/`, `POST /api/v1/deals/list-view/` | sales | — |
+| CRM Deal Status | main | `FieldValue('deal_status')` | reviewed-open — reference data - status vocabulary, rendered in every list view; v2: a CRM role on every route (PE-49) |  | `crm_app.CRMDealStatus` | `GET /api/v1/deal-statuses/`, `POST /api/v1/deal-statuses/`, `GET /api/v1/deal-statuses/value/`, `GET /api/v1/deal-statuses/search/`, `POST /api/v1/deal-statuses/search/`, `GET /api/v1/deal-statuses/<name>/`, `PATCH /api/v1/deal-statuses/<name>/`, `DELETE /api/v1/deal-statuses/<name>/`, `GET /api/v1/deal-statuses/<name>/permissions/`, `POST /api/v1/deal-statuses/<name>/rename/` | sales | — |
+| CRM Lead | main | `NamingSeries('CRM-LEAD-.YYYY.-')` | ruled: list rule, object rule; v2: a CRM role first (PE-50), then the hierarchy rule |  | `crm_app.CRMLead` | `GET /api/v1/leads/`, `POST /api/v1/leads/`, `GET /api/v1/leads/value/`, `GET /api/v1/leads/search/`, `POST /api/v1/leads/search/`, `GET /api/v1/leads/<name>/`, `PATCH /api/v1/leads/<name>/`, `DELETE /api/v1/leads/<name>/`, `GET /api/v1/leads/<name>/permissions/`, `POST /api/v1/leads/<name>/rename/`, `POST /api/v1/leads/bulk-delete/`, `POST /api/v1/leads/bulk-update/`, `GET /api/v1/leads/<name>/linked-documents/`, `POST /api/v1/leads/<name>/linked-documents/`, `GET /api/v1/leads/export/`, `POST /api/v1/leads/export/`, `GET /api/v1/leads/list-view/`, `POST /api/v1/leads/list-view/` | sales | — |
+| CRM Lead Source | main | `FieldValue('source_name')` | reviewed-open — reference data - source vocabulary, shown on every lead form; v2: a CRM role on every route (PE-49) |  | `crm_app.CRMLeadSource` | `GET /api/v1/lead-sources/`, `POST /api/v1/lead-sources/`, `GET /api/v1/lead-sources/value/`, `GET /api/v1/lead-sources/search/`, `POST /api/v1/lead-sources/search/`, `GET /api/v1/lead-sources/<name>/`, `PATCH /api/v1/lead-sources/<name>/`, `DELETE /api/v1/lead-sources/<name>/`, `GET /api/v1/lead-sources/<name>/permissions/`, `POST /api/v1/lead-sources/<name>/rename/` | sales | — |
+| CRM Lead Status | main | `FieldValue('lead_status')` | reviewed-open — reference data - status vocabulary, rendered in every list view; v2: a CRM role on every route (PE-49) |  | `crm_app.CRMLeadStatus` | `GET /api/v1/lead-statuses/`, `POST /api/v1/lead-statuses/`, `GET /api/v1/lead-statuses/value/`, `GET /api/v1/lead-statuses/search/`, `POST /api/v1/lead-statuses/search/`, `GET /api/v1/lead-statuses/<name>/`, `PATCH /api/v1/lead-statuses/<name>/`, `DELETE /api/v1/lead-statuses/<name>/`, `GET /api/v1/lead-statuses/<name>/permissions/`, `POST /api/v1/lead-statuses/<name>/rename/` | sales | — |
+| CRM Lost Reason | main | `FieldValue('lost_reason')` | reviewed-open — reference data - reasons offered when a deal is marked lost; v2: a CRM role on every route (PE-49) |  | `crm_app.CRMLostReason` | `GET /api/v1/lost-reasons/`, `POST /api/v1/lost-reasons/`, `GET /api/v1/lost-reasons/value/`, `GET /api/v1/lost-reasons/search/`, `POST /api/v1/lost-reasons/search/`, `GET /api/v1/lost-reasons/<name>/`, `PATCH /api/v1/lost-reasons/<name>/`, `DELETE /api/v1/lost-reasons/<name>/`, `GET /api/v1/lost-reasons/<name>/permissions/`, `POST /api/v1/lost-reasons/<name>/rename/` | sales | — |
+| CRM Product | main | `FieldValue('product_code')` | reviewed-open — upstream's role table gives every CRM role read, write, create and delete, and upstream adds no row-level hook (hooks.py). Holds the shared product and price catalogue.; v2: a CRM role on every route (PE-49) |  | `crm_app.CRMProduct` | `GET /api/v1/products/`, `POST /api/v1/products/`, `GET /api/v1/products/value/`, `GET /api/v1/products/search/`, `POST /api/v1/products/search/`, `GET /api/v1/products/<name>/`, `PATCH /api/v1/products/<name>/`, `DELETE /api/v1/products/<name>/`, `GET /api/v1/products/<name>/permissions/`, `POST /api/v1/products/<name>/rename/` | sales | — |
+| CRM Contacts | child | `Hash(10)` | n/a |  | `crm_app.CRMContacts` | inline in Deal `contacts` | sales | — |
+| CRM Products | child | `Hash(10)` | n/a |  | `crm_app.CRMProducts` | inline in Lead and Deal `products` | sales | — |
+| CRM Status Change Log | child | `Hash(10)` | n/a |  | `crm_app.CRMStatusChangeLog` | inline in Lead and Deal `status_change_log` | sales | — |
 
 ### Method paths (9)
 
-| Dotted path | Verbs | Access | Old source | New app | Status |
-|---|---|---|---|---|---|
-| `crm.api.contact.get_linked_deals` | GET/POST | auth | `crm_app/api/contact.py:get_linked_deals` (moved from CONTACTS, `temp` A-41; agreed by the owner, 20 Nov 2026) | sales | — |
-| `crm.api.onboarding.get_first_deal` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_deal` | sales | — |
-| `crm.api.onboarding.get_first_lead` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_lead` | sales | — |
-| `crm.fcrm.doctype.crm_deal.api.get_deal_contacts` | GET/POST | auth | `crm_app/api/deal.py:get_deal_contacts` | sales | — |
-| `crm.fcrm.doctype.crm_deal.crm_deal.add_contact` | POST | auth | `crm_app/api/deal.py:add_contact` | sales | — |
-| `crm.fcrm.doctype.crm_deal.crm_deal.create_deal` | POST | auth | `crm_app/api/deal.py:create_deal` | sales | — |
-| `crm.fcrm.doctype.crm_deal.crm_deal.remove_contact` | POST | auth | `crm_app/api/deal.py:remove_contact` | sales | — |
-| `crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact` | POST | auth | `crm_app/api/deal.py:set_primary_contact` | sales | — |
-| `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` | POST | auth | `crm_app/api/lead.py:convert_to_deal` | sales | — |
+| Dotted path | Verbs | Access | Old source | New route | New app | Status |
+|---|---|---|---|---|---|---|
+| `crm.api.contact.get_linked_deals` | GET/POST | auth | `crm_app/api/contact.py:get_linked_deals` (moved from CONTACTS, `temp` A-41; agreed by the owner, 20 Nov 2026) | `GET /api/v1/contacts/<name>/linked-deals/` | sales | — |
+| `crm.api.onboarding.get_first_deal` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_deal` | `GET /api/v1/onboarding/first-deal/` | sales | — |
+| `crm.api.onboarding.get_first_lead` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_lead` | `GET /api/v1/onboarding/first-lead/` | sales | — |
+| `crm.fcrm.doctype.crm_deal.api.get_deal_contacts` | GET/POST | auth | `crm_app/api/deal.py:get_deal_contacts` | `GET /api/v1/deals/<name>/contacts/` (`name` in the path) | sales | — |
+| `crm.fcrm.doctype.crm_deal.crm_deal.add_contact` | POST | auth | `crm_app/api/deal.py:add_contact` | `POST /api/v1/deals/<name>/add-contact/` (`deal` in the path, `contact` in the body) | sales | — |
+| `crm.fcrm.doctype.crm_deal.crm_deal.create_deal` | POST | auth | `crm_app/api/deal.py:create_deal` | `POST /api/v1/deals/create-with-contact/` (`doc` in the body) | sales | — |
+| `crm.fcrm.doctype.crm_deal.crm_deal.remove_contact` | POST | auth | `crm_app/api/deal.py:remove_contact` | `POST /api/v1/deals/<name>/remove-contact/` (`deal` in the path, `contact` in the body) | sales | — |
+| `crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact` | POST | auth | `crm_app/api/deal.py:set_primary_contact` | `POST /api/v1/deals/<name>/set-primary-contact/` (`deal` in the path, `contact` in the body) | sales | — |
+| `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` | POST | auth | `crm_app/api/lead.py:convert_to_deal` | `POST /api/v1/leads/<name>/convert-to-deal/` (`lead` in the path; `deal`, `existing_contact`, `existing_organization` in the body) | sales | — |
 
 ## ACTIVITIES
 
