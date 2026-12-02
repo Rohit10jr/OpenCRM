@@ -329,18 +329,160 @@ def test_a_delete_removes_the_rows_todos_and_versions(users, subject, api_as):
     assert not Version.objects.filter(ref_doctype="CRM Deal", docname=subject.name).exists()
 
 
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [
-        ("post", "bulk-delete/"), ("post", "bulk-update/"), ("post", "{name}/linked-documents/"),
-        ("get", "export/"), ("post", "export/"), ("get", "list-view/"), ("post", "list-view/"),
-        ("get", "{name}/linked-documents/"),
-    ],
-)
-def test_the_shared_actions_wait_for_milestone_11(api_as, administrator, subject, method, path):
-    """A GET is a 404; a POST falls to the record route, which takes no POST: 405 (A-126)."""
-    response = getattr(api_as(administrator), method)(f"{DEALS}{path.format(name=subject.name)}", {}, format="json")
-    assert response.status_code == (405 if method == "post" else 404), response.content[:300]
+# --- the shared actions and the list view (milestone 11), for each kind of caller -------------
+
+SHARED = ["export", "linked_get", "unlink", "unlink_delete", "bulk_update", "bulk_delete"]
+#: Who may read, write and delete the notification addressed to `rep` that names the deal: its
+#: recipient, a System Manager and Administrator (the notification's own rule).
+NOTIFICATION_WRITERS = {"owner", "sysmgr", "administrator"}
+
+
+@pytest.fixture
+def linked_notification(users, administrator, subject):
+    from notifications.models import CRMNotification
+
+    notification = CRMNotification(
+        type="Mention", to_user=users["rep"], message="Ping", reference_doctype="CRM Deal",
+        reference_name=subject.name,
+    )
+    notification.save(user=administrator)
+    return notification
+
+
+def _shared(client, action, name, notification):
+    if action == "export":
+        return client.get(f"{DEALS}export/", {"file_format_type": "CSV", "fields": json.dumps(["name"])})
+    if action == "linked_get":
+        return client.get(f"{DEALS}{name}/linked-documents/")
+    if action in ("unlink", "unlink_delete"):
+        return client.post(
+            f"{DEALS}{name}/linked-documents/",
+            {"items": [{"doctype": "CRM Notification", "docname": notification.name}],
+             "delete": action == "unlink_delete"},
+            format="json",
+        )
+    if action == "bulk_update":
+        return client.post(
+            f"{DEALS}bulk-update/",
+            {"docnames": json.dumps([name]), "action": "update", "data": json.dumps({"next_step": "Call"})},
+            format="json",
+        )
+    return client.post(f"{DEALS}bulk-delete/", {"items": json.dumps([name])}, format="json")
+
+
+@pytest.mark.parametrize("action", SHARED)
+@pytest.mark.parametrize("caller", list(CALLERS))
+def test_every_shared_action_for_each_caller(
+    users, administrator, subject, linked_notification, make_user, api_as, caller, action
+):
+    """The same rules as the record routes: the list rule for export, the deal's read (GET) or
+    write (POST) rule for its linked documents, then the linked notification's own rule for
+    its unlink and delete, and each item's write or delete rule in a bulk action, which fails
+    that item and answers 200. The linked document is titled by its message (Codex R-50)."""
+    from notifications.models import CRMNotification
+
+    user = _caller(caller, users, administrator, subject, make_user)
+    if action == "bulk_delete":
+        # A notification naming the deal refuses its delete (`test_deal_shared_actions.py`).
+        CRMNotification.objects.filter(pk=linked_notification.pk).delete()
+    response = _shared(api_as(user), action, subject.name, linked_notification)
+    stored = CRMDeal.objects.filter(pk=subject.pk).first()
+    notification = CRMNotification.objects.filter(pk=linked_notification.pk).first()
+    allowed = CALLERS[caller]
+    if action in ("linked_get", "unlink", "unlink_delete") and not allowed:
+        assert response.status_code == 403, (caller, action)
+        assert response.json()["message"] == f"No permission for CRM Deal {subject.name}"
+        if action != "linked_get":
+            assert notification is not None and notification.reference_name == subject.name
+        return
+    assert response.status_code == 200, (caller, action, response.content[:300])
+    writes = caller in NOTIFICATION_WRITERS
+    if action == "export":
+        assert (subject.name in response.content.decode()) is allowed, (caller, action)
+    elif action == "linked_get":
+        expected = [
+            {"doc": "CRM Notification", "title": "Ping", "reference_docname": linked_notification.name,
+             "reference_doctype": "CRM Notification"}
+        ]
+        assert response.json()["message"] == (expected if writes else []), caller
+    elif action == "unlink":
+        assert response.json()["message"] == "success"
+        assert notification.reference_name == ("" if writes else subject.name), (caller, action)
+    elif action == "unlink_delete":
+        assert response.json()["message"] == "success"
+        assert (notification is None) is writes, (caller, action)
+    elif action == "bulk_update":
+        assert response.json()["message"] == ([] if allowed else [subject.name]), (caller, action)
+        assert stored.next_step == ("Call" if allowed else "")
+    else:
+        message = response.json()["message"]
+        if allowed:
+            assert message == {"deleted": [subject.name], "failed": []} and stored is None, (caller, message)
+        else:
+            assert message == {
+                "deleted": [],
+                "failed": [{"name": subject.name, "message": f"No permission to delete CRM Deal {subject.name}"}],
+            }, (caller, message)
+            assert stored is not None
+
+
+LIST_MODES = ["report", "group_by", "kanban"]
+
+
+def _list_view(client, mode):
+    view = {"report": {"view_type": "list"}, "group_by": {"view_type": "group_by", "group_by_field": "status"},
+            "kanban": {"view_type": "kanban"}}[mode]
+    inputs = {"filters": {}, "order_by": "modified desc", "view": view}
+    if mode == "kanban":
+        inputs["column_field"] = "status"
+    response = client.post(f"{DEALS}list-view/", inputs, format="json")
+    assert response.status_code == 200, (mode, response.content[:300])
+    return response.json()["message"]
+
+
+#: Which of the two deals each caller lists (Codex R-51): `subject`, rep's, in the tree; and
+#: `hidden`, the outside Sales User's, in another status. The unscoped see both, the outside
+#: peer only its own, the scoped ones only the subject, the refused neither.
+VISIBLE = {
+    "owner": {"subject"}, "manager_above": {"subject"}, "assigned_open": {"subject"},
+    "assigned_closed": {"subject"}, "sales_manager_outside_tree": {"subject", "hidden"},
+    "sysmgr": {"subject", "hidden"}, "administrator": {"subject", "hidden"},
+    "sibling_peer": set(), "outside_peer": {"hidden"}, "assigned_cancelled": set(), "norole": set(),
+}
+
+
+@pytest.mark.parametrize("mode", LIST_MODES)
+@pytest.mark.parametrize("caller", list(CALLERS))
+def test_the_list_view_for_each_caller(users, administrator, subject, make_user, api_as, caller, mode):
+    """The list rule under the list engine, in each of its answers, with a visible and a
+    hidden deal (Codex R-50, R-51): the rows and `total_count`; the group-by options, read off
+    the rows; each kanban column's cards, `count` and `all_count`. A caller with no CRM role
+    gets the none-rule's answer: no rows, no options, no columns (DECISIONS 74)."""
+    from sales.models import CRMDealStatus
+
+    subject_status = CRMDeal.objects.get(pk=subject.pk).status_id
+    other = CRMDealStatus.objects.exclude(pk=subject_status).filter(type="Ongoing").order_by("position", "name").first()
+    hidden = CRMDeal(status=other, deal_owner=users["outsider"])
+    hidden.save(user=users["outsider"])
+    user = _caller(caller, users, administrator, subject, make_user)
+    docs = {"subject": (subject.name, subject_status), "hidden": (hidden.name, other.pk)}
+    seen = {docs[key] for key in VISIBLE[caller]}
+    body = _list_view(api_as(user), mode)
+    if mode == "report":
+        assert {row["name"] for row in body["data"]} == {name for name, _ in seen}, caller
+        assert body["total_count"] == len(seen), caller
+    elif mode == "group_by":
+        assert body["group_by_field"]["fieldname"] == "status"
+        assert body["group_by_field"]["options"] == sorted(status for _, status in seen), caller
+    elif caller == "norole":
+        assert (body["data"], body["kanban_columns"]) == ([], []), "no columns for the none-rule"
+    else:
+        columns = {entry["column"]["name"]: entry for entry in body["data"]}
+        assert set(columns) == set(CRMDealStatus.objects.values_list("name", flat=True)), caller
+        for name, entry in columns.items():
+            expected = [doc for doc, status in seen if status == name]
+            assert [card["name"] for card in entry["data"]] == expected, (caller, name)
+            assert (entry["column"]["count"], entry["column"]["all_count"]) == (len(expected),) * 2, (caller, name)
 
 
 def test_like_on_a_link_matches_the_linked_name(users, administrator, api_as):

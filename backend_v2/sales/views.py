@@ -23,8 +23,8 @@ from core.mixins import (
 from core.views import BaseAPIView, DocumentViewSet
 from sla.permissions import crm_role_list_rule, has_crm_role
 
-from .list_views import LeadListView
-from .models import CRMLead
+from .list_views import DealListView, LeadListView
+from .models import CRMDeal, CRMLead
 from .permissions import DealRules, LeadRules
 from .serializers import (
     DEAL_FIELDS,
@@ -180,13 +180,24 @@ class CRMLeadViewSet(
         return Response(Envelope(created.pk, "message"))
 
 
-class CRMDealViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
-    """Deals (specs/SALES.md §4, milestone 6): a CRM role first (PE-50), then the hierarchy
-    rule (`sales/permissions.py`), through every route. The inline tables are read and written
-    with the deal, never filtered or sorted on; link search matches `name` and `organization`. A
-    writer may set `deal_owner` to anyone, as `backend/` (no destination check, temp A-115).
-    The shared actions and the list view come with milestone 11."""
+class CRMDealViewSet(
+    ListViewMixin,
+    BulkDeleteMixin,
+    BulkUpdateMixin,
+    LinkedDocumentsMixin,
+    LinkSearchMixin,
+    ListExportMixin,
+    RenameMixin,
+    DocumentViewSet,
+):
+    """Deals (specs/SALES.md §4, milestones 6 and 11): a CRM role first (PE-50), then the
+    hierarchy rule (`sales/permissions.py`), through every route, the shared actions and the
+    list view included. The inline tables are read and written with the deal, never filtered
+    or sorted on; link search matches `name` and `organization`. A writer may set
+    `deal_owner` to anyone, as `backend/` (no destination check, temp A-115)."""
 
+    export_field_info = staticmethod(export_field_info_for(CRMDeal))
+    list_view_class = DealListView
     access = Access.ruled()
     serializer_class = CRMDealSerializer
     readable_fields = (*DOCUMENT_FIELDS, *DEAL_FIELDS)
