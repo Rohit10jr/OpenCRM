@@ -11,7 +11,7 @@ from core.translate import _
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from core.mixins import LinkSearchMixin, RenameMixin
-from core.views import DocumentViewSet
+from core.views import BaseAPIView, DocumentViewSet
 from sla.permissions import crm_role_list_rule, has_crm_role
 
 from .models import CRMLead
@@ -246,3 +246,69 @@ def _deal_overrides(deal: dict, user) -> dict | None:
             continue
         overrides[f"{name}_id" if field.is_relation else name] = getattr(value, "pk", value) if field.is_relation else value
     return overrides or None
+
+
+# -- milestone 9: the "Create Deal" modal, onboarding, a contact's deals ------------------------
+
+
+def _rows_for(model, rules, user):
+    rule = rules.list_rule(user)
+    queryset = model._default_manager.all()
+    return queryset if rule is None else queryset.filter(rule)
+
+
+class CreateDealView(BaseAPIView):
+    """`POST /api/v1/deals/create-with-contact/`, the old `crm_deal.create_deal`
+    (`api/deal.py:200-241`): `doc` in the body; answers the new deal's name."""
+
+    def post(self, request):
+        from core.query import parse_json_param
+
+        from .services import create_deal
+
+        inputs = self.get_inputs(request)
+        payload = parse_json_param(inputs.get("doc"), inputs.get("doc"))
+        payload = dict(payload) if isinstance(payload, dict) else {}
+        return self.envelope(
+            create_deal(payload, user=request.user, deal_rules=DealRules, serializer_class=CRMDealSerializer)
+        )
+
+
+class FirstLeadView(BaseAPIView):
+    """`GET /api/v1/onboarding/first-lead/`, the old `crm.api.onboarding.get_first_lead`: the
+    oldest unconverted lead the caller may read, or null."""
+
+    def get(self, request):
+        from .models import CRMLead
+        from .services import first_record
+
+        return self.envelope(first_record(_rows_for(CRMLead, LeadRules, request.user), unconverted=True))
+
+
+class FirstDealView(BaseAPIView):
+    """`GET /api/v1/onboarding/first-deal/`, the old `crm.api.onboarding.get_first_deal`."""
+
+    def get(self, request):
+        from .models import CRMDeal
+        from .services import first_record
+
+        return self.envelope(first_record(_rows_for(CRMDeal, DealRules, request.user), unconverted=False))
+
+
+class LinkedDealsView(BaseAPIView):
+    """`GET /api/v1/contacts/<name>/linked-deals/`, the old `crm.api.contact.get_linked_deals`
+    (CONTACTS §9): the contact check first ("Not permitted"), the deals through the caller's
+    Deal row rule."""
+
+    def get(self, request, name):
+        from contacts.views import ContactViewSet
+
+        from .models import CRMDeal
+        from .services import linked_deals
+
+        return self.envelope(
+            linked_deals(
+                name, user=request.user, deal_queryset=_rows_for(CRMDeal, DealRules, request.user),
+                contact_viewset=ContactViewSet,
+            )
+        )

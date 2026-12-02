@@ -451,6 +451,14 @@ today's `closed_date`). `configuration.exchange_rate.ExchangeRateMixin` is the o
 `update_exchange_rate` that CRM Organization and CRM Deal share. The contact-row helpers take the
 acting user (`set_primary_contact(..., user=)`, `sync_contact_fields(user=)`).
 
+SALES milestone 9 adds three explicit routes in `sales/urls.py` (`sales/services.py`):
+`deals/create-with-contact/` (the "Create Deal" modal: the Deal create check, then a contact and an
+organization made or reused, each new one only past its own resource's create rule, DECISIONS 84),
+`onboarding/first-lead/` and `onboarding/first-deal/` (the oldest record the caller may read), and
+`contacts/<name>/linked-deals/` (the contact check, then the deals through the Deal row rule).
+`config/urls.py` includes `sales.urls` before `contacts.urls`, so that path is not taken by the
+contacts record route, which accepts names with slashes.
+
 SALES milestone 8 adds the deal's contacts panel on `CRMDealViewSet` (`sales/deal_contacts.py`):
 `add-contact/`, `remove-contact/` and `set-primary-contact/` need write on the deal (a missing or
 refused deal answers upstream's sentence, 403) and rewrite the rows through the shared
@@ -956,6 +964,11 @@ document route. Thus `/organizations/R/GA/` reaches the `R/GA` record while
 `/organizations/R/GA/convert/` can reach a declared `convert` action. A collection
 action wins over a record with exactly the same one-segment name; that record is the
 settled S25 (8) known limit.
+The same limit holds for the explicit paths written before a router: SALES milestone 9's
+`deals/create-with-contact/` shadows a deal named `create-with-contact` (its record GET,
+PATCH and DELETE answer 405), and `contacts/<name>/linked-deals/` shadows a contact named
+`<name>/linked-deals` (its record GET answers that contact's deals, or 403 "Not permitted").
+`tests/test_sales_misc_routes.py` pins both.
 
 ### Declaring field access
 

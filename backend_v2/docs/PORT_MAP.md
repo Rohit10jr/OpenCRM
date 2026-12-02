@@ -338,12 +338,12 @@ routes are ACTIVITIES'.
 
 | Dotted path | Verbs | Access | Old source | New route | New app | Status |
 |---|---|---|---|---|---|---|
-| `crm.api.contact.get_linked_deals` | GET/POST | auth | `crm_app/api/contact.py:get_linked_deals` (moved from CONTACTS, `temp` A-41; agreed by the owner, 20 Nov 2026) | `GET /api/v1/contacts/<name>/linked-deals/` | sales | — |
-| `crm.api.onboarding.get_first_deal` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_deal` | `GET /api/v1/onboarding/first-deal/` | sales | — |
-| `crm.api.onboarding.get_first_lead` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_lead` | `GET /api/v1/onboarding/first-lead/` | sales | — |
+| `crm.api.contact.get_linked_deals` | GET/POST | auth | `crm_app/api/contact.py:get_linked_deals` (moved from CONTACTS, `temp` A-41; agreed by the owner, 20 Nov 2026) | `GET /api/v1/contacts/<name>/linked-deals/` (an explicit path: a contact named `<name>/linked-deals` is shadowed, the S25 (8) known limit, AS_BUILT) | sales | built |
+| `crm.api.onboarding.get_first_deal` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_deal` | `GET /api/v1/onboarding/first-deal/` | sales | built |
+| `crm.api.onboarding.get_first_lead` | GET/POST | auth | `crm_app/api/onboarding.py:get_first_lead` | `GET /api/v1/onboarding/first-lead/` | sales | built |
 | `crm.fcrm.doctype.crm_deal.api.get_deal_contacts` | GET/POST | auth | `crm_app/api/deal.py:get_deal_contacts` | `GET /api/v1/deals/<name>/contacts/` (`name` in the path) | sales | built |
 | `crm.fcrm.doctype.crm_deal.crm_deal.add_contact` | POST | auth | `crm_app/api/deal.py:add_contact` | `POST /api/v1/deals/<name>/add-contact/` (`deal` in the path, `contact` in the body) | sales | built |
-| `crm.fcrm.doctype.crm_deal.crm_deal.create_deal` | POST | auth | `crm_app/api/deal.py:create_deal` | `POST /api/v1/deals/create-with-contact/` (`doc` in the body) | sales | — |
+| `crm.fcrm.doctype.crm_deal.crm_deal.create_deal` | POST | auth | `crm_app/api/deal.py:create_deal` | `POST /api/v1/deals/create-with-contact/` (`doc` in the body; an explicit path: a deal named `create-with-contact` is shadowed, the S25 (8) known limit, AS_BUILT) | sales | built |
 | `crm.fcrm.doctype.crm_deal.crm_deal.remove_contact` | POST | auth | `crm_app/api/deal.py:remove_contact` | `POST /api/v1/deals/<name>/remove-contact/` (`deal` in the path, `contact` in the body) | sales | built |
 | `crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact` | POST | auth | `crm_app/api/deal.py:set_primary_contact` | `POST /api/v1/deals/<name>/set-primary-contact/` (`deal` in the path, `contact` in the body) | sales | built |
 | `crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal` | POST | auth | `crm_app/api/lead.py:convert_to_deal` | `POST /api/v1/leads/<name>/convert-to-deal/` (`lead` in the path; `deal`, `existing_contact`, `existing_organization` in the body) | sales | built |
