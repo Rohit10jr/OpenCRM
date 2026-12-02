@@ -11,6 +11,8 @@ Each test runs every route for one caller over one kind of parent, on a fresh no
 and asserts the status, the body and the rows after it.
 """
 
+import csv
+import io
 import json
 
 import pytest
@@ -28,6 +30,9 @@ ROUTES = [
     "delete", "create", "export_get", "export_post", "list_view_get", "list_view_post",
 ]
 TITLE = "ZZ Matrix note"
+#: The export's columns and their labels, as the Notes page asks for them (Codex R-56 F2).
+EXPORT_FIELDS = ["title", "content", "reference_doctype", "reference_docname"]
+EXPORT_HEADER = ["Sr", "Title", "Content", "Reference Document Type", "Reference Doc"]
 
 
 @pytest.fixture
@@ -94,16 +99,21 @@ def _call(client, route, name):
         return client.delete(f"{NOTES}{name}/")
     if route == "create":
         return client.post(NOTES, {"title": "ZZ Created"}, format="json")
+    export = {"fields": json.dumps(EXPORT_FIELDS), "file_format_type": "CSV", "title": "FCRM Note"}
     if route == "export_get":
-        return client.get(f"{NOTES}export/", {"fields": fields, "file_format_type": "CSV"})
+        return client.get(f"{NOTES}export/", export)
     if route == "export_post":
-        return client.post(f"{NOTES}export/", {"fields": fields, "file_format_type": "CSV"}, format="json")
+        return client.post(f"{NOTES}export/", export, format="json")
     if route == "list_view_get":
         return client.get(
             f"{NOTES}list-view/",
             {"filters": "{}", "order_by": "modified desc", "view": json.dumps(view["view"])},
         )
     return client.post(f"{NOTES}list-view/", view, format="json")
+
+
+def _csv(response):
+    return list(csv.reader(io.StringIO(response.content.decode("utf-8"))))
 
 
 def _check_allowed(route, response, note):
@@ -132,6 +142,11 @@ def _check_allowed(route, response, note):
     elif route == "create":
         created = FCRMNote.objects.get(title="ZZ Created")
         assert body["message"]["name"] == created.pk
+    elif route.startswith("export"):
+        assert response["Content-Type"].startswith("text/csv"), route
+        assert response["Content-Disposition"] == 'attachment; filename="FCRM Note.csv"', route
+        # The content's HTML is stripped, as the old export's `handle_html` does.
+        assert _csv(response) == [EXPORT_HEADER, ["1", TITLE, "n", note.reference_doctype, note.reference_docname]]
     else:
         assert TITLE in text, route
     if route not in ("patch", "rename", "delete"):
@@ -154,8 +169,13 @@ def _check_refused(route, response, note):
         assert body["message"] == f"You need write permission on FCRM Note {note.pk} to rename"
     elif route == "create":
         assert response.status_code == 403 and body["message"] == "Not permitted to create FCRM Note"
-    elif route.startswith("export") or route.startswith("list_view"):
-        # The list rule: an empty export, an empty list view.
+    elif route.startswith("export"):
+        # The list rule: an export with the header and no row.
+        assert response.status_code == 200, (route, text[:300])
+        assert response["Content-Disposition"] == 'attachment; filename="FCRM Note.csv"', route
+        assert _csv(response) == [EXPORT_HEADER], route
+    elif route.startswith("list_view"):
+        # The list rule: an empty list view.
         assert response.status_code == 200, (route, text[:300])
         assert TITLE not in text, route
     else:
