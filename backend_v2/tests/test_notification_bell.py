@@ -128,7 +128,13 @@ def test_the_hash_rule(values, expected):
 
 
 def test_mark_as_read_with_doc_narrows_to_that_thread(api_as, administrator, alice):
-    by_comment = notify(alice, administrator, "a", administrator, comment="c1", notification_type_doc="x")
+    # `comment` is the Comment foreign key since ACTIVITIES act-4: a real comment named `c1`
+    # stands for the old plain name; the expected answers are unchanged.
+    from activities.models import Comment
+
+    comment = Comment(name="c1", content="hi")
+    comment.save(user=administrator)
+    by_comment = notify(alice, administrator, "a", administrator, comment=comment, notification_type_doc="x")
     by_doc = notify(alice, administrator, "b", administrator, notification_type_doc="c1")
     other = notify(alice, administrator, "c", administrator, notification_type_doc="c2")
     response = api_as(alice).post(MARK, {"doc": "c1"}, format="json")

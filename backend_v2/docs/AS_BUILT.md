@@ -506,7 +506,9 @@ record deletes its comments (`core/children.py`). `activities/signals.py` rebuil
 FCRM Settings' `update_timestamp_on_new_communication` is on, and publishes `docinfo_update`
 to the parent's subscribers on every save of a Comment, Like, Assignment or Attachment row; the
 event and the queued bump go out when the transaction commits (PE-47, `temp` A-162). A comment
-on a task follows the task's rule in the list too: the integer key is compared as text.
+on a task follows the task's rule in the list too: the integer key is compared as text. CRM
+Notification's `comment` is the Comment foreign key (SET_NULL; `notifications/0002` clears names
+pointing at no comment, `0003` alters the column).
 
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
