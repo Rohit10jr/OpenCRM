@@ -312,7 +312,23 @@ PATCH that moves `lead_owner` / `deal_owner` is **not** refused: `backend/` decl
 | sales-9 | `create-with-contact/`, onboarding, `linked-deals/` | `test_deal_endpoints.py` create cases (`test_create_deal_endpoint.py`), `test_sales_misc_routes.py` |
 | sales-10 | Lead's shared actions and list view, with their carried tests | §9, §11 Lead parts; `test_lead_protection.py::test_every_shared_action_for_each_caller`, `test_lead_shared_actions.py` |
 | sales-11 | Deal's shared actions and list view, with their carried tests | §9, §10, §11 Deal parts; `test_deal_shared_actions.py` |
-| sales-12 | the `.http` blocks (`03`, `04`, `02`, and the waiting blocks of `05`, `07`, `12`) and the body diff | the `.http` runner |
+| sales-12 | the `.http` blocks (`03`, `04`, `02`, and the waiting blocks of `05`, `07`, `12`) and the body diff | the `.http` runner against v2; **the old-against-new body diff is outstanding** (below) |
+
+**Outstanding: SALES' body diff** (`temp` A-145, A-147). The owner postponed the old-against-new
+body diff: it needs the comparison database D-16 decided on (a fresh old-backend database filled
+by its own migrations and seed commands, not `opencrm`, which this work no longer touches) and
+one line in the main checkout's `backend/.env`, the owner's. Once that database exists, with
+the old backend from the main checkout on 8000 and v2 on 8001, run from `backend_v2/`, one file
+at a time:
+
+```powershell
+.venv\Scripts\python.exe scripts\parity_diff.py http\02_resource_grammar.http --old http://localhost:8000 --new http://localhost:8001
+.venv\Scripts\python.exe scripts\parity_diff.py http\03_leads.http --old http://localhost:8000 --new http://localhost:8001
+.venv\Scripts\python.exe scripts\parity_diff.py http\04_deals.http --old http://localhost:8000 --new http://localhost:8001
+.venv\Scripts\python.exe scripts\parity_diff.py http\05_contacts_organizations.http --old http://localhost:8000 --new http://localhost:8001
+.venv\Scripts\python.exe scripts\parity_diff.py http\07_views_and_metadata.http --old http://localhost:8000 --new http://localhost:8001
+.venv\Scripts\python.exe scripts\parity_diff.py http\12_settings_singletons.http --old http://localhost:8000 --new http://localhost:8001
+```
 
 ## 8. Decided (spec check, `temp` A-110)
 

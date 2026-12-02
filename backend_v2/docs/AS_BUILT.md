@@ -1263,6 +1263,18 @@ for another unit. It exits non-zero if any block fails. `--new` overrides the de
 `http://localhost:8001`, and `--timeout` sets the per-request timeout. Values read from
 `.env` are redacted from all output.
 
+**Outstanding body diffs.** SALES' old-against-new diff (files `02`, `03`, `04`, `05`, `07`,
+`12`) has not run: the owner postponed it until the comparison database of D-16 exists (a fresh,
+seeded old-backend database, not `opencrm`). The exact commands are in `specs/SALES.md` §7.
+SALES' `.http` blocks are replayed against v2 alone meanwhile.
+Four of those blocks expect values the old file took from the database it was written
+against, not from the old code, which both backends share: `04` 2.1 (a new deal's
+`probability` 0; both seed Qualification at 10), `07` 5.1 (six lead statuses; both seed
+seven), `07` 7.4 and 7.6 (one bare form script; v2's migration ships the standard Lead
+script). They fail against v2 and are left for the diff to settle. `03` reruns: while
+`03` 4.4 (`remove_assignments`) waits for ACTIVITIES, each run leaves lead 3 with its
+assignee's notification, which refuses the next run's leftover cleanup (`03` 0.3).
+
 For a body comparison, the old backend must be the `backend/` application in the
 **main checkout**, not the `backend/` directory in this rebuild worktree: the worktree's
 root environment names the v2 database. Seed that main checkout's old database, run it
