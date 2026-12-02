@@ -272,13 +272,18 @@ def build_q(model, filters, *, user, combine="AND", filterable=None):
                     operator, ", ".join(SUPPORTED_OPERATORS)
                 )
             )
-        if is_hidden(model, fieldname, user) or (allowed is not None and fieldname not in allowed):
+        # The old order (`backend/frappe_core/filters.py:462-470`): a hidden field first, then
+        # a name the model does not have ("Unknown field ..."), then the resource's list of
+        # filterable fields, so a real field that is not opted in keeps "Cannot filter on".
+        if is_hidden(model, fieldname, user):
             raise FilterError(_("Cannot filter on {0!r}").format(fieldname))
         field = _get_field(model, fieldname)
         if field is None or not getattr(field, "concrete", False):
             raise FilterError(
                 _("Unknown field {0!r} for this document type").format(fieldname)
             )
+        if allowed is not None and fieldname not in allowed:
+            raise FilterError(_("Cannot filter on {0!r}").format(fieldname))
         value = resolve_me_tokens(raw_value, user)
         value = coerce_numeric_filter_value(field, operator, value)
         condition = handler(model, resolve_field_path(model, fieldname), fieldname, value)
