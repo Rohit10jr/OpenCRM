@@ -129,7 +129,32 @@ def _op_like(model, path, fieldname, value):
     field = _get_field(model, fieldname)
     if isinstance(field, JSONField) and lookup in ("iexact", "istartswith", "iendswith"):
         lookup = "icontains"
+    if isinstance(field, (ForeignKey, OneToOneField)):
+        # A Link stores the target's name: compare that text. Django refuses a pattern
+        # lookup on the foreign key itself (`<fk>_id__icontains`); through the target's
+        # key (`<fk>__<pk>`) it filters the local column, without a join.
+        path = f"{field.name}__{field.target_field.name}"
     return Q(**{f"{path}__{lookup}": operand})
+
+
+def _like_matches_empty(value) -> bool:
+    """Whether the LIKE pattern matches the empty string, as SQL would."""
+    lookup, operand = _like_to_lookup(value)
+    if lookup == "iregex":
+        return re.search(operand, "", re.IGNORECASE) is not None
+    return operand == ""
+
+
+def _op_not_like(model, path, fieldname, value):
+    """`not like`. On a Link, upstream compares `ifnull(column, '')` (PE-53), so an empty Link
+    counts as '': it is excluded when the pattern matches '' (`%`) and kept otherwise
+    (`%text%`)."""
+    condition = ~_op_like(model, path, fieldname, value)
+    field = _get_field(model, fieldname)
+    if isinstance(field, (ForeignKey, OneToOneField)):
+        empty = Q(**{f"{field.attname}__isnull": True})
+        return condition & ~empty if _like_matches_empty(value) else condition | empty
+    return condition
 
 
 def _coerce_sequence(value, operator):
@@ -221,7 +246,7 @@ _OPERATORS: dict[str, Callable] = {
     "!=": lambda m, p, f, v: ~Q(**{p: v}),
     ">": _simple("gt"), "<": _simple("lt"), ">=": _simple("gte"), "<=": _simple("lte"),
     "like": _op_like,
-    "not like": lambda m, p, f, v: ~_op_like(m, p, f, v),
+    "not like": _op_not_like,
     "in": lambda m, p, f, v: Q(**{f"{p}__in": _coerce_sequence(v, "in")}),
     "not in": lambda m, p, f, v: ~Q(**{f"{p}__in": _coerce_sequence(v, "not in")}),
     "between": _op_between,

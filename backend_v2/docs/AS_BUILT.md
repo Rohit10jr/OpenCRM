@@ -451,6 +451,11 @@ today's `closed_date`). `configuration.exchange_rate.ExchangeRateMixin` is the o
 `update_exchange_rate` that CRM Organization and CRM Deal share. The contact-row helpers take the
 acting user (`set_primary_contact(..., user=)`, `sync_contact_fields(user=)`).
 
+SALES milestone 6 routes CRM Deal (`deals/`) as milestone 4 routes Lead: list, record, `value/`,
+`search/` (`name` and `organization`), `permissions/` and rename under the row rule, with the
+`contacts`, `products`, `status_change_log` and `rolling_responses` rows inline; the shared actions
+and the list view come with milestone 11.
+
 SALES milestone 4 routes CRM Lead (`leads/`): list, record, `value/`, `search/` (`name` and
 `lead_name`), `permissions/` and rename, under the row rule; `status` may be left out on create
 (`AUTO_DEFAULTED_FIELDS`). A writer may set `lead_owner` to anyone, as `backend/`. The shared

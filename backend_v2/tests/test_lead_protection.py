@@ -523,3 +523,28 @@ def test_the_shared_actions_wait_for_milestone_10(api_as, administrator, subject
     response = getattr(api_as(administrator), method)(f"{LEADS}{path.format(name=subject.name)}", {}, format="json")
     expected = 405 if method == "post" else 404
     assert response.status_code == expected, response.content[:300]
+
+
+@pytest.mark.parametrize("caller", list(CALLERS))
+def test_create_for_each_caller(users, administrator, subject, make_user, api_as, caller):
+    """Create, for the matrix's callers (Codex R-46): any CRM role may create (a candidate
+    payload passes the object rule); a caller with none is refused and no row is written."""
+    simple = {
+        "owner": "rep", "manager_above": "manager", "sibling_peer": "sibling", "outside_peer": "outsider",
+        "sales_manager_outside_tree": "outside_manager", "sysmgr": "sysmgr", "norole": "norole",
+    }
+    user = (
+        administrator if caller == "administrator"
+        else users[simple[caller]] if caller in simple
+        else make_user(f"{caller}@example.com", roles=["Sales User"])
+    )
+    response = api_as(user).post(LEADS, {"first_name": "Created", "lead_owner": user.name}, format="json")
+    if caller == "norole":
+        assert response.status_code == 403
+        assert response.json()["message"] == "Not permitted to create CRM Lead"
+        assert not CRMLead.objects.filter(first_name="Created").exists()
+        return
+    assert response.status_code == 200, (caller, response.content[:300])
+    body = response.json()["message"]
+    assert (body["first_name"], body["status"], body["lead_owner"]) == ("Created", "New", user.name)
+    assert CRMLead.objects.get(pk=body["name"]).owner_id == user.name

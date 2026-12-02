@@ -1186,7 +1186,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 ### PE-50. Leads and deals need a CRM role
 
 - **Status:** approved by the owner (`temp\drafts\5_lists.md` §E, SALES row: "no CRM role, no
-  access for Lead and Deal"; `temp` A-110); to be built in SALES milestones 4 (Lead) and 6 (Deal)
+  access for Lead and Deal"; `temp` A-110); built in SALES milestones 4 (Lead) and 6 (Deal), `sales/permissions.py`
 - **Where:** `/api/v1/leads/...` and `/api/v1/deals/...`: list, create, read, PATCH, delete,
   `value/`, `search/`, `permissions/`, rename, the shared bulk actions, export, linked
   documents, the list view, the lead and deal action routes, and realtime subscribe (old
@@ -1237,6 +1237,21 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   inserted only when new, `base_document.py:618-619`). The old port's wholesale replacement
   is the difference (sources read by the supervisor, `temp` A-123)
 - **Recorded by:** the SALES milestone 3 review (Codex R-42), 30 Nov 2026
+
+### PE-53. `like` and `not like` on a Link column compare its stored name
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-132,
+  DECISIONS 88, flagged); built in SALES milestone 6 (`core/filters.py`)
+- **Where:** every list, link-search and list-view filter with `like` or `not like` on a Link
+  column, on every resource (first met in the Deal link search, whose `SEARCH_FIELD` is the
+  `organization` Link)
+- **Old backend:** answers a server error for a `like` on a Link column
+- **backend_v2:** `like` matches the text of the linked record's name the column stores, as
+  upstream's SQL `LIKE` on the column does; `not like` follows upstream's
+  `ifnull(column, '')`: an empty Link counts as '', so it is left out when the pattern matches
+  '' (`%`) and kept otherwise (`%text%`)
+- **Why:** replaces a crash with upstream's answer; no client depends on the error
+- **Recorded by:** the SALES milestone 6 review (Codex R-46), 1 Dec 2026
 
 ---
 
