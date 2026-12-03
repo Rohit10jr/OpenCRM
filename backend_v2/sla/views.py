@@ -6,7 +6,7 @@ for these doctypes, and the child tables have no route.
 """
 
 from core.access import Access
-from core.mixins import DeleteAttachmentMixin, LinkSearchMixin, RenameMixin, UploadMixin
+from core.mixins import AssignedUsersMixin, DeleteAttachmentMixin, LinkSearchMixin, RenameMixin, UploadMixin
 from core.roles import crm_role_list_rule, has_crm_role, is_manager, manager_list_rule
 from core.views import DocumentViewSet
 
@@ -20,7 +20,7 @@ from .serializers import (
 )
 
 
-class CRMCommunicationStatusViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMCommunicationStatusViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """A CRM role for every action (PE-49). Every column readable, filterable, sortable."""
 
     access = Access.ruled()
@@ -39,7 +39,7 @@ class CRMCommunicationStatusViewSet(UploadMixin, DeleteAttachmentMixin, RenameMi
         return has_crm_role(user)
 
 
-class CRMHolidayListViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMHolidayListViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """A CRM role for every action (PE-49); upstream's validation on save (PE-48). The
     `holidays` rows are read and written inline, never filtered or sorted on."""
 
@@ -59,7 +59,7 @@ class CRMHolidayListViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, Lin
         return has_crm_role(user)
 
 
-class CRMServiceLevelAgreementViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMServiceLevelAgreementViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """Administrator, System Manager and Sales Manager only, reads included (old
     `metadata_docs.py:135-158`). The rows `working_hours` and `priorities` are inline."""
 

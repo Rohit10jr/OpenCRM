@@ -381,7 +381,7 @@ whose rows are the assignments and keep each document's `_assign` display cache
 (`activities/assignment.py`; permission code reads ToDo, never `_assign`), and whose writes
 notify the assignee for Lead, Deal and Task (`activities/todo_notifications.py`). It adds
 the Assignment Rule model and its two child tables (withheld with `ROW_RULES` until
-ACTIVITIES routes it), `core.templates.render_template`, and the engine
+ACTIVITIES milestone 10 routed it), `core.templates.render_template`, and the engine
 (`activities/engine.py`). The engine's save hook is a `pre_save` and a `post_save` receiver
 per eligible model, User included, connected in `ActivitiesConfig.ready()`; the actor is
 the saved row's writer stamp. A model that sets `RUNS_ASSIGNMENT_RULES_AFTER_OWNER_SYNC`
@@ -446,8 +446,8 @@ assignment read from ToDo with Cancelled excluded.
 
 The linked-document scan and its unlink and delete actions take only doctypes that have a
 route (`core/mixins/linked.py` `_served_rules`, Codex R-42): `ROW_RULES` declared for the link
-scan alone do not admit a doctype there. Assignment Rule (withheld, `ROW_RULES`) is therefore
-out of it until ACTIVITIES routes it; the delete refusal for a linked record (`core/delete.py`)
+scan alone do not admit a doctype there. Assignment Rule (withheld, `ROW_RULES`) was therefore
+out of it until ACTIVITIES milestone 10 routed it; the delete refusal for a linked record (`core/delete.py`)
 is unaffected.
 
 SALES milestone 5 adds CRM Deal (withheld until milestone 6 routes it) and its `contacts` rows
@@ -632,6 +632,39 @@ The send claims the row (`communication_date`, under `select_for_update`) and re
 send raises; the message has the old To/Cc/Bcc rules, the copy to the caller's own address (the
 sender's for Administrator), `Message-ID`, `In-Reply-To`, the subject's line breaks joined, HTML
 with a text alternative and the attachments on disk. The answer is `{"name", "emails_not_sent_to": ""}`.
+
+ACTIVITIES milestone 10 adds the assignment routes and Assignment Rule's resource.
+**Assignment Rule** (`assignment-rules/`, `activities.views.AssignmentRuleViewSet`; no longer
+withheld): the record routes, `search/`, rename, `upload/`, `delete-attachment/` and
+`assigned-users/` (37 resources take those three now), all for Administrator or System Manager,
+reads included (`AssignmentRuleRules`, which the model also keeps as `ROW_RULES`); the
+serializer carries every field and the three tables, `last_user` and `current_index` read-only.
+`summary/` (`activities/assignment_rules.py`, the old `get_assignment_rules_list`) asks a CRM role
+(PE-55, 403 "Not permitted"), then lists every rule on CRM Lead or CRM Deal as `{name,
+description, disabled, priority, users_exists}`. `duplicate/` (the old
+`duplicate_assignment_rule`): 404 "Assignment Rule {name} not found", then create asked of the
+rule (403 "Not permitted to create Assignment Rule"), then the copy through the serializer in one
+transaction, `last_user` and `current_index` copied by `update()`. **`assigned-users/`**
+(`core.mixins.AssignedUsersMixin`, the old `get_assigned_users`), on every resource that takes an
+upload: read, with the record route's sentences; the displayed assignees from ToDo (Closed and
+Cancelled left out), else `[default_assigned_to]`. **On leads and deals** (`core.mixins.AssignMixin`):
+`assign/` (write; a ToDo per user without an Open one; the assignees after it), `bulk-assign/`
+and `bulk-unassign/` (one transaction; write per name, the record route's 404 and 403; null),
+`remove-assignments/` (empty or absent `assignees` is null before anything, PE-64; then a missing
+record 417, a refused write 403; `ignore_permissions` ignored; the named users' ToDos cancelled,
+Closed ones too). **`apply-assignment-rules/`** (`core.mixins.ApplyAssignmentRulesMixin`, the
+old `bulk_apply`; `activities.engine.bulk_apply`): five names or fewer inline, each found and
+read asked of the resource's rule, no transaction; more than five, one job per name
+(`activities.apply_assignment_rules`, the caller's name), which asks the same when it runs. A job
+whose user no longer exists: `backend/` ran it as the bare name (`session_user` looks nobody up,
+`frappe_core/session.py:60-72`), which has no roles (`permissions/org_hierarchy.py:60-65`), so the
+read check refused it with 403 "No permission for {doctype} {name}" (`assignment_rules.py:326-330`)
+and nothing was applied; v2 fails the job with `User.DoesNotExist`, logged at warning by
+`activities.engine.apply_queued`, and applies nothing. `assign/` naming a user who does not exist
+answers as `backend/`: no transaction is open, so the ToDo insert's foreign key fails and the
+`IntegrityError` is 409 DuplicateEntryError with the database's text, nothing written. Every
+write acts as the caller (`assigned_by`, the saver). `tests/guards/test_activity_opt_ins.py` keeps
+the lead-and-deal sets exact, `tests/guards/test_upload_opt_in.py` the `assigned-users/` set.
 
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
@@ -1009,6 +1042,14 @@ that gains or loses one without the spec changing.
 `SendEmailMixin` (`POST <resource>/<name>/send-email/`, act-9) goes after `ToggleLikeMixin` on
 leads and deals; it asks the resource's own `has_object_rule` for read and opens no transaction
 (the row must survive a refused send). The same guard keeps its set exact.
+
+`AssignedUsersMixin` (`GET <resource>/<name>/assigned-users/`, act-10) goes right after
+`DeleteAttachmentMixin` on every resource that uploads (the same guard). `AssignMixin`
+(`assign/`, `remove-assignments/`, `bulk-assign/`, `bulk-unassign/`) and
+`ApplyAssignmentRulesMixin` (`apply-assignment-rules/`) follow it on leads and deals; a bulk
+route checks each name with the resource's own `has_object_rule`
+(`AssignMixin._record_for_write`), and `activities.engine.bulk_apply` asks
+`core.resources.rules_for(model)`, the same resource, inline and in the job.
 
 Override `search_filters(self, filters, flags, user)` only for a resource's standard
 query branch. ACCOUNTS' User override (built) copies `filters`, defaults `enabled` to 1,

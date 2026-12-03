@@ -8,8 +8,4 @@ WITHHELD_DOCUMENT_TYPES = {
         "the model and rule hooks, with their documented authorization "
         "(specs/ASSIGNMENTS.md section 4)"
     ),
-    "Assignment Rule": (
-        "its routes are ACTIVITIES' (System Manager and Administrator only); until then the "
-        "engine reads it server-side (specs/ASSIGNMENTS.md section 4)"
-    ),
 }

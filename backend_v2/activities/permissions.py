@@ -1,10 +1,9 @@
-"""Row rules for models this app holds without a route yet (AS_BUILT §2 "Writing a row rule").
+"""ACTIVITIES' row rules (AS_BUILT §2 "Writing a row rule").
 
 Assignment Rule (old `backend/crm_app/permissions/assignment_rule.py`): v15
 `assignment_rule.json` grants every operation, reading included, only to System Manager,
-and the old backend adds Administrator. Declared as `ROW_RULES` until ACTIVITIES routes the
-doctype, whose ViewSet then carries the same two rules; the linked-documents scan reads
-them meanwhile (a rule names a user through `last_user` and its user tables).
+and the old backend adds Administrator. `AssignmentRuleViewSet` (act-10) calls these two; the
+model still names them as `ROW_RULES`, as Lead and Deal keep theirs.
 
 Comment (act-4; Communication and File follow in act-5 and act-6) follows the document it
 hangs off (old `backend/crm_app/permissions/attachments.py`): `CommentRules`, the deferring

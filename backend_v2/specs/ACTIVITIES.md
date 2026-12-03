@@ -2,7 +2,7 @@
 
 **Status: Ready (3 Dec 2026; `temp` A-152, A-153, A-155 spec check, Codex SC-ACT, A-157 spec
 review).** Read from `backend/` at `django-rebuild` `258a620`. Paths under
-`backend/` unless stated; `V2:` is `backend_v2/`. This unit's exceptions are PE-55 to PE-59, PE-62 and PE-63
+`backend/` unless stated; `V2:` is `backend_v2/`. This unit's exceptions are PE-55 to PE-59, PE-62, PE-63 and PE-64
 (DASHBOARD holds PE-60 and PE-61). Sections 9-13 are the cases earlier units carried here, each with
 the milestone that builds it.
 
@@ -189,10 +189,10 @@ DoesNotExist 404.
 | `assign_to.add_multiple` (`:543-583`) | POST; `name` is a JSON list; one transaction; write on each | `null` |
 | `assign_to.remove_multiple` (`:586-623`) | POST; `names` a JSON list; one transaction; write on each; cancels every displayed assignee (no upstream `limit=5`, PARITY_EXCEPTIONS' candidate) | `null` |
 | `get_assigned_users` (`api/doc.py:237-268`) | read (404/404/403) | assignee names, or `[default_assigned_to]` when none |
-| `remove_assignments` (`doc.py:271-302`) | empty `assignees` answers `null` before any check; unknown doctype 404; missing **417**; write, else 403; **`ignore_permissions` accepted and ignored** | `null`; each ToDo cancelled (Closed ones too) |
+| `remove_assignments` (`doc.py:271-302`) | empty `assignees` answers `null` before any check; unknown doctype 404; missing **417**; write, else 403; **`ignore_permissions` accepted and ignored** | `null`; each ToDo cancelled (Closed ones too); `assignees` absent, `null` (PE-64) |
 | `get_assignment_rules_list` (`api/assignment_rule.py:16-29`) | none (UPSTREAM_BUGS 55, copied) | `{name, description, disabled, priority, users_exists}` per rule on CRM Lead or CRM Deal |
-| `duplicate_assignment_rule` (`:32-66`) | missing 404 "Assignment Rule {name} not found"; create, else 403 "Not permitted to create Assignment Rule" | the copy's data; `last_user`, `current_index` copied |
-| `bulk_apply` (`assignment_rules.py:472-483`) | more than 5 names: queued per name, no check at request time; 5 or fewer: inline per name, no transaction: unknown doctype 404, missing 404, **read** else 403 | `null` |
+| `duplicate_assignment_rule` (`:32-66`) | missing 404 "Assignment Rule {name} not found"; create, else 403 "Not permitted to create Assignment Rule" | the copy's data; `last_user`, `current_index` copied; `new_name` absent, the create route's 417 (PE-64) |
+| `bulk_apply` (`assignment_rules.py:472-483`) | more than 5 names: queued per name, no check at request time; 5 or fewer: inline per name, no transaction: unknown doctype 404, missing 404, **read** else 403 | `null`; `docnames` absent, `null` (PE-64) |
 | `email.make` (`api/communication.py:76-193`, `crm_app/communication.py`) | POST; **read** (not write) on the reference when one is named; addresses 417; the row is saved **before** the account check; no outgoing account 417 `OutgoingEmailError`; `now`: an inline transport error 417 "Could not send the email: {exc}" | `{"name", "emails_not_sent_to": ""}`; Celery send unless `now`; claim on `communication_date` under `select_for_update`; copy to the session user; `Message-ID`, `In-Reply-To`; a subject's line breaks joined (KNOWN_ISSUES §7, fixed) |
 | `get_email_template` (`api/email_template.py:73-103`) | missing 404; read, else 403 | `{subject, message}` rendered in a Jinja2 sandbox; `.__` 417 "Illegal template"; a template error 417 `<pre>{template}</pre>` |
 | `get_call_log` (`api/call_log.py:28-79`) | read on the call (404/404/403) | the call's data plus `recording_url_path`, `parse_call_log` keys, `_lead`/`_deal`, `_notes`, `_tasks`. `recording_url_path` is the string `/api/method/crm.integrations.api.get_recording_url?call_log_name=<name>` (`:41-46`), a path `backend/` does not serve (`integrations/api.py:7`; no `recording.py`): v2 answers the same string, unchanged, so no PE; INTEGRATIONS decides the recording route and, with it, whether this value changes (a PE then) |
@@ -243,7 +243,7 @@ DoesNotExist 404.
   Template; `activities/permissions.py` the deferring row rule (list rule, object rule,
   `reference_fields`), the File additions, and Tag's, Email Template's and Assignment Rule's
   static rules; `activities/timeline.py`, `activities/comments.py` and `activities/likes.py` the
-  timeline, comments and likes; `activities/services.py` assignments, call-log calls; `activities/mail.py` the send path (on `core/mail.py`), `activities/email_templates.py` the template render; `activities/files.py` the store
+  timeline, comments and likes; the assignment routes are mixins over ASSIGNMENTS' `activities/assignment.py` (act-10), `activities/assignment_rules.py` the rules' summary and duplicate, `activities/engine.py` `bulk_apply`; `activities/call_logs.py` the call-log calls; `activities/mail.py` the send path (on `core/mail.py`), `activities/email_templates.py` the template render; `activities/files.py` the store
   and the upload, `activities/file_views.py` and `file_urls.py` the serving; `activities/signals.py` the comment and communication receivers and attach-on-save, `activities/attachments.py` its work and `delete_attachment`'s.
 - **`core/children.py`**'s cleanup table gains Comment (delete), File (delete) and Communication
   (clear) (FOUNDATION §7, ACCOUNTS §10).
@@ -313,7 +313,7 @@ carried lists of §9-§13; none is ported except where the "Elsewhere" column sa
 | File | Functions | ACTIVITIES | Elsewhere / already ported | Milestone |
 |---|---|---|---|---|
 | `test_crm_models.py` | 16 | `:260` (Task's integer key) | — | act-1 |
-| `test_task_assignment.py` | 9 | all (`:88` is the bulk-update block) | — | act-1 (save), act-10 (routes) |
+| `test_task_assignment.py` | 9 | all (`:88` is the bulk-update block); all nine ported in act-1 (`V2:tests/test_task_assignment.py`), none calls an assignment route | — | act-1 |
 | `test_bulk_edit_fields.py` | 5 | `:26`, `:33`, `:40`, `:51` (CRM Task) | `:61` ported | act-1 |
 | `test_export_query.py` | 10 | `:55`, `:68`, `:84`, `:91`, `:100`, `:122`, `:135` (CRM Task) | `:106`, `:127` ported | act-1 |
 | `test_kanban_defaults.py` | 3 | the Task part of `:23`; `:36` | Lead and Deal parts ported; `:53` not ported (dropped with the old migration, `CONFIGURATION.md:824-825`) | act-1 |
@@ -335,18 +335,18 @@ carried lists of §9-§13; none is ported except where the "Elsewhere" column sa
 | `test_communication_status.py` | 7 | all (`:76-150`; `:132` through `email.make`) | — | act-5, act-9 (`:132`) |
 | `test_upload_file.py` | 29 | all (`:47-365`) | — | act-6 |
 | `test_attach_on_save.py` | 8 | all (`:42-154`) | — | act-7 |
-| `test_phase3_endpoints.py` | 73 | 16: `:556-783` without `:685` (act-8: `:556`, `:569`, `:576`, `:582`, `:601`; act-7: `:701`; act-10: the assignment cases); `:905`; `:1334`, `:1348` (`toggle_like`, counted by SALES §6 in its range); `:1362` | `:685` is SHARED_ACTIONS'; `:892`, `:897` CONTACTS' (Dynamic Link) | act-3, act-8, act-10 |
+| `test_phase3_endpoints.py` | 73 | 16: `:556-783` without `:685` (act-8: `:556`, `:569`, `:576`, `:582`, `:601`; act-7: `:701`; act-10: `:619`, `:634`, `:669`, `:728`, `:742`, `:762`, `:1362`); `:905`; `:1334`, `:1348` (`toggle_like`, counted by SALES §6 in its range); `:1362` | `:685` is SHARED_ACTIONS'; `:892`, `:897` CONTACTS' (Dynamic Link) | act-3, act-8, act-10 |
 | `test_versions.py` | 13 | `:188`, `:203` (a change reaches the timeline; the `added` variant) | the rest FOUNDATION, CONTACTS, SALES | act-8 |
 | `test_version_retention.py` | — | `:79` (the timeline after retention; `:65` ported with FOUNDATION, `core/tests/test_version_retention.py`) | the rest FOUNDATION | act-8 |
-| `test_unrouted_doctypes.py` | 8 | `:61` (the timeline gets field changes), `:148` (assignment through the gated route) | SALES §6 also names them; not ported by name | act-8, act-10 |
+| `test_unrouted_doctypes.py` | 8 | `:61` (the timeline gets field changes), `:148` (an assignee reads the record; it calls no assignment route, ported by name in `test_document_assignments.py`) | SALES §6 also names them; not ported by name | act-8, act-10 |
 | `test_email_make.py` | 25 | all (`:106-600`) | — | act-9 |
 | `test_email_template.py`, `test_email_template_rule.py` | 9, 3 | all | — | act-9 |
 | `test_mail_config_account.py` | 14 | `:233`, `:250`, `:262`, `:282` | `:314-341` ported (ACCOUNTS) | act-9 |
 | `test_assignment.py` | 18 | — | all 18 ported (ASSIGNMENTS) | — |
-| `test_assignment_notifications.py` | 6 | 4, 6 (`:68`, `:98`) | 1, 2, 3, 5 ported (SALES) | act-10 |
+| `test_assignment_notifications.py` | 6 | 4, 6 (`:68`, `:98`), ported in act-1 (`V2:tests/test_task_notifications.py`) | 1, 2, 3, 5 ported (SALES) | act-1 |
 | `test_assignment_engine.py` | 11 | `:244`, `:267` (`bulk_apply`) | the rest ported (ASSIGNMENTS) | act-10 |
 | `test_bulk_actions.py` | 13 | `:83`, `:113`, `:126`, `:157` (`add_multiple`), `:172`, `:210` (`remove_multiple`) | `:233-317` ported (SALES) | act-10 |
-| `test_assignment_rule_doctype.py` | 6 | the route halves of all six (`:60-233`) | model halves of `:60`, `:175`, `:200` ported (ASSIGNMENTS, `V2:tests/test_assignment_rule_model.py`) | act-10 |
+| `test_assignment_rule_doctype.py` | 6 | the route halves of `:73`, `:123`, `:175`, `:184`, `:200` (`:60` has none) | model halves of `:60`, `:175`, `:200` ported (ASSIGNMENTS, `V2:tests/test_assignment_rule_model.py`) | act-10 |
 | `test_assignment_rule_endpoints.py` | 3 | all | — | act-10 |
 | `test_route_surface.py` | 8 | `:139` (Assignment Rule is a ruled route) | — | act-10 |
 | `test_route_surface_review.py` | 7 | `:129`, `:155`, `:166` (Tag) | — | act-11 |
@@ -463,7 +463,7 @@ Each item names the milestone that builds it.
   `_served_rules`). When the routes land, `tests/test_linked_documents_unrouted.py` changes: the
   scan lists a readable rule naming the user; the delete refusal for a linked rule is unchanged
   (`tests/test_assignment_rule_model.py::test_a_user_named_in_a_rule_cannot_be_deleted`) (act-10).
-- **`bulk_apply` and `apply_task`**, the queued job taking the caller (S16), as `backend/`'s
+- **`bulk_apply` and `apply_task`** (v2: `activities.engine.bulk_apply`, `activities.apply_assignment_rules`), the queued job taking the caller (S16), as `backend/`'s
   `crm.assignment_rule.apply` runs under the caller (`assignment_rules.py:466-483`) (act-10).
 
 ## 12. Carried from ACCOUNTS, NOTIFICATIONS, CONFIGURATION and SLA
