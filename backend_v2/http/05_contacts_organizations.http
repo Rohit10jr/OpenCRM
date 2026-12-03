@@ -296,7 +296,7 @@ Content-Type: application/json
 
 ### 3.1 create_new email: the first one is primary -> 200, true
 # @expect $.message == true
-POST {{host}}/api/v1/contacts/ZZ Jane Roe/create-new-email-or-phone/
+POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/create-new-email-or-phone/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -311,7 +311,7 @@ GET {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/
 Authorization: Bearer {{token}}
 
 ### 3.3 a second email is NOT primary -> 200
-POST {{host}}/api/v1/contacts/ZZ Jane Roe/create-new-email-or-phone/
+POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/create-new-email-or-phone/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -326,7 +326,7 @@ GET {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/
 Authorization: Bearer {{token}}
 
 ### 3.5 set_as_primary the second -> 200
-POST {{host}}/api/v1/contacts/ZZ Jane Roe/set-as-primary/
+POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/set-as-primary/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -341,21 +341,21 @@ GET {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/
 Authorization: Bearer {{token}}
 
 ### 3.7 create_new mobile_no: the first phone row is the primary mobile -> 200
-POST {{host}}/api/v1/contacts/ZZ Jane Roe/create-new-email-or-phone/
+POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/create-new-email-or-phone/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"field": "mobile_no", "value": "+49 30 1"}
 
 ### 3.8 create_new phone: a second row, not primary -> 200
-POST {{host}}/api/v1/contacts/ZZ Jane Roe/create-new-email-or-phone/
+POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/create-new-email-or-phone/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"field": "phone", "value": "+49 30 2"}
 
 ### 3.9 set_as_primary phone on the second row -> 200
-POST {{host}}/api/v1/contacts/ZZ Jane Roe/set-as-primary/
+POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/set-as-primary/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -371,7 +371,7 @@ Authorization: Bearer {{token}}
 
 ### 3.11 an unknown field -> 417 "Invalid field", crm/api/contact.py:80 verbatim
 # @expect $.message == Invalid field
-POST {{host}}/api/v1/contacts/ZZ Jane Roe/create-new-email-or-phone/
+POST {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/create-new-email-or-phone/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -382,7 +382,7 @@ Content-Type: application/json
 # PermissionError, not a validation failure.
 # @expect $.exc_type == PermissionError
 # @expect $.message == Not permitted
-POST {{host}}/api/v1/contacts/ZZ Nobody/create-new-email-or-phone/
+POST {{host}}/api/v1/contacts/ZZ%20Nobody/create-new-email-or-phone/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -421,12 +421,12 @@ Content-Type: application/json
 # @expect $.message[0].name == {{deal}}
 # @expect $.message[0].deal_owner == Administrator
 # @expect $.message[0].organization == ZZ Contact Org
-GET {{host}}/api/v1/contacts/ZZ Jane Roe/linked-deals/
+GET {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/linked-deals/
 Authorization: Bearer {{token}}
 
 ### 4.3 a contact with no deals -> empty list
 # @expect $.message count 0
-GET {{host}}/api/v1/contacts/ZZ John Doe/linked-deals/
+GET {{host}}/api/v1/contacts/ZZ%20John%20Doe/linked-deals/
 Authorization: Bearer {{token}}
 
 ### 4.4 login as a Sales User -> 200
@@ -444,7 +444,7 @@ Content-Type: application/json
 # her the deal value. The port reads through the permission layer. Recorded in
 # docs/internal/PROGRESS_PHASE_3.md.
 # @expect $.message count 0
-GET {{host}}/api/v1/contacts/ZZ Jane Roe/linked-deals/
+GET {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/linked-deals/
 Authorization: Bearer {{sales_token}}
 
 # ---- rename_doc: every Link to the old name must follow ------------------------------------
@@ -592,6 +592,7 @@ Authorization: Bearer {{token}}
 
 ### 8.3 -> 200|404
 # @resource-envelope {"data"}/201 -> {"message"}/200
+# @cleanup
 DELETE {{host}}/api/v1/contacts/ZZ%20Jane%20Roe/
 Authorization: Bearer {{token}}
 
@@ -622,6 +623,7 @@ Authorization: Bearer {{token}}
 
 ### 8.8 -> 200|404
 # @resource-envelope {"data"}/201 -> {"message"}/200
+# @cleanup
 DELETE {{host}}/api/v1/organizations/ZZ%20Contact%20Org/
 Authorization: Bearer {{token}}
 

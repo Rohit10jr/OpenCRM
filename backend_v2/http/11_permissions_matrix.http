@@ -370,18 +370,17 @@ Authorization: Bearer {{stoken}}
 # ---- assignment is the only way to widen access, and it needs write on the document ----------------
 
 ### 3.1 ada cannot assign herself to alan's lead -> 403 (assign_to.add checks write first)
-# @waiting ACTIVITIES
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/method/frappe.desk.form.assign_to.add
+POST {{host}}/api/v1/leads/{{l_alan}}/assign/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{l_alan}}", "assign_to": ["{{sales}}"]}
+{"assign_to": ["{{sales}}"]}
 
 ### 3.2 nor write the ToDo behind it: the route is withheld -> 404, indistinguishable from "no such doctype"
-# @waiting ASSIGNMENTS
+# @negative
 # @expect $.exc_type == DoesNotExistError
-POST {{host}}/api/resource/ToDo
+POST {{host}}/api/v1/todo/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
@@ -398,12 +397,11 @@ Content-Type: application/json
 {"_assign": ["alan@example.com"]}
 
 ### 3.4 alan (the owner) assigns ada -> 200
-# @waiting ACTIVITIES
-POST {{host}}/api/method/frappe.desk.form.assign_to.add
+POST {{host}}/api/v1/leads/{{l_alan}}/assign/
 Authorization: Bearer {{s2token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{l_alan}}", "assign_to": ["{{sales}}"]}
+{"assign_to": ["{{sales}}"]}
 
 ### 3.5 now she sees two
 # @resource-envelope {"data"}/201 -> {"message"}/200
@@ -421,12 +419,11 @@ Content-Type: application/json
 {"job_title": "assigned and edited"}
 
 ### 3.7 alan removes the assignment (the ToDo is Cancelled, not deleted) -> 200
-# @waiting ACTIVITIES
-POST {{host}}/api/method/crm.api.doc.remove_assignments
+POST {{host}}/api/v1/leads/{{l_alan}}/remove-assignments/
 Authorization: Bearer {{s2token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{l_alan}}", "assignees": ["{{sales}}"]}
+{"assignees": ["{{sales}}"]}
 
 ### 3.8 a cancelled assignment grants nothing -> 403 again
 # @resource-envelope {"data"}/201 -> {"message"}/200
@@ -435,13 +432,12 @@ GET {{host}}/api/v1/leads/{{l_alan_req.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 
 ### 3.9 ignore_permissions on remove_assignments is accepted and ignored (UPSTREAM_BUGS: an escalation upstream) -> 403
-# @waiting ACTIVITIES
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/method/crm.api.doc.remove_assignments
+POST {{host}}/api/v1/leads/{{l_grace}}/remove-assignments/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{l_grace}}", "assignees": ["{{manager}}"], "ignore_permissions": true}
+{"assignees": ["{{manager}}"], "ignore_permissions": true}
 
 # ---- deals follow the same rule on deal_owner --------------------------------------------------------
 
@@ -616,12 +612,11 @@ GET {{host}}/api/v1/leads/?fields=["name"]&filters=[{{scope}}]
 Authorization: Bearer {{token}}
 
 ### 6.8 subtree-assigned: alan assigns his lead to ada -> 200
-# @waiting ACTIVITIES
-POST {{host}}/api/method/frappe.desk.form.assign_to.add
+POST {{host}}/api/v1/leads/{{l_alan}}/assign/
 Authorization: Bearer {{s2token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{l_alan}}", "assign_to": ["{{sales}}"]}
+{"assign_to": ["{{sales}}"]}
 
 ### 6.9 -> grace sees it through her subtree member's assignment: 3
 # @resource-envelope {"data"}/201 -> {"message"}/200

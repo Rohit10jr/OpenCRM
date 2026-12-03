@@ -100,6 +100,7 @@ Authorization: Bearer {{token}}
 
 ### 2.0b -> 200|404
 # @resource-envelope {"data"}/201 -> {"message"}/200
+# @cleanup
 DELETE {{host}}/api/v1/organizations/R/GA/
 Authorization: Bearer {{token}}
 
@@ -195,8 +196,8 @@ GET {{host}}/api/v1/organizations/Acme%20Test%20Co/
 Authorization: Bearer {{token}}
 
 ### 2.15 A doctype that is not routable answers exactly like one that does not exist -> 404
-# @waiting ASSIGNMENTS
-GET {{host}}/api/resource/ToDo
+# @negative
+GET {{host}}/api/v1/todo/
 Authorization: Bearer {{token}}
 
 # =========================================================================================
@@ -236,15 +237,13 @@ Content-Type: application/json
 {"filters": {"lead_owner": "@me"}, "page_length": 5, "view": {"view_type": "list"}}
 
 ### 3.5 Assign it to a colleague -> writes a ToDo row, refreshes _assign
-# @waiting ACTIVITIES
-POST {{host}}/api/method/frappe.desk.form.assign_to.add
+POST {{host}}/api/v1/leads/{{lead_name}}/assign/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{lead_name}}", "assign_to": ["{{sales}}"]}
+{"assign_to": ["{{sales}}"]}
 
 ### 3.6 _assign now lists ada -> one row, two columns
-# @waiting ACTIVITIES
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # The detail route (/<DocType>/<name>) always returns the whole document and ignores
 # `fields`, matching Frappe. Field selection is a LIST-route feature, so this reads the
@@ -253,23 +252,17 @@ GET {{host}}/api/v1/leads/?fields=["name","_assign"]&filters=[["name","=","{{lea
 Authorization: Bearer {{token}}
 
 ### 3.7 Comment on it
-# @waiting ACTIVITIES
-POST {{host}}/api/method/crm.api.comment.add_comment
+POST {{host}}/api/v1/leads/{{lead_name}}/comments/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"reference_doctype": "CRM Lead", "reference_name": "{{lead_name}}", "content": "<p>thank you CRM</p>"}
+{"content": "<p>thank you CRM</p>"}
 
 ### 3.8 The timeline -> assignment, comment, and a "created" entry, newest first
-# @waiting ACTIVITIES
-POST {{host}}/api/method/crm.api.activities.get_activities
+GET {{host}}/api/v1/leads/{{lead_name}}/activities/
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "{{lead_name}}"}
 
 ### 3.9 frappe.client.set_value is CRUD wearing a method name -> same effect as PUT
-# @waiting ACTIVITIES
 PATCH {{host}}/api/v1/leads/{{lead_name}}/
 Authorization: Bearer {{token}}
 Content-Type: application/json

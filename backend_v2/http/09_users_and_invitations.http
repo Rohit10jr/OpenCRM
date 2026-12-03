@@ -535,15 +535,11 @@ Content-Type: application/json
 GET {{host}}/api/v1/translations/
 
 ### 6.6 get_file_uploader_defaults -> the upload limits the file picker reads
-# @waiting ACTIVITIES
 # @expect $.message.allowed_file_types contains PDF
 # @expect $.message.max_file_size == 26214400
 # @expect $.message.make_attachments_public == false
-POST {{host}}/api/method/crm.api.get_file_uploader_defaults
+GET {{host}}/api/v1/files/uploader-defaults/?doctype=CRM%20Lead
 Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead"}
 
 # ---- delete_attachment ------------------------------------------------------------------------------
 
@@ -559,44 +555,42 @@ Content-Type: application/json
 ###
 @lead = {{lead_req.response.body.$.message.name}}
 
-### 7.2 a File row attached to it (metadata only; nothing serves bytes in this port) -> 201
-# @waiting ACTIVITIES
+### 7.2 a File row attached to it (metadata only; nothing serves bytes in this port) -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @name file
-# @expect $.data.attached_to_name == {{lead}}
-POST {{host}}/api/resource/File
+# @expect $.message.attached_to_name == {{lead}}
+POST {{host}}/api/v1/files/
 Authorization: Bearer {{mtoken}}
 Content-Type: application/json
 
 {"file_name": "zz-quote.pdf", "file_url": "/private/files/zz-quote.pdf", "is_private": 1, "attached_to_doctype": "CRM Lead", "attached_to_name": "{{lead}}"}
 
 ### 7.3 ada cannot delete an attachment on a lead she cannot see -> 403, crm/api/__init__.py:161 verbatim
-# @waiting ACTIVITIES
 # @expect $.exc_type == PermissionError
 # @expect $.message == You don't have permission to delete this attachment
-POST {{host}}/api/method/crm.api.delete_attachment
+POST {{host}}/api/v1/leads/{{lead}}/delete-attachment/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "docname": "{{lead}}", "file_url": "/private/files/zz-quote.pdf"}
+{"file_url": "/private/files/zz-quote.pdf"}
 
 ### 7.4 ...nor read the File row (a private file defers to its document) -> 403
-# @waiting ACTIVITIES
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-GET {{host}}/api/resource/File/{{file.response.body.$.data.name}}
+GET {{host}}/api/v1/files/{{file.response.body.$.message.name}}/
 Authorization: Bearer {{stoken}}
 
 ### 7.5 the manager deletes it -> 200
-# @waiting ACTIVITIES
-POST {{host}}/api/method/crm.api.delete_attachment
+POST {{host}}/api/v1/leads/{{lead}}/delete-attachment/
 Authorization: Bearer {{mtoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "docname": "{{lead}}", "file_url": "/private/files/zz-quote.pdf"}
+{"file_url": "/private/files/zz-quote.pdf"}
 
 ### 7.6 -> the File row is gone
-# @waiting ACTIVITIES
-# @expect $.data count 0
-GET {{host}}/api/resource/File?fields=["name"]&filters=[["attached_to_name","=","{{lead}}"]]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 0
+GET {{host}}/api/v1/files/?fields=["name"]&filters=[["attached_to_name","=","{{lead}}"]]
 Authorization: Bearer {{mtoken}}
 
 # ---- teardown ---------------------------------------------------------------------------------------

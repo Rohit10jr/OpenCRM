@@ -380,37 +380,30 @@ GET {{host}}/api/v1/leads/{{lead3_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 4.3 get_assigned_users reads the ToDo rows behind _assign -> 200, both users
-# @waiting ACTIVITIES
 # @expect $.message contains ada@example.com
 # @expect $.message contains Administrator
-POST {{host}}/api/method/crm.api.doc.get_assigned_users
+GET {{host}}/api/v1/leads/{{lead3}}/assigned-users/
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Lead", "name": "{{lead3}}"}
 
 ### 4.4 remove_assignments cancels a ToDo rather than deleting it -> 200
-# @waiting ACTIVITIES
-POST {{host}}/api/method/crm.api.doc.remove_assignments
+POST {{host}}/api/v1/leads/{{lead3}}/remove-assignments/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{lead3}}", "assignees": ["Administrator"]}
+{"assignees": ["Administrator"]}
 
 ### 4.5 ...and _assign no longer lists them -> 200 (a JSON string, as upstream sends it)
-# @waiting ACTIVITIES
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message._assign == ["ada@example.com"]
 GET {{host}}/api/v1/leads/{{lead3_req.response.body.$.message.name}}/?fields=["name","_assign"]&filters=[["name","=","{{lead3}}"]]
 Authorization: Bearer {{token}}
 
 ### 4.6 assigning the same user twice is a no-op, not an error -> 200
-# @waiting ACTIVITIES
-POST {{host}}/api/method/frappe.desk.form.assign_to.add
+POST {{host}}/api/v1/leads/{{lead3}}/assign/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Lead", "name": "{{lead3}}", "assign_to": ["{{sales}}"]}
+{"assign_to": ["{{sales}}"]}
 
 ### 4.7 a lead created with no lead_owner gets no assignment -> 200, _assign empty
 # @resource-envelope {"data"}/201 -> {"message"}/200
@@ -604,7 +597,6 @@ DELETE {{host}}/api/v1/leads/{{lead2_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.3 delete lead 3 -> 200
-# @waiting ACTIVITIES
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/leads/{{lead3_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
