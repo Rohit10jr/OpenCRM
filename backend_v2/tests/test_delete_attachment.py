@@ -239,7 +239,7 @@ def _record(model, world):  # noqa: F811
 
 
 def test_exactly_the_resources_that_upload_serve_delete_attachment():
-    """Every resource with `upload/` (the 36 that attach, and `files/`, whose `upload/`
+    """Every resource with `upload/` (the 37 that attach, and `files/`, whose `upload/`
     attaches to nothing: the old path took `doctype=File` too)."""
     assert set(_delete_attachment_routes()) == UPLOAD_RESOURCES | {"File"}
 

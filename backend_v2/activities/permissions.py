@@ -11,6 +11,9 @@ list and object rules, below.
 
 Email Template (act-9; old `crm_app/permissions/platform_docs.py:189-212`, PE-55):
 `EmailTemplateRules`, a CRM role first, then the old static rule.
+
+Tag (act-11; old `crm_app/permissions/metadata_docs.py:166-180`, PE-55): `TagRules`, a CRM role
+first, then the old static rule.
 """
 
 from django.db.models import CharField, Q
@@ -52,6 +55,25 @@ class EmailTemplateRules:
         if not has_crm_role(user):
             return False
         if ptype in ("read", "select"):
+            return True
+        return _is_admin(user)
+
+
+class TagRules:
+    """Tag: a CRM role first (PE-55); then every caller reads, writes and creates a tag (the old
+    list hook answers every row) and Administrator or System Manager deletes one (old
+    `metadata_docs.py:166-180`; version-15 `tag.json`'s `All` and System Manager rows).
+    `TagViewSet` calls these two."""
+
+    @staticmethod
+    def list_rule(user):
+        return crm_role_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        if not has_crm_role(user):
+            return False
+        if ptype != "delete":
             return True
         return _is_admin(user)
 
