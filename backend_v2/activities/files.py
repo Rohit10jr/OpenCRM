@@ -247,6 +247,17 @@ def _int(value, default: int = 0) -> int:
         return default
 
 
+def chunk_temp_name(user_name: str, filename: str) -> str:
+    """The temporary file a chunked upload gathers in: one per (user, file name) pair, by a
+    SHA-256 digest over both, each prefixed with its length, so no two pairs share a name
+    whatever characters, case or length they have (A-182, Codex R-68)."""
+    digest = hashlib.sha256()
+    for part in (user_name, filename):
+        encoded = part.encode("utf-8")
+        digest.update(len(encoded).to_bytes(8, "big") + encoded)
+    return ".temp-" + digest.hexdigest()
+
+
 def _assemble(upload, filename: str, is_private: bool, inputs: dict, *, user) -> bytes | None:
     """The bytes of a whole upload, or None until the last chunk of a chunked one has
     landed (`handler.py:184-215`): chunks gather in a `.temp-` file beside the destination,
@@ -260,8 +271,7 @@ def _assemble(upload, filename: str, is_private: bool, inputs: dict, *, user) ->
     else:
         current_chunk, total_chunks, offset = 0, 1, 0
 
-    temp_name = f".temp-{get_safe_file_name(str(user.name))}-{get_safe_file_name(filename)}"
-    temp_path = get_files_path(temp_name, is_private=is_private)
+    temp_path = get_files_path(chunk_temp_name(str(user.name), filename), is_private=is_private)
     temp_path.parent.mkdir(parents=True, exist_ok=True)
     with temp_path.open("ab" if current_chunk > 0 else "wb") as handle:
         handle.seek(offset)

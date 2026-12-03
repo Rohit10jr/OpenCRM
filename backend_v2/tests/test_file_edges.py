@@ -168,6 +168,37 @@ def test_a_nul_byte_is_refused_on_both_folders(api, auth_api, secret):
     assert refused.content == FORBIDDEN
 
 
+@pytest.mark.parametrize("signed_in", [False, True])
+def test_a_nul_address_makes_no_database_query(api, auth_api, secret, django_assert_num_queries, signed_in):
+    """Codex R-68: the private route checks the address before it looks up the token's user,
+    so a NUL address is refused without a query, anonymous or signed in."""
+    client = auth_api if signed_in else api
+    with django_assert_num_queries(0):
+        refused = client.get("/private/files/secret.txt%00.png")
+        public = client.get("/files/secret.txt%00.png")
+    assert (refused.status_code, refused.content, public.status_code) == (403, FORBIDDEN, 404)
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        (("alice@example.com", "a?.txt"), ("alice@example.com", "a%.txt")),  # lossy escaping
+        (("a@b.co", "x-y.txt"), ("a@b.co-x", "y.txt")),  # an ambiguous separator
+        (("alice@example.com", "Report.txt"), ("alice@example.com", "report.txt")),  # case folding
+        (("alice@example.com", "a" * 300 + "1"), ("alice@example.com", "a" * 300 + "2")),  # long names
+    ],
+)
+def test_each_user_and_file_name_pair_has_its_own_temporary_file(first, second):
+    """Codex R-68: the temporary name is a SHA-256 digest over the length-delimited user and
+    file name, short and of one case, so pairs that escaping, a separator, case folding or
+    truncation would merge stay apart."""
+    from activities.files import chunk_temp_name
+
+    one, two = chunk_temp_name(*first), chunk_temp_name(*second)
+    assert one != two and one.lower() == one and two.lower() == two
+    assert len(one) == len(two) == len(".temp-") + 64
+
+
 def test_a_symlink_out_of_the_public_folder_is_not_followed(api, media, secret):
     """`files.py:88-95`: the path is resolved, so a link inside `files/` that points out of it
     lands outside the folder and is a 404."""

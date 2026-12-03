@@ -91,13 +91,15 @@ def public_file(request, path: str):
 
 @require_GET
 def private_file(request, path: str):
-    """`/private/files/<path>`: a signed-in caller the File rule admits."""
-    user = authenticated_user(request)
-    if user is None:
-        return HttpResponseForbidden(FORBIDDEN)
+    """`/private/files/<path>`: a signed-in caller the File rule admits. An address that names
+    no file (an escape, a NUL byte) is refused first, before the token's user is looked up,
+    with the same 403 (Codex R-68)."""
     url = file_store.PRIVATE_URL + path
     disk = file_store.path_for_url(url)
     if disk is None:
+        return HttpResponseForbidden(FORBIDDEN)
+    user = authenticated_user(request)
+    if user is None:
         return HttpResponseForbidden(FORBIDDEN)
     row = find_file_by_url(url, user, name=request.GET.get("fid"))
     if row is None:
