@@ -17,7 +17,8 @@ deal; the others may read and write them.
   finds it by them in the list; a PATCH of `_user_tags` leaves them as they were; a caller who may
   not read it is refused the record and lists nothing.
 
-Asserted: the status, the body, and the rows after it (a tag created, changed, renamed or
+Asserted: the status, the body (whole on list, search, read, create, PATCH and upload; Codex
+R-66 F1), and the rows after it (a tag created, changed, renamed or
 deleted or not; a File attached or removed or not; the document's `_user_tags`).
 
 New tests: the old suite tests Tag with one Sales User, one Sales Manager and one System Manager
@@ -31,6 +32,7 @@ from urllib.parse import quote
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from rest_framework.fields import DateTimeField
 
 from activities.models import File, Tag
 from activities.tags import add_tag
@@ -56,6 +58,8 @@ TAG_ROUTES = (
 URL = "/private/files/zz-tag-attached.pdf"
 REFUSED_ATTACHMENT = "You don't have permission to delete this attachment"
 HOT = "zz-hot"
+#: How the serializers render `creation` and `modified`.
+DATETIME = DateTimeField()
 
 
 @pytest.fixture(autouse=True)
@@ -101,33 +105,76 @@ def _tag_call(client, route, name, administrator):
     return client.delete(record)
 
 
-def _check_tag_allowed(route, response, name, deleter):
+def _record(row, doctype, *, owner, modified_by, **fields):
+    """A record as its serializer answers it: the standard columns, `doctype`, then `fields`.
+    The two timestamps are the row's, rendered as the serializer renders them."""
+    return {
+        "name": row.pk,
+        "owner": owner.pk,
+        "modified_by": modified_by.pk,
+        "creation": DATETIME.to_representation(row.creation),
+        "modified": DATETIME.to_representation(row.modified),
+        "idx": 0,
+        "docstatus": 0,
+        "_assign": "[]",
+        "_liked_by": "[]",
+        "_comments": "[]",
+        "_user_tags": "",
+        "doctype": doctype,
+        **fields,
+    }
+
+
+def _check_tag_allowed(route, response, name, deleter, caller, saved_by):
+    """`caller` made the request; `saved_by` saved the tag it runs over."""
     text = response.content.decode()
     assert response.status_code == 200, (route, text[:300])
     body = response.json()
     stored = Tag.objects.filter(pk=name).exists()
     if route == "list":
-        assert {"name": name} in body["message"], route
+        assert body == {"message": [{"name": name}]}, route
     elif route.startswith("search"):
-        assert name in [row["value"] for row in body["message"]], route
+        assert body == {"message": [{"value": name, "description": ""}]}, route
     elif route == "value":
         assert body["message"] == {"name": name}
-    elif route in ("read", "patch"):
-        assert body["message"]["name"] == name, route
+    elif route == "read":
+        row = Tag.objects.get(pk=name)
+        assert body == {"message": _record(row, "Tag", owner=saved_by, modified_by=saved_by)}
+    elif route == "patch":
+        row = Tag.objects.get(pk=name)
+        assert body == {"message": _record(row, "Tag", owner=saved_by, modified_by=caller)}
     elif route == "permissions":
         expected = {ptype: deleter or ptype != "delete" for ptype in PTYPES}
         assert body["message"]["permissions"] == expected
     elif route == "assigned_users":
         assert body["message"] == []
     elif route == "create":
-        assert body["message"]["name"] == "zz-created"
-        assert Tag.objects.filter(pk="zz-created").exists()
+        row = Tag.objects.get(pk="zz-created")
+        assert body == {"message": _record(row, "Tag", owner=caller, modified_by=caller)}
     elif route == "rename":
         assert body["message"] == f"{name}-2"
         assert not stored and Tag.objects.filter(pk=f"{name}-2").exists()
     elif route == "upload":
         row = File.objects.get(file_name="zz-tag.txt")
         assert (row.attached_to_doctype, row.attached_to_name) == ("Tag", name)
+        # The generated name, the stored URL and the content hash are the row's.
+        assert body == {
+            "message": _record(
+                row,
+                "File",
+                owner=caller,
+                modified_by=caller,
+                file_name="zz-tag.txt",
+                file_url=row.file_url,
+                is_private=True,
+                attached_to_doctype="Tag",
+                attached_to_name=name,
+                attached_to_field="",
+                folder="Home",
+                file_size=len(b"ZZ tag"),
+                content_hash=row.content_hash,
+            )
+        }
     elif route == "delete_attachment":
         assert body == {"message": None}
         assert not File.objects.filter(file_url=URL).exists()
@@ -172,16 +219,18 @@ def _check_tag_refused(route, response, name):
 def test_every_tag_route_for_each_caller(world, administrator, make_user, api_as, caller, owner):  # noqa: F811
     """A CRM role reads, writes and creates; System Manager and Administrator also delete; no
     CRM role, nothing. Whoever saved the tag, the answer is the same."""
-    client = api_as(_caller(caller, world, administrator, make_user))
+    user = _caller(caller, world, administrator, make_user)
+    client = api_as(user)
     name = TAG_OWNERS[owner]
+    saved_by = world["users"][owner]
     member = caller != "norole"
     deleter = caller in DELETERS
     for route in TAG_ROUTES:
-        _fresh_tag(world["users"][owner], name)
+        _fresh_tag(saved_by, name)
         response = _tag_call(client, route, name, administrator)
         allowed = deleter if route == "delete" else member
         if allowed:
-            _check_tag_allowed(route, response, name, deleter)
+            _check_tag_allowed(route, response, name, deleter, user, saved_by)
         else:
             _check_tag_refused(route, response, name)
 
