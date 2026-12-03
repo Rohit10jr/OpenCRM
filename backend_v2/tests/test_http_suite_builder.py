@@ -91,7 +91,8 @@ Content-Type: application/json
 
 
 def test_get_doc_permissions_takes_its_record_from_docname():
-    """A-85 finding 2: the call names its record `docname`, so the URL carried "None"."""
+    """A-85 finding 2: the call names its record `docname`, so the URL carried "None"; and
+    once in the URL, `docname` is not repeated in the query (Codex R-67)."""
     route_map = parse_route_map(
         ROUTE_MAP_TEXT.replace(
             "| `future.method` |",
@@ -110,7 +111,8 @@ Content-Type: application/json
 {"doctype": "CRM Widget", "docname": "W-1"}
 """
     result = rewrite_http(source, route_map)
-    assert "GET {{host}}/api/v1/widgets/W-1/permissions/" in result
+    (block,) = [block for block in parse_http(result).blocks if block.request]
+    assert block.request == ("GET", "{{host}}/api/v1/widgets/W-1/permissions/")
     assert "None" not in result
 
 
@@ -862,8 +864,9 @@ def _generated_blocks(filename):
 
 def test_blocks_that_read_a_waiting_blocks_state_wait_with_it():
     """SALES milestone 12's replay: 03 7.3 deletes the lead only after 4.4 cancelled its
-    assignment (and so its notification), so it waits with 4.4; both run since ACTIVITIES
-    serves remove_assignments (act-12)."""
+    assignment, so it waits with 4.4; both run since ACTIVITIES serves remove_assignments
+    (act-12). Cancelling leaves the assignment notifications, which still name the lead and
+    refuse the delete in both backends (Codex R-67)."""
     from scripts.build_http_suite import WAITS_WITH
 
     assert WAITS_WITH[("03_leads.http", "7.3")] == "4.4"

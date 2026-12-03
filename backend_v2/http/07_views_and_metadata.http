@@ -715,7 +715,7 @@ GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Deal&with_parent=1&cached_timest
 Authorization: Bearer {{token}}
 
 ### 9.5 a platform doctype has no DocType JSON, so its fields come from the model -> 200
-# expectation from the old code, not the old file's database: Contact with its two child tables, Contact Email and Contact Phone
+# expectation from the old code, not the old file's database: Contact with its two child tables, Contact Email and Contact Phone (backend/crm_app/api/form_load.py:93-106 with frappe_platform/models.py:321-367, :529-563)
 # @expect $.docs count 3
 # @expect $.docs[0].name == Contact
 # @expect $.docs[0].fields[0].fieldname exists

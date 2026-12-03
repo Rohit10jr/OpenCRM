@@ -110,7 +110,7 @@ Content-Type: application/json
 
 ### 1.1 a Sales User reads the settings (the timeline needs them on every screen) -> 200
 # @resource-envelope {"data"}/201 -> {"message"}/200
-# expectation from the old code, not the old file's database: the settings row is named after its doctype, FCRM Settings
+# expectation from the old code, not the old file's database: the settings row is named after its doctype, FCRM Settings (backend/crm_app/models/telephony.py:58-63)
 # @expect $.message.name == FCRM Settings
 # @expect $.message.enable_forecasting exists
 # @expect $.message.currency exists

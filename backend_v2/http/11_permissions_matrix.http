@@ -350,7 +350,7 @@ Authorization: Bearer {{stoken}}
 ### 2.17 get_doc_permissions is honest about it -> read false
 # @expect $.message.permissions.read == false
 # @expect $.message.permissions.write == false
-GET {{host}}/api/v1/leads/{{l_alan}}/permissions/?docname={{l_alan}}
+GET {{host}}/api/v1/leads/{{l_alan}}/permissions/
 Authorization: Bearer {{stoken}}
 
 ### 2.18 delete_bulk_docs refuses the whole batch if one item is not hers -> 403

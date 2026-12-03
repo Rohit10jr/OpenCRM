@@ -403,6 +403,9 @@ def _rewrite_generic(
     body = dict(payload)
     body.pop("doctype", None)
     body.pop("name", None)
+    if path == "frappe.client.get_doc_permissions":
+        # Its record moved into the URL: no `docname` left in the query (Codex R-67).
+        body.pop("docname", None)
     if path == "frappe.client.insert":
         doc = body.pop("doc", {})
         if isinstance(doc, str):
@@ -898,11 +901,13 @@ EXPECT_REWRITES = {
         )],
     ),
     ("07_views_and_metadata.http", "9.5"): (
-        "Contact with its two child tables, Contact Email and Contact Phone",
+        "Contact with its two child tables, Contact Email and Contact Phone "
+        "(backend/crm_app/api/form_load.py:93-106 with frappe_platform/models.py:321-367, :529-563)",
         [("$.docs count 1", ["$.docs count 3"])],
     ),
     ("12_settings_singletons.http", "1.1"): (
-        "the settings row is named after its doctype, FCRM Settings",
+        "the settings row is named after its doctype, FCRM Settings "
+        "(backend/crm_app/models/telephony.py:58-63)",
         [("$.message.name == Settings", ["$.message.name == FCRM Settings"])],
     ),
     # The old file predates backend/'s Assignment Rule (it answered "not modelled"); both

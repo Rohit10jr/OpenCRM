@@ -712,6 +712,23 @@ data of the old database (`00` 3.12, 4.3; `13` 2.9), this machine's outgoing acc
 `EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend` in that process's environment,
 which `.env` does not override.
 
+| File | Failures | Real difference | Stale expectation | Data only | Generator fault | Rerun limit |
+|---|---|---|---|---|---|---|
+| `00` | 3 | 0 | 1 | 2 | 0 | 0 |
+| `03` | 4 | 0 | 1 | 0 | 0 | 3 |
+| `05` | 1 | 0 | 1 | 0 | 0 | 0 |
+| `06` | 6 | 0 | 3 | 0 | 3 | 0 |
+| `07` | 4 | 0 | 4 | 0 | 0 | 0 |
+| `08` | 9 | 0 | 5 | 1 | 3 | 0 |
+| `09` | 0 | 0 | 0 | 0 | 0 | 0 |
+| `11` | 19 | 0 | 17 | 0 | 0 | 2 |
+| `13` | 10 | 0 | 9 | 1 | 0 | 0 |
+| **All** | **56** | **0** | **41** | **4** | **6** | **5** |
+
+The table is that recorded replay. The six generator faults (`06` 6.1, 7.3, 7.5; `08` 8.6b, 8.12,
+8.14) were fixed after it, and a second replay of `06` and `08` showed 6.1 passing, 7.3 and 7.5
+waiting with 6.4 and the three sweeps skipping as cleanups (Codex R-67).
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as
