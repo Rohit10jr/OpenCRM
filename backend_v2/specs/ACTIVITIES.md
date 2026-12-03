@@ -2,8 +2,8 @@
 
 **Status: Ready (3 Dec 2026; `temp` A-152, A-153, A-155 spec check, Codex SC-ACT, A-157 spec
 review).** Read from `backend/` at `django-rebuild` `258a620`. Paths under
-`backend/` unless stated; `V2:` is `backend_v2/`. This unit's exceptions are PE-55 to PE-59
-(DASHBOARD starts at PE-60). Sections 9-13 are the cases earlier units carried here, each with
+`backend/` unless stated; `V2:` is `backend_v2/`. This unit's exceptions are PE-55 to PE-59, PE-62 and PE-63
+(DASHBOARD holds PE-60 and PE-61). Sections 9-13 are the cases earlier units carried here, each with
 the milestone that builds it.
 
 ## 1. Scope
@@ -243,7 +243,7 @@ DoesNotExist 404.
   Template; `activities/permissions.py` the deferring row rule (list rule, object rule,
   `reference_fields`), the File additions, and Tag's, Email Template's and Assignment Rule's
   static rules; `activities/timeline.py`, `activities/comments.py` and `activities/likes.py` the
-  timeline, comments and likes; `activities/services.py` assignments, call-log calls; `activities/mail.py` the send path (on `core/mail.py`); `activities/files.py` the store
+  timeline, comments and likes; `activities/services.py` assignments, call-log calls; `activities/mail.py` the send path (on `core/mail.py`), `activities/email_templates.py` the template render; `activities/files.py` the store
   and the upload, `activities/file_views.py` and `file_urls.py` the serving; `activities/signals.py` the comment and communication receivers and attach-on-save, `activities/attachments.py` its work and `delete_attachment`'s.
 - **`core/children.py`**'s cleanup table gains Comment (delete), File (delete) and Communication
   (clear) (FOUNDATION §7, ACCOUNTS §10).
@@ -290,7 +290,7 @@ DoesNotExist 404.
   | `bulk_apply` | `POST /api/v1/<res>/apply-assignment-rules/` (`docnames` in the body) |
   | `get_assignment_rules_list` | `GET /api/v1/assignment-rules/summary/` |
   | `duplicate_assignment_rule` | `POST /api/v1/assignment-rules/<docname>/duplicate/` (`new_name` in the body) |
-  | `email.make` | `POST /api/v1/<res>/<name>/send-email/`, and `POST /api/v1/communications/send-email/` for a send naming no record (`test_email_make.py:567-579`); every other input unchanged |
+  | `email.make` | `POST /api/v1/<res>/<name>/send-email/`, and `POST /api/v1/communications/send-email/` for a send naming no record (`test_email_make.py:567-579`; a CRM role first, PE-63); a `doctype` or `name` in the body ignored; every other input unchanged |
   | `get_email_template` | `GET` and `POST /api/v1/email-templates/<template_name>/render/` (`doc`) |
   | `get_call_log` | `GET /api/v1/call-logs/<name>/details/` |
   | `create_lead_from_call_log` | `POST /api/v1/call-logs/<name>/create-lead/` (`lead_details`) |

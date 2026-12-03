@@ -1,5 +1,6 @@
-"""The Task, Note and Call Log list definitions, verbatim from the old models
-(`backend/crm_app/models/core_sales.py:1168-1201`, `:1268-1283`; `telephony.py:140-175`)."""
+"""The Task, Note, Call Log and Email Template list definitions, verbatim from the old models
+(`backend/crm_app/models/core_sales.py:1168-1201`, `:1268-1283`; `telephony.py:140-175`;
+`frappe_platform/models.py:991-1012`, upstream `crm/overrides/email_template.py`)."""
 
 from configuration.list_views import ListView
 
@@ -57,3 +58,20 @@ class CallLogListView(ListView):
         from .phone import parse_call_log
 
         return [parse_call_log(call) for call in data] if data else []
+
+
+class EmailTemplateListView(ListView):
+    """Upstream's override (`crm/overrides/email_template.py`), as the old model's
+    `default_list_data` (`frappe_platform/models.py:991-1012`)."""
+
+    columns = (
+        {"label": "Name", "type": "Data", "key": "name", "width": "17rem"},
+        {"label": "Subject", "type": "Data", "key": "subject", "width": "12rem"},
+        {"label": "Enabled", "type": "Check", "key": "enabled", "width": "6rem"},
+        {"label": "Doctype", "type": "Link", "key": "reference_doctype", "width": "12rem"},
+        {"label": "Last Modified", "type": "Datetime", "key": "modified", "width": "8rem"},
+    )
+    rows = (
+        "name", "enabled", "use_html", "reference_doctype", "subject", "response", "response_html",
+        "modified",
+    )

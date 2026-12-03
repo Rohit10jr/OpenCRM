@@ -7,7 +7,7 @@ PORT_MAP row. This guard keeps the set exactly the spec's: a resource that gains
 fails here, and the spec's table changes with it.
 """
 
-from core.mixins import AddCommentMixin, TimelineMixin, ToggleLikeMixin
+from core.mixins import AddCommentMixin, SendEmailMixin, TimelineMixin, ToggleLikeMixin
 from tests.guards.test_resource_access import _resource_viewsets
 
 #: Spec §5: `activities/`, `comments/` on leads and deals.
@@ -33,3 +33,7 @@ def test_leads_and_deals_alone_take_a_comment():
 
 def test_the_six_resources_with_a_like_toggle_it():
     assert _opted_in(ToggleLikeMixin) == LIKED
+
+
+def test_leads_and_deals_alone_send_email():
+    assert _opted_in(SendEmailMixin) == LEADS_AND_DEALS

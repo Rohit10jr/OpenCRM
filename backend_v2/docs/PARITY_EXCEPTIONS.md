@@ -1409,6 +1409,23 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** the timeline is read by people; the old text was a porting slip
 - **Recorded by:** the ACTIVITIES milestone 8 build, 3 Dec 2026
 
+### PE-63. `communications/send-email/` needs a CRM role
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-172,
+  DECISIONS 98; flagged for the owner); ACTIVITIES milestone 9
+- **Where:** `POST /api/v1/communications/send-email/` (old
+  `frappe.core.doctype.communication.email.make` called without `doctype` and `name`)
+- **Old backend:** a send that names no record asks nothing
+  (`backend/crm_app/api/communication.py:121-123`), as upstream
+  (`version-15:frappe/core/doctype/communication/email.py:84-85`)
+- **backend_v2:** a caller with a CRM role (Sales User, Sales Manager, System Manager or
+  Administrator) records and sends as before; any other caller is refused 403 "Not permitted",
+  with no row written and nothing sent
+- **Why:** the send on a lead or deal already needs a CRM role through the record's rule (PE-50),
+  and this is the same send through the same account; the CRM screens always name the lead or
+  deal (`frontend/src/components/CommunicationArea.vue:206-229`), so no screen sees a difference
+- **Recorded by:** the ACTIVITIES milestone 9 build, 3 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet

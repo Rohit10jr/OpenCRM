@@ -27,15 +27,17 @@ from core.roles import crm_role_list_rule, has_crm_role
 from core.translate import _
 from core.views import BaseAPIView, DocumentViewSet
 
-from . import call_logs, files, phone
-from .list_views import CallLogListView, NoteListView, TaskListView
+from . import call_logs, files, mail, phone
+from .email_templates import render_email_template
+from .list_views import CallLogListView, EmailTemplateListView, NoteListView, TaskListView
 from .models import CRMCallLog, CRMTask, FCRMNote
-from .permissions import CommentRules, CommunicationRules, FileRules
+from .permissions import CommentRules, CommunicationRules, EmailTemplateRules, FileRules
 from .serializers import (
     CALL_LOG_FIELDS,
     COMMENT_FIELDS,
     COMMUNICATION_FIELDS,
     DOCUMENT_FIELDS,
+    EMAIL_TEMPLATE_FIELDS,
     FILE_FIELDS,
     NOTE_FIELDS,
     TASK_FIELDS,
@@ -43,6 +45,7 @@ from .serializers import (
     CRMTaskSerializer,
     CommentSerializer,
     CommunicationSerializer,
+    EmailTemplateSerializer,
     FCRMNoteSerializer,
     FileSerializer,
 )
@@ -228,7 +231,8 @@ class CommunicationViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, 
     delete with its write; no CRM role asked first (PE-55 leaves Communication on the old rule).
     A PATCH that moves it is checked again at the destination (`reference_fields`; 403 "Not
     permitted to move Communication there"). No rename: version-15 `communication.json` sets no
-    `allow_rename` (PE-24). The send naming no record, `communications/send-email/`, is act-9's."""
+    `allow_rename` (PE-24). `send-email/` is the old `email.make` naming no record (act-9): a
+    CRM role first (PE-63)."""
 
     access = Access.ruled()
     serializer_class = CommunicationSerializer
@@ -245,6 +249,15 @@ class CommunicationViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, 
     @staticmethod
     def has_object_rule(user, document, ptype):
         return CommunicationRules.has_object_rule(user, document, ptype)
+
+    @action(detail=False, methods=("post",), url_path="send-email")
+    def send_email(self, request):
+        """The old `email.make` naming no record (spec §8 row 4; `test_email_make.py:567-579`):
+        a CRM role first (PE-63), then nothing else is asked, as the old `if doctype and name`
+        (`api/communication.py:121-123`); a `doctype` or `name` in the body is ignored (a send on
+        a lead or deal is that record's `send-email/`). The work is `activities.mail.make`."""
+        _require_crm_role(request.user)
+        return Response(Envelope(mail.make(build_payload(request), user=request.user), "message"))
 
 
 class FileViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentViewSet):
@@ -290,6 +303,38 @@ class FileViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentV
         `doctype` is accepted and unused; a missing one answers the same (PE-57: the old call
         raised on the missing argument, a 500)."""
         return Response(Envelope(files.uploader_defaults(), "message"))
+
+
+class EmailTemplateViewSet(UploadMixin, DeleteAttachmentMixin, ListViewMixin, LinkSearchMixin, RenameMixin, DocumentViewSet):
+    """Email templates (act-9), the old generic `/api/resource/Email Template`: the record routes,
+    `search/`, rename (PE-24), the list view, and `render/`, the old `get_email_template`. A CRM
+    role first (PE-55), then the old rule: every caller reads, Administrator and System Manager
+    create, write and delete (`EmailTemplateRules`)."""
+
+    list_view_class = EmailTemplateListView
+    access = Access.ruled()
+    serializer_class = EmailTemplateSerializer
+    readable_fields = (*DOCUMENT_FIELDS, *EMAIL_TEMPLATE_FIELDS)
+    filterable_fields = readable_fields
+    sortable_fields = readable_fields
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return EmailTemplateRules.list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return EmailTemplateRules.has_object_rule(user, document, ptype)
+
+    @action(detail=True, methods=("get", "post"), url_path="render")
+    def render(self, request, *args, **kwargs):
+        """The old `get_email_template` (`api/email_template.py:73-103`), GET and POST as the old
+        bare whitelist: read on the template, as the record route (404 "Email Template {name} not
+        found", 403 "No permission for Email Template {name}"); `doc` in the body or the query.
+        Answers `{"subject", "message"}` (`activities/email_templates.py`)."""
+        template = self._object_by_name("read")
+        return Response(Envelope(render_email_template(template, build_payload(request).get("doc")), "message"))
 
 
 def _require_crm_role(user) -> None:

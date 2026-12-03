@@ -485,6 +485,32 @@ class Communication(BaseDocument):
         ]
 
 
+# -- Email Template (ACTIVITIES act-9) -----------------------------------------------------
+
+
+class EmailTemplate(BaseDocument):
+    """A mail template the composer renders against a lead or deal (old
+    `backend/frappe_platform/models.py:969-1012`, upstream overridden by
+    `crm/overrides/email_template.py`; specs/ACTIVITIES.md §3.6). Named by the user (`Prompt`),
+    shown as its title. No validation, as `backend/` (upstream's `validate_template` and required
+    `subject` are not ported). A CRM role reads it; Administrator and System Manager write it
+    (`activities.permissions.EmailTemplateRules`, PE-55). `response_` is `response_html` when
+    `use_html` is set, else `response` (`activities/email_templates.py`)."""
+
+    DOCTYPE = "Email Template"
+    NAME_STRATEGY = Prompt()
+
+    enabled = models.BooleanField(default=True)
+    use_html = models.BooleanField(default=False)
+    subject = models.TextField(blank=True, default="")
+    response = models.TextField(blank=True, default="")
+    response_html = models.TextField(blank=True, default="")
+    reference_doctype = models.CharField(max_length=140, blank=True, default="")
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["-modified"]
+
+
 # -- File (ACTIVITIES act-6) ---------------------------------------------------------------
 
 

@@ -2,7 +2,7 @@
 
 from core.serializers import DocumentSerializer
 
-from .models import Comment, Communication, CRMCallLog, CRMTask, FCRMNote, File
+from .models import Comment, Communication, CRMCallLog, CRMTask, EmailTemplate, FCRMNote, File
 
 DOCUMENT_FIELDS = (
     "name", "owner", "modified_by", "creation", "modified", "idx", "docstatus",
@@ -87,3 +87,14 @@ class FileSerializer(DocumentSerializer):
     class Meta:
         model = File
         fields = (*DOCUMENT_FIELDS, *FILE_FIELDS)
+
+
+EMAIL_TEMPLATE_FIELDS = ("enabled", "use_html", "subject", "response", "response_html", "reference_doctype")
+
+
+class EmailTemplateSerializer(DocumentSerializer):
+    """Every concrete field, as the old generated serializer exposed them (act-9)."""
+
+    class Meta:
+        model = EmailTemplate
+        fields = (*DOCUMENT_FIELDS, *EMAIL_TEMPLATE_FIELDS)
