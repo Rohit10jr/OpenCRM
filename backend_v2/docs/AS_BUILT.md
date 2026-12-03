@@ -543,7 +543,8 @@ owner passes every operation (the destination re-check included), a private file
 nothing is its owner's alone but for create. The list rule is public, or the caller's own, or
 attached to a parent the caller may list. The bytes live under `MEDIA_ROOT/files` and
 `MEDIA_ROOT/private/files` (`activities/files.py`; `MEDIA_ROOT` is `backend_v2/media/`, ignored by
-`backend_v2/.gitignore`, a temporary folder under test); `File.save` runs the old insert pipeline
+`backend_v2/.gitignore`, a temporary folder under test; a chunked upload gathers in a temporary
+file named with the uploading user as well as the file name, A-182); `File.save` runs the old insert pipeline
 (hash, deduplicate, collision-free name, write; the old messages), moves the bytes and repoints the
 parent's Attach field on a privacy flip, and writes an `Attachment` comment on a parent that
 exists; `File.delete(user=...)` (the record route) writes "Attachment Removed". A pre_delete

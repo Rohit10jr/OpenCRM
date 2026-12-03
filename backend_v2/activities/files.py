@@ -243,10 +243,12 @@ def _int(value, default: int = 0) -> int:
         return default
 
 
-def _assemble(upload, filename: str, is_private: bool, inputs: dict) -> bytes | None:
+def _assemble(upload, filename: str, is_private: bool, inputs: dict, *, user) -> bytes | None:
     """The bytes of a whole upload, or None until the last chunk of a chunked one has
     landed (`handler.py:184-215`): chunks gather in a `.temp-` file beside the destination,
-    written at `chunk_byte_offset`."""
+    written at `chunk_byte_offset`. The temporary file is named with the uploading user as
+    well as the file name, so each user's chunks gather in their own file (A-182; the old
+    `upload.py:146-148` named it by the file name alone)."""
     if inputs.get("chunk_index") is not None:
         current_chunk = _int(inputs.get("chunk_index"))
         total_chunks = _int(inputs.get("total_chunk_count"), 1)
@@ -254,7 +256,8 @@ def _assemble(upload, filename: str, is_private: bool, inputs: dict) -> bytes | 
     else:
         current_chunk, total_chunks, offset = 0, 1, 0
 
-    temp_path = get_files_path(".temp-" + get_safe_file_name(filename), is_private=is_private)
+    temp_name = f".temp-{get_safe_file_name(str(user.name))}-{get_safe_file_name(filename)}"
+    temp_path = get_files_path(temp_name, is_private=is_private)
     temp_path.parent.mkdir(parents=True, exist_ok=True)
     with temp_path.open("ab" if current_chunk > 0 else "wb") as handle:
         handle.seek(offset)
@@ -308,7 +311,7 @@ def upload_file(*, user, inputs: dict, upload, doctype: str, check_write) -> dic
 
     if upload is not None:
         filename = upload.name
-        content = _assemble(upload, filename, is_private, inputs)
+        content = _assemble(upload, filename, is_private, inputs, user=user)
         if content is None:
             return None
         content_type = guess_type(filename)[0]
