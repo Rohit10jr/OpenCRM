@@ -56,7 +56,11 @@ def duplicate_rule(viewset_class, docname: str, new_name, *, user) -> dict:
         raise DoesNotExistError(_("Assignment Rule {0} not found").format(docname))
     serializer_class = viewset_class.serializer_class
     payload = dict(serializer_class(source, context={"user": user}).data)
-    payload["name"] = new_name
+    if new_name is None:
+        # Absent, as a create without a name: the create route's own refusal (Codex R-65).
+        payload.pop("name", None)
+    else:
+        payload["name"] = new_name
     if viewset_class.has_object_rule(user, source, "create") is False:
         raise PermissionError(_("Not permitted to create Assignment Rule"), title=_("Not Permitted"))
 

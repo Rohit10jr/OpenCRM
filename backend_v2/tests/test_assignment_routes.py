@@ -26,12 +26,19 @@ import json
 from urllib.parse import quote
 
 import pytest
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from activities import tasks
 from activities.assignment import assign_to_user, get_assigned_users
-from activities.models import AssignmentRule, ToDo
+from activities.models import AssignmentRule, File, ToDo
+from notifications.models import CRMNotification
+from sales.models import CRMDeal, CRMLead
 from tests.test_assignment_rule_routes import _payload, _rule
-from tests.test_delete_attachment import _record
+from tests.test_bulk_apply import _rule as _every_day_rule
+from tests.test_delete_attachment import REFUSED as ATTACHMENT_REFUSED
+from tests.test_delete_attachment import URL as ATTACHMENT_URL
+from tests.test_delete_attachment import _attach, _record
 # The File matrix's `world` fixture (the hierarchy, the rep's lead and deal).
 from tests.test_file_protection import CALLERS, _caller, world  # noqa: F401
 from tests.test_upload_resources import EXPECTED as UPLOAD_RESOURCES
@@ -60,6 +67,14 @@ def _todo_rows(doctype, name):
             "name", "allocated_to", "status"
         )
     )
+
+
+def _keep_owner(world):  # noqa: F811
+    """An assignment moves the lead's or deal's owner (sales/signals.py); put the rep back, as
+    `_caller` does, so the rep's write is what it was."""
+    rep = world["users"]["rep"]
+    CRMLead.objects.filter(pk=world["lead"].pk).update(lead_owner=rep)
+    CRMDeal.objects.filter(pk=world["deal"].pk).update(deal_owner=rep)
 
 
 def _refused(response, message, label):
@@ -216,6 +231,122 @@ def test_more_than_five_names_are_queued_unchecked(world, api_as, monkeypatch, k
 
 
 @pytest.mark.parametrize("kind", ["lead", "deal"])
+def test_assign_to_an_inactive_user_creates_the_todo_and_notifies(world, api_as, make_user, kind):  # noqa: F811
+    """The old `assign_to_add` (`backend/crm_app/api/client.py:520-540`) and `assign_to_user`
+    (`backend/frappe_core/assignment.py:155-214`) never ask whether the assignee is enabled: the
+    ToDo is created, the answer lists the assignee, and the ToDo's insert notifies them
+    (`backend/crm_app/async_signals.py:229-405`, no enabled check either)."""
+    prefix, doctype = RESOURCE[kind]
+    name = world[kind].name
+    rep = world["users"]["rep"]
+    inactive = make_user("zz-inactive@example.com", roles=["Sales User"], enabled=False)
+
+    response = api_as(rep).post(at(prefix, name, "assign"), {"assign_to": [inactive.name]}, format="json")
+    assert response.status_code == 200, response.content[:300]
+    assert inactive.name in response.json()["message"]
+    assert response.json()["message"] == get_assigned_users(doctype, name)
+    todo = ToDo.objects.get(reference_type=doctype, reference_name=name, allocated_to=inactive)
+    assert (todo.status, todo.assigned_by_id) == ("Open", rep.name)
+    notification = CRMNotification.objects.get(to_user=inactive, type="Assignment")
+    assert notification.from_user_id == rep.name
+    assert (notification.notification_type_doctype, notification.notification_type_doc) == (doctype, name)
+
+
+@pytest.mark.parametrize("kind", ["lead", "deal"])
+def test_remove_assignments_cancels_a_closed_todo(world, administrator, make_user, api_as, kind):  # noqa: F811
+    """`remove_assignments` (`backend/crm_app/api/doc.py:271-302`) calls `cancel_assignment`,
+    which moves every ToDo of the named users not already Cancelled, a Closed one too
+    (`backend/frappe_core/assignment.py:217-249`, `exclude(status=status)`). Answers null."""
+    prefix, doctype = RESOURCE[kind]
+    name = world[kind].name
+    first = make_user("zz-first@example.com", roles=["Sales User"])
+    assign_to_user(doctype, name, first.name, by=administrator.name)
+    todo = ToDo.objects.get(reference_type=doctype, reference_name=name, allocated_to=first)
+    todo.status = "Closed"
+    todo.save(user=administrator)
+    _keep_owner(world)
+    assert first.name not in get_assigned_users(doctype, name)
+
+    response = api_as(world["users"]["rep"]).post(
+        at(prefix, name, "remove-assignments"), {"assignees": [first.name]}, format="json"
+    )
+    assert response.status_code == 200, response.content[:300]
+    assert response.json() == {"message": None}
+    assert _statuses(doctype, name, first) == ["Cancelled"]
+
+
+@pytest.mark.parametrize("kind", ["lead", "deal"])
+def test_bulk_unassign_with_a_missing_name_changes_nothing(world, administrator, make_user, api_as, kind):  # noqa: F811
+    """`assign_to_remove_multiple` (`backend/crm_app/api/client.py:586-623`) runs the whole list
+    in one `transaction.atomic()`: the first record's assignments are cancelled, the second name
+    is 404 "{doctype} {name} not found" (`_get_checked`, `client.py:97-104`), and the first
+    record's cancellations are undone with it."""
+    prefix, doctype = RESOURCE[kind]
+    name = world[kind].name
+    first = make_user("zz-first@example.com", roles=["Sales User"])
+    assign_to_user(doctype, name, first.name, by=administrator.name)
+    _keep_owner(world)
+    before = _todo_rows(doctype, name)
+    shown = get_assigned_users(doctype, name)
+    missing = f"ZZ-{kind.upper()}-MISSING"
+
+    response = api_as(world["users"]["rep"]).post(
+        f"/api/v1/{prefix}/bulk-unassign/", {"names": [name, missing]}, format="json"
+    )
+    assert response.status_code == 404, response.content[:300]
+    assert response.json()["message"] == f"{doctype} {missing} not found"
+    assert _todo_rows(doctype, name) == before
+    assert _statuses(doctype, name, first) == ["Open"]
+    assert get_assigned_users(doctype, name) == shown
+
+
+@pytest.fixture
+def cold_rule_cache():
+    cache.clear()
+    yield
+    cache.clear()
+
+
+def test_inline_apply_keeps_the_names_before_a_failure(world, administrator, make_user, api_as, cold_rule_cache):  # noqa: F811
+    """The old `bulk_apply` (`backend/crm_app/assignment_rules.py:472-483`) calls `apply` name by
+    name with no transaction around the loop (nor around the request): the lead before the
+    missing name is assigned by the rule and stays assigned, and the missing name is the old 404
+    "{doctype} {name} not found" (`assignment_rules.py:320-324`)."""
+    lead = world["lead"]
+    # `apply` assigns only a document with no live assignment (`activities/engine.py:303-330`,
+    # v15's order); the world's lead carries the matrix callers' ToDos, so they are cancelled first.
+    ToDo.objects.filter(reference_type="CRM Lead", reference_name=lead.name).update(status="Cancelled")
+    assignee = make_user("zz-rule-assignee@example.com", roles=["Sales User"])
+    _every_day_rule("ZZ Inline Rule", [assignee], administrator)
+    missing = "ZZ-LEAD-MISSING"
+
+    response = api_as(world["users"]["rep"]).post(
+        "/api/v1/leads/apply-assignment-rules/", {"docnames": [lead.name, missing]}, format="json"
+    )
+    assert response.status_code == 404, response.content[:300]
+    assert response.json()["message"] == f"CRM Lead {missing} not found"
+    todo = ToDo.objects.get(reference_type="CRM Lead", reference_name=lead.name, allocated_to=assignee)
+    assert (todo.status, todo.assignment_rule) == ("Open", "ZZ Inline Rule")
+
+
+@pytest.mark.parametrize("kind", ["lead", "deal"])
+def test_apply_assignment_rules_without_docnames_answers_null(world, api_as, monkeypatch, kind):  # noqa: F811
+    """PE-64 (approved): `docnames` absent answers null and does nothing. The old `bulk_apply`
+    (`backend/crm_app/assignment_rules.py:472-483`) took `docnames` as a required argument and
+    failed without it."""
+    prefix, doctype = RESOURCE[kind]
+    name = world[kind].name
+    queued = []
+    monkeypatch.setattr(tasks.apply_assignment_rules, "delay", lambda *args: queued.append(args))
+    before = _todo_rows(doctype, name)
+    response = api_as(world["users"]["rep"]).post(f"/api/v1/{prefix}/apply-assignment-rules/", {}, format="json")
+    assert response.status_code == 200, response.content[:300]
+    assert response.json() == {"message": None}
+    assert queued == []
+    assert _todo_rows(doctype, name) == before
+
+
+@pytest.mark.parametrize("kind", ["lead", "deal"])
 def test_each_route_serves_its_one_method(world, api_as, kind):  # noqa: F811
     """`assigned-users/` is a read, GET only (the old path also took POST); the five writes are
     POST only (the old `remove_assignments` and `bulk_apply` also took GET)."""
@@ -341,7 +472,15 @@ RULE_CALLERS = {
 
 
 @pytest.mark.parametrize("caller", list(RULE_CALLERS))
-def test_the_assignment_rule_routes_for_each_caller(world, administrator, make_user, api_as, caller):  # noqa: F811
+def test_the_assignment_rule_routes_for_each_caller(world, administrator, make_user, api_as, settings, tmp_path, caller):  # noqa: F811
+    """`value/` and `search/` go by the list rule, as the old `client_get_value`
+    (`backend/crm_app/api/client.py:213-247`, `fetch_rows`, `{}` when no row) and `search_link`
+    (`client.py:652`): a refused caller sees nothing rather than a 403. `upload/` asks write
+    (`backend/crm_app/api/upload.py:59-77`, 403 "Not permitted to write {doctype}"),
+    `delete-attachment/` write (`backend/crm_app/api/misc.py:126-146`, 403 "You don't have
+    permission to delete this attachment"), rename write (417 "You need write permission on
+    {doctype} {name} to rename", `core/mixins/rename.py`)."""
+    settings.MEDIA_ROOT = tmp_path
     user = _caller(caller, world, administrator, make_user)
     client = api_as(user)
     allowed = RULE_CALLERS[caller]
@@ -366,6 +505,41 @@ def test_the_assignment_rule_routes_for_each_caller(world, administrator, make_u
     else:
         assert response.status_code == 200, response.content[:300]
         assert [row["name"] for row in response.json()["message"]] == [rule.name]
+
+    response = client.get(f"{RULES}value/", {"fieldname": "name", "filters": json.dumps({"name": rule.name})})
+    assert response.status_code == 200, response.content[:300]
+    assert response.json() == {"message": {"name": rule.name} if allowed else {}}
+
+    searches = {
+        "get": lambda: client.get(f"{RULES}search/", {"txt": "ZZ Matrix"}),
+        "post": lambda: client.post(f"{RULES}search/", {"txt": "ZZ Matrix"}, format="json"),
+    }
+    for method, search in searches.items():
+        response = search()
+        assert response.status_code == 200, (method, response.content[:300])
+        assert [row["value"] for row in response.json()["message"]] == ([rule.name] if allowed else []), method
+
+    response = client.post(
+        f"{RULES}upload/",
+        {"file": SimpleUploadedFile("zz-rule.txt", b"ZZ rule", content_type="text/plain"), "docname": rule.name},
+        format="multipart",
+    )
+    if allowed:
+        assert response.status_code == 200, response.content[:300]
+        row = File.objects.get(file_name="zz-rule.txt")
+        assert (row.attached_to_doctype, row.attached_to_name) == ("Assignment Rule", rule.name)
+    else:
+        _refused(response, "Not permitted to write Assignment Rule", "upload")
+        assert not File.objects.filter(file_name="zz-rule.txt").exists()
+
+    attached = _attach("Assignment Rule", rule.name, url=ATTACHMENT_URL, user=administrator)
+    response = client.post(f"{url}delete-attachment/", {"file_url": ATTACHMENT_URL}, format="json")
+    if allowed:
+        assert response.status_code == 200, response.content[:300]
+        assert response.json() == {"message": None}
+    else:
+        _refused(response, ATTACHMENT_REFUSED, "delete-attachment")
+    assert File.objects.filter(pk=attached.pk).exists() is not allowed
 
     response = client.post(f"{url}duplicate/", {"new_name": "ZZ Matrix Copy"}, format="json")
     if allowed:
@@ -395,3 +569,14 @@ def test_the_assignment_rule_routes_for_each_caller(world, administrator, make_u
     else:
         _refused(response, refusal, "delete")
     assert AssignmentRule.objects.filter(pk=rule.pk).exists() is not allowed
+
+    renamed = _rule("ZZ Matrix Rename", "CRM Lead", saver=administrator, users=[administrator])
+    response = client.post(f"{RULES}{quote(renamed.name)}/rename/", {"new_name": "ZZ Matrix Renamed"}, format="json")
+    if allowed:
+        assert response.status_code == 200, response.content[:300]
+        assert response.json() == {"message": "ZZ Matrix Renamed"}
+    else:
+        assert response.status_code == 417, response.content[:300]
+        assert response.json()["message"] == "You need write permission on Assignment Rule ZZ Matrix Rename to rename"
+    assert AssignmentRule.objects.filter(pk="ZZ Matrix Renamed").exists() is allowed
+    assert AssignmentRule.objects.filter(pk="ZZ Matrix Rename").exists() is not allowed

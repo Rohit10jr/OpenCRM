@@ -323,10 +323,19 @@ def test_a_duplicate_under_a_taken_name_is_the_create_routes_refusal(api_as, adm
 
 def test_a_duplicate_without_a_new_name_is_refused_as_a_create_without_one(api_as, administrator):
     """PE-64: the old call failed on the missing argument (a 500). v2 refuses it as the
-    create route refuses a rule with no name (417), and writes nothing."""
+    create route refuses a rule with no name (417), and writes nothing. The whole body is the
+    create route's for the same rule sent without a name (Codex R-65)."""
     _rule("Original", "CRM Lead", saver=administrator, users=[administrator])
-    response = api_as(administrator).post(at("Original", "duplicate"), {}, format="json")
+    client = api_as(administrator)
+    response = client.post(at("Original", "duplicate"), {}, format="json")
     assert response.status_code == 417, response.content[:300]
+    assert "name: This field is required." in response.json()["message"]
+    assert list(AssignmentRule.objects.values_list("pk", flat=True)) == ["Original"]
+
+    source = client.get("/api/v1/assignment-rules/Original/").json()["message"]
+    source.pop("name")
+    create = client.post("/api/v1/assignment-rules/", source, format="json")
+    assert (create.status_code, create.json()) == (response.status_code, response.json())
     assert list(AssignmentRule.objects.values_list("pk", flat=True)) == ["Original"]
 
 
