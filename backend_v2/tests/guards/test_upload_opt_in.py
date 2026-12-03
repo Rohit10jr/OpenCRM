@@ -5,11 +5,13 @@ document resource instead (S24, A-155), by opt-in (`core.mixins.UploadMixin`), s
 is written in each ViewSet's bases and listed in its PORT_MAP row. This guard turns a
 resource that forgets the opt-in into a failure. Settings resources (`SingletonViewSet`)
 serve no POST and are left out, and one that opts in fails the guard (Codex R-61); `files/`
-opts in with `upload_attaches = False` (a file
-attached to nothing).
+opts in with `upload_attaches = False` (a file attached to nothing).
+
+`delete-attachment/` (act-7, the old `delete_attachment`) goes with it: every resource that
+takes an upload also opts in to `core.mixins.DeleteAttachmentMixin`, and no other.
 """
 
-from core.mixins import UploadMixin
+from core.mixins import DeleteAttachmentMixin, UploadMixin
 from core.views import SingletonViewSet
 from tests.guards.test_resource_access import _resource_viewsets
 
@@ -49,3 +51,13 @@ def test_the_guard_catches_a_settings_resource_that_uploads():
         pass
 
     assert _uploading_settings_resources([UploadingSettings]) == ["UploadingSettings"]
+
+
+def test_every_resource_that_uploads_deletes_attachments_and_no_other():
+    viewsets = [v for v in _resource_viewsets(("config.urls",)) if not issubclass(v, SingletonViewSet)]
+    uploads = {v.__name__ for v in viewsets if issubclass(v, UploadMixin)}
+    deletes = {v.__name__ for v in viewsets if issubclass(v, DeleteAttachmentMixin)}
+    assert uploads == deletes, (
+        f"UploadMixin without DeleteAttachmentMixin: {sorted(uploads - deletes)}; "
+        f"the reverse: {sorted(deletes - uploads)}"
+    )

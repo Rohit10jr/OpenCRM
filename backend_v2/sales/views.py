@@ -15,6 +15,7 @@ from configuration.mixins import ListViewMixin
 from core.mixins import (
     BulkDeleteMixin,
     BulkUpdateMixin,
+    DeleteAttachmentMixin,
     LinkedDocumentsMixin,
     LinkSearchMixin,
     ListExportMixin,
@@ -41,7 +42,7 @@ from .serializers import (
 )
 
 
-class CRMLeadStatusViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMLeadStatusViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     access = Access.ruled()
     serializer_class = CRMLeadStatusSerializer
     readable_fields = filterable_fields = sortable_fields = CRMLeadStatusSerializer.Meta.fields
@@ -56,7 +57,7 @@ class CRMLeadStatusViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentVi
         return has_crm_role(user)
 
 
-class CRMDealStatusViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMDealStatusViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     access = Access.ruled()
     serializer_class = CRMDealStatusSerializer
     readable_fields = filterable_fields = sortable_fields = CRMDealStatusSerializer.Meta.fields
@@ -71,7 +72,7 @@ class CRMDealStatusViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentVi
         return has_crm_role(user)
 
 
-class CRMLeadSourceViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMLeadSourceViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """PE-49 option B (owner, 2 Dec 2026; L-11): any CRM role reads and searches; only a
     manager creates, writes, renames and deletes, as upstream's role table
     (`crm/fcrm/doctype/crm_lead_source/crm_lead_source.json:39-70`: a Sales User keeps
@@ -93,7 +94,7 @@ class CRMLeadSourceViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentVi
         return has_crm_role(user)
 
 
-class CRMLostReasonViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMLostReasonViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     access = Access.ruled()
     serializer_class = CRMLostReasonSerializer
     readable_fields = filterable_fields = sortable_fields = CRMLostReasonSerializer.Meta.fields
@@ -108,7 +109,7 @@ class CRMLostReasonViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentVi
         return has_crm_role(user)
 
 
-class CRMProductViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMProductViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     access = Access.ruled()
     serializer_class = CRMProductSerializer
     readable_fields = filterable_fields = sortable_fields = CRMProductSerializer.Meta.fields
@@ -125,6 +126,7 @@ class CRMProductViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewS
 
 class CRMLeadViewSet(
     UploadMixin,
+    DeleteAttachmentMixin,
     ListViewMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,
@@ -191,6 +193,7 @@ class CRMLeadViewSet(
 
 class CRMDealViewSet(
     UploadMixin,
+    DeleteAttachmentMixin,
     ListViewMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,

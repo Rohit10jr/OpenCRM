@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from accounts.roles import ADMINISTRATOR, ROLE_SYSTEM_MANAGER
 from core.access import Access
 from core.inputs import build_payload
-from core.mixins import RenameMixin, UploadMixin
+from core.mixins import DeleteAttachmentMixin, RenameMixin, UploadMixin
 from core.renderers import Envelope
 from core.views import DocumentViewSet
 
@@ -19,7 +19,7 @@ def _sees_every_notification(user) -> bool:
     return user.name == ADMINISTRATOR or user.has_role(ROLE_SYSTEM_MANAGER)
 
 
-class CRMNotificationViewSet(UploadMixin, RenameMixin, DocumentViewSet):
+class CRMNotificationViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, DocumentViewSet):
     """A notification is its recipient's; Administrator and System Manager work on every
     one (old `crm_app/permissions/notification.py`, upstream `crm_notification.py:35-58`).
 

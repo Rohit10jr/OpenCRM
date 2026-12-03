@@ -30,6 +30,7 @@ from core.roles import crm_role_list_rule, has_crm_role  # PE-29
 from core.mixins import (
     BulkDeleteMixin,
     BulkUpdateMixin,
+    DeleteAttachmentMixin,
     LinkedDocumentsMixin,
     LinkSearchMixin,
     ListExportMixin,
@@ -52,7 +53,7 @@ def _read_all_write_admin(user, ptype) -> bool:
     return _is_system_admin(user)
 
 
-class SalutationViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class SalutationViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """Every column readable, filterable and sortable; search matches `name`."""
 
     access = Access.ruled()
@@ -71,7 +72,7 @@ class SalutationViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewS
         return _read_all_write_admin(user, ptype)
 
 
-class GenderViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
+class GenderViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentViewSet):
     """As Salutation."""
 
     access = Access.ruled()
@@ -126,7 +127,7 @@ def address_query_filters(filters):
     return result
 
 
-class AddressViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class AddressViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """A caller with a CRM role reads, writes and creates an address (PE-29); System
     Manager or Administrator deletes one (old `platform_docs.py:424-434`). Every column
     readable, filterable and sortable; search matches the name, hides disabled addresses
@@ -165,6 +166,7 @@ class AddressViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet)
 
 class ContactViewSet(
     UploadMixin,
+    DeleteAttachmentMixin,
     ListViewMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,
@@ -260,7 +262,7 @@ class ContactViewSet(
         return self.kwargs[self.lookup_url_kwarg or self.lookup_field]
 
 
-class CRMIndustryViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMIndustryViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """Every caller with a CRM role reads, writes, creates and deletes (PE-29; `backend/`
     registers no rule, DECISIONS 58). Every column readable, filterable and sortable."""
 
@@ -280,7 +282,7 @@ class CRMIndustryViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentView
         return has_crm_role(user)
 
 
-class CRMTerritoryViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class CRMTerritoryViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """The territory tree (specs/CONTACTS.md §11.1): PE-29's rule, as CRM Industry's (a CRM
     role for every action; `backend/` registers no rule, owner A-74). Every column
     readable, filterable and sortable; rename sets `territory_name` (PE-24, PE-31). A
@@ -304,6 +306,7 @@ class CRMTerritoryViewSet(UploadMixin, RenameMixin, LinkSearchMixin, DocumentVie
 
 class CRMOrganizationViewSet(
     UploadMixin,
+    DeleteAttachmentMixin,
     ListViewMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,
