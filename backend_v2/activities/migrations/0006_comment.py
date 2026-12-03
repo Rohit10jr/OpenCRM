@@ -1,7 +1,3 @@
-# TARGET: backend_v2/activities/migrations/0006_comment.py
-# Hand-written (makemigrations not run, per the brief): after copying, run
-# `python manage.py makemigrations activities --check --dry-run` and expect "No changes".
-# The field list follows `Comment` in snippets.md §1 and the shape of 0004_fcrmnote.py.
 
 import django.db.models.deletion
 from django.conf import settings

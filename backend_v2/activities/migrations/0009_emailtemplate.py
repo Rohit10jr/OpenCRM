@@ -1,8 +1,3 @@
-"""Strip this docstring when copying: the file is what `manage.py makemigrations activities`
-should write for the `EmailTemplate` model of §4.1 in snippets.md. Generate it at the build and
-compare; keep the generated one if they differ only in order or quoting.
-"""
-
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
