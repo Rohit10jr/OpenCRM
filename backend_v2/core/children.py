@@ -321,12 +321,14 @@ def delete_polymorphic_children_batch(model, names: list[str]) -> int:
 
 
 # As the old backend's table (`backend/frappe_core/children.py:288-294`): rows keyed to a
-# document by doctype and name are deleted with it. ASSIGNMENTS added ToDo, ACTIVITIES Comment
-# (act-4); File and Communication (``clear``) join with act-6 and act-5.
+# document by doctype and name are deleted with it, except a Communication, whose reference is
+# cleared (the email is kept). ASSIGNMENTS added ToDo, ACTIVITIES Comment (act-4) and
+# Communication (act-5); File joins with act-6, before Communication, as the old order.
 _REFERENCE_CLEANUP: tuple[tuple[str, str, str, str], ...] = (
     ("ToDo", "reference_type", "reference_name", "delete"),
     ("Version", "ref_doctype", "docname", "delete"),
     ("Comment", "reference_doctype", "reference_name", "delete"),
+    ("Communication", "reference_doctype", "reference_name", "clear"),
 )
 
 REFERENCE_DOCTYPES = frozenset(row[0] for row in _REFERENCE_CLEANUP)

@@ -420,3 +420,57 @@ class Comment(BaseDocument):
         indexes = [
             models.Index(fields=["reference_doctype", "reference_name"], name="comment_reference_idx"),
         ]
+
+
+# -- Communication (ACTIVITIES act-5) ------------------------------------------------------
+
+
+class Communication(BaseDocument):
+    """An email on another document's timeline (old `backend/frappe_platform/models.py:881-938`;
+    specs/ACTIVITIES.md §3.5).
+
+    Follows the document it hangs off (`activities.permissions.CommunicationRules`, through
+    `CommunicationViewSet`). `communication_type` defaults to `Communication`, which the kanban
+    badge counts with `Automated Message` (`crm/api/doc.py:645-663`). A save on a lead or deal
+    bumps the parent's `modified`, may move its `communication_status`, and tells the parent's
+    subscribers (`activities/signals.py`). Deleting a parent clears the reference and keeps the
+    email (`core/children.py`); deleting a communication cleans nothing of its own."""
+
+    DOCTYPE = "Communication"
+    NAME_STRATEGY = Hash()
+    DYNAMIC_LINK_FIELDS = (("reference_doctype", "reference_name"),)
+
+    subject = models.TextField(blank=True, default="")
+    content = models.TextField(blank=True, default="")
+    communication_type = models.CharField(max_length=50, default="Communication", db_index=True)
+    communication_medium = models.CharField(max_length=50, blank=True, default="")
+    sent_or_received = models.CharField(max_length=50, blank=True, default="")
+    sender = models.CharField(max_length=140, blank=True, default="")
+    sender_full_name = models.CharField(max_length=280, blank=True, default="")
+    recipients = models.TextField(blank=True, default="")
+    cc = models.TextField(blank=True, default="")
+    bcc = models.TextField(blank=True, default="")
+    reference_doctype = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    reference_name = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    status = models.CharField(max_length=50, blank=True, default="Linked")
+    read_by_recipient = models.BooleanField(default=False)
+    seen = models.BooleanField(default=False)
+    has_attachment = models.BooleanField(default=False)
+    #: **Also the "sent" stamp** (old `models.py:911-919`): upstream defaults it to Now and
+    #: tracks delivery in `delivery_status` and Email Queue, which `backend/` lacks, so the send
+    #: (act-9) stamps it and a redelivered task skips a row that carries one.
+    communication_date = models.DateTimeField(null=True, blank=True)
+    #: RFC 5322 `Message-ID`, stored **without** the angle brackets, as upstream
+    #: (`email.py:_make`).
+    message_id = models.CharField(max_length=280, blank=True, default="", db_index=True)
+    #: The name of the Communication this one answers; its `message_id` becomes the outgoing
+    #: `In-Reply-To` header.
+    in_reply_to = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    #: The Email Account that sent it (`mixins.py:181-193`, `db_set("email_account", ...)`).
+    email_account = models.CharField(max_length=140, blank=True, default="")
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["-creation"]
+        indexes = [
+            models.Index(fields=["reference_doctype", "reference_name"], name="communication_reference_idx"),
+        ]

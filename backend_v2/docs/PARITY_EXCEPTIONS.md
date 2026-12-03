@@ -1134,7 +1134,11 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   mark-as-read included; and, extended by the supervisor on the owner's behalf (`temp` A-162,
   ACTIVITIES milestone 4), a Comment's `docinfo_update` and the queued `modified` bump of its
   lead or deal (`activities/signals.py`), which `backend/` sends inside the save
-  (`backend/crm_app/async_signals.py:68-120`)
+  (`backend/crm_app/async_signals.py:68-120`); and, in ACTIVITIES milestone 5, a
+  Communication's `docinfo_update` (`activities/signals.py` `on_communication_save`;
+  `backend/crm_app/async_signals.py:202-205`). A communication's own write on its lead or
+  deal (`modified` and `communication_status`, `:150-199`) is not an event and stays in the
+  save, as `backend/`
 - **Old backend:** publishes straight after the save, before any enclosing transaction
   commits (`backend/crm_app/models/metadata.py:219-222`), as upstream does at the port's
   base (`crm/fcrm/doctype/crm_notification/crm_notification.py:32`, `port-base`)

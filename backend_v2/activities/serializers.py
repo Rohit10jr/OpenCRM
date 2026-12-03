@@ -2,7 +2,7 @@
 
 from core.serializers import DocumentSerializer
 
-from .models import CRMCallLog, CRMTask, Comment, FCRMNote
+from .models import CRMCallLog, CRMTask, Comment, Communication, FCRMNote
 
 DOCUMENT_FIELDS = (
     "name", "owner", "modified_by", "creation", "modified", "idx", "docstatus",
@@ -56,3 +56,19 @@ class CommentSerializer(DocumentSerializer):
     class Meta:
         model = Comment
         fields = (*DOCUMENT_FIELDS, *COMMENT_FIELDS)
+
+
+COMMUNICATION_FIELDS = (
+    "subject", "content", "communication_type", "communication_medium", "sent_or_received",
+    "sender", "sender_full_name", "recipients", "cc", "bcc", "reference_doctype",
+    "reference_name", "status", "read_by_recipient", "seen", "has_attachment",
+    "communication_date", "message_id", "in_reply_to", "email_account",
+)
+
+
+class CommunicationSerializer(DocumentSerializer):
+    """Every concrete field, as the old generated serializer exposed them."""
+
+    class Meta:
+        model = Communication
+        fields = (*DOCUMENT_FIELDS, *COMMUNICATION_FIELDS)

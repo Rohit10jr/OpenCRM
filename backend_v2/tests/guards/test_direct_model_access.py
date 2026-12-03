@@ -12,6 +12,27 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 # A direct manager read is correct only where the row-rule queryset is deliberately not
 # the operation being performed. Keys are (relative file, qualified function, access).
 DIRECT_MANAGER_READS = {
+    ("activities/signals.py", "communication_status_for", "FCRMSettings._default_manager"): (
+        "FCRM Settings' two communication-status switches, read as the server inside a "
+        "Communication save (old async_signals.py:136-141)."
+    ),
+    ("activities/signals.py", "apply_communication_update", "Communication._default_manager"): (
+        "Whether this communication is its lead's or deal's latest by creation, every row on "
+        "the parent whoever wrote it, as the old get_last_doc (async_signals.py:186-191)."
+    ),
+    ("activities/signals.py", "apply_communication_update", "CRMCommunicationStatus._default_manager"): (
+        "Whether the Open or Replied status row exists before the foreign key is set to it "
+        "(old async_signals.py:193-196)."
+    ),
+    ("activities/signals.py", "apply_communication_update", "model._default_manager"): (
+        "The column write on the lead or deal with update(): modified and communication_status, "
+        "no save, no SLA engine, no modified_by (old async_signals.py:198-199)."
+    ),
+    ("activities/kanban_counts.py", "_grouped", "model._default_manager"): (
+        "The kanban badge counts: related Communication, Comment, Task and Note rows per card, "
+        "unfiltered by the caller's rules as the old get_counts (frappe_core/api/doc.py:564-598); "
+        "only cards the list rule already let through are counted."
+    ),
     ("activities/permissions.py", "deferring_list_rule", "model._default_manager"): (
         "The deferring list rule's subquery: each ruled parent doctype's rows narrowed by that "
         "parent's own list_rule, so a Comment whose parent is hidden or missing drops out "
