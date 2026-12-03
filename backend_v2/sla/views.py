@@ -7,9 +7,9 @@ for these doctypes, and the child tables have no route.
 
 from core.access import Access
 from core.mixins import LinkSearchMixin, RenameMixin
+from core.roles import crm_role_list_rule, has_crm_role, is_manager, manager_list_rule
 from core.views import DocumentViewSet
 
-from .permissions import crm_role_list_rule, has_crm_role, is_manager, manager_list_rule
 from .serializers import (
     AGREEMENT_FIELDS,
     DOCUMENT_FIELDS,

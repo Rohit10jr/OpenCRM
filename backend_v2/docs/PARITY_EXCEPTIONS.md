@@ -1166,7 +1166,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 - **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-110,
   DECISIONS 83, flagged for the owner); built in SLA milestone 1 for CRM Holiday List and
-  CRM Communication Status (`sla/permissions.py`), and in SALES milestone 1 (`sales/views.py`) for CRM Lead Status, CRM Deal Status, CRM Lead
+  CRM Communication Status (`sla/views.py`, the checks in `core/roles.py`), and in SALES milestone 1 (`sales/views.py`) for CRM Lead Status, CRM Deal Status, CRM Lead
   Source, CRM Lost Reason and CRM Product
 - **Where:** `/api/v1/holiday-lists/...` and `/api/v1/communication-statuses/...` (and the SALES
   vocabularies' routes when built): list, create, read, PATCH, delete, `value/`, `search/`,
@@ -1176,9 +1176,13 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   everything (`backend/crm_app/permissions/__init__.py`; `backend/tests/test_route_surface.py:51-52`)
 - **backend_v2:** a caller with a CRM role (Sales User, Sales Manager, System Manager, or
   Administrator) may do everything; any other caller lists nothing and is refused every record
-  action, as PE-29 does for the CONTACTS resources. Upstream's role tables grant the CRM roles;
-  upstream gives a Sales User read only on CRM Lead Source (`crm_lead_source.json:39-70`), and
-  that split is not built
+  action, as PE-29 does for the CONTACTS resources. Upstream's role tables grant the CRM roles.
+  **CRM Lead Source follows upstream's split** (option B, the owner, 2 Dec 2026; `temp`
+  A-152, L-11; built on `rebuild/crm-role-rule`): every CRM role reads, searches and sees
+  share, print and email; only Sales Manager, System Manager and Administrator create, write,
+  rename and delete (`crm_lead_source.json:39-70`). A Sales User's create is refused "Not
+  permitted to create CRM Lead Source", her PATCH and delete "No permission for CRM Lead
+  Source {name}", her rename "You need write permission on CRM Lead Source {name} to rename"
 - **Why:** upstream protects these doctypes with role tables that neither Django backend has
   (CLAUDE.md rule 15); the same reading as PE-29, which names only the CONTACTS resources
 - **Recorded by:** the SLA spec, 30 Nov 2026 (SALES extends it)

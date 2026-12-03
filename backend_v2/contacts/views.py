@@ -1,13 +1,6 @@
 """The contacts resources (specs/CONTACTS.md)."""
 
-from django.db.models import Q
-
-from accounts.roles import (
-    ADMINISTRATOR,
-    ROLE_SALES_MANAGER,
-    ROLE_SALES_USER,
-    ROLE_SYSTEM_MANAGER,
-)
+from accounts.roles import ADMINISTRATOR, ROLE_SYSTEM_MANAGER
 from accounts.directory import session_role_flags
 from configuration.export_fields import export_field_info_for
 from configuration.mixins import ListViewMixin
@@ -33,6 +26,7 @@ from contacts import child_rows
 from core.access import Access
 from core.inputs import build_payload
 from core.query import fetch_rows
+from core.roles import crm_role_list_rule, has_crm_role  # PE-29
 from core.mixins import (
     BulkDeleteMixin,
     BulkUpdateMixin,
@@ -47,19 +41,6 @@ from core.views import DocumentViewSet
 
 def _is_system_admin(user) -> bool:
     return user.name == ADMINISTRATOR or user.has_role(ROLE_SYSTEM_MANAGER)
-
-
-CRM_ROLES = frozenset({ROLE_SALES_USER, ROLE_SALES_MANAGER, ROLE_SYSTEM_MANAGER})
-
-
-def _has_crm_role(user) -> bool:
-    """PE-29: Sales User, Sales Manager, System Manager or Administrator."""
-    return user.name == ADMINISTRATOR or bool(user.get_roles() & CRM_ROLES)
-
-
-def _crm_list_rule(user):
-    """PE-29: a caller with no CRM role lists nothing."""
-    return None if _has_crm_role(user) else Q(pk__in=[])
 
 
 def _read_all_write_admin(user, ptype) -> bool:
@@ -159,13 +140,13 @@ class AddressViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
 
     @staticmethod
     def list_rule(user):
-        return _crm_list_rule(user)
+        return crm_role_list_rule(user)
 
     @staticmethod
     def has_object_rule(user, document, ptype):
         if ptype == "delete":
             return _is_system_admin(user)
-        return _has_crm_role(user)
+        return has_crm_role(user)
 
     def search_filters(self, filters, flags, user):
         filters = address_query_filters(filters)
@@ -210,11 +191,11 @@ class ContactViewSet(
 
     @staticmethod
     def list_rule(user):
-        return _crm_list_rule(user)
+        return crm_role_list_rule(user)
 
     @staticmethod
     def has_object_rule(user, document, ptype):
-        if not _has_crm_role(user):
+        if not has_crm_role(user):
             return False
         if ptype != "delete":
             return True
@@ -290,11 +271,11 @@ class CRMIndustryViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
 
     @staticmethod
     def list_rule(user):
-        return _crm_list_rule(user)
+        return crm_role_list_rule(user)
 
     @staticmethod
     def has_object_rule(user, document, ptype):
-        return _has_crm_role(user)
+        return has_crm_role(user)
 
 
 class CRMTerritoryViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
@@ -312,11 +293,11 @@ class CRMTerritoryViewSet(RenameMixin, LinkSearchMixin, DocumentViewSet):
 
     @staticmethod
     def list_rule(user):
-        return _crm_list_rule(user)
+        return crm_role_list_rule(user)
 
     @staticmethod
     def has_object_rule(user, document, ptype):
-        return _has_crm_role(user)
+        return has_crm_role(user)
 
 
 class CRMOrganizationViewSet(
@@ -346,11 +327,11 @@ class CRMOrganizationViewSet(
 
     @staticmethod
     def list_rule(user):
-        return _crm_list_rule(user)
+        return crm_role_list_rule(user)
 
     @staticmethod
     def has_object_rule(user, document, ptype):
-        return _has_crm_role(user)
+        return has_crm_role(user)
 
     @action(detail=False, methods=("get",), url_path="directory")
     def directory(self, request):

@@ -18,7 +18,7 @@ so the two cannot disagree; it does not tell read, write and delete apart.
 from django.db.models import Q
 
 from accounts.roles import ADMINISTRATOR, ROLE_SALES_MANAGER, ROLE_SYSTEM_MANAGER
-from sla.permissions import has_crm_role
+from core.roles import has_crm_role
 
 OWNER_FIELD = {"CRM Lead": "lead_owner", "CRM Deal": "deal_owner"}
 
