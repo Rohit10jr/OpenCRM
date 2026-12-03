@@ -4,7 +4,7 @@ Ported (REBUILD_PLAN S14) from `backend/tests/`, expected answers unchanged:
 
 - `test_attachment_access.py:69` (the File parameter), `:83`, `:169`, `:179`, `:193`, `:210`
   (the File rule; the Comment cases are in `test_comment_carried.py`, the Communication ones
-  act-5's, `:245`, the timeline, act-8's);
+  act-5's, `:245`, the timeline, in `test_timeline.py`);
 - `test_platform_models.py:319`, and the File parameter of `:343`;
 - `test_token_version.py:236` (the file route refuses a stale token, header and cookie;
   FOUNDATION's carried case, spec §9);

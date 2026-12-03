@@ -15,8 +15,8 @@ URL (PE-26), `frappe.client.delete` and `DELETE /api/resource/...` the record's 
 and `get_group_by_fields` `meta/filterable-fields/` and `meta/group-by-fields/`, and `fetch_rows`
 the call-log list. `test_integration_isolation.py:106` called `record_call` (INTEGRATIONS');
 here the manual call is saved through the model as `record_call` saved it.
-`test_phase3_endpoints.py:905` tests the timeline's `get_linked_calls` and is ported with the
-timeline (act-8); `:556-783` hold no Call Log case. Documents are saved through the model as
+`test_phase3_endpoints.py:905` tests the timeline's `get_linked_calls`, ported in
+`test_timeline.py` (act-8); `:556-783` hold no Call Log case. Documents are saved through the model as
 their user; the lead and deal statuses are `sales/0002`'s.
 """
 
