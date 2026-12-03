@@ -9,6 +9,7 @@ from core.mixins.like import ToggleLikeMixin
 from core.mixins.linked import LinkedDocumentsMixin
 from core.mixins.rename import RenameMixin
 from core.mixins.search import LinkSearchMixin
+from core.mixins.send_email import SendEmailMixin
 from core.mixins.timeline import TimelineMixin
 from core.mixins.upload import UploadMixin
 
@@ -21,6 +22,7 @@ __all__ = (
     "LinkSearchMixin",
     "ListExportMixin",
     "RenameMixin",
+    "SendEmailMixin",
     "TimelineMixin",
     "ToggleLikeMixin",
     "UploadMixin",

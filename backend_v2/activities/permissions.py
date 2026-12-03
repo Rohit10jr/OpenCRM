@@ -9,6 +9,9 @@ them meanwhile (a rule names a user through `last_user` and its user tables).
 Comment (act-4; Communication and File follow in act-5 and act-6) follows the document it
 hangs off (old `backend/crm_app/permissions/attachments.py`): `CommentRules`, the deferring
 list and object rules, below.
+
+Email Template (act-9; old `crm_app/permissions/platform_docs.py:189-212`, PE-55):
+`EmailTemplateRules`, a CRM role first, then the old static rule.
 """
 
 from django.db.models import CharField, Q
@@ -18,6 +21,7 @@ from accounts.roles import ADMINISTRATOR, ROLE_SYSTEM_MANAGER
 from core.doctypes import declared_doctypes, is_child_table, model_for_doctype
 from core.query import by_name
 from core.resources import rules_for
+from core.roles import crm_role_list_rule, has_crm_role
 
 
 def _is_admin(user) -> bool:
@@ -31,6 +35,25 @@ class AssignmentRuleRules:
 
     @staticmethod
     def has_object_rule(user, document, ptype):
+        return _is_admin(user)
+
+
+class EmailTemplateRules:
+    """Email Template: a CRM role first (PE-55); then every caller reads every template (the
+    composer's picker) and Administrator or System Manager creates, writes and deletes (old
+    `platform_docs.py:189-212`, upstream `email_template.json`). `EmailTemplateViewSet` calls
+    these two."""
+
+    @staticmethod
+    def list_rule(user):
+        return crm_role_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        if not has_crm_role(user):
+            return False
+        if ptype in ("read", "select"):
+            return True
         return _is_admin(user)
 
 

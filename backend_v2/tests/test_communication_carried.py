@@ -6,7 +6,7 @@ Ported (REBUILD_PLAN S14) from ``backend/tests/``, expected answers unchanged:
 - `test_attachment_access.py:69` (the Communication parameter), `:76` (the Comment cases are
   in `test_comment_carried.py`, the File cases act-6's, `:245`, the timeline, in `test_timeline.py`);
 - `test_communication_status.py:76`, `:85`, `:91`, `:98`, `:108`, `:122`; `:132` sends through
-  `email.make` and is skipped here until act-9 serves `send-email/`;
+  `email.make`, `leads/<name>/send-email/` (act-9);
 - `test_phase5_async.py:344` (a communication raises its lead, inline);
 - `test_platform_models.py:328` and the Communication parameter of `:343`;
 - `test_permissions.py:757-870` (the registered-rule set), its Communication part;
@@ -39,8 +39,9 @@ import pytest
 from django.core.checks import run_checks
 from django.utils import timezone
 
+from activities import mail as communication_service
 from activities.models import Comment, Communication, CRMTask, FCRMNote, ToDo
-from configuration.models import FCRMSettings
+from configuration.models import EmailAccount, FCRMSettings
 from sales.models import CRMDeal, CRMDealStatus, CRMLead, CRMLeadStatus
 from sla.models import CRMCommunicationStatus
 
@@ -214,12 +215,33 @@ def test_one_write_bumps_modified_and_leaves_modified_by_alone(lead, alice, bob)
     assert after[1] == before[1]
 
 
-@pytest.mark.skip(
-    reason="email.make is act-9's (POST /api/v1/leads/<name>/send-email/); "
-    "backend/tests/test_communication_status.py:132 is ported there"
-)
-def test_sending_an_email_from_a_lead_marks_it_replied():
-    """The path the switch exists for: the send button (``email.make``)."""
+def test_sending_an_email_from_a_lead_marks_it_replied(auth_api, lead, administrator, settings, monkeypatch):
+    """The path the switch exists for: the send button (``email.make``, `send-email/`). The
+    saved account's connection is locmem: nothing leaves the machine."""
+    from django.core.mail.backends.locmem import EmailBackend
+
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    monkeypatch.setattr(communication_service, "open_backend", lambda account: EmailBackend())
+    EmailAccount(
+        email_account_name="Support",
+        email_id="support@example.com",
+        enable_outgoing=True,
+        default_outgoing=True,
+    ).save(user=administrator)
+    switches(replied=True)
+    response = auth_api.post(
+        at(LEADS, lead.name, "send-email/"),
+        {
+            "subject": "Re: your quote",
+            "content": "<p>Yes.</p>",
+            "recipients": "buyer@example.test",
+            "send_email": 1,
+            "now": 1,
+        },
+        format="json",
+    )
+    assert response.status_code == 200, response.content[:300]
+    assert status_of(lead) == "Replied"
 
 
 # --- test_phase5_async.py:344 ----------------------------------------------------------------

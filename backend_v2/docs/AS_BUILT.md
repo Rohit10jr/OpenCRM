@@ -605,6 +605,34 @@ the record; `add` "yes", "1" or "true" in any case likes, anything else unlikes;
 written by `update()` (no `modified`), no comment and no event, as `backend/`; the answer is
 the new list.
 
+ACTIVITIES milestone 9 adds email. **Email Template** (`email-templates/`, migration
+`activities/0009`): the record routes, `search/`, rename (PE-24), the list view
+(`EmailTemplateListView`, upstream's override verbatim), `upload/` and `delete-attachment/` (35
+resources take them now), and `render/` (GET and POST, the old `get_email_template`;
+`activities/email_templates.py`): read on the template with the record route's 404 and 403
+sentences, then `subject` and `response_` (`response_html` under `use_html`) rendered through
+`core.templates.render_template` with the `doc` dict itself as the context (a string `doc`
+JSON-decoded, anything else an empty context). The rule (`activities.permissions.EmailTemplateRules`):
+a CRM role first (PE-55), then every caller reads and Administrator or System Manager creates,
+writes and deletes; no validation, as `backend/`. **The send** (`activities/mail.py`, the old
+`email.make`): `core.mixins.SendEmailMixin` serves `POST leads/<name>/send-email/` and
+`POST deals/<name>/send-email/` after read on the record (the record route's sentences);
+`POST communications/send-email/` (`CommunicationViewSet`) is the send naming no record and asks
+a CRM role first (PE-63). Both take the old inputs but `doctype` and `name`, which the URL supplies
+(in the body they are ignored). The row (saved as the caller; `sender` defaults to the caller's
+`Full Name <email>`; the addresses checked first, 417 "<addr> is not a valid Email Address") and
+its attachments (each named File copied onto the Communication, a stale name skipped) are one
+transaction, committed before the account check; with `send_email`, no outgoing account is 417
+`OutgoingEmailError` with upstream's sentence and the row stays, else the send is queued
+(`activities.send_communication_email`, retried on a transport error) or, with `now`, sent inline
+(a transport error 417 "Could not send the email: {exc}"). The account is
+`core.mail.find_outgoing_account` in the old order, stamped on the row by `update()` when it is a
+saved one; the connection is `core.mail.open_backend` (tests patch `activities.mail.open_backend`).
+The send claims the row (`communication_date`, under `select_for_update`) and releases it when the
+send raises; the message has the old To/Cc/Bcc rules, the copy to the caller's own address (the
+sender's for Administrator), `Message-ID`, `In-Reply-To`, the subject's line breaks joined, HTML
+with a text alternative and the attachments on disk. The answer is `{"name", "emails_not_sent_to": ""}`.
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as
@@ -977,6 +1005,10 @@ resource that has one without the other.
 after `DeleteAttachmentMixin`; each asks the resource's own `has_object_rule` (read, write,
 read). Spec §5 says who opts in, and `tests/guards/test_activity_opt_ins.py` fails a resource
 that gains or loses one without the spec changing.
+
+`SendEmailMixin` (`POST <resource>/<name>/send-email/`, act-9) goes after `ToggleLikeMixin` on
+leads and deals; it asks the resource's own `has_object_rule` for read and opens no transaction
+(the row must survive a refused send). The same guard keeps its set exact.
 
 Override `search_filters(self, filters, flags, user)` only for a resource's standard
 query branch. ACCOUNTS' User override (built) copies `filters`, defaults `enabled` to 1,

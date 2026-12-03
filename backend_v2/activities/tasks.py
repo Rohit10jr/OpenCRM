@@ -1,5 +1,7 @@
 """ACTIVITIES' queued work."""
 
+import smtplib
+
 from celery import shared_task
 from django.utils import timezone
 
@@ -15,6 +17,25 @@ def update_modified_background(doctype: str, docname: str) -> bool:
     if model is None:
         return False
     return bool(model._default_manager.filter(pk=docname).update(modified=timezone.now()))
+
+
+@shared_task(
+    name="activities.send_communication_email",
+    # The transport failing, and nothing else: a bug in the message builder is not retried
+    # (old `crm_app/tasks.py:286-295`).
+    autoretry_for=(smtplib.SMTPException, OSError),
+    retry_backoff=True,
+    retry_jitter=True,
+    max_retries=3,
+)
+def send_communication_email(communication_name: str, copy_to: str | None = None) -> bool:
+    """The queued half of the old `email.make` (`crm_app/tasks.py:296-318`): Celery is the
+    Email Queue. Takes the Communication's name and re-reads the row, so the worker sends what
+    is stored; idempotent through the claim in `activities.mail.send_communication`. `copy_to`
+    is the "send me a copy" address, resolved at request time."""
+    from activities.mail import send_communication
+
+    return send_communication(communication_name, copy_to=copy_to or None)
 
 
 BEAT_SCHEDULE = {}

@@ -4,7 +4,8 @@ Ported from ``backend/tests/test_mail_config_account.py`` :140, :147, :179, :188
 (REBUILD_PLAN S14). ``crm_app.communication`` becomes ``core.mail``; :147 drops its
 ``isinstance(account, EmailAccount)`` check, since Email Account arrives with
 CONFIGURATION. The invitation and reset cases (:314, :331, :341, :367, :378) are ported
-with their endpoints; the lead, Communication and saved-account cases are carried.
+with their endpoints; the lead, Communication and saved-account cases (`:233`, `:250`,
+`:262`, `:282`) are `tests/test_email_config_account.py` (ACTIVITIES act-9).
 """
 
 import os
