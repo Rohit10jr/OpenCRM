@@ -12,6 +12,45 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 # A direct manager read is correct only where the row-rule queryset is deliberately not
 # the operation being performed. Keys are (relative file, qualified function, access).
 DIRECT_MANAGER_READS = {
+    ("activities/timeline.py", "_listed", "model._default_manager"): (
+        "The timeline's tasks, notes and calls, each through its routed resource's own "
+        "list_rule (rules_for), as the old fetch_rows went through base_queryset "
+        "(activities.py:64-163); the caller already may read the lead or deal."
+    ),
+    ("activities/timeline.py", "get_attachments", "File._default_manager"): (
+        "The File rows attached to a lead, deal, comment or email the caller may read, whole, "
+        "as the old get_attachments (activities.py:53-61; spec §4)."
+    ),
+    ("activities/timeline.py", "get_linked_calls", "DynamicLink._default_manager"): (
+        "Which calls a Dynamic Link row ties to the record, and what else those calls link "
+        "(a note or a task), as the old get_linked_calls (activities.py:103-129); the rows "
+        "themselves are never answered, only the call, note and task they name."
+    ),
+    ("activities/timeline.py", "_status_change_activities", "CRMStatusChangeLog._default_manager"): (
+        "The status periods of a lead or deal the caller may read, as the old timeline "
+        "(activities.py:224-263); a child table with no route of its own."
+    ),
+    ("activities/timeline.py", "_comment_activities", "Comment._default_manager"): (
+        "The Comment-type rows on a lead or deal the caller may read, whole, as the old "
+        "timeline reads them over the ORM (activities.py:266-283; spec §4)."
+    ),
+    ("activities/timeline.py", "_communication_activities", "Communication._default_manager"): (
+        "The emails on a lead or deal the caller may read, whole, as the old timeline reads "
+        "them over the ORM (activities.py:286-323; spec §4)."
+    ),
+    ("activities/comments.py", "_add_attachments", "File._default_manager"): (
+        "add_comment copies each File named in attachments onto the new Comment, after the "
+        "mixin asked write on the lead or deal, as the old _add_attachments (comment.py:173-197) "
+        "and upstream (crm/api/comment.py:93-126)."
+    ),
+    ("activities/comments.py", "notify_mentions", "User._default_manager"): (
+        "Whether a mentioned address is a user, to skip a mention of nobody (old comment.py:"
+        "102-103); the answer is a notification, never the user row."
+    ),
+    ("activities/likes.py", "toggle_like", "type(document)._default_manager"): (
+        "The _liked_by cache written with update(), never bumping modified, after "
+        "ToggleLikeMixin asked the resource's rule for read (old client.py:648)."
+    ),
     ("activities/attachments.py", "attach_files_to_document", "File._default_manager"): (
         "Attach-on-save, as the server inside a document's save: every File row at the URL an "
         "Attach field names, whoever owns it, to find this document's attachment or an "
