@@ -2,7 +2,7 @@
 
 from core.serializers import DocumentSerializer
 
-from .models import Comment, Communication, CRMCallLog, CRMTask, EmailTemplate, FCRMNote, File
+from .models import AssignmentRule, Comment, Communication, CRMCallLog, CRMTask, EmailTemplate, FCRMNote, File
 
 DOCUMENT_FIELDS = (
     "name", "owner", "modified_by", "creation", "modified", "idx", "docstatus",
@@ -98,3 +98,20 @@ class EmailTemplateSerializer(DocumentSerializer):
     class Meta:
         model = EmailTemplate
         fields = (*DOCUMENT_FIELDS, *EMAIL_TEMPLATE_FIELDS)
+
+
+ASSIGNMENT_RULE_FIELDS = (
+    "document_type", "due_date_based_on", "priority", "disabled", "description", "assign_condition",
+    "assign_condition_json", "unassign_condition", "unassign_condition_json", "close_condition", "rule",
+    "field", "last_user", "current_index",
+)
+
+
+class AssignmentRuleSerializer(DocumentSerializer):
+    """Every concrete field and the three tables, as the old generated serializer (act-10).
+    `last_user` and `current_index` are read-only (the model's `READONLY_FIELDS`); `users` and
+    `weighted_users` share a child model, told apart by `parentfield`."""
+
+    class Meta:
+        model = AssignmentRule
+        fields = (*DOCUMENT_FIELDS, *ASSIGNMENT_RULE_FIELDS, "assignment_days", "users", "weighted_users")
