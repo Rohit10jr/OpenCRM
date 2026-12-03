@@ -121,24 +121,40 @@ def _render(template: str, secret) -> str:
     return template.format(posix=secret.as_posix(), native=quote(str(secret), safe="/:"))
 
 
+def _escapes_on_this_os(template: str) -> bool:
+    """A backslash or a drive letter is path syntax on Windows only; elsewhere it is part of a
+    file name, so the path stays in the folder and names a file that does not exist."""
+    return os.name == "nt" or not ("\\" in template or "%5c" in template or template.startswith("C:"))
+
+
+def _content(response) -> bytes:
+    return body(response) if response.streaming else response.content
+
+
 @pytest.mark.parametrize("template", ESCAPES)
 def test_an_escape_is_not_served_from_the_public_folder(api, secret, template):
     """`file_views.py:76-82`: a path that does not resolve under `files/` is a 404."""
     response = api.get("/files/" + _render(template, secret))
     assert response.status_code == 404
+    assert b"outside" not in _content(response)
 
 
 @pytest.mark.parametrize("template", ESCAPES)
 def test_an_escape_is_not_served_from_the_private_folder(auth_api, alice, secret, template):
     """`file_views.py:91-94`: refused before the File rule, even with a row of the caller's
-    own at exactly that URL (planted with a bare UPDATE: a save refuses the URL)."""
+    own at exactly that URL (planted with a bare UPDATE: a save refuses the URL). Where the
+    path does not escape on this OS (`_escapes_on_this_os`), the file is missing: 404."""
     path = _render(template, secret)
     row = private_row(alice)
     File.objects.filter(pk=row.pk).update(file_url="/private/files/" + unquote(path))
 
     response = auth_api.get("/private/files/" + path)
-    assert response.status_code == 403
-    assert response.content == FORBIDDEN
+    assert b"outside" not in _content(response)
+    if _escapes_on_this_os(template):
+        assert response.status_code == 403
+        assert response.content == FORBIDDEN
+    else:
+        assert response.status_code == 404
 
 
 @pytest.mark.xfail(
