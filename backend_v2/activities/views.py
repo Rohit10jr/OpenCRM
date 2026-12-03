@@ -13,6 +13,7 @@ from core.inputs import build_payload
 from core.mixins import (
     BulkDeleteMixin,
     BulkUpdateMixin,
+    DeleteAttachmentMixin,
     LinkedDocumentsMixin,
     LinkSearchMixin,
     ListExportMixin,
@@ -48,6 +49,7 @@ from .serializers import (
 
 class CRMTaskViewSet(
     UploadMixin,
+    DeleteAttachmentMixin,
     ListViewMixin, BulkDeleteMixin, BulkUpdateMixin, LinkedDocumentsMixin,
     LinkSearchMixin, ListExportMixin, DocumentViewSet,
 ):
@@ -73,7 +75,7 @@ class CRMTaskViewSet(
         return has_crm_role(user)
 
 
-class FCRMNoteViewSet(UploadMixin, ListViewMixin, LinkSearchMixin, ListExportMixin, RenameMixin, DocumentViewSet):
+class FCRMNoteViewSet(UploadMixin, DeleteAttachmentMixin, ListViewMixin, LinkSearchMixin, ListExportMixin, RenameMixin, DocumentViewSet):
     """Notes (act-2): a CRM role (PE-55), whatever lead or deal a note names. Link search
     matches `name` and `title` (`SEARCH_FIELD`), which stays readable and filterable (A-12).
     Rename: `fcrm_note.json` sets `allow_rename` (PE-24)."""
@@ -98,6 +100,7 @@ class FCRMNoteViewSet(UploadMixin, ListViewMixin, LinkSearchMixin, ListExportMix
 
 class CRMCallLogViewSet(
     UploadMixin,
+    DeleteAttachmentMixin,
     ListViewMixin, BulkDeleteMixin, LinkedDocumentsMixin, LinkSearchMixin, ListExportMixin,
     RenameMixin, DocumentViewSet,
 ):
@@ -189,7 +192,7 @@ class CRMCallLogViewSet(
         )
 
 
-class CommentViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
+class CommentViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentViewSet):
     """Comments (act-4), the old generic `/api/resource/Comment`: the record routes and
     `search/`. A comment follows the document it hangs off (`CommentRules`; old
     `crm_app/permissions/attachments.py`): read with the parent's read, write, create and delete
@@ -215,7 +218,7 @@ class CommentViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
         return CommentRules.has_object_rule(user, document, ptype)
 
 
-class CommunicationViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
+class CommunicationViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentViewSet):
     """Communications (act-5), the old generic `/api/resource/Communication`: the record routes
     and `search/`. A communication follows the document it hangs off (`CommunicationRules`; old
     `crm_app/permissions/attachments.py`): read with the parent's read, write, create and
@@ -241,7 +244,7 @@ class CommunicationViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
         return CommunicationRules.has_object_rule(user, document, ptype)
 
 
-class FileViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
+class FileViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentViewSet):
     """Files (act-6), the old generic `/api/resource/File`: the record routes, `search/`,
     `upload/` (the old `upload_file` with no doctype: a file attached to nothing, no record
     checked) and `uploader-defaults/` (the old `get_file_uploader_defaults`). A file follows

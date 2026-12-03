@@ -562,6 +562,23 @@ on the record `docname` names, or on an empty candidate when the name is not sav
 (`upload.py:66-77`), 403 "Not permitted to write {doctype}" otherwise. A record named `upload` on
 one of these resources is shadowed by the action, as `value` and `search` already are.
 
+ACTIVITIES milestone 7 adds attach-on-save and `delete-attachment/`. **Attach-on-save**
+(`activities/attachments.py`, connected in `activities/signals.py`): after each save of a model
+that declares `ATTACH_FIELDS` (User, FCRM Settings, Contact, CRM Organization, CRM Lead, CRM
+Product; a test holds the tuple equal to the field metadata), the file each field names becomes
+the document's attachment: an attachment already there is left alone, else the first File row
+at that URL attached to nothing is claimed by `update()` (document, field, `is_private` from
+the URL; no comment), else a URL-only row is saved in `Home/Attachments` as the saver (the
+document's `modified_by`; `User.save` keeps the `user` it was handed as `_saved_by`), in a
+savepoint, a failure logged and the save left standing. A row attached to another document is
+never taken. **`delete-attachment/`** (`core.mixins.DeleteAttachmentMixin`, the old
+`delete_attachment`): `POST <resource>/<name>/delete-attachment/` with `file_url` in the body;
+a missing record or a refused write is 403 "You don't have permission to delete this
+attachment"; the File rows at that URL on that record go by queryset (no "Attachment Removed"
+comment; the bytes through the pre_delete receiver); the answer is null; without `file_url`
+nothing is deleted (PE-58). Every resource with `UploadMixin` has it, `files/` included
+(`tests/guards/test_upload_opt_in.py`).
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as

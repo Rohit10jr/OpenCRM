@@ -1362,6 +1362,22 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   sees a difference
 - **Recorded by:** the ACTIVITIES milestone 6 build, 3 Dec 2026
 
+### PE-58. `delete-attachment/` without `file_url` deletes nothing
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-168,
+  DECISIONS 95; it only replaces a 500, as PE-57); ACTIVITIES milestone 7
+- **Where:** `POST /api/v1/<resource>/<name>/delete-attachment/` (old `crm.api.delete_attachment`)
+- **Old backend:** `file_url` is a required argument; the dispatcher calls the function with
+  only the keys sent, so without it the call raises on the missing argument, a 500
+  (`backend/frappe_core/whitelist.py:75-92`, `backend/frappe_core/method_views.py:63`,
+  `backend/crm_app/api/misc.py:126-127`)
+- **backend_v2:** the same checks in the same order (a missing record or a refused write, 403
+  "You don't have permission to delete this attachment"), then nothing is deleted and the
+  answer is null. An explicit empty `file_url` is the old filter, as sent
+- **Why:** a crash is not an answer; the attachment list always sends the URL
+  (`frontend/src/composables/useAttachments.js:35-41`), so no screen sees a difference
+- **Recorded by:** the ACTIVITIES milestone 7 build, 3 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet

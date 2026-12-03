@@ -12,6 +12,17 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 # A direct manager read is correct only where the row-rule queryset is deliberately not
 # the operation being performed. Keys are (relative file, qualified function, access).
 DIRECT_MANAGER_READS = {
+    ("activities/attachments.py", "attach_files_to_document", "File._default_manager"): (
+        "Attach-on-save, as the server inside a document's save: every File row at the URL an "
+        "Attach field names, whoever owns it, to find this document's attachment or an "
+        "unattached row to claim, and the claim by update() (old frappe_platform/files.py:"
+        "229-245)."
+    ),
+    ("activities/attachments.py", "delete_attachment", "File._default_manager"): (
+        "delete-attachment's queryset delete of the File rows at one URL on one document, "
+        "after DeleteAttachmentMixin found the document and asked its resource's rule for "
+        "write (old crm_app/api/misc.py:139-146)."
+    ),
     ("activities/file_views.py", "find_file_by_url", "File._default_manager"): (
         "The private-file route's lookup: every File row at the requested URL, each then "
         "asked the File rule for read, so the bytes are served when any one row is "

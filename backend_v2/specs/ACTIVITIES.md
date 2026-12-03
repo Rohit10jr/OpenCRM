@@ -244,7 +244,7 @@ DoesNotExist 404.
   `reference_fields`), the File additions, and Tag's, Email Template's and Assignment Rule's
   static rules; `activities/services.py` the timeline, comments, likes, assignments, call-log
   calls; `activities/mail.py` the send path (on `core/mail.py`); `activities/files.py` the store
-  and the upload, `activities/file_views.py` and `file_urls.py` the serving; `activities/signals.py` the comment and communication receivers.
+  and the upload, `activities/file_views.py` and `file_urls.py` the serving; `activities/signals.py` the comment and communication receivers and attach-on-save, `activities/attachments.py` its work and `delete_attachment`'s.
 - **`core/children.py`**'s cleanup table gains Comment (delete), File (delete) and Communication
   (clear) (FOUNDATION §7, ACCOUNTS §10).
 - **The per-record actions are mixins in `core/mixins/`** a resource opts in to (S24: no route
@@ -253,7 +253,7 @@ DoesNotExist 404.
 
   | Action | Resources |
   |---|---|
-  | `upload/`, `delete-attachment/`, `assigned-users/` | every served document resource (the old paths took any registered doctype) |
+  | `upload/`, `delete-attachment/`, `assigned-users/` | every served document resource but the two settings records, `files/` included (the old paths took any registered doctype) |
   | `toggle-like/` | leads, deals, contacts, organizations, tasks, call logs (the list screens with a like) |
   | `activities/`, `comments/`, `send-email/`, `assign/`, `remove-assignments/`, `bulk-assign/`, `bulk-unassign/`, `apply-assignment-rules/` | leads, deals |
 
@@ -387,7 +387,7 @@ a parent the caller may not write, 403 "Not permitted to move <DocType> there".
 | `comments/` record routes and the destination move | act-4 | `test_comment_protection.py` |
 | `communications/` record routes and the destination move | act-5 | `test_communication_protection.py` |
 | `files/` record routes, `<res>/upload/`, `files/upload/`, `/files/`, `/private/files/` (with `fid`) | act-6 | `test_file_protection.py` |
-| `<res>/delete-attachment/` | act-7 | `test_file_protection.py::test_delete_attachment_for_each_caller` |
+| `<res>/delete-attachment/` | act-7 | `test_delete_attachment.py` (the floor over every resource and the eleven callers on six targets) |
 | `activities/`, `comments/` (add), `toggle-like/` | act-8 | `test_timeline_routes.py` |
 | `send-email/`, `communications/send-email/`, `email-templates/`, `render/` | act-9 | `test_email_routes.py` |
 | `assign/`, `remove-assignments/`, `bulk-assign/`, `bulk-unassign/`, `assigned-users/`, `apply-assignment-rules/`, `assignment-rules/` and its actions | act-10 | `test_assignment_routes.py` |
@@ -408,7 +408,7 @@ there says which).
 | act-4 | **Comment**: model, the deferring rule and destination re-check, the cleanup row, `_comments`, the modified bump, realtime; Notification's `comment` FK | §6 act-4 rows; `test_comment_protection.py` |
 | act-5 | **Communication**: model, rule, the clearing cleanup row, the communication-status update (SLA's seam), the modified bump; the activity-count provider | §6 act-5 rows; `test_communication_protection.py` |
 | act-6 | **File**: model, store, the File rule, `<res>/upload/` and `files/upload/` (the upload mixin), `/files/` and `/private/files/`, `uploader-defaults/` | §6 act-6 rows; `test_file_protection.py` |
-| act-7 | **Attach-on-save** (Contact, Organization) and `<res>/delete-attachment/` | `test_attach_on_save.py`; the delete-attachment cases |
+| act-7 | **Attach-on-save** (every `ATTACH_FIELDS` model: User, FCRM Settings, Contact, CRM Organization, CRM Lead, CRM Product) and `<res>/delete-attachment/` | `test_attach_on_save.py`; the delete-attachment cases |
 | act-8 | **The timeline, comments and likes**: `activities/`, `comments/`, `toggle-like/` | §6 act-8 rows; `test_timeline_routes.py` |
 | act-9 | **Email**: `send-email/`, `communications/send-email/`, Email Template (PE-55) and `render/` | §6 act-9 rows; `test_email_routes.py` |
 | act-10 | **Assignments and Assignment Rule routes**: the assignment routes, Assignment Rule (withheld lifted), `summary/` (PE-55), `duplicate/`, `apply-assignment-rules/` | §6 act-10 rows; `test_assignment_routes.py` |
@@ -484,7 +484,7 @@ Each item names the milestone that builds it.
 
 - **Dynamic Link** (CONTACTS milestone 2) is the Call Log's `links` (act-3).
 - **Attach-on-save** for `Contact.image` and `CRMOrganization.organization_logo`
-  (`crm_app/api/files.py:202-272`; `test_attach_on_save.py`, all eight) (act-7).
+  (`frappe_platform/files.py:181-279`, wired at `crm_app/apps.py:42-52`; every `ATTACH_FIELDS` model; `test_attach_on_save.py`, all eight) (act-7).
 - `test_phase5_async.py:290-304` (act-4); `test_rename.py:70-92` (act-4).
 - **From SALES milestone 10** (A-143, Codex R-50): `test_phase4_metadata.py:374-400`, activity
   badge counts on a Lead kanban card (act-5); `test_delete_dialog_links.py:143-226` (act-3) and
