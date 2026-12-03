@@ -37,7 +37,7 @@ an event but part of the write, so it stays in the save, as `backend/`, and roll
 import logging
 
 from django.db import transaction
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import post_delete, post_save, pre_delete
 from django.utils import timezone
 
 from core import realtime
@@ -238,11 +238,19 @@ def on_communication_save(sender, instance, created, **kwargs):
     transaction.on_commit(lambda: _publish_docinfo(*snapshot))
 
 
+def on_file_delete(sender, instance, **kwargs):
+    """The old `_file_deleting` (`frappe_platform/models.py:1371-1378`): a File row on its way
+    out takes its bytes, unless another row still names them. A receiver, not `File.delete`
+    alone, so the cleanup table's queryset delete of a parent's files is covered."""
+    instance._delete_file_on_disk()
+
+
 def connect_signals() -> None:
-    from activities.models import Comment, Communication
+    from activities.models import Comment, Communication, File
 
     post_save.connect(on_comment_save, sender=Comment, dispatch_uid="activities.comment.save")
     post_delete.connect(on_comment_delete, sender=Comment, dispatch_uid="activities.comment.delete")
     post_save.connect(
         on_communication_save, sender=Communication, dispatch_uid="activities.communication.save"
     )
+    pre_delete.connect(on_file_delete, sender=File, dispatch_uid="activities.file.delete")

@@ -1,5 +1,8 @@
 """Settings for the backend_v2 test suite."""
 
+import tempfile
+from pathlib import Path
+
 from .base import *  # noqa: F401,F403
 from .base import INSTALLED_APPS
 
@@ -35,3 +38,7 @@ CACHES = {
 CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 DATABASES["default"]["CONN_MAX_AGE"] = 0
 DATABASES["default"]["CONN_HEALTH_CHECKS"] = False
+
+# Uploaded bytes go to a throwaway folder whatever MEDIA_ROOT base.py names; the file tests
+# point it at their own tmp_path (the `media` fixture).
+MEDIA_ROOT = Path(tempfile.gettempdir()) / "opencrm-v2-test-media"

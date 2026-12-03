@@ -243,8 +243,8 @@ DoesNotExist 404.
   Template; `activities/permissions.py` the deferring row rule (list rule, object rule,
   `reference_fields`), the File additions, and Tag's, Email Template's and Assignment Rule's
   static rules; `activities/services.py` the timeline, comments, likes, assignments, call-log
-  calls; `activities/mail.py` the send path (on `core/mail.py`); `activities/files.py` the store,
-  upload and serving; `activities/signals.py` the comment and communication receivers.
+  calls; `activities/mail.py` the send path (on `core/mail.py`); `activities/files.py` the store
+  and the upload, `activities/file_views.py` and `file_urls.py` the serving; `activities/signals.py` the comment and communication receivers.
 - **`core/children.py`**'s cleanup table gains Comment (delete), File (delete) and Communication
   (clear) (FOUNDATION §7, ACCOUNTS §10).
 - **The per-record actions are mixins in `core/mixins/`** a resource opts in to (S24: no route
@@ -323,7 +323,7 @@ carried lists of §9-§13; none is ported except where the "Elsewhere" column sa
 | `test_call_log_endpoints.py` | 10 | all (`:42-173`) | — | act-3 |
 | `test_lead_call_tab.py` | 2 | both | — | act-3 |
 | `test_telephony_shared.py` | 24 | 20: parse and compare `:64-80`, `get_contact` `:96-212`, links `:298-340` | `record_call` `:221-272` (4): INTEGRATIONS (A-155) | act-3 |
-| `test_form_load.py` | — | `:224-238` (Call Log metadata), `:100` (the activity counts, §12) | the rest ported | act-3, act-5 |
+| `test_form_load.py` | — | `:224-238` (Call Log metadata) | the rest ported | act-3, act-5 |
 | `test_integration_isolation.py` | — | `:106-120` (a manual call log with the providers off) | the rest INTEGRATIONS | act-3 |
 | `test_attachment_access.py` | 16 | all (`:69-263`) | — | act-4, act-5, act-6 (by doctype) |
 | `test_doc_caches.py` | 19 | 16: `_comments` `:51-135`, tags `:162-222` | `:235-295` ported (SALES) | act-4, act-11 |
@@ -476,7 +476,7 @@ Each item names the milestone that builds it.
 - **NOTIFICATIONS** (`NOTIFICATIONS.md:201-207`): CRM Notification's `comment` becomes the
   Comment foreign key, and `mark_as_read`'s `comment=doc` branch follows it (act-4).
 - **CONFIGURATION** (`CONFIGURATION.md:803-825`): the activity-count provider replaces the zero
-  provider, keeping its system check, with `test_form_load.py:100` (act-5).
+  provider, keeping its system check, with `test_kanban_counts.py:69-110` and `test_phase4_metadata.py:374` (act-5).
 - **SLA** (`SLA.md:227-236`): a Communication on a Lead or Deal runs SLA's communication update
   (act-5).
 
