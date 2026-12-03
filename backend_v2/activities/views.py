@@ -33,7 +33,7 @@ from .email_templates import render_email_template
 from .list_views import CallLogListView, EmailTemplateListView, NoteListView, TaskListView
 from .assignment_rules import duplicate_rule, rules_summary
 from .models import CRMCallLog, CRMTask, FCRMNote
-from .permissions import AssignmentRuleRules,CommentRules, CommunicationRules, EmailTemplateRules, FileRules
+from .permissions import AssignmentRuleRules,CommentRules, CommunicationRules, EmailTemplateRules, FileRules, TagRules
 from .serializers import (
     ASSIGNMENT_RULE_FIELDS,
     AssignmentRuleSerializer,
@@ -52,6 +52,7 @@ from .serializers import (
     EmailTemplateSerializer,
     FCRMNoteSerializer,
     FileSerializer,
+    TagSerializer,
 )
 
 
@@ -387,6 +388,32 @@ class AssignmentRuleViewSet(
         docname = str(self.kwargs[self.lookup_url_kwarg or self.lookup_field])
         data = duplicate_rule(type(self), docname, build_payload(request).get("new_name"), user=request.user)
         return Response(Envelope(data, "message"))
+
+
+class TagViewSet(
+    UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, LinkSearchMixin, RenameMixin, DocumentViewSet,
+):
+    """Tags (act-11), the old generic `/api/resource/Tag`: the record routes, `search/` and rename
+    (version-15 `tag.json` sets `allow_rename`, PE-24). A tag is its name alone, the tag text. A
+    CRM role first (PE-55), then the old rule: every caller reads, writes and creates a tag,
+    Administrator and System Manager delete one (`TagRules`). A document's tags are its own
+    `_user_tags`, read-only on every resource; no route writes them, as `backend/`
+    (`activities/tags.py`)."""
+
+    access = Access.ruled()
+    serializer_class = TagSerializer
+    readable_fields = TagSerializer.Meta.fields
+    filterable_fields = readable_fields
+    sortable_fields = readable_fields
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return TagRules.list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return TagRules.has_object_rule(user, document, ptype)
 
 
 def _require_crm_role(user) -> None:

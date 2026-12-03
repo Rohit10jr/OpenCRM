@@ -513,6 +513,25 @@ class EmailTemplate(BaseDocument):
         ordering = ["-modified"]
 
 
+# -- Tag (ACTIVITIES act-11) ---------------------------------------------------------------
+
+
+class Tag(BaseDocument):
+    """A tag name (old `backend/frappe_platform/models.py:1381-1387`; specs/ACTIVITIES.md §3.6).
+    Named by the tag text (`Prompt`), no other field, as `backend/` (version-15's `description` is
+    not ported). A document's tags are not rows here: they are its own `_user_tags` column, and
+    this table holds the names they draw from (`activities/tags.py`). A CRM role reads, writes,
+    creates and renames a tag; Administrator and System Manager delete one
+    (`activities.permissions.TagRules`, PE-55). Deleting or renaming one leaves every document's
+    `_user_tags` as it was, as `backend/`."""
+
+    DOCTYPE = "Tag"
+    NAME_STRATEGY = Prompt()
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["name"]
+
+
 # -- File (ACTIVITIES act-6) ---------------------------------------------------------------
 
 

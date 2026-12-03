@@ -666,6 +666,19 @@ answers as `backend/`: no transaction is open, so the ToDo insert's foreign key 
 write acts as the caller (`assigned_by`, the saver). `tests/guards/test_activity_opt_ins.py` keeps
 the lead-and-deal sets exact, `tests/guards/test_upload_opt_in.py` the `assigned-users/` set.
 
+ACTIVITIES milestone 11 adds **Tag** (`tags/`, migration `activities/0010`,
+`activities.views.TagViewSet`): the record routes, `search/`, rename (version-15 `tag.json` sets
+`allow_rename`, PE-24), `upload/`, `delete-attachment/` and `assigned-users/` (38 resources take
+those three now). A tag is its name alone, the tag text (`Prompt`), ordered by name, as
+`backend/`. The rule (`activities.permissions.TagRules`): a CRM role first (PE-55), then every
+caller reads, writes and creates a tag and Administrator or System Manager deletes one. A
+document's tags are its own `_user_tags` column, read-only to clients on every resource;
+`activities/tags.py` keeps the old helpers (`get_tags`, `add_tag`, `remove_tag`,
+`remove_all_tags`), which no route calls, as `backend/`: stored with a leading comma (`,a,b`),
+de-duplicated, written by `update()` (no `modified`); `add_tag` saves a missing Tag row as the
+user it is given; `remove_tag` is case-insensitive and keeps the Tag row. Deleting or renaming a
+Tag row leaves every document's `_user_tags` as it was.
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as

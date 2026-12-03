@@ -2,7 +2,7 @@
 
 from core.serializers import DocumentSerializer
 
-from .models import AssignmentRule, Comment, Communication, CRMCallLog, CRMTask, EmailTemplate, FCRMNote, File
+from .models import AssignmentRule, Comment, Communication, CRMCallLog, CRMTask, EmailTemplate, FCRMNote, File, Tag
 
 DOCUMENT_FIELDS = (
     "name", "owner", "modified_by", "creation", "modified", "idx", "docstatus",
@@ -98,6 +98,15 @@ class EmailTemplateSerializer(DocumentSerializer):
     class Meta:
         model = EmailTemplate
         fields = (*DOCUMENT_FIELDS, *EMAIL_TEMPLATE_FIELDS)
+
+
+class TagSerializer(DocumentSerializer):
+    """A tag is its name alone (act-11); the old generated serializer had the standard columns
+    and no other."""
+
+    class Meta:
+        model = Tag
+        fields = DOCUMENT_FIELDS
 
 
 ASSIGNMENT_RULE_FIELDS = (

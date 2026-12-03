@@ -1,7 +1,5 @@
 """Comment's carried cases (specs/ACTIVITIES.md §6, §9-§13, act-4).
 
-TARGET: backend_v2/tests/test_comment_carried.py
-
 Ported (REBUILD_PLAN S14) from ``backend/tests/``, expected answers unchanged:
 
 - `test_attachment_access.py:69` (the Comment parameter), `:88`, `:98`, `:115`, `:136`,

@@ -161,7 +161,7 @@ reference cleared, when the parent is deleted.
 
 - **Tag** (`models.py:1381-1387`): named by the tag text, no other field. Everyone reads, writes
   and creates; delete is Administrator or System Manager (`permissions/metadata_docs.py:166-180`).
-  The `add_tag` / `remove_tag` helpers exist (`doc_caches.py:94-145`) but no route calls them.
+  The `add_tag` / `remove_tag` helpers exist (`doc_caches.py:94-145`) but no route calls them; v2 keeps them, with `get_tags` and `remove_all_tags`, in `activities/tags.py` (act-11), where the ported cases call them.
 - **Email Template** (`models.py:969-1012`): `enabled`, `use_html`, `subject`, `response`,
   `response_html`, `reference_doctype`; list view `:991-1012`. No validation (upstream's
   `validate_template` and required `subject` are not in `backend/`). Everyone reads; create, write
@@ -243,7 +243,7 @@ DoesNotExist 404.
   Template; `activities/permissions.py` the deferring row rule (list rule, object rule,
   `reference_fields`), the File additions, and Tag's, Email Template's and Assignment Rule's
   static rules; `activities/timeline.py`, `activities/comments.py` and `activities/likes.py` the
-  timeline, comments and likes; the assignment routes are mixins over ASSIGNMENTS' `activities/assignment.py` (act-10), `activities/assignment_rules.py` the rules' summary and duplicate, `activities/engine.py` `bulk_apply`; `activities/call_logs.py` the call-log calls; `activities/mail.py` the send path (on `core/mail.py`), `activities/email_templates.py` the template render; `activities/files.py` the store
+  timeline, comments and likes; the assignment routes are mixins over ASSIGNMENTS' `activities/assignment.py` (act-10), `activities/assignment_rules.py` the rules' summary and duplicate, `activities/engine.py` `bulk_apply`; `activities/call_logs.py` the call-log calls; `activities/mail.py` the send path (on `core/mail.py`), `activities/email_templates.py` the template render; `activities/tags.py` the tag helpers (no route calls them, §3.6); `activities/files.py` the store
   and the upload, `activities/file_views.py` and `file_urls.py` the serving; `activities/signals.py` the comment and communication receivers and attach-on-save, `activities/attachments.py` its work and `delete_attachment`'s.
 - **`core/children.py`**'s cleanup table gains Comment (delete), File (delete) and Communication
   (clear) (FOUNDATION §7, ACCOUNTS §10).
@@ -331,7 +331,7 @@ carried lists of §9-§13; none is ported except where the "Elsewhere" column sa
 | `test_phase5_async.py` | 41 | `:251`, `:271`, `:290`, `:308`, `:323` (comments bump `modified`), `:344` (a communication does) | — | act-4, act-5 |
 | `test_phase6_realtime.py` | 31 | `:411` (comment payload), `:452` (like) | `:531` ported | act-4, act-8 |
 | `test_platform_models.py` | 37 | `:335` (Comment), `:328` (Communication), `:319` (File), `:268`, `:275` (Email Template) | — | act-4, act-5, act-6, act-9 |
-| `test_permissions.py` | 54 | the registered-rule set `:757-870` gains this unit's doctypes | the 39 SALES functions and the set ported (SALES) | act-4 |
+| `test_permissions.py` | 54 | the registered-rule set `:757-870` gains this unit's doctypes | the 39 SALES functions and the set ported (SALES) | act-4; act-11 (the Tag part) |
 | `test_communication_status.py` | 7 | all (`:76-150`; `:132` through `email.make`) | — | act-5, act-9 (`:132`) |
 | `test_upload_file.py` | 29 | all (`:47-365`) | — | act-6 |
 | `test_attach_on_save.py` | 8 | all (`:42-154`) | — | act-7 |
@@ -391,7 +391,7 @@ a parent the caller may not write, 403 "Not permitted to move <DocType> there".
 | `activities/`, `comments/` (add), `toggle-like/` | act-8 | `test_timeline_routes.py` |
 | `send-email/`, `communications/send-email/`, `email-templates/`, `render/` | act-9 | `test_email_routes.py` |
 | `assign/`, `remove-assignments/`, `bulk-assign/`, `bulk-unassign/`, `assigned-users/`, `apply-assignment-rules/`, `assignment-rules/` and its actions | act-10 | `test_assignment_routes.py` |
-| `tags/` | act-11 | `test_tag_routes.py` |
+| `tags/`: record routes, `search/`, rename, `upload/`, `delete-attachment/`, `assigned-users/`; a tagged lead and deal | act-11 | `test_tag_routes.py` |
 | realtime `docinfo_update` for comments, communications, attachments, likes | act-4 to act-8 | in the same files |
 
 ## 7. Milestones (small: one resource or one behaviour each)

@@ -80,6 +80,11 @@ DIRECT_MANAGER_READS = {
         "The _liked_by cache written with update(), never bumping modified, after "
         "ToggleLikeMixin asked the resource's rule for read (old client.py:648)."
     ),
+    ("activities/tags.py", "_write_tags", "type(document)._default_manager"): (
+        "The document's _user_tags written with update(), never bumping modified, as the old "
+        "_write_tags (doc_caches.py:103-123; upstream tag.py:114, update_modified=False); no "
+        "route calls it and nothing is answered."
+    ),
     ("activities/attachments.py", "attach_files_to_document", "File._default_manager"): (
         "Attach-on-save, as the server inside a document's save: every File row at the URL an "
         "Attach field names, whoever owns it, to find this document's attachment or an "
