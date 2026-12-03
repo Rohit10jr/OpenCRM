@@ -155,7 +155,14 @@ def _mark_cleanup_blocks(blocks: list[HttpBlock]) -> None:
         title = block.title or ""
         numbered_cleanup = under_cleanup_heading and bool(re.match(r"0\.\d", title))
         titled_cleanup = bool(re.match(r"(?:\d+(?:\.\d+)*[a-z]?\s+)?clean[ -]?up\b", title, re.I))
-        if block.request and (numbered_cleanup or titled_cleanup):
+        # A teardown sweep: an untitled DELETE that takes 200 or 404 (08 8.6b, 8.12, 8.14
+        # delete what an earlier list found; fewer rows found is nothing to delete, act-12).
+        sweep = (
+            block.request_index is not None
+            and block.lines[block.request_index].startswith("DELETE ")
+            and bool(re.fullmatch(r"\d+(?:\.\d+)*[a-z]?\s*->\s*200\|404", title.strip()))
+        )
+        if block.request and (numbered_cleanup or titled_cleanup or sweep):
             _annotate(block, "# @cleanup")
         if under_cleanup_heading and title and not re.match(r"0\.\d", title):
             under_cleanup_heading = False
@@ -208,7 +215,9 @@ def _payload(block: HttpBlock, url: str) -> dict:
     query = urlsplit(url).query
     for item in query.split("&") if query else []:
         key, _, value = item.partition("=")
-        data.setdefault(key, value)
+        # Decoded, as the old server read it: `_query_string` encodes it again (13 10.5's
+        # `doctype=CRM%20Lead` became `CRM%2520Lead`).
+        data.setdefault(key, unquote(value))
     return data
 
 
@@ -394,6 +403,9 @@ def _rewrite_generic(
     body = dict(payload)
     body.pop("doctype", None)
     body.pop("name", None)
+    if path == "frappe.client.get_doc_permissions":
+        # Its record moved into the URL: no `docname` left in the query (Codex R-67).
+        body.pop("docname", None)
     if path == "frappe.client.insert":
         doc = body.pop("doc", {})
         if isinstance(doc, str):
@@ -442,12 +454,13 @@ def _rewrite_resource(
         _replace_request(block, method, f"{{{{host}}}}/api/v1/{slug}/")
         _annotate(block, "# @negative")
         return None
-    if not entry.built or not entry.new_route:
+    if not entry.built:
         _annotate(block, f"# @waiting {entry.unit}")
         return None
     if not entry.routes:
-        # A built child table served only inline in its parent (SALES' `products`, say)
-        # has no URL of its own: the generic 404, as for an unknown doctype (02 10.14).
+        # A built child table served only inline in its parent (SALES' `products`, say),
+        # or a withheld doctype whose row names no route (ToDo, 00 2.15 and 11 3.2), has
+        # no URL of its own: the generic 404, as for an unknown doctype (02 10.14).
         slug = re.sub(r"[^a-z0-9]+", "-", doctype.lower()).strip("-")
         _replace_request(block, method, f"{{{{host}}}}/api/v1/{slug}/")
         _annotate(block, "# @negative")
@@ -493,10 +506,27 @@ def _query_string(payload: dict) -> str:
     return "&".join(parts)
 
 
-def _url_key(entry: RouteEntry) -> str | None:
-    """The input a route moves into its `<name>`, as the route map writes it."""
-    match = re.search(r"`(\w+)` in the URL", entry.new_route)
-    return match.group(1) if match else None
+def _url_keys(entry: RouteEntry) -> list[str]:
+    """The inputs a route moves into its URL, as the route map writes them: "(`doctype`,
+    `name` in the URL; ...)". The last fills the URL's input; any before it name the
+    resource, which the route itself now says."""
+    match = re.search(r"((?:`\w+`,\s*)*`\w+`) in the URL", entry.new_route)
+    return re.findall(r"`(\w+)`", match.group(1)) if match else []
+
+
+URL_INPUT_RE = re.compile(r"<(\w+)>")
+TEMPLATE_VARIABLE_RE = re.compile(r"(\{\{.*?\}\})")
+
+
+def _url_name(value: object) -> str:
+    """A record name for a URL path: quoted, but each `{{variable}}` is left whole for the
+    runner to substitute (06 6.1 sent `%7B%7Blead_name%7D%7D`). `@` stays, as a user's
+    name always has."""
+    parts = TEMPLATE_VARIABLE_RE.split(str(value))
+    return "".join(
+        part if TEMPLATE_VARIABLE_RE.fullmatch(part) else quote(part, safe="/@")
+        for part in parts
+    )
 
 
 #: Routes answering 404 for a doctype that is not served (configuration/metadata.py).
@@ -540,29 +570,53 @@ def _rewrite_method(
         return
     allowed = {verb for verb, _ in entry.routes}
     new_method = method
+    payload = _payload(block, url)
     if method not in allowed:
         if method == "POST" and allowed == {"GET"}:
             new_method = "GET"
         else:
-            _negative(block, method, entry.routes[0][1])
+            # A wrong verb still names its record when the old call did (08 6.27).
+            route, _ = _move_url_inputs(block, entry.routes[0][1], entry, payload, strict=False)
+            _negative(block, method, route)
             return
     route = next(path for verb, path in entry.routes if verb == new_method)
-    payload = _payload(block, url)
-    if "<name>" in route:
-        key = _url_key(entry)
-        if key is None or key not in payload:
-            raise SuiteBuildError(
-                f"line {block.start_line}: no input for <name> in {route}"
-            )
-        route = route.replace("<name>", str(payload.pop(key)))
+    route, moved = _move_url_inputs(block, route, entry, payload)
     if new_method == "GET":
         query = _query_string(payload)
         _replace_request(block, "GET", "{{host}}" + route + (f"?{query}" if query else ""))
         _drop_body(block)
-    elif "<name>" in entry.new_route:
+    elif moved or "<name>" in entry.new_route:
         _replace_request(block, new_method, "{{host}}" + route, payload)
     else:
         _replace_request(block, new_method, "{{host}}" + route)
+
+
+def _move_url_inputs(
+    block: HttpBlock, route: str, entry: RouteEntry, payload: dict, strict: bool = True
+) -> tuple[str, bool]:
+    """Take the inputs the route map moves into the URL out of `payload`; returns the route
+    with its input filled, and whether any input moved. The URL's input is `<name>` or the
+    input's own name (`<call_sid>`, `<docname>`, `<template_name>`); a collection route
+    (`leads/bulk-assign/`) names only the resource (13 10.4)."""
+    placeholder = URL_INPUT_RE.search(route)
+    keys = _url_keys(entry)
+    if placeholder is None:
+        for key in keys:
+            payload.pop(key, None)
+        return route, bool(keys)
+    if not keys or keys[-1] not in payload:
+        if not strict:
+            return route, False
+        raise SuiteBuildError(
+            f"line {block.start_line}: no input for {placeholder.group(0)} in {route}"
+        )
+    for key in keys[:-1]:
+        payload.pop(key, None)
+    value = payload.pop(keys[-1])
+    if isinstance(value, dict):
+        # create_lead_from_call_log takes the call's record or its name (06 4.7c).
+        value = value.get("name")
+    return route.replace(placeholder.group(0), _url_name(value)), True
 
 
 def _drop_body(block: HttpBlock) -> None:
@@ -748,9 +802,10 @@ WAITS_WITH = {
     ("07_views_and_metadata.http", "4.8"): "4.7",
     ("07_views_and_metadata.http", "8.4"): "4.7",
     ("02_resource_grammar.http", "10.11"): "1.2",
-    # 03 7.3 deletes lead 3 once 4.4 has cancelled the assignment 4.2 made, which removes
-    # the assignee's notification; while 4.4 waits, that notification refuses the delete
-    # (SALES milestone 12).
+    # 03 7.3 deletes lead 3 after 4.4 cancels the assignment 4.2 made (SALES milestone 12).
+    # Cancelling leaves the assignment notification, which refuses the delete in both
+    # backends (`backend/frappe_core/delete_doc.py:164-178`); the old file predates that
+    # check (ACTIVITIES act-12).
     ("03_leads.http", "7.3"): "4.4",
     # 05 5.2 and 6.3 read the organization 5.1 renames, 5.4 and 5.5 the contact 5.3 renames;
     # the renames wait for SHARED_ACTIONS (SALES milestone 12).
@@ -758,6 +813,34 @@ WAITS_WITH = {
     ("05_contacts_organizations.http", "6.3"): "5.1",
     ("05_contacts_organizations.http", "5.4"): "5.3",
     ("05_contacts_organizations.http", "5.5"): "5.3",
+    # Reads of what an ACTIVITIES call writes, which the resource rewrite hides from
+    # `_wait_after_waiting`: the reader's URL names `{{lead1_req...}}`, the writer's body
+    # `{{lead1}}` (ACTIVITIES act-12). 08 2.2 reads the `_comments` 2.1's comment fills;
+    # 3.1-3.4 and 3.7 the mention notification it raises; 3.12 the assignment notification
+    # 2.10 raises. 06 4.7d reads the lead 4.7c makes from the call.
+    ("08_activities_comments_notifications.http", "2.2"): "2.1",
+    ("08_activities_comments_notifications.http", "3.1"): "2.1",
+    ("08_activities_comments_notifications.http", "3.2"): "2.1",
+    ("08_activities_comments_notifications.http", "3.3"): "2.1",
+    ("08_activities_comments_notifications.http", "3.4"): "2.1",
+    ("08_activities_comments_notifications.http", "3.7"): "2.1",
+    ("08_activities_comments_notifications.http", "3.12"): "2.10",
+    ("06_tasks_notes_calls.http", "4.7d"): "4.7c",
+    # 06 6.3 reads the reference 6.2 blanks, 6.5 and 6.6 what 6.4 deletes; both wait for
+    # SHARED_ACTIONS (remove_linked_doc_reference), and the readers ran once ACTIVITIES
+    # built tasks and call logs.
+    ("06_tasks_notes_calls.http", "6.3"): "6.2",
+    ("06_tasks_notes_calls.http", "6.5"): "6.4",
+    ("06_tasks_notes_calls.http", "6.6"): "6.4",
+    # 06 7.3 and 7.5 delete the call's task and note, which the call log's link rows hold
+    # until 6.4 deletes that call log.
+    ("06_tasks_notes_calls.http", "7.3"): "6.4",
+    ("06_tasks_notes_calls.http", "7.5"): "6.4",
+    # 13 10.10 and 10.11 read 10.9's bulk edit; 10.21 counts the leads 10.19 and 10.20
+    # delete, and of the two only 10.19 can wait (it shares `b1` with 10.14's render).
+    ("13_bulk_and_misc.http", "10.10"): "10.9",
+    ("13_bulk_and_misc.http", "10.11"): "10.9",
+    ("13_bulk_and_misc.http", "10.21"): "10.19",
 }
 
 
@@ -818,22 +901,46 @@ EXPECT_REWRITES = {
         )],
     ),
     ("07_views_and_metadata.http", "9.5"): (
-        "Contact with its two child tables, Contact Email and Contact Phone",
+        "Contact with its two child tables, Contact Email and Contact Phone "
+        "(backend/crm_app/api/form_load.py:93-106 with frappe_platform/models.py:321-367, :529-563)",
         [("$.docs count 1", ["$.docs count 3"])],
     ),
     ("12_settings_singletons.http", "1.1"): (
-        "the settings row is named after its doctype, FCRM Settings",
+        "the settings row is named after its doctype, FCRM Settings "
+        "(backend/crm_app/models/telephony.py:58-63)",
         [("$.message.name == Settings", ["$.message.name == FCRM Settings"])],
+    ),
+    # The old file predates backend/'s Assignment Rule (it answered "not modelled"); both
+    # calls are served now (ACTIVITIES act-12).
+    ("13_bulk_and_misc.http", "5.6"): (
+        "the CRM Lead and CRM Deal rules (backend/crm_app/api/assignment_rule.py:16-29); "
+        "neither seed nor any .http file makes one, so the list is empty",
+        [("$.message count 0", ["$.message count 0"])],
+    ),
+    ("13_bulk_and_misc.http", "5.7"): (
+        "no rule named x, so 404 before anything is copied "
+        "(backend/crm_app/api/assignment_rule.py:41-43; DoesNotExistError is 404, "
+        "backend/frappe_core/exceptions.py:73-74)",
+        [(
+            "$.message == Assignment Rule is not available in this deployment",
+            ["$.exc_type == DoesNotExistError", "$.message == Assignment Rule x not found"],
+        )],
+        404,
     ),
 }
 
 
 def _rewrite_expectations(blocks: list[HttpBlock], filename: str) -> None:
+    """An entry is (source, pairs) or (source, pairs, status): a third item replaces the
+    title's status too (13 5.7's 417 is 404 in the old code)."""
     for block in blocks:
         rewrite = EXPECT_REWRITES.get((filename, _number(block)))
         if rewrite is None:
             continue
-        source, pairs = rewrite
+        source, pairs, *status = rewrite
+        if status:
+            block.title = _replace_status(block.title or "", status[0])
+            block.separator = "### " + block.title
         for old, new in pairs:
             line = f"# @expect {old}"
             if line not in block.lines:
@@ -853,8 +960,14 @@ SHARED_ACTION_CALLS = {
     "frappe.client.rename_doc": ("rename", "old_name"),
     "crm.api.doc.delete_bulk_docs": ("bulk-delete", None),
     "frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs": ("bulk-update", None),
-    "crm.api.doc.get_linked_docs_of_document": ("linked-documents", "docname"),
+    # A read: GET whatever the old call's verb (POST on `linked-documents/` unlinks, act-12).
+    "crm.api.doc.get_linked_docs_of_document": ("linked-documents", "docname", "GET"),
     "frappe.desk.reportview.export_query": ("export", None),
+    # The per-record actions the route map writes `/api/v1/<resource>/<name>/...`
+    # (ACTIVITIES §5): each answers on the named doctype's own route (act-12).
+    "crm.api.doc.get_assigned_users": ("assigned-users", "name"),
+    "frappe.desk.like.toggle_like": ("toggle-like", "name"),
+    "crm.api.delete_attachment": ("delete-attachment", "docname"),
 }
 
 
@@ -863,7 +976,7 @@ def _rewrite_shared_action(
 ) -> None:
     """A generic shared action answers on the named doctype's own route once that resource
     is built and opts in; until then it waits for the resource's unit."""
-    suffix, name_key = SHARED_ACTION_CALLS[_method_path(url)]
+    suffix, name_key, *forced = SHARED_ACTION_CALLS[_method_path(url)]
     payload = _payload(block, url)
     doctype = payload.get("doctype")
     resource = routes.doctypes.get(doctype) if isinstance(doctype, str) else None
@@ -879,13 +992,16 @@ def _rewrite_shared_action(
     if not candidates:
         raise SuiteBuildError(f"line {block.start_line}: {doctype} serves no {suffix}/ route")
     verbs = {verb for verb, _ in candidates}
-    new_method = method if method in verbs else ("GET" if "GET" in verbs else candidates[0][0])
+    if forced and forced[0] in verbs:
+        new_method = forced[0]
+    else:
+        new_method = method if method in verbs else ("GET" if "GET" in verbs else candidates[0][0])
     route = next(path for verb, path in candidates if verb == new_method)
     body = {key: value for key, value in payload.items() if key != "doctype"}
     if named:
         if name_key not in body:
             raise SuiteBuildError(f"line {block.start_line}: no {name_key} for {route}")
-        route = route.replace("<name>", quote(str(body.pop(name_key)), safe="/"))
+        route = route.replace("<name>", _url_name(body.pop(name_key)))
     if new_method == "GET":
         query = _query_string(body)
         _replace_request(block, "GET", "{{host}}" + route + (f"?{query}" if query else ""))

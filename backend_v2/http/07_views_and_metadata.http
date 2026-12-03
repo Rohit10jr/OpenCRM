@@ -186,40 +186,30 @@ GET {{host}}/api/v1/meta/quick-filters/?doctype=CRM%20Lead&cached=true
 Authorization: Bearer {{token}}
 
 ### 2.2 for a task: title, priority, assigned_to, status, due_date; a Select gets a blank first option
-# @waiting ACTIVITIES
 # @expect $.message count 5
 # @expect $.message[0].fieldname == title
 # @expect $.message[1].fieldname == priority
 # @expect $.message[1].fieldtype == Select
 # @expect $.message[1].options[0].value ==
 # @expect $.message[1].options[1].value == Low
-POST {{host}}/api/method/crm.api.doc.get_quick_filters
+GET {{host}}/api/v1/meta/quick-filters/?doctype=CRM%20Task
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Task"}
 
 ### 2.3 update_quick_filters writes a CRM Global Settings row -> 200
-# @waiting ACTIVITIES
-POST {{host}}/api/method/crm.api.doc.update_quick_filters
+POST {{host}}/api/v1/meta/quick-filters/update/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"doctype": "CRM Task", "quick_filters": ["status", "title"], "old_filters": ["title", "priority", "assigned_to", "status", "due_date"]}
 
 ### 2.4 -> get_quick_filters now follows the row, in the order given
-# @waiting ACTIVITIES
 # @expect $.message count 2
 # @expect $.message[0].fieldname == status
 # @expect $.message[1].fieldname == title
-POST {{host}}/api/method/crm.api.doc.get_quick_filters
+GET {{host}}/api/v1/meta/quick-filters/?doctype=CRM%20Task
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Task"}
 
 ### 2.5 the row it wrote, one per (dt, type) -> 200
-# @waiting ACTIVITIES
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @name qf
 # @expect $.message count 1
@@ -509,14 +499,13 @@ Content-Type: application/json
 {"filters": {}, "column_field": "status", "kanban_columns": [{"name": "Contacted"}, {"name": "New"}], "kanban_fields": ["name"], "page_length": 5, "view": {"view_type": "kanban"}}
 
 ### 5.3 kanban on a Select column (task status) -> the Select's options become columns
-# @waiting ACTIVITIES
 # @expect $.message.kanban_columns count 5
 # @expect $.message.data[0].column.name == Backlog
-POST {{host}}/api/method/crm.api.doc.get_data
+POST {{host}}/api/v1/tasks/list-view/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"doctype": "CRM Task", "filters": {}, "column_field": "status", "kanban_fields": ["name", "title"], "page_length": 5, "view": {"view_type": "kanban"}}
+{"filters": {}, "column_field": "status", "kanban_fields": ["name", "title"], "page_length": 5, "view": {"view_type": "kanban"}}
 
 ### 5.4 group_by: the field descriptor comes back with its options resolved from the data
 # @expect $.message.view_type == group_by
@@ -566,15 +555,11 @@ Authorization: Bearer {{token}}
 # ---- form layouts and the side panel ---------------------------------------------------------------
 
 ### 6.1 get_fields_layout with nothing saved -> the default layout from the JSON's breaks, fields expanded
-# @waiting ACTIVITIES
 # @expect $.message[0].sections exists
 # @expect $.message[0].sections[0].columns[0].fields[0].fieldname exists
 # @expect $.message[0].sections[0].columns[0].fields[0].fieldtype exists
-POST {{host}}/api/method/{{fl}}.get_fields_layout
+GET {{host}}/api/v1/fields-layouts/layout/?doctype=CRM%20Task&type=Quick%20Entry
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Task", "type": "Quick Entry"}
 
 ### 6.2 the side panel for a lead (a saved row exists) -> sections with expanded fields
 # @expect $.message[0].name exists
@@ -583,47 +568,36 @@ GET {{host}}/api/v1/fields-layouts/sidepanel-sections/?doctype=CRM%20Lead
 Authorization: Bearer {{token}}
 
 ### 6.3 no side panel configured for a task -> empty list
-# @waiting ACTIVITIES
 # @expect $.message count 0
-POST {{host}}/api/method/{{fl}}.get_sidepanel_sections
+GET {{host}}/api/v1/fields-layouts/sidepanel-sections/?doctype=CRM%20Task
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Task"}
 
 ### 6.4 a Sales User may not save a layout -> 403, crm_fields_layout.py:197 verbatim
-# @waiting ACTIVITIES
 # @expect $.exc_type == PermissionError
 # @expect $.message == Not permitted to modify fields layout
-POST {{host}}/api/method/{{fl}}.save_fields_layout
+POST {{host}}/api/v1/fields-layouts/save/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
 {"doctype": "CRM Task", "type": "Quick Entry", "layout": "[{\"name\": \"tab_1\", \"sections\": [{\"name\": \"s1\", \"columns\": [{\"name\": \"c1\", \"fields\": [\"title\", \"priority\"]}]}]}]"}
 
 ### 6.5 a Sales Manager may -> 200, the layout string is echoed
-# @waiting ACTIVITIES
 # @expect $.message contains title
-POST {{host}}/api/method/{{fl}}.save_fields_layout
+POST {{host}}/api/v1/fields-layouts/save/
 Authorization: Bearer {{mtoken}}
 Content-Type: application/json
 
 {"doctype": "CRM Task", "type": "Quick Entry", "layout": "[{\"name\": \"tab_1\", \"sections\": [{\"name\": \"s1\", \"columns\": [{\"name\": \"c1\", \"fields\": [\"title\", \"priority\", \"no_such_field\"]}]}]}]"}
 
 ### 6.6 -> the saved layout is served, fields expanded, unknown fieldnames dropped
-# @waiting ACTIVITIES
 # @expect $.message count 1
 # @expect $.message[0].sections[0].columns[0].fields count 2
 # @expect $.message[0].sections[0].columns[0].fields[0].fieldname == title
 # @expect $.message[0].sections[0].columns[0].fields[1].fieldtype == Select
-POST {{host}}/api/method/{{fl}}.get_fields_layout
+GET {{host}}/api/v1/fields-layouts/layout/?doctype=CRM%20Task&type=Quick%20Entry
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Task", "type": "Quick Entry"}
 
 ### 6.7 the row it wrote is named by the format strategy: "{dt}-{type}"
-# @waiting ACTIVITIES
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message.name == CRM Task-Quick Entry
 # @expect $.message.dt == CRM Task
@@ -741,7 +715,7 @@ GET {{host}}/api/v1/meta/doctype/?doctype=CRM%20Deal&with_parent=1&cached_timest
 Authorization: Bearer {{token}}
 
 ### 9.5 a platform doctype has no DocType JSON, so its fields come from the model -> 200
-# expectation from the old code, not the old file's database: Contact with its two child tables, Contact Email and Contact Phone
+# expectation from the old code, not the old file's database: Contact with its two child tables, Contact Email and Contact Phone (backend/crm_app/api/form_load.py:93-106 with frappe_platform/models.py:321-367, :529-563)
 # @expect $.docs count 3
 # @expect $.docs[0].name == Contact
 # @expect $.docs[0].fields[0].fieldname exists
@@ -836,13 +810,11 @@ DELETE {{host}}/api/v1/view-settings/{{kstd_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 8.5 delete the quick-filter override -> 200
-# @waiting ACTIVITIES
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/global-settings/{{qf.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.6 delete the task layout -> 200
-# @waiting ACTIVITIES
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/fields-layouts/CRM%20Task-Quick%20Entry/
 Authorization: Bearer {{token}}

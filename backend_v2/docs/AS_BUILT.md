@@ -679,6 +679,56 @@ de-duplicated, written by `update()` (no `modified`); `add_tag` saves a missing 
 user it is given; `remove_tag` is case-insensitive and keeps the Tag row. Deleting or renaming a
 Tag row leaves every document's `_user_tags` as it was.
 
+ACTIVITIES milestone 12 regenerates the `.http` suite with every ACTIVITIES row built and
+fixes what that exposed in `scripts/build_http_suite.py` (`tests/test_http_suite_activities.py`).
+A route's URL input, `<name>` or the input's own name (`<call_sid>`, `<docname>`,
+`<template_name>`), is filled from the old body as the route map's "`x` in the URL" names it;
+a record sent whole (`create_lead_from_call_log`'s `call_log`) gives its `name`; the inputs
+listed before it (`doctype`, `reference_doctype`) name the resource the URL now carries and
+leave the body, on a collection route (`bulk-assign/`) too; a wrong verb names the record as
+well. A name is quoted but its `{{variables}}`, which the runner must see whole (`06` 6.1 sent
+`%7B%7Blead_name%7D%7D`). `get_assigned_users`, `toggle_like` and `delete_attachment`, which
+the route map writes `/api/v1/<resource>/<name>/...`, are in `SHARED_ACTION_CALLS` and go to
+the named doctype's own route; query inputs are read decoded (`13` 10.5 sent `CRM%2520Lead`).
+A built doctype whose row names no route (the withheld ToDo) is the generic 404, as a child
+table is, so `00` 2.15 and `11` 3.2 run, and `11` 3.4 and 3.7 no longer wait behind 3.2.
+`EXPECT_REWRITES` takes an optional status (`13` 5.7: the old code's 404, not the file's 417).
+`get_linked_docs_of_document` is a GET whatever the old verb (POST on `linked-documents/`
+unlinks; `06` 6.1 answered "success"), and an untitled DELETE taking 200 or 404 is a cleanup
+sweep (`08` 8.6b, 8.12, 8.14). `WAITS_WITH` names the readers the resource rewrite hides from `_wait_after_waiting` (the
+reader's URL names `{{x_req...}}`, the writer's body `{{x}}`): `08` 2.2, 3.1-3.4, 3.7, 3.12,
+`06` 4.7d and `13` 10.10, 10.11, 10.21, inert while their writers run, and `06` 6.3, 6.5, 6.6,
+which wait with 6.2 and 6.4 for SHARED_ACTIONS (`remove_linked_doc_reference`), and 7.3 and 7.5,
+whose task and note 6.4's call log still links. No block waits
+for ACTIVITIES; DASHBOARD (`10`, `11` 6.13), INTEGRATIONS (`12`), SHARED_ACTIONS (`06` 6.2-6.6,
+`13` 1.9) and FOUNDATION (`13` 2.3, `insert` naming no doctype) still have waiting blocks.
+Replayed against v2 alone on 3 Dec 2026 (`00`, `03`, `05`-`09`, `11`, `13`; the old server was
+not run): no failure is a difference from `backend/`. Most are deletes `backend/` refuses too
+while a CRM Notification, a task or a call log's link row names the record
+(`backend/frappe_core/delete_doc.py:164-178`; the old files predate that check, as `11` 7.9),
+the approved PE-39, PE-40 and PE-18, `08` 2.2's `_comments` (a JSON string in both backends),
+data of the old database (`00` 3.12, 4.3; `13` 2.9), this machine's outgoing account (`08`
+6.22) and leftovers of earlier runs. A replay that sends mail runs the server with
+`EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend` in that process's environment,
+which `.env` does not override.
+
+| File | Failures | Real difference | Stale expectation | Data only | Generator fault | Rerun limit |
+|---|---|---|---|---|---|---|
+| `00` | 3 | 0 | 1 | 2 | 0 | 0 |
+| `03` | 4 | 0 | 1 | 0 | 0 | 3 |
+| `05` | 1 | 0 | 1 | 0 | 0 | 0 |
+| `06` | 6 | 0 | 3 | 0 | 3 | 0 |
+| `07` | 4 | 0 | 4 | 0 | 0 | 0 |
+| `08` | 9 | 0 | 5 | 1 | 3 | 0 |
+| `09` | 0 | 0 | 0 | 0 | 0 | 0 |
+| `11` | 19 | 0 | 17 | 0 | 0 | 2 |
+| `13` | 10 | 0 | 9 | 1 | 0 | 0 |
+| **All** | **56** | **0** | **41** | **4** | **6** | **5** |
+
+The table is that recorded replay. The six generator faults (`06` 6.1, 7.3, 7.5; `08` 8.6b, 8.12,
+8.14) were fixed after it, and a second replay of `06` and `08` showed 6.1 passing, 7.3 and 7.5
+waiting with 6.4 and the three sweeps skipping as cleanups (Codex R-67).
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as
@@ -1531,14 +1581,16 @@ for another unit. It exits non-zero if any block fails. `--new` overrides the de
 `12`) has not run: the owner postponed it until the comparison database of D-16 exists (a fresh,
 seeded old-backend database, not `opencrm`). The exact commands are in `specs/SALES.md` §7.
 SALES' `.http` blocks are replayed against v2 alone meanwhile.
-The generator's `EXPECT_REWRITES` replaces six expectations the old files took from the
+The generator's `EXPECT_REWRITES` replaces eight expectations the old files took from the
 database they were written against with what the old code and its seed answer, each block
-naming its source (Codex R-52): `04` 2.1, `07` 5.1, 7.4, 7.6, 9.5, `12` 1.1. Generic shared
+naming its source (Codex R-52): `04` 2.1, `07` 5.1, 7.4, 7.6, 9.5, `12` 1.1, and `13` 5.6 and
+5.7, written before `backend/` served Assignment Rule (5.7's status too; ACTIVITIES act-12). Generic shared
 actions (`rename_doc`, `delete_bulk_docs`, `submit_cancel_or_update_docs`,
 `get_linked_docs_of_document`, `export_query`) resolve to the named doctype's own route;
-`remove_linked_doc_reference` names no source record and keeps waiting. `03` reruns: while
-`03` 4.4 (`remove_assignments`) waits for ACTIVITIES, each run leaves lead 3 with its
-assignee's notification, which refuses the next run's leftover cleanup (`03` 0.3).
+`remove_linked_doc_reference` names no source record and keeps waiting, and `06` 6.3, 6.5
+and 6.6 with it. `03` 4.4 (`remove_assignments`) runs since ACTIVITIES act-12, but cancelling
+an assignment keeps its notification, in both backends, so each run still leaves lead 3 for
+the next run's cleanup (`03` 0.3) to trip over.
 
 **Known state of `11` and `13`** (replayed against v2 on 2 Dec 2026; later work L-10, `temp`
 A-150). Stale under an approved exception: `11` 2.18 and `13` 1.4, 1.7, 1.11 expect the old
@@ -1552,8 +1604,8 @@ deal whose assignment notification names it; `backend/` refuses that delete too
 expects 1 for EUR to USD; both backends ask the configured provider when
 `ENABLE_EXCHANGE_RATE_API` is on and answer the real rate, and the file predates the provider
 port; its `EXPECT_REWRITES` entry waits for L-10. Data only: `13` 2.9 pages over "Globex", an
-organization of the old database that no file creates. Generator: `13` 10.10, 10.11 and 10.21
-read 10.9's bulk edit, which waits for ACTIVITIES, and need a waits-with.
+organization of the old database that no file creates. `13` 10.10 and 10.11 wait with 10.9's
+bulk edit and 10.21 with 10.19's delete (`WAITS_WITH`, ACTIVITIES act-12); all four run now.
 
 For a body comparison, the old backend must be the `backend/` application in the
 **main checkout**, not the `backend/` directory in this rebuild worktree: the worktree's

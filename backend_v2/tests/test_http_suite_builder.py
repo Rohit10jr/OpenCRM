@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -90,7 +91,8 @@ Content-Type: application/json
 
 
 def test_get_doc_permissions_takes_its_record_from_docname():
-    """A-85 finding 2: the call names its record `docname`, so the URL carried "None"."""
+    """A-85 finding 2: the call names its record `docname`, so the URL carried "None"; and
+    once in the URL, `docname` is not repeated in the query (Codex R-67)."""
     route_map = parse_route_map(
         ROUTE_MAP_TEXT.replace(
             "| `future.method` |",
@@ -109,7 +111,8 @@ Content-Type: application/json
 {"doctype": "CRM Widget", "docname": "W-1"}
 """
     result = rewrite_http(source, route_map)
-    assert "GET {{host}}/api/v1/widgets/W-1/permissions/" in result
+    (block,) = [block for block in parse_http(result).blocks if block.request]
+    assert block.request == ("GET", "{{host}}/api/v1/widgets/W-1/permissions/")
     assert "None" not in result
 
 
@@ -668,14 +671,14 @@ GET {{host}}/api/method/crm.api.other.thing
 
 
 def test_07s_deletes_wait_with_the_blocks_whose_rows_they_remove():
-    """A-38 fix 1: 0.14 removes 6.5's row each run, so 8.6's delete waits with 6.5."""
+    """A-38 fix 1: 0.14 removes 6.5's row each run, so 8.6's delete waits with 6.5; both run
+    since ACTIVITIES built CRM Task (act-12)."""
     from scripts.build_http_suite import WAITS_WITH
 
     assert WAITS_WITH[("07_views_and_metadata.http", "8.6")] == "6.5"
-    generated = (Path(__file__).resolve().parents[1] / "http" / "07_views_and_metadata.http")
-    text = generated.read_text(encoding="utf-8")
-    block = text.split("### 8.6", 1)[1].split("###", 1)[0]
-    assert "# @waiting ACTIVITIES" in block
+    blocks = _generated_blocks("07_views_and_metadata.http")
+    for number in ("6.5", "8.6"):
+        assert not any(line.startswith("# @waiting") for line in blocks[number]), number
 
 
 def test_split_expects_moves_checks_into_an_added_waiting_block(monkeypatch):
@@ -861,9 +864,52 @@ def _generated_blocks(filename):
 
 def test_blocks_that_read_a_waiting_blocks_state_wait_with_it():
     """SALES milestone 12's replay: 03 7.3 deletes the lead only after 4.4 cancelled its
-    assignment (and so its notification), and waits with it while 4.4 waits."""
+    assignment, so it waits with 4.4; both run since ACTIVITIES serves remove_assignments
+    (act-12). Cancelling leaves the assignment notifications, which still name the lead and
+    refuse the delete in both backends (Codex R-67)."""
+    from scripts.build_http_suite import WAITS_WITH
+
+    assert WAITS_WITH[("03_leads.http", "7.3")] == "4.4"
     leads = _generated_blocks("03_leads.http")
-    assert "# @waiting ACTIVITIES" in leads["7.3"] and "# @waiting ACTIVITIES" in leads["4.4"]
+    assert not any(line.startswith("# @waiting") for line in leads["4.4"] + leads["7.3"])
+
+
+def test_no_block_waits_for_activities_and_every_url_is_filled():
+    """ACTIVITIES act-12: every ACTIVITIES row is built, so nothing waits for it, and no
+    runnable request keeps a route map placeholder, a quoted `{{variable}}` or a twice
+    encoded input."""
+    for path in sorted((Path(__file__).resolve().parents[1] / "http").glob("*.http")):
+        for block in parse_http(path.read_text(encoding="utf-8")).blocks:
+            assert "# @waiting ACTIVITIES" not in block.lines, (path.name, block.title)
+            if block.request and not any(line.startswith("# @waiting") for line in block.lines):
+                assert not re.search(r"<\w+>|%7B|%25(?:20|7B)", block.request[1]), (
+                    path.name,
+                    block.title,
+                )
+
+
+@pytest.mark.parametrize(
+    ("filename", "number", "request_line"),
+    [
+        ("06_tasks_notes_calls.http", "4.4", "POST {{host}}/api/v1/call-logs/{{call1}}/add-note/"),
+        ("06_tasks_notes_calls.http", "4.7c", "POST {{host}}/api/v1/call-logs/ZZ-CALL-1/create-lead/"),
+        # The read is a GET: POST on `linked-documents/` unlinks (act-12 replay).
+        ("06_tasks_notes_calls.http", "6.1", "GET {{host}}/api/v1/leads/{{lead_name}}/linked-documents/"),
+        ("08_activities_comments_notifications.http", "4.1", "POST {{host}}/api/v1/leads/{{lead1}}/toggle-like/"),
+        ("09_users_and_invitations.http", "7.3", "POST {{host}}/api/v1/leads/{{lead}}/delete-attachment/"),
+        ("11_permissions_matrix.http", "3.2", "POST {{host}}/api/v1/todo/"),
+        ("13_bulk_and_misc.http", "5.7", "POST {{host}}/api/v1/assignment-rules/x/duplicate/"),
+        (
+            "13_bulk_and_misc.http",
+            "10.5",
+            "GET {{host}}/api/v1/leads/{{b1.response.body.$.message.name}}/assigned-users/",
+        ),
+        ("13_bulk_and_misc.http", "10.14", "POST {{host}}/api/v1/email-templates/ZZ%20Render/render/"),
+    ],
+)
+def test_activities_calls_name_their_record_in_the_url(filename, number, request_line):
+    """ACTIVITIES act-12: one block per generator fix, as regenerated."""
+    assert request_line in _generated_blocks(filename)[number]
 
 
 def test_shared_actions_answer_on_the_doctypes_own_route():
@@ -883,9 +929,16 @@ def test_shared_actions_answer_on_the_doctypes_own_route():
         for block in parse_http(path.read_text(encoding="utf-8")).blocks
         if block.title and "# @waiting SHARED_ACTIONS" in block.lines
     ]
+    # 06 6.3, 6.5 and 6.6 read what 6.2 and 6.4 would do, and 7.3 and 7.5 delete what 6.4's
+    # call log still links; all wait with them (act-12).
     assert waiting == [
         ("06_tasks_notes_calls.http", "6.2"),
+        ("06_tasks_notes_calls.http", "6.3"),
         ("06_tasks_notes_calls.http", "6.4"),
+        ("06_tasks_notes_calls.http", "6.5"),
+        ("06_tasks_notes_calls.http", "6.6"),
+        ("06_tasks_notes_calls.http", "7.3"),
+        ("06_tasks_notes_calls.http", "7.5"),
         ("13_bulk_and_misc.http", "1.9"),
     ]
 
@@ -917,15 +970,33 @@ def test_a_trailing_slash_is_not_part_of_the_name():
         ),
         ("07_views_and_metadata.http", "9.5", ["$.docs count 3"]),
         ("12_settings_singletons.http", "1.1", ["$.message.name == FCRM Settings"]),
+        ("13_bulk_and_misc.http", "5.6", ["$.message count 0"]),
+        (
+            "13_bulk_and_misc.http",
+            "5.7",
+            ["$.exc_type == DoesNotExistError", "$.message == Assignment Rule x not found"],
+        ),
     ],
 )
 def test_stale_expectations_come_from_the_old_code(filename, number, expected):
-    """Codex R-52 F6: six expectations the old files took from their database are replaced
-    by the old code's answer, and the block names the source."""
+    """Codex R-52 F6: expectations the old files took from their database are replaced by
+    the old code's answer, and the block names the source; ACTIVITIES act-12 adds 13 5.6
+    and 5.7, written before backend/ served Assignment Rule."""
     block = _generated_blocks(filename)[number]
     for item in expected:
         assert f"# @expect {item}" in block, item
     assert any(line.startswith("# expectation from the old code") for line in block)
+
+
+def test_13_5_7_answers_the_old_codes_404():
+    """ACTIVITIES act-12: the old code answers a missing rule 404, not the file's 417."""
+    generated = Path(__file__).resolve().parents[1] / "http" / "13_bulk_and_misc.http"
+    titles = [
+        block.title
+        for block in parse_http(generated.read_text(encoding="utf-8")).blocks
+        if block.title and block.title.startswith("5.7 ")
+    ]
+    assert titles == ["5.7 duplicate_assignment_rule refuses rather than faking a rule -> 404 (port decision)"]
 
 
 def test_get_single_value_of_a_non_settings_doctype_is_not_served():
