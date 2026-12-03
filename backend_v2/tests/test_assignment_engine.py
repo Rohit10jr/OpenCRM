@@ -5,7 +5,7 @@ generic cases, on the support Widget instead of CRM Lead and CRM Deal (A-101): `
 for the lead's status, `notes` for its `organization`, `widget_name` for `first_name`,
 `due_date` for the deal's `expected_closure_date`. Expected answers unchanged. The
 Lead-owner ordering case (`:81`) is SALES'; the two `bulk_apply` cases (`:244`, `:267`)
-are ACTIVITIES'.
+are in `test_bulk_apply.py` (ACTIVITIES act-10).
 
 New: a User save meets the hook with no actor (PE-46); a model's own
 `RUNS_ASSIGNMENT_RULES_AFTER_OWNER_SYNC` keeps the generic call away; a template error in a

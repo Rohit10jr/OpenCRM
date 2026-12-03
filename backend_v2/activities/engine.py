@@ -1,7 +1,7 @@
 """The Assignment Rule engine (specs/ASSIGNMENTS.md sections 3-5).
 
-Ported from `backend/crm_app/assignment_rules.py`, without `bulk_apply` and `apply_task`
-(ACTIVITIES'). The order and the status transitions follow v15
+Ported from `backend/crm_app/assignment_rules.py`, with `bulk_apply` and its queued job
+(`activities.tasks.apply_assignment_rules`, ACTIVITIES act-10). The order and the status transitions follow v15
 `frappe/automation/doctype/assignment_rule/assignment_rule.py:69-420`. Conditions are the
 JSON the CRM's editor saves, evaluated as data by `core.conditions`; saved Python is never
 run (FINDINGS 80). A `ConditionError` logs "Auto assignment failed: ..." at warning and
@@ -343,6 +343,74 @@ def apply(doc, *, by) -> bool | None:
             if _safe_eval(rule, "close_condition", values):
                 close_assignments(doctype, doc.pk, by=by)
     return new_apply
+
+
+#: `bulk_apply` runs this many names inline and queues more, one job per name (old
+#: `assignment_rules.py:477`).
+BULK_APPLY_INLINE_LIMIT = 5
+
+
+def apply_by_name(doctype: str, name, *, user):
+    """The old `apply(doctype=..., name=..., user=...)` with no document
+    (`assignment_rules.py:315-329`): the document found by name, read on it asked of its
+    resource's own rule as `user`, then `apply` with `user` as the actor. A missing document is
+    404 "{doctype} {name} not found"; a refused read 403 "No permission for {doctype} {name}".
+    Both are asked before the rules are looked up, so a doctype with no rule answers them too."""
+    from core.doctypes import model_for_doctype
+    from core.exceptions import DoesNotExistError, PermissionError
+    from core.query import by_name
+    from core.resources import rules_for
+    from core.translate import _
+
+    if not doctype or doctype in SKIP_DOCTYPES:
+        return None
+    model = model_for_doctype(doctype)
+    if model is None:
+        raise DoesNotExistError(_("DocType {0} not found").format(doctype))
+    doc = by_name(model, name).first()
+    if doc is None:
+        raise DoesNotExistError(_("{0} {1} not found").format(doctype, name))
+    rules = rules_for(model)
+    if rules is not None and rules.has_object_rule(user, doc, "read") is False:
+        raise PermissionError(
+            _("No permission for {0} {1}").format(doctype, name), title=_("Not Permitted")
+        )
+    return apply(doc, by=user.pk)
+
+
+def apply_queued(doctype: str, name, user_name: str | None):
+    """The queued job's work (old `apply_task`, `assignment_rules.py:466-469`, which ran `apply`
+    under `session_user(user)`): `apply_by_name` as the user named, found in the worker. A user
+    who no longer exists fails the job, logged at warning, with nothing applied."""
+    from accounts.models import User
+    from core.query import by_name
+
+    user = by_name(User, user_name or "").first()
+    if user is None:
+        logger.warning(
+            "Assignment rules not applied to %s %s: user %s no longer exists", doctype, name, user_name
+        )
+        raise User.DoesNotExist(f"User {user_name} not found")
+    return apply_by_name(doctype, name, user=user)
+
+
+def bulk_apply(doctype: str, docnames, *, user) -> None:
+    """The old `bulk_apply` (`assignment_rules.py:472-483`): `docnames` a list or its JSON text.
+    More than five names: one queued job per name, taking the caller's name (S16), and nothing
+    asked now; the job asks it. Five or fewer: `apply_by_name` per name, in order, with no
+    transaction around them, so a refusal leaves the names before it applied. Absent, nothing
+    (PE-64: the old call failed on the missing argument)."""
+    from activities.tasks import apply_assignment_rules
+    from core.query import parse_json_param
+
+    names = [str(name) for name in parse_json_param(docnames, [])]
+    background = len(names) > BULK_APPLY_INLINE_LIMIT
+    for name in names:
+        if background:
+            apply_assignment_rules.delay(doctype, name, user.pk)
+        else:
+            apply_by_name(doctype, name, user=user)
+    return None
 
 
 def _remember_due_values(sender, instance, raw=False, **kwargs) -> None:
