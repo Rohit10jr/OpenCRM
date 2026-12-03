@@ -8,7 +8,8 @@ attachments, the account stamp, the message, the send). Upstream: `email.py` (`_
 Two doors call `make`. `core.mixins.SendEmailMixin` (`POST leads/<name>/send-email/`,
 `POST deals/<name>/send-email/`) asks the record's own rule for **read** first, as the old
 `_require_reference`; `CommunicationViewSet.send_email` (`POST communications/send-email/`) is
-the send naming no record, which asks nothing, as the old `if doctype and name`.
+the send naming no record, which asks for a CRM role first (PE-63) and nothing else, as
+the old `if doctype and name`.
 
 - **The row is saved before the account check** (old `communication.py:102-105`): a deployment
   with no outgoing account still records what the user typed, and answers 417 with upstream's
@@ -67,10 +68,6 @@ def _cint(value) -> int:
     if isinstance(value, str):
         return 1 if value.strip().lower() in ("1", "true", "yes") else 0
     return 1 if value else 0
-
-
-def _text(value) -> str:
-    return "" if value is None else str(value)
 
 
 # --- addresses (old `communication.py:85-182`) ---------------------------------------------
@@ -179,32 +176,37 @@ def create_communication(
     sender_full_name=None, recipients=None, communication_medium="Email", attachments=None, cc=None,
     bcc=None, communication_type=None, in_reply_to=None, user,
 ):
-    """`_make`'s first half (old `:247-301`): the addresses checked, then the row saved as the
-    caller. The caller was already asked about the record, where the decision belongs."""
-    from activities.models import Communication
+    """`_make`'s first half (old `:247-301`): the addresses checked, then the row validated by
+    Communication's serializer and saved as the caller, as the old one went through the
+    registry serializer (`:280-301`): a value of the wrong type or too long is 417 with the
+    field's message. The caller was already asked about the record, where the decision belongs."""
+    from activities.serializers import CommunicationSerializer
 
     communication_type = communication_type or "Communication"
     recipients, cc, bcc = list_to_str(recipients), list_to_str(cc), list_to_str(bcc)
     validate_addresses(communication_type, communication_medium, recipients, cc, bcc)
-    communication = Communication(
-        subject=_text(subject),
-        content=_text(content),
-        sender=_text(sender),
-        sender_full_name=_text(sender_full_name),
-        recipients=recipients,
-        cc=cc,
-        bcc=bcc,
-        communication_medium=_text(communication_medium),
-        sent_or_received=_text(sent_or_received),
-        reference_doctype=doctype or "",
-        reference_name=str(name) if name else "",
-        communication_type=communication_type,
-        message_id=new_message_id(),
-        in_reply_to=_text(in_reply_to),
-        has_attachment=bool(attachments),
+    serializer = CommunicationSerializer(
+        data={
+            "subject": subject or "",
+            "content": content or "",
+            "sender": sender or "",
+            "sender_full_name": sender_full_name or "",
+            "recipients": recipients,
+            "cc": cc,
+            "bcc": bcc,
+            "communication_medium": communication_medium or "",
+            "sent_or_received": sent_or_received or "",
+            "reference_doctype": doctype or "",
+            "reference_name": str(name) if name else "",
+            "communication_type": communication_type,
+            "message_id": new_message_id(),
+            "in_reply_to": in_reply_to or "",
+            "has_attachment": bool(attachments),
+        },
+        context={"user": user},
     )
-    communication.save(user=user)
-    return communication
+    serializer.is_valid(raise_exception=True)
+    return serializer.save(user=user)
 
 
 def add_attachments(communication, attachments, *, user) -> int:

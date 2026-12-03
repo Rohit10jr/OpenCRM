@@ -14,7 +14,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 DIRECT_MANAGER_READS = {
     ("activities/mail.py", "add_attachments", "File._default_manager"): (
         "email.make copies each File named in attachments onto the new Communication, after the "
-        "door asked read on the lead or deal (or nothing, naming no record), as the old "
+        "door asked read on the lead or deal (or a CRM role, naming no record: PE-63), as the old "
         "add_attachments (communication.py:304-345)."
     ),
     ("activities/mail.py", "outgoing_account_for", "EmailAccount._default_manager"): (

@@ -422,7 +422,7 @@ there says which).
 | 1 | A CRM role on the open resources | **PE-55** (DECISIONS 91, flagged): Task, Note, Call Log, Tag, Email Template, the two phone lookups, the rules summary; not Comment, Communication, File (§5) |
 | 2 | Who opts in to the per-record actions | §5's table |
 | 3 | `upload_file` | `<res>/upload/` plus `files/upload/`; no S24 exception |
-| 4 | `email.make` naming no record | `POST /api/v1/communications/send-email/`; no PE |
+| 4 | `email.make` naming no record | `POST /api/v1/communications/send-email/`; a CRM role first (PE-63) |
 | 5 | `get_activities` per resource | Lead and Deal routes (S7) |
 | 6 | `/files/`, `/private/files/` | unchanged, outside `/api/v1/`; `fid` kept |
 | 7 | Tag | the resource only |
