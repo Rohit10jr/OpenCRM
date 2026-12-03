@@ -1,5 +1,8 @@
 """Shared actions that document resources opt in to explicitly."""
 
+from core.mixins.apply_rules import ApplyAssignmentRulesMixin
+from core.mixins.assign import AssignMixin
+from core.mixins.assigned_users import AssignedUsersMixin
 from core.mixins.bulk_delete import BulkDeleteMixin
 from core.mixins.bulk_update import BulkUpdateMixin
 from core.mixins.comment import AddCommentMixin
@@ -15,6 +18,9 @@ from core.mixins.upload import UploadMixin
 
 __all__ = (
     "AddCommentMixin",
+    "ApplyAssignmentRulesMixin",
+    "AssignMixin",
+    "AssignedUsersMixin",
     "BulkDeleteMixin",
     "BulkUpdateMixin",
     "DeleteAttachmentMixin",
