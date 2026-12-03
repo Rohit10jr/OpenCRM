@@ -1276,11 +1276,50 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   doctype for its single value
 - **Recorded by:** the SALES milestone 12 review (Codex R-52), 2 Dec 2026
 
+### PE-55. The open ACTIVITIES resources need a CRM role
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-155,
+  DECISIONS 91, flagged for the owner); built with each resource in ACTIVITIES milestones 1
+  (Task), 2 (Note), 3 (Call Log and the phone lookups), 9 (Email Template), 10 (the rules
+  summary) and 11 (Tag)
+- **Where:** `/api/v1/tasks/...`, `/api/v1/notes/...`, `/api/v1/call-logs/...` (every route,
+  the shared actions, the list view and the call-log actions), `/api/v1/tags/...`,
+  `/api/v1/email-templates/...` (with `render/`), `GET /api/v1/telephony/contact-by-number/`,
+  `GET /api/v1/telephony/record-by-number/`, `GET /api/v1/assignment-rules/summary/` (old
+  `/api/resource/<doctype>` for those doctypes, `crm.integrations.api.get_contact_by_phone_number`,
+  `get_contact_lead_or_deal_from_number`, `crm.api.assignment_rule.get_assignment_rules_list`)
+- **Old backend:** registers no rule for CRM Task, FCRM Note or CRM Call Log, and the phone
+  lookups and the rules summary check nothing (`backend/crm_app/permissions/__init__.py`;
+  `backend/crm_app/integrations/api.py:177-187`; `backend/crm_app/api/assignment_rule.py:16-29`):
+  every signed-in user may use them. Tag: every signed-in user reads, writes and creates;
+  delete is Administrator or System Manager (`permissions/metadata_docs.py:166-180`). Email
+  Template: every signed-in user reads; create, write and delete are Administrator or System
+  Manager (`permissions/platform_docs.py:189-212`)
+- **backend_v2:** a caller with a CRM role (Sales User, Sales Manager, System Manager, or
+  Administrator) gets exactly the old rule above; any other caller lists nothing and is refused
+  every record action, create and method route. **Who is refused that was let in before:**
+  - Task, Note, Call Log, the phone lookups, the rules summary: any signed-in user without a CRM
+    role (`backend/`). Upstream's role tables already give Task, Note and Call Log only to the
+    three CRM roles (`crm_task.json:99-134`, `fcrm_note.json:58-93`, `crm_call_log.json:168-203`),
+    so for these three v2 matches upstream's audience.
+  - Tag: upstream's `All` (read, write, create; `frappe/desk/doctype/tag/tag.json:23-45`,
+    version-15) and `backend/`'s any signed-in user, without a CRM role.
+  - Email Template: upstream's Desk User (read; `email_template.json:66-81`, version-15) and
+    `backend/`'s any signed-in user, without a CRM role.
+- **Not here:** Comment, Communication and File keep the old rule: they follow their parent,
+  whose Lead or Deal rule already asks for a CRM role (PE-50), and a file attached to nothing
+  stays its owner's, so a user without a CRM role can still upload their own picture.
+- **Task, Note and Call Log never follow their parent:** a caller with a CRM role reads and
+  writes them whatever lead or deal they name, as upstream and `backend/`.
+- **Why:** upstream protects these doctypes with role tables that neither Django backend has
+  (CLAUDE.md rule 15); the same reading as PE-29, PE-49 and PE-50
+- **Recorded by:** the ACTIVITIES spec, 3 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet
 
 One candidate from `specs/KNOWN_ISSUES.md` §7, for ACTIVITIES: `assign_to.remove_multiple`
-clears every assignee, where upstream's limit of 5 leaves the sixth. Keeping it is parity
-with the old backend, and matching upstream would bring its limit back, so probably no
-entry. Confirm against `backend/` before proposing one.
+clears every assignee, where upstream's limit of 5 leaves the sixth. `backend/` clears every
+displayed assignee (`backend/crm_app/api/client.py:607-610`, read for the ACTIVITIES spec), so
+v2 keeps that as parity and no entry is proposed.

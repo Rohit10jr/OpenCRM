@@ -46,6 +46,7 @@ commit its reference was read at.
 | `/api/resource/<DocType>/<name>` — read, update, delete. Not served by `backend_v2`: replaced by each resource's document route | each resource's app | each resource's unit | — |
 | `/api/method/crm.api.no_such_thing` → `/api/v1/no-such-thing/` — negative 404 case; neither route is served | config | FOUNDATION | built |
 | `ws/realtime?token=<access>` — WebSocket | notifications | NOTIFICATIONS | — |
+| `/files/<path>`, `/private/files/<path>` — the stored file URLs, unchanged and outside `/api/v1/` (stored in `File.file_url` and in note and comment HTML); `fid` an unchanged query input of the private route | activities | ACTIVITIES | — |
 | `/admin/` — Django admin, not part of the contract | config | FOUNDATION | — |
 
 ## Models that are not doctypes
@@ -353,46 +354,52 @@ routes are ACTIVITIES'.
 The Assignment Rule **model** is built by ASSIGNMENTS (above); its row stays here because
 its protection is enforced on the routes this unit adds, and this unit marks it built.
 
+**The per-record actions** (`specs/ACTIVITIES.md` §5): the old paths took any doctype as data;
+v2 serves them on the resources listed there, as S24 has it (A-157). Every served document
+resource gains `upload/`, `delete-attachment/` and `assigned-users/`; leads, deals, contacts,
+organizations, tasks and call logs `toggle-like/`; leads and deals the timeline, comments,
+email and assignment routes. Each resource's row lists them when its milestone builds them.
+
 ### Doctypes (9)
 
-| DocType | Kind | Naming | Old protection | Declared fields | Old model | New app | Status |
-|---|---|---|---|---|---|---|---|
-| Assignment Rule | main | `Prompt()` | ruled: list rule, object rule | RO: `last_user`, `current_index` | `frappe_platform.AssignmentRule` | activities | — |
-| CRM Call Log | main | `FieldValue('id')` | reviewed-open — upstream's role table gives every CRM role read, write, create and delete, and upstream adds no row-level hook (hooks.py). Holds shared call history and recordings. |  | `crm_app.CRMCallLog` | activities | — |
-| CRM Task | main | `AutoIncrement()` | reviewed-open — collaborative - upstream grants all roles full CRUD and `pages/Tasks.vue` is a company-wide board. Deferring to the parent would empty it |  | `crm_app.CRMTask` | activities | — |
-| Comment | main | `Hash(10)` | ruled: list rule, object rule, destination re-check |  | `frappe_platform.Comment` | activities | — |
-| Communication | main | `Hash(10)` | ruled: list rule, object rule, destination re-check |  | `frappe_platform.Communication` | activities | — |
-| Email Template | main | `Prompt()` | ruled: list rule, object rule |  | `frappe_platform.EmailTemplate` | activities | — |
-| FCRM Note | main | `Hash(10)` | reviewed-open — same as CRM Task - `pages/Notes.vue` is company-wide, and a note can legitimately have no parent at all |  | `crm_app.FCRMNote` | activities | — |
-| File | main | `Hash(10)` | ruled: list rule, object rule, destination re-check |  | `frappe_platform.File` | activities | — |
-| Tag | main | `Prompt()` | ruled: list rule, object rule |  | `frappe_platform.Tag` | activities | — |
+| DocType | Kind | Naming | Old protection | Declared fields | Old model | New route | New app | Status |
+|---|---|---|---|---|---|---|---|---|
+| Assignment Rule | main | `Prompt()` | ruled: list rule, object rule | RO: `last_user`, `current_index` | `frappe_platform.AssignmentRule` | `GET /api/v1/assignment-rules/`, `POST /api/v1/assignment-rules/`, `GET /api/v1/assignment-rules/value/`, `GET /api/v1/assignment-rules/search/`, `POST /api/v1/assignment-rules/search/`, `GET /api/v1/assignment-rules/<name>/`, `PATCH /api/v1/assignment-rules/<name>/`, `DELETE /api/v1/assignment-rules/<name>/`, `GET /api/v1/assignment-rules/<name>/permissions/`, `POST /api/v1/assignment-rules/<name>/rename/`, `GET /api/v1/assignment-rules/summary/`, `POST /api/v1/assignment-rules/<docname>/duplicate/` (act-10) | activities | — |
+| CRM Call Log | main | `FieldValue('id')` | reviewed-open — upstream's role table gives every CRM role read, write, create and delete, and upstream adds no row-level hook (hooks.py). Holds shared call history and recordings. |  | `crm_app.CRMCallLog` | `GET /api/v1/call-logs/`, `POST /api/v1/call-logs/`, `GET /api/v1/call-logs/value/`, `GET /api/v1/call-logs/search/`, `POST /api/v1/call-logs/search/`, `GET /api/v1/call-logs/<name>/`, `PATCH /api/v1/call-logs/<name>/`, `DELETE /api/v1/call-logs/<name>/`, `GET /api/v1/call-logs/<name>/permissions/`, `POST /api/v1/call-logs/<name>/rename/`, `POST /api/v1/call-logs/bulk-delete/`, `GET /api/v1/call-logs/<name>/linked-documents/`, `POST /api/v1/call-logs/<name>/linked-documents/`, `GET /api/v1/call-logs/export/`, `POST /api/v1/call-logs/export/`, `GET /api/v1/call-logs/list-view/`, `POST /api/v1/call-logs/list-view/`, `GET /api/v1/call-logs/<name>/details/`, `POST /api/v1/call-logs/<name>/create-lead/`, `POST /api/v1/call-logs/<call_sid>/add-note/`, `POST /api/v1/call-logs/<call_sid>/add-task/`, `POST /api/v1/call-logs/<name>/toggle-like/`; v2: a CRM role (PE-55), never the parent's rule (act-3) | activities | — |
+| CRM Task | main | `AutoIncrement()` | reviewed-open — collaborative - upstream grants all roles full CRUD and `pages/Tasks.vue` is a company-wide board. Deferring to the parent would empty it |  | `crm_app.CRMTask` | `GET /api/v1/tasks/`, `POST /api/v1/tasks/`, `GET /api/v1/tasks/value/`, `GET /api/v1/tasks/search/`, `POST /api/v1/tasks/search/`, `GET /api/v1/tasks/<name>/`, `PATCH /api/v1/tasks/<name>/`, `DELETE /api/v1/tasks/<name>/`, `GET /api/v1/tasks/<name>/permissions/`, `POST /api/v1/tasks/bulk-delete/`, `POST /api/v1/tasks/bulk-update/`, `GET /api/v1/tasks/<name>/linked-documents/`, `POST /api/v1/tasks/<name>/linked-documents/`, `GET /api/v1/tasks/export/`, `POST /api/v1/tasks/export/`, `GET /api/v1/tasks/list-view/`, `POST /api/v1/tasks/list-view/`, `POST /api/v1/tasks/<name>/toggle-like/`; no rename (`crm_task.json` has no `allow_rename`, PE-24); v2: a CRM role (PE-55), never the parent's rule (act-1) | activities | — |
+| Comment | main | `Hash(10)` | ruled: list rule, object rule, destination re-check |  | `frappe_platform.Comment` | `GET /api/v1/comments/`, `POST /api/v1/comments/`, `GET /api/v1/comments/value/`, `GET /api/v1/comments/search/`, `POST /api/v1/comments/search/`, `GET /api/v1/comments/<name>/`, `PATCH /api/v1/comments/<name>/`, `DELETE /api/v1/comments/<name>/`, `GET /api/v1/comments/<name>/permissions/`; no rename (upstream sets no `allow_rename`, PE-24) (act-4) | activities | — |
+| Communication | main | `Hash(10)` | ruled: list rule, object rule, destination re-check |  | `frappe_platform.Communication` | `GET /api/v1/communications/`, `POST /api/v1/communications/`, `GET /api/v1/communications/value/`, `GET /api/v1/communications/search/`, `POST /api/v1/communications/search/`, `GET /api/v1/communications/<name>/`, `PATCH /api/v1/communications/<name>/`, `DELETE /api/v1/communications/<name>/`, `GET /api/v1/communications/<name>/permissions/`; no rename (upstream sets no `allow_rename`, PE-24), `POST /api/v1/communications/send-email/` (a send naming no record; act-5, act-9) | activities | — |
+| Email Template | main | `Prompt()` | ruled: list rule, object rule |  | `frappe_platform.EmailTemplate` | `GET /api/v1/email-templates/`, `POST /api/v1/email-templates/`, `GET /api/v1/email-templates/value/`, `GET /api/v1/email-templates/search/`, `POST /api/v1/email-templates/search/`, `GET /api/v1/email-templates/<name>/`, `PATCH /api/v1/email-templates/<name>/`, `DELETE /api/v1/email-templates/<name>/`, `GET /api/v1/email-templates/<name>/permissions/`, `POST /api/v1/email-templates/<name>/rename/`, `GET /api/v1/email-templates/list-view/`, `POST /api/v1/email-templates/list-view/`, `GET /api/v1/email-templates/<name>/render/`, `POST /api/v1/email-templates/<name>/render/`; v2: a CRM role first (PE-55) (act-9) | activities | — |
+| FCRM Note | main | `Hash(10)` | reviewed-open — same as CRM Task - `pages/Notes.vue` is company-wide, and a note can legitimately have no parent at all |  | `crm_app.FCRMNote` | `GET /api/v1/notes/`, `POST /api/v1/notes/`, `GET /api/v1/notes/value/`, `GET /api/v1/notes/search/`, `POST /api/v1/notes/search/`, `GET /api/v1/notes/<name>/`, `PATCH /api/v1/notes/<name>/`, `DELETE /api/v1/notes/<name>/`, `GET /api/v1/notes/<name>/permissions/`, `POST /api/v1/notes/<name>/rename/`, `GET /api/v1/notes/export/`, `POST /api/v1/notes/export/`, `GET /api/v1/notes/list-view/`, `POST /api/v1/notes/list-view/`; v2: a CRM role (PE-55), never the parent's rule (act-2) | activities | — |
+| File | main | `Hash(10)` | ruled: list rule, object rule, destination re-check |  | `frappe_platform.File` | `GET /api/v1/files/`, `POST /api/v1/files/`, `GET /api/v1/files/value/`, `GET /api/v1/files/search/`, `POST /api/v1/files/search/`, `GET /api/v1/files/<name>/`, `PATCH /api/v1/files/<name>/`, `DELETE /api/v1/files/<name>/`, `GET /api/v1/files/<name>/permissions/`; no rename (upstream sets no `allow_rename`, PE-24), `POST /api/v1/files/upload/` (a file attached to nothing), `GET /api/v1/files/uploader-defaults/` (act-6) | activities | — |
+| Tag | main | `Prompt()` | ruled: list rule, object rule |  | `frappe_platform.Tag` | `GET /api/v1/tags/`, `POST /api/v1/tags/`, `GET /api/v1/tags/value/`, `GET /api/v1/tags/search/`, `POST /api/v1/tags/search/`, `GET /api/v1/tags/<name>/`, `PATCH /api/v1/tags/<name>/`, `DELETE /api/v1/tags/<name>/`, `GET /api/v1/tags/<name>/permissions/`, `POST /api/v1/tags/<name>/rename/`; v2: a CRM role first (PE-55) (act-11) | activities | — |
 
 ### Method paths (22)
 
-| Dotted path | Verbs | Access | Old source | New app | Status |
-|---|---|---|---|---|---|
-| `crm.api.activities.get_activities` | GET/POST | auth | `crm_app/api/activities.py:get_activities` | activities | — |
-| `crm.api.assignment_rule.duplicate_assignment_rule` | GET/POST | auth | `crm_app/api/assignment_rule.py:duplicate_assignment_rule` | activities | — |
-| `crm.api.assignment_rule.get_assignment_rules_list` | GET/POST | auth | `crm_app/api/assignment_rule.py:get_assignment_rules_list` | activities | — |
-| `crm.api.comment.add_comment` | GET/POST | auth | `crm_app/api/comment.py:add_comment` | activities | — |
-| `crm.api.delete_attachment` | DELETE/POST | auth | `crm_app/api/misc.py:delete_attachment` | activities | — |
-| `crm.api.doc.get_assigned_users` | GET/POST | auth | `crm_app/api/doc.py:get_assigned_users` | activities | — |
-| `crm.api.doc.remove_assignments` | GET/POST | auth | `crm_app/api/doc.py:remove_assignments` | activities | — |
-| `crm.api.get_file_uploader_defaults` | GET/POST | auth | `crm_app/api/misc.py:get_file_uploader_defaults` | activities | — |
-| `crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log` | POST | auth | `crm_app/api/call_log.py:create_lead_from_call_log` | activities | — |
-| `crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log` | GET/POST | auth | `crm_app/api/call_log.py:get_call_log` | activities | — |
-| `crm.integrations.api.add_note_to_call_log` | GET/POST | auth | `crm_app/integrations/api.py:add_note_to_call_log` | activities | — |
-| `crm.integrations.api.add_task_to_call_log` | GET/POST | auth | `crm_app/integrations/api.py:add_task_to_call_log` | activities | — |
-| `crm.integrations.api.get_contact_by_phone_number` | GET/POST | auth | `crm_app/integrations/api.py:get_contact_by_phone_number` | activities | — |
-| `crm.integrations.api.get_contact_lead_or_deal_from_number` | GET/POST | auth | `crm_app/integrations/api.py:get_contact_lead_or_deal_from_number` | activities | — |
-| `frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply` | GET/POST | auth | `crm_app/assignment_rules.py:bulk_apply` | activities | — |
-| `frappe.core.doctype.communication.email.make` | POST | auth | `crm_app/api/communication.py:make` | activities | — |
-| `frappe.desk.form.assign_to.add_multiple` | POST | auth | `crm_app/api/client.py:assign_to_add_multiple` | activities | — |
-| `frappe.desk.form.assign_to.add` | POST | auth | `crm_app/api/client.py:assign_to_add` | activities | — |
-| `frappe.desk.form.assign_to.remove_multiple` | POST | auth | `crm_app/api/client.py:assign_to_remove_multiple` | activities | — |
-| `frappe.desk.like.toggle_like` | POST | auth | `crm_app/api/client.py:toggle_like` | activities | — |
-| `frappe.email.doctype.email_template.email_template.get_email_template` | GET/POST | auth | `crm_app/api/email_template.py:get_email_template` | activities | — |
-| `upload_file` | POST | auth +request | `crm_app/api/upload.py:upload_file` | activities | — |
+| Dotted path | Verbs | Access | Old source | New route | New app | Status |
+|---|---|---|---|---|---|---|
+| `crm.api.activities.get_activities` | GET/POST | auth | `crm_app/api/activities.py:get_activities` | `GET /api/v1/leads/<name>/activities/`, `GET /api/v1/deals/<name>/activities/` (`name` in the URL; the resource from the URL, S7) | activities | — |
+| `crm.api.assignment_rule.duplicate_assignment_rule` | GET/POST | auth | `crm_app/api/assignment_rule.py:duplicate_assignment_rule` | `POST /api/v1/assignment-rules/<docname>/duplicate/` (`docname` in the URL; `new_name` in the body; GET 405) | activities | — |
+| `crm.api.assignment_rule.get_assignment_rules_list` | GET/POST | auth | `crm_app/api/assignment_rule.py:get_assignment_rules_list` | `GET /api/v1/assignment-rules/summary/` (PE-55) | activities | — |
+| `crm.api.comment.add_comment` | GET/POST | auth | `crm_app/api/comment.py:add_comment` | `POST /api/v1/<res>/<name>/comments/` on leads and deals (`reference_doctype`, `reference_name` in the URL; `content`, `attachments` in the body) | activities | — |
+| `crm.api.delete_attachment` | DELETE/POST | auth | `crm_app/api/misc.py:delete_attachment` | `POST /api/v1/<res>/<name>/delete-attachment/` on every served document resource (`doctype`, `docname` in the URL; `file_url` in the body) | activities | — |
+| `crm.api.doc.get_assigned_users` | GET/POST | auth | `crm_app/api/doc.py:get_assigned_users` | `GET /api/v1/<res>/<name>/assigned-users/` on every served document resource (`doctype`, `name` in the URL) | activities | — |
+| `crm.api.doc.remove_assignments` | GET/POST | auth | `crm_app/api/doc.py:remove_assignments` | `POST /api/v1/<res>/<name>/remove-assignments/` on leads and deals (`doctype`, `name` in the URL; `assignees`, `ignore_permissions` in the body; GET 405) | activities | — |
+| `crm.api.get_file_uploader_defaults` | GET/POST | auth | `crm_app/api/misc.py:get_file_uploader_defaults` | `GET /api/v1/files/uploader-defaults/` (`doctype` an accepted, unused query input) | activities | — |
+| `crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log` | POST | auth | `crm_app/api/call_log.py:create_lead_from_call_log` | `POST /api/v1/call-logs/<name>/create-lead/` (`call_log` in the URL; `lead_details` in the body) | activities | — |
+| `crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log` | GET/POST | auth | `crm_app/api/call_log.py:get_call_log` | `GET /api/v1/call-logs/<name>/details/` (`name` in the URL) | activities | — |
+| `crm.integrations.api.add_note_to_call_log` | GET/POST | auth | `crm_app/integrations/api.py:add_note_to_call_log` | `POST /api/v1/call-logs/<call_sid>/add-note/` (`call_sid` in the URL; `note` in the body; GET 405) | activities | — |
+| `crm.integrations.api.add_task_to_call_log` | GET/POST | auth | `crm_app/integrations/api.py:add_task_to_call_log` | `POST /api/v1/call-logs/<call_sid>/add-task/` (`call_sid` in the URL; `task` in the body; GET 405) | activities | — |
+| `crm.integrations.api.get_contact_by_phone_number` | GET/POST | auth | `crm_app/integrations/api.py:get_contact_by_phone_number` | `GET /api/v1/telephony/contact-by-number/` (`phone_number`; PE-55) | activities | — |
+| `crm.integrations.api.get_contact_lead_or_deal_from_number` | GET/POST | auth | `crm_app/integrations/api.py:get_contact_lead_or_deal_from_number` | `GET /api/v1/telephony/record-by-number/` (`number`; PE-55) | activities | — |
+| `frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply` | GET/POST | auth | `crm_app/assignment_rules.py:bulk_apply` | `POST /api/v1/<res>/apply-assignment-rules/` on leads and deals (`doctype` in the URL; `docnames` in the body; GET 405) | activities | — |
+| `frappe.core.doctype.communication.email.make` | POST | auth | `crm_app/api/communication.py:make` | `POST /api/v1/<res>/<name>/send-email/` on leads and deals (`doctype`, `name` in the URL), and `POST /api/v1/communications/send-email/` for a send naming no record; every other input unchanged | activities | — |
+| `frappe.desk.form.assign_to.add_multiple` | POST | auth | `crm_app/api/client.py:assign_to_add_multiple` | `POST /api/v1/<res>/bulk-assign/` on leads and deals (`doctype` in the URL; `name`, `assign_to`, `description` in the body) | activities | — |
+| `frappe.desk.form.assign_to.add` | POST | auth | `crm_app/api/client.py:assign_to_add` | `POST /api/v1/<res>/<name>/assign/` on leads and deals (`doctype`, `name` in the URL; `assign_to`, `description` in the body) | activities | — |
+| `frappe.desk.form.assign_to.remove_multiple` | POST | auth | `crm_app/api/client.py:assign_to_remove_multiple` | `POST /api/v1/<res>/bulk-unassign/` on leads and deals (`doctype` in the URL; `names` in the body) | activities | — |
+| `frappe.desk.like.toggle_like` | POST | auth | `crm_app/api/client.py:toggle_like` | `POST /api/v1/<res>/<name>/toggle-like/` on leads, deals, contacts, organizations, tasks, call logs (`doctype`, `name` in the URL; `add` in the body) | activities | — |
+| `frappe.email.doctype.email_template.email_template.get_email_template` | GET/POST | auth | `crm_app/api/email_template.py:get_email_template` | `GET /api/v1/email-templates/<template_name>/render/`, `POST` the same (`template_name` in the URL; `doc`) | activities | — |
+| `upload_file` | POST | auth +request | `crm_app/api/upload.py:upload_file` | `POST /api/v1/<res>/upload/` on every served document resource (`doctype` in the URL; `docname` stays in the form: saved, not saved yet, or absent) and `POST /api/v1/files/upload/` for a file attached to nothing; every other multipart input unchanged | activities | — |
 
 ## DATA_IMPORT
 
