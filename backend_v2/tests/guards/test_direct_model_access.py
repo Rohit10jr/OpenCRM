@@ -12,6 +12,31 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 # A direct manager read is correct only where the row-rule queryset is deliberately not
 # the operation being performed. Keys are (relative file, qualified function, access).
 DIRECT_MANAGER_READS = {
+    ("activities/mail.py", "add_attachments", "File._default_manager"): (
+        "email.make copies each File named in attachments onto the new Communication, after the "
+        "door asked read on the lead or deal (or nothing, naming no record), as the old "
+        "add_attachments (communication.py:304-345)."
+    ),
+    ("activities/mail.py", "outgoing_account_for", "EmailAccount._default_manager"): (
+        "The Email Account already stamped on a Communication being sent, to send through it "
+        "again (old communication.py:463-464); the account is never answered."
+    ),
+    ("activities/mail.py", "outgoing_account_for", "Communication._default_manager"): (
+        "Stamps the sending account on the row by update(), not an edit, so modified stays "
+        "(old communication.py:467-471)."
+    ),
+    ("activities/mail.py", "build_message", "Communication._default_manager"): (
+        "The answered Communication's message_id for the In-Reply-To header, as the old "
+        "build_message (communication.py:542-549); nothing of that row is answered."
+    ),
+    ("activities/mail.py", "build_message", "File._default_manager"): (
+        "The File rows attached to the Communication being sent, read from disk into the "
+        "message (old communication.py:568-584)."
+    ),
+    ("activities/mail.py", "send_communication", "Communication._default_manager"): (
+        "The send's claim: the row locked, communication_date stamped by update() and released "
+        "when the send raises, by the request or the worker (old communication.py:654-684)."
+    ),
     ("activities/timeline.py", "_listed", "model._default_manager"): (
         "The timeline's tasks, notes and calls, each through its routed resource's own "
         "list_rule (rules_for), as the old fetch_rows went through base_queryset "
