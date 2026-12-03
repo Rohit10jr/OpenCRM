@@ -1,8 +1,13 @@
 """ACTIVITIES' resources (specs/ACTIVITIES.md §5)."""
 
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
 from configuration.export_fields import export_field_info_for
 from configuration.mixins import ListViewMixin
 from core.access import Access
+from core.exceptions import DoesNotExistError, PermissionError as APIPermissionError
+from core.inputs import build_payload
 from core.mixins import (
     BulkDeleteMixin,
     BulkUpdateMixin,
@@ -11,12 +16,24 @@ from core.mixins import (
     ListExportMixin,
     RenameMixin,
 )
+from core.query import by_name
+from core.renderers import Envelope
 from core.roles import crm_role_list_rule, has_crm_role
-from core.views import DocumentViewSet
+from core.translate import _
+from core.views import BaseAPIView, DocumentViewSet
 
-from .list_views import NoteListView, TaskListView
-from .models import CRMTask, FCRMNote
-from .serializers import DOCUMENT_FIELDS, NOTE_FIELDS, TASK_FIELDS, CRMTaskSerializer, FCRMNoteSerializer
+from . import call_logs, phone
+from .list_views import CallLogListView, NoteListView, TaskListView
+from .models import CRMCallLog, CRMTask, FCRMNote
+from .serializers import (
+    CALL_LOG_FIELDS,
+    DOCUMENT_FIELDS,
+    NOTE_FIELDS,
+    TASK_FIELDS,
+    CRMCallLogSerializer,
+    CRMTaskSerializer,
+    FCRMNoteSerializer,
+)
 
 
 class CRMTaskViewSet(
@@ -66,3 +83,137 @@ class FCRMNoteViewSet(ListViewMixin, LinkSearchMixin, ListExportMixin, RenameMix
     @staticmethod
     def has_object_rule(user, document, ptype):
         return has_crm_role(user)
+
+
+class CRMCallLogViewSet(
+    ListViewMixin, BulkDeleteMixin, LinkedDocumentsMixin, LinkSearchMixin, ListExportMixin,
+    RenameMixin, DocumentViewSet,
+):
+    """Call logs (act-3): a CRM role (PE-55), whatever lead or deal a call names: a call never
+    follows its parent (upstream's role table, `crm_call_log.json:168-203`; `backend/` has no
+    rule). Bulk delete and linked documents, not bulk update (`CallLogsListView.vue:175-183`);
+    rename, as `crm_call_log.json` sets `allow_rename` (PE-24). The four call-log actions are
+    the old method paths `get_call_log`, `create_lead_from_call_log`, `add_note_to_call_log`
+    and `add_task_to_call_log` (spec §3.7; their work is `activities/call_logs.py`)."""
+
+    export_field_info = staticmethod(export_field_info_for(CRMCallLog))
+    list_view_class = CallLogListView
+    access = Access.ruled()
+    serializer_class = CRMCallLogSerializer
+    readable_fields = CRMCallLogSerializer.Meta.fields
+    filterable_fields = (*DOCUMENT_FIELDS, *CALL_LOG_FIELDS)
+    sortable_fields = (*DOCUMENT_FIELDS, *CALL_LOG_FIELDS)
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return crm_role_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return has_crm_role(user)
+
+    def _call_for_action(self, name, write_refusal):
+        """The call an action works on, checked in the old order with PE-55 in front of the
+        old write check: a missing call is 404 "CRM Call Log {name} not found" (before any
+        permission question, as the old `frappe.get_doc` first, `call_log.py:103-109`,
+        `integrations/api.py:108-112`); then a caller with no CRM role gets **the record
+        route's refusal**, 403 "No permission for CRM Call Log {name}", not the action's own
+        old sentence. Chosen because PE-55 is one gate on the whole resource: every door of
+        `call-logs/` (and of `tasks/` and `notes/`) refuses a caller without a CRM role with
+        that sentence, so the actions answer as the record route does and `details/` (which
+        is the record route's read) agrees with them. The old write check stays behind it,
+        with the old sentence; under PE-55 alone it no longer refuses anyone."""
+        call = by_name(CRMCallLog, name).first()
+        if call is None:
+            raise DoesNotExistError(_("{0} {1} not found").format(self.document_type, name))
+        if not has_crm_role(self.request.user):
+            raise APIPermissionError(
+                _("No permission for {0} {1}").format(self.document_type, name),
+                title=_("Not Permitted"),
+            )
+        if self.has_object_rule(self.request.user, call, "write") is False:
+            raise APIPermissionError(write_refusal, title=_("Not Permitted"))
+        return call
+
+    @action(detail=True, methods=("get",), url_path="details")
+    def details(self, request, pk=None):
+        """The old `get_call_log` (`api/call_log.py:28-79`): read on the call, as the record
+        route (404, then 403 "No permission for CRM Call Log {name}", PE-55)."""
+        call = self._object_by_name("read")
+        return Response(Envelope(call_logs.get_call_log(call, user=request.user), "message"))
+
+    @action(detail=True, methods=("post",), url_path="create-lead")
+    def create_lead(self, request, pk=None):
+        """The old `create_lead_from_call_log` (`call_log.py:82-141`): an unusable name is 417
+        "A valid call log is required."; a missing call 404 before any permission question;
+        then PE-55 and the old write check ("You are not permitted to update this call
+        log."); `lead_details` in the body. Answers the new lead's name."""
+        inputs = build_payload(request)
+        call = self._call_for_action(
+            call_logs.call_log_name(pk), _("You are not permitted to update this call log.")
+        )
+        name = call_logs.create_lead_from_call_log(call, inputs.get("lead_details"), user=request.user)
+        return Response(Envelope(name, "message"))
+
+    @action(detail=True, methods=("post",), url_path="add-note")
+    def add_note(self, request, pk=None):
+        """The old `add_note_to_call_log` (`integrations/api.py:116-137`): a missing call
+        404, PE-55, then write on the call, else 403 "Not permitted"; `note` in the body."""
+        inputs = build_payload(request)
+        call = self._call_for_action(str(pk), _("Not permitted"))
+        return Response(
+            Envelope(call_logs.add_note_to_call_log(call, inputs.get("note"), user=request.user), "message")
+        )
+
+    @action(detail=True, methods=("post",), url_path="add-task")
+    def add_task(self, request, pk=None):
+        """The old `add_task_to_call_log` (`integrations/api.py:140-174`): as `add-note/`;
+        `task` in the body."""
+        inputs = build_payload(request)
+        call = self._call_for_action(str(pk), _("Not permitted"))
+        return Response(
+            Envelope(call_logs.add_task_to_call_log(call, inputs.get("task"), user=request.user), "message")
+        )
+
+
+def _require_crm_role(user) -> None:
+    """PE-55 on the two phone lookups (the old ones checked nothing,
+    `integrations/api.py:177-187`): a caller with no CRM role is 403 "Not permitted", the
+    sentence v2's non-resource CRM calls use (`contacts/actions.py`, `sales/services.py`)."""
+    if not has_crm_role(user):
+        raise APIPermissionError(_("Not permitted"), title=_("Not Permitted"))
+
+
+def _number_input(request, inputs, key):
+    """The number as the old dispatcher decoded it, with one change (PE-56): a query value
+    of digits only (`9876543210`) is JSON-decoded to an int, which `phonenumbers` cannot
+    parse (the old answer was a 500), so that value alone is passed as the text the client
+    sent. Any other value keeps the old decoding (`null` is None, a quoted number unquoted)."""
+    raw = request.query_params.get(key)
+    if raw is not None and raw.isascii() and raw.isdigit():
+        return raw
+    return inputs.get(key)
+
+
+class ContactByNumberView(BaseAPIView):
+    """`GET /api/v1/telephony/contact-by-number/`, the old
+    `crm.integrations.api.get_contact_by_phone_number` (`phone_number`): the contact, lead or
+    deal's primary contact behind the number, or `{"mobile_no": ...}` (`activities/phone.py`)."""
+
+    def get(self, request):
+        _require_crm_role(request.user)
+        inputs = self.get_inputs(request)
+        return self.envelope(phone.get_contact_by_phone_number(_number_input(request, inputs, "phone_number")))
+
+
+class RecordByNumberView(BaseAPIView):
+    """`GET /api/v1/telephony/record-by-number/`, the old
+    `crm.integrations.api.get_contact_lead_or_deal_from_number` (`number`): `[docname,
+    doctype]`, or `[null, null]`."""
+
+    def get(self, request):
+        _require_crm_role(request.user)
+        inputs = self.get_inputs(request)
+        docname, doctype = phone.get_contact_lead_or_deal_from_number(_number_input(request, inputs, "number"))
+        return self.envelope([docname, doctype])

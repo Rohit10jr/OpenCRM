@@ -2,7 +2,7 @@
 
 from core.serializers import DocumentSerializer
 
-from .models import CRMTask, FCRMNote
+from .models import CRMCallLog, CRMTask, FCRMNote
 
 DOCUMENT_FIELDS = (
     "name", "owner", "modified_by", "creation", "modified", "idx", "docstatus",
@@ -27,3 +27,18 @@ class FCRMNoteSerializer(DocumentSerializer):
     class Meta:
         model = FCRMNote
         fields = (*DOCUMENT_FIELDS, *NOTE_FIELDS)
+
+
+CALL_LOG_FIELDS = (
+    "id", "from", "to", "status", "type", "medium", "telephony_medium", "start_time",
+    "end_time", "duration", "recording_url", "note", "receiver", "caller",
+    "reference_doctype", "reference_docname",
+)
+
+
+class CRMCallLogSerializer(DocumentSerializer):
+    """The call and its Dynamic Link rows (`links`, the model's polymorphic table)."""
+
+    class Meta:
+        model = CRMCallLog
+        fields = (*DOCUMENT_FIELDS, *CALL_LOG_FIELDS, "links")
