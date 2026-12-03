@@ -55,6 +55,7 @@ Content-Type: application/json
 # ---- cleanup first ---------------------------------------------------------------------
 
 ### 0.4 leftover throwaway user -> 200|404
+# @purge-notifications User | zz.temp@example.com
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/users/zz.temp@example.com/
@@ -68,12 +69,14 @@ GET {{host}}/api/v1/invitations/?fields=["name"]&filters=[["email","like","zz.%2
 Authorization: Bearer {{token}}
 
 ### 0.6 -> 200|404
+# @purge-notifications CRM Invitation | {{old_inv.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/invitations/{{old_inv.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.7 -> 200|404
+# @purge-notifications CRM Invitation | {{old_inv.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/invitations/{{old_inv.response.body.$.message[1].name}}/
@@ -87,6 +90,7 @@ GET {{host}}/api/v1/leads/?fields=["name"]&filters=[["first_name","like","ZZ Att
 Authorization: Bearer {{token}}
 
 ### 0.9 -> 200|404
+# @purge-notifications CRM Lead | {{old_l.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[0].name}}/
@@ -601,11 +605,13 @@ DELETE {{host}}/api/v1/leads/{{lead_req.response.body.$.message.name}}/
 Authorization: Bearer {{mtoken}}
 
 ### 8.2 delete the invitation -> 200
+# @purge-notifications CRM Invitation | {{invrow.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/invitations/{{invrow.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.3 delete the throwaway account -> 200
+# @purge-notifications User | zz.temp@example.com
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/users/zz.temp@example.com/
 Authorization: Bearer {{token}}

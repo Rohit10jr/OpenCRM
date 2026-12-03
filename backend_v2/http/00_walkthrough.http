@@ -91,6 +91,7 @@ Content-Type: application/json
 # =========================================================================================
 
 ### 2.0a Clean up a previous run -> 200|404
+# @purge-notifications CRM Organization | Acme Test Co
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 # Every file removes its own leftovers FIRST, so a run that died halfway does not make
@@ -186,6 +187,7 @@ DELETE {{host}}/api/v1/organizations/R/GA/
 Authorization: Bearer {{token}}
 
 ### 2.13b Delete Acme Test Co -> 200, {"data": null}
+# @purge-notifications CRM Organization | Acme Test Co
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/organizations/Acme%20Test%20Co/
 Authorization: Bearer {{token}}
@@ -288,6 +290,7 @@ GET {{host}}/api/v1/deals/CRM-DEAL-2026-00101/
 Authorization: Bearer {{token}}
 
 ### 3.13 Clean up the walkthrough lead
+# @purge-notifications CRM Lead | {{lead.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/leads/{{lead.response.body.$.message.name}}/
@@ -342,6 +345,7 @@ GET {{host}}/api/v1/leads/{{orphan.response.body.$.message.name}}/
 Authorization: Bearer {{sales_token}}
 
 ### 4.7 Administrator can, and cleans it up
+# @purge-notifications CRM Lead | {{orphan.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/leads/{{orphan.response.body.$.message.name}}/
 Authorization: Bearer {{token}}

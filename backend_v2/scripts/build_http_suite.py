@@ -1016,6 +1016,40 @@ def _method_path(url: str) -> str:
     return unquote(match.group(1))
 
 
+#: The marker the runner expands, before the block's own request and as its caller, into a
+#: list of the CRM Notification rows naming the record and a delete of each (A-183).
+PURGE_MARKER = "# @purge-notifications"
+#: The caller every teardown delete runs as: the `{{admin}}` login, which may delete any
+#: notification (`notifications/views.py`, Administrator and System Manager see them all).
+TEARDOWN_AUTH = "Authorization: Bearer {{token}}"
+
+
+def _purge_before_teardown(blocks: list[HttpBlock], route_map: RouteMap) -> None:
+    """A teardown delete of a record (DELETE on its record route, as `{{token}}`, taking
+    only 200 or 404) is preceded by a purge of the notifications naming that record, so a
+    replay leaves nothing a later run's cleanup trips over. Never on a block that expects
+    a refusal: refusals are what those blocks test (A-183)."""
+    record_routes = []
+    for doctype, entry in route_map.doctypes.items():
+        for verb, path in entry.routes:
+            if verb == "DELETE" and path.endswith("/<name>/"):
+                pattern = re.escape("{{host}}" + path).replace(re.escape("<name>"), "([^/?]+)")
+                record_routes.append((re.compile(pattern + "$"), doctype))
+    for block in blocks:
+        request = block.request
+        if request is None or request[0] != "DELETE" or "# @negative" in block.lines:
+            continue
+        if TEARDOWN_AUTH not in block.lines or any(line.startswith(PURGE_MARKER) for line in block.lines):
+            continue
+        statuses = block.expected_statuses
+        if statuses and not set(statuses) <= {200, 404}:
+            continue
+        for pattern, doctype in record_routes:
+            if match := pattern.match(request[1]):
+                _annotate(block, f"{PURGE_MARKER} {doctype} | {unquote(match.group(1))}")
+                break
+
+
 def rewrite_http(text: str, route_map: RouteMap, filename: str = "fixture.http") -> str:
     document = parse_http(text)
     _mark_cleanup_blocks(document.blocks)
@@ -1071,6 +1105,7 @@ def rewrite_http(text: str, route_map: RouteMap, filename: str = "fixture.http")
     _wait_for_unit(document.blocks, filename)
     _wait_after_waiting(document.blocks, filename)
     _wait_with_named(document.blocks, filename)
+    _purge_before_teardown(document.blocks, route_map)
 
     for block in document.blocks:
         block.lines = [
