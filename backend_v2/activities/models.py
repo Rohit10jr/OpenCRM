@@ -284,3 +284,28 @@ class CRMTask(AutoIncrementDocument):
         elif not self.assigned_to_id and previous:
             cancel_assignment(self.DOCTYPE, self.pk, [previous], by=by)
         self._loaded_assigned_to = self.assigned_to_id
+
+
+# -- FCRM Note (ACTIVITIES act-2) --------------------------------------------------------
+
+class FCRMNote(BaseDocument):
+    """A note (old `backend/crm_app/models/core_sales.py:1245-1283`; specs/ACTIVITIES.md §3.3).
+
+    Never follows its lead or deal (PE-55, spec §4). No version history: no `TRACKED_FIELDS`,
+    as `backend/`. Deleting a note sets a call log's `note` to null (Call Log, act-3)."""
+
+    DOCTYPE = "FCRM Note"
+    NAME_STRATEGY = Hash()
+    SEARCH_FIELD = "title"
+    DYNAMIC_LINK_FIELDS = (("reference_doctype", "reference_docname"),)
+
+    title = models.CharField(max_length=280)
+    content = models.TextField(blank=True, default="")
+    reference_doctype = models.CharField(max_length=140, blank=True, default="CRM Lead", db_index=True)
+    reference_docname = models.CharField(max_length=140, blank=True, default="", db_index=True)
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["-modified"]
+        indexes = [
+            models.Index(fields=["reference_doctype", "reference_docname"], name="fcrm_note_reference_idx"),
+        ]
