@@ -35,6 +35,7 @@ from core.mixins import (
     LinkSearchMixin,
     ListExportMixin,
     RenameMixin,
+    ToggleLikeMixin,
     UploadMixin,
 )
 from core.renderers import Envelope
@@ -167,6 +168,7 @@ class AddressViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearch
 class ContactViewSet(
     UploadMixin,
     DeleteAttachmentMixin,
+    ToggleLikeMixin,
     ListViewMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,
@@ -307,6 +309,7 @@ class CRMTerritoryViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkS
 class CRMOrganizationViewSet(
     UploadMixin,
     DeleteAttachmentMixin,
+    ToggleLikeMixin,
     ListViewMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,

@@ -1378,6 +1378,37 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   (`frontend/src/composables/useAttachments.js:35-41`), so no screen sees a difference
 - **Recorded by:** the ACTIVITIES milestone 7 build, 3 Dec 2026
 
+### PE-59. `comments/` without `content` saves an empty comment
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-169; it only
+  replaces a 500, as PE-57); ACTIVITIES milestone 8
+- **Where:** `POST /api/v1/leads/<name>/comments/`, `POST /api/v1/deals/<name>/comments/` (old
+  `crm.api.comment.add_comment`)
+- **Old backend:** `content` is a required argument; the dispatcher calls the function with
+  only the keys sent, so without it the call raises on the missing argument, a 500
+  (`backend/frappe_core/whitelist.py:75-92`, `backend/frappe_core/method_views.py:63`,
+  `backend/crm_app/api/comment.py:118-123`)
+- **backend_v2:** the same checks in the same order (the record, then write on it), then the
+  comment is saved with empty content and its data answered, as for an explicit `""`
+- **Why:** a crash is not an answer; the comment box always sends `content`
+  (`frontend/src/components/CommunicationArea.vue:237-242`), so no screen sees a difference
+- **Recorded by:** the ACTIVITIES milestone 8 build, 3 Dec 2026
+
+### PE-62. The timeline's field label is the DocField's label
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-169; the
+  owner's rule of 29 Nov 2026: follow upstream where the port got it wrong); ACTIVITIES milestone 8
+- **Where:** `GET /api/v1/leads/<name>/activities/`, `GET /api/v1/deals/<name>/activities/`
+  (old `crm.api.activities.get_activities`), each field-change entry's `data.field_label`
+- **Old backend:** the old model field's `verbose_name`, which no tracked field sets, so
+  Django's default, the name with spaces ("deal value")
+  (`backend/crm_app/api/activities.py:190-199`)
+- **Upstream:** the DocField's `label`, else the field name (`crm/api/activities.py:79`, `:220`)
+- **backend_v2:** as upstream, from the field metadata (`configuration.field_meta`): "Deal
+  Value", "Annual Revenue"
+- **Why:** the timeline is read by people; the old text was a porting slip
+- **Recorded by:** the ACTIVITIES milestone 8 build, 3 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet

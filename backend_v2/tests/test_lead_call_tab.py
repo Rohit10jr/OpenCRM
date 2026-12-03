@@ -4,8 +4,7 @@ Ported (REBUILD_PLAN S14) from ``backend/tests/test_lead_call_tab.py`` (both); e
 unchanged. ``crm/api/activities.py:376-467`` ends with ``parse_call_log`` over every call it
 found, and ``CallArea.vue`` reads ``_caller`` and ``_receiver`` straight off each row.
 
-`get_activities` is `GET /api/v1/leads/<name>/activities/`, which ACTIVITIES act-8 builds (spec
-§5, §7): until then both cases are skipped, and act-8 lifts the mark.
+`get_activities` is `GET /api/v1/leads/<name>/activities/` (ACTIVITIES act-8).
 `frappe.client.set_value` on the call is its record's PATCH. Documents are saved through the
 model as their user; the lead status is `sales/0002`'s.
 """
@@ -15,10 +14,7 @@ import pytest
 from activities.models import CRMCallLog
 from sales.models import CRMLead, CRMLeadStatus
 
-pytestmark = [
-    pytest.mark.django_db,
-    pytest.mark.skip(reason="the timeline route `leads/<name>/activities/` is ACTIVITIES act-8's"),
-]
+pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
