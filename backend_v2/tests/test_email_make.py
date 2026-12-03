@@ -370,6 +370,23 @@ def test_attachments_are_copied_onto_the_communication_and_sent(
     assert mimetypes.guess_type("quote.pdf")[0] == "application/pdf"
 
 
+def test_the_copy_keeps_the_source_files_name_not_the_urls(auth_api, alice_lead, outgoing_account, administrator):
+    """New (Codex R-64): the copy is created with the source's `file_name`
+    (`backend/crm_app/communication.py:335-343`), which `_set_file_name` keeps when it is set,
+    so a name that differs from the URL's last segment survives the copy. (A remote URL keeps
+    both as given; a local file's save would move its URL to its name.)"""
+    url = "https://cdn.example.test/quote.pdf"
+    source = File(file_name="Q3 Quote.pdf", file_url=url, is_private=False)
+    source.save(user=administrator)
+    assert (source.file_name, source.file_url) == ("Q3 Quote.pdf", url)
+
+    response = auth_api.post(make_url(alice_lead), _payload(attachments=[source.name]), format="json")
+    assert response.status_code == 200, response.content[:300]
+
+    copy = File.objects.get(attached_to_doctype="Communication", attached_to_name=response.json()["message"]["name"])
+    assert (copy.file_name, copy.file_url) == ("Q3 Quote.pdf", url)
+
+
 def test_a_stale_attachment_name_is_skipped_not_fatal(auth_api, alice_lead, outgoing_account, uploaded_files):
     """Upstream reads `attach.file_url` off None and 500s; `backend/` skips the name."""
     response = auth_api.post(
@@ -519,3 +536,29 @@ def test_get_is_refused(auth_api, alice_lead):
 
 def test_it_needs_authentication(api, alice_lead):
     assert api.post(make_url(alice_lead), _payload(), format="json").status_code == 401
+
+
+# --- the row's own validation (new: Codex R-64) ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "field, value, message",
+    [
+        ("sender", ["alice@example.com"], "sender: Not a valid string."),
+        ("sender", "a" * 141, "sender: Ensure this field has no more than 140 characters."),
+        ("communication_medium", "m" * 51, "communication_medium: Ensure this field has no more than 50 characters."),
+        ("communication_type", ["Communication"], "communication_type: Not a valid string."),
+        ("in_reply_to", "r" * 141, "in_reply_to: Ensure this field has no more than 140 characters."),
+    ],
+)
+def test_the_row_is_validated_as_the_old_serializer_did(auth_api, alice_lead, outgoing_account, field, value, message):
+    """The old row went through the registry serializer (`backend/crm_app/communication.py:280-301`),
+    whose fields are the model's (a text column, `max_length` 140 or 50): a value of the wrong
+    type or too long is 417 with the field's message, and nothing is saved or sent."""
+    before = Communication.objects.count()
+    response = auth_api.post(make_url(alice_lead), _payload(**{field: value}), format="json")
+
+    assert response.status_code == 417, response.content[:300]
+    assert response.json()["message"] == message
+    assert Communication.objects.count() == before
+    assert mail.outbox == []
