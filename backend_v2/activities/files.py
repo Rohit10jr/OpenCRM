@@ -120,9 +120,13 @@ def path_for_url(url: str | None) -> Path | None:
         private, rest = False, clean[len(PUBLIC_URL):]
     else:
         return None
+    rest = unquote(rest)
+    if "\x00" in rest:
+        # A NUL byte names no file on any platform (PE-65): refused before any read or query.
+        return None
     base = get_files_path(is_private=private).resolve()
     try:
-        candidate = (base / unquote(rest)).resolve()
+        candidate = (base / rest).resolve()
     except OSError:
         return None
     if candidate == base or base not in candidate.parents:

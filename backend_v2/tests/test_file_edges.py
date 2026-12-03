@@ -158,11 +158,10 @@ def test_an_escape_is_not_served_from_the_private_folder(auth_api, alice, secret
         assert response.status_code == 404
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="the answer depends on the platform (`files.py:88-95`)",
-)
 def test_a_nul_byte_is_refused_on_both_folders(api, auth_api, secret):
+    """PE-65: a NUL byte names no file, so each folder answers as for a path it does not
+    serve (404 public, 403 private) where the old `path_for_url` let `Path.resolve`'s
+    ValueError through (`files.py:88-95`, a 500)."""
     assert api.get("/files/secret.txt%00.png").status_code == 404
     refused = auth_api.get("/private/files/secret.txt%00.png")
     assert refused.status_code == 403
