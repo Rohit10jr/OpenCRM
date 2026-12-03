@@ -4,7 +4,7 @@
 Ported (REBUILD_PLAN S14) from ``backend/tests/``, expected answers unchanged:
 
 - `test_attachment_access.py:69` (the Communication parameter), `:76` (the Comment cases are
-  in `test_comment_carried.py`, the File cases act-6's, `:245`, the timeline, act-8's);
+  in `test_comment_carried.py`, the File cases act-6's, `:245`, the timeline, in `test_timeline.py`);
 - `test_communication_status.py:76`, `:85`, `:91`, `:98`, `:108`, `:122`; `:132` sends through
   `email.make` and is skipped here until act-9 serves `send-email/`;
 - `test_phase5_async.py:344` (a communication raises its lead, inline);

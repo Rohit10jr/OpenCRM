@@ -242,8 +242,8 @@ DoesNotExist 404.
 - `activities/models.py` gains Task, Note, Call Log, Comment, Communication, File, Tag, Email
   Template; `activities/permissions.py` the deferring row rule (list rule, object rule,
   `reference_fields`), the File additions, and Tag's, Email Template's and Assignment Rule's
-  static rules; `activities/services.py` the timeline, comments, likes, assignments, call-log
-  calls; `activities/mail.py` the send path (on `core/mail.py`); `activities/files.py` the store
+  static rules; `activities/timeline.py`, `activities/comments.py` and `activities/likes.py` the
+  timeline, comments and likes; `activities/services.py` assignments, call-log calls; `activities/mail.py` the send path (on `core/mail.py`); `activities/files.py` the store
   and the upload, `activities/file_views.py` and `file_urls.py` the serving; `activities/signals.py` the comment and communication receivers and attach-on-save, `activities/attachments.py` its work and `delete_attachment`'s.
 - **`core/children.py`**'s cleanup table gains Comment (delete), File (delete) and Communication
   (clear) (FOUNDATION §7, ACCOUNTS §10).
@@ -335,9 +335,9 @@ carried lists of §9-§13; none is ported except where the "Elsewhere" column sa
 | `test_communication_status.py` | 7 | all (`:76-150`; `:132` through `email.make`) | — | act-5, act-9 (`:132`) |
 | `test_upload_file.py` | 29 | all (`:47-365`) | — | act-6 |
 | `test_attach_on_save.py` | 8 | all (`:42-154`) | — | act-7 |
-| `test_phase3_endpoints.py` | 73 | 16: `:556-783` without `:685`; `:905`; `:1334`, `:1348` (`toggle_like`, counted by SALES §6 in its range); `:1362` | `:685` is SHARED_ACTIONS'; `:892`, `:897` CONTACTS' (Dynamic Link) | act-3, act-8, act-10 |
-| `test_versions.py` | 13 | `:188` (a change reaches the timeline) | the rest FOUNDATION, CONTACTS, SALES | act-8 |
-| `test_version_retention.py` | — | `:65-94` (the timeline after retention) | the rest FOUNDATION | act-8 |
+| `test_phase3_endpoints.py` | 73 | 16: `:556-783` without `:685` (act-8: `:556`, `:569`, `:576`, `:582`, `:601`; act-7: `:701`; act-10: the assignment cases); `:905`; `:1334`, `:1348` (`toggle_like`, counted by SALES §6 in its range); `:1362` | `:685` is SHARED_ACTIONS'; `:892`, `:897` CONTACTS' (Dynamic Link) | act-3, act-8, act-10 |
+| `test_versions.py` | 13 | `:188`, `:203` (a change reaches the timeline; the `added` variant) | the rest FOUNDATION, CONTACTS, SALES | act-8 |
+| `test_version_retention.py` | — | `:79` (the timeline after retention; `:65` ported with FOUNDATION, `core/tests/test_version_retention.py`) | the rest FOUNDATION | act-8 |
 | `test_unrouted_doctypes.py` | 8 | `:61` (the timeline gets field changes), `:148` (assignment through the gated route) | SALES §6 also names them; not ported by name | act-8, act-10 |
 | `test_email_make.py` | 25 | all (`:106-600`) | — | act-9 |
 | `test_email_template.py`, `test_email_template_rule.py` | 9, 3 | all | — | act-9 |

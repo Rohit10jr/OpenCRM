@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from configuration.export_fields import export_field_info_for
 from configuration.mixins import ListViewMixin
 from core.mixins import (
+    AddCommentMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,
     DeleteAttachmentMixin,
@@ -20,6 +21,8 @@ from core.mixins import (
     LinkSearchMixin,
     ListExportMixin,
     RenameMixin,
+    TimelineMixin,
+    ToggleLikeMixin,
     UploadMixin,
 )
 from core.roles import crm_role_list_rule, has_crm_role, is_manager
@@ -127,6 +130,9 @@ class CRMProductViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSea
 class CRMLeadViewSet(
     UploadMixin,
     DeleteAttachmentMixin,
+    TimelineMixin,
+    AddCommentMixin,
+    ToggleLikeMixin,
     ListViewMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,
@@ -194,6 +200,9 @@ class CRMLeadViewSet(
 class CRMDealViewSet(
     UploadMixin,
     DeleteAttachmentMixin,
+    TimelineMixin,
+    AddCommentMixin,
+    ToggleLikeMixin,
     ListViewMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,

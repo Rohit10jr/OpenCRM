@@ -3,7 +3,7 @@
 
 
 Ported (REBUILD_PLAN S14) from `backend/tests/test_phase6_realtime.py:411` (the comment
-payload), expected answer unchanged; the like case `:452` is act-8's. Conventions as
+payload), expected answer unchanged; the like case `:452` is in `test_timeline.py` (act-8). Conventions as
 `tests/test_realtime_socket.py`: a coroutine with `@pytest.mark.asyncio`,
 `django_db(transaction=True)` because the consumer's ORM work runs on another connection, the
 ORM through `database_sync_to_async`; a transactional test flushes `sales/0002`'s rows, so the

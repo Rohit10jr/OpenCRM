@@ -5,7 +5,7 @@ TARGET: backend_v2/tests/test_comment_carried.py
 Ported (REBUILD_PLAN S14) from ``backend/tests/``, expected answers unchanged:
 
 - `test_attachment_access.py:69` (the Comment parameter), `:88`, `:98`, `:115`, `:136`,
-  `:151`, `:156`, `:218`, `:227` (the Comment rule; `:245`, the timeline, is act-8's; the
+  `:151`, `:156`, `:218`, `:227` (the Comment rule; `:245`, the timeline, is in `test_timeline.py`; the
   Communication and File cases are act-5's and act-6's);
 - `test_doc_caches.py:51-135` (`_comments`; the tag cases `:162-222` are act-11's);
 - `test_phase5_async.py:251`, `:271`, `:290`, `:308`, `:323` (a comment raises its lead);

@@ -18,6 +18,7 @@ from core.mixins import (
     LinkSearchMixin,
     ListExportMixin,
     RenameMixin,
+    ToggleLikeMixin,
     UploadMixin,
 )
 from core.query import by_name
@@ -50,6 +51,7 @@ from .serializers import (
 class CRMTaskViewSet(
     UploadMixin,
     DeleteAttachmentMixin,
+    ToggleLikeMixin,
     ListViewMixin, BulkDeleteMixin, BulkUpdateMixin, LinkedDocumentsMixin,
     LinkSearchMixin, ListExportMixin, DocumentViewSet,
 ):
@@ -101,6 +103,7 @@ class FCRMNoteViewSet(UploadMixin, DeleteAttachmentMixin, ListViewMixin, LinkSea
 class CRMCallLogViewSet(
     UploadMixin,
     DeleteAttachmentMixin,
+    ToggleLikeMixin,
     ListViewMixin, BulkDeleteMixin, LinkedDocumentsMixin, LinkSearchMixin, ListExportMixin,
     RenameMixin, DocumentViewSet,
 ):
