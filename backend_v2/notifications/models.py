@@ -15,8 +15,8 @@ class CRMNotification(BaseDocument):
 
     Both User links are PROTECT, so a user named in a notification, as recipient or
     sender, cannot be deleted while it exists, as upstream (PE-45); the old model cascades.
-    `comment` is a plain name until ACTIVITIES brings Comment and makes it the link
-    (spec section 5).
+    `comment` is the Comment that raised it (ACTIVITIES act-4), cleared when the comment is
+    deleted, as the old model (`crm_app/models/metadata.py:187-193`).
     """
 
     DOCTYPE = "CRM Notification"
@@ -41,7 +41,13 @@ class CRMNotification(BaseDocument):
         db_index=True,
     )
     read = models.BooleanField(default=False)
-    comment = models.CharField(max_length=140, null=True, blank=True)
+    comment = models.ForeignKey(
+        "activities.Comment",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
     message = models.TextField(blank=True, default="")
     notification_text = models.TextField(blank=True, default="")
     reference_doctype = models.CharField(max_length=140, blank=True, default="")

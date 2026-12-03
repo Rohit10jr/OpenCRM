@@ -386,3 +386,37 @@ class CRMCallLog(BaseDocument):
 
 CRMCallLog.add_to_class("from", models.CharField(max_length=140))
 CRMCallLog.add_to_class("to", models.CharField(max_length=140))
+
+
+# -- Comment (ACTIVITIES act-4) ------------------------------------------------------------
+
+
+class Comment(BaseDocument):
+    """A comment, like, assignment or attachment note on another document (old
+    `backend/frappe_platform/models.py:941-966`; specs/ACTIVITIES.md §3.5).
+
+    Follows the document it hangs off (`activities.permissions.CommentRules`, through
+    `CommentViewSet`). `comment_type` defaults to `Comment`, the type the timeline counts
+    (`crm/api/doc.py:664-667`). A save rebuilds the parent's `_comments`, raises a lead or
+    deal to the top of its list and tells the parent's subscribers (`activities/signals.py`).
+    Deleting a parent deletes its comments (`core/children.py`); deleting a comment cleans
+    nothing of its own."""
+
+    DOCTYPE = "Comment"
+    NAME_STRATEGY = Hash()
+    DYNAMIC_LINK_FIELDS = (("reference_doctype", "reference_name"),)
+
+    comment_type = models.CharField(max_length=50, default="Comment", db_index=True)
+    comment_email = models.CharField(max_length=140, blank=True, default="")
+    comment_by = models.CharField(max_length=280, blank=True, default="")
+    subject = models.TextField(blank=True, default="")
+    content = models.TextField(blank=True, default="")
+    reference_doctype = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    reference_name = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    published = models.BooleanField(default=False)
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["-creation"]
+        indexes = [
+            models.Index(fields=["reference_doctype", "reference_name"], name="comment_reference_idx"),
+        ]

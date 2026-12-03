@@ -492,6 +492,29 @@ narrowed by the Lead or Contact rule, as `backend/`), served at
 `telephony/contact-by-number/` and `telephony/record-by-number/` to a CRM role only (PE-55,
 else 403 "Not permitted"), and `parse_call_log` / `seconds_to_duration`.
 
+ACTIVITIES milestone 4 adds Comment (`comments/`, migration `activities/0006`): the record routes
+and `search/`; no rename (PE-24). A comment follows the document it hangs off, with no CRM role
+asked first (`activities.permissions.CommentRules`, the old `attachments.py` rule): read with
+the parent's read, write, create and delete with the parent's write. By branch, for everyone
+but Administrator, who passes all of them: a comment with no reference doctype passes, in the
+list and on the record; one naming a doctype whose resource declares a list rule but no record
+passes on the record and is dropped from the list, as the old subquery does; one on a doctype with no model, or on another Comment, Communication or
+File, passes both (one hop); one on a record of a doctype with a model but no rule passes both
+when the record exists, and is listed but refused on the record when it does not; one on a
+record of a doctype whose resource declares a list rule is listed only when that record is in
+the caller's list (`_ruled_targets`: one subquery per such doctype), so a missing record drops
+it from the list and refuses the record.
+A PATCH that moves a comment is re-checked at the destination (`reference_fields`). Deleting a
+record deletes its comments (`core/children.py`). `activities/signals.py` rebuilds the parent's
+`_comments` on every save and delete (by `update()`), queues
+`activities.update_modified_background` when a `Comment`-type row is added to a lead or deal and
+FCRM Settings' `update_timestamp_on_new_communication` is on, and publishes `docinfo_update`
+to the parent's subscribers on every save of a Comment, Like, Assignment or Attachment row; the
+event and the queued bump go out when the transaction commits (PE-47, `temp` A-162). A comment
+on a task follows the task's rule in the list too: the integer key is compared as text. CRM
+Notification's `comment` is the Comment foreign key (SET_NULL; `notifications/0002` clears names
+pointing at no comment, `0003` alters the column).
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as

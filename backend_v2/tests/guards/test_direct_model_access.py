@@ -12,6 +12,27 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 # A direct manager read is correct only where the row-rule queryset is deliberately not
 # the operation being performed. Keys are (relative file, qualified function, access).
 DIRECT_MANAGER_READS = {
+    ("activities/permissions.py", "deferring_list_rule", "model._default_manager"): (
+        "The deferring list rule's subquery: each ruled parent doctype's rows narrowed by that "
+        "parent's own list_rule, so a Comment whose parent is hidden or missing drops out "
+        "(old attachments.py:93-117, through base_queryset)."
+    ),
+    ("activities/signals.py", "rebuild_comment_cache", "Comment._default_manager"): (
+        "The _comments cache is rebuilt from every Comment row on the parent, whoever wrote "
+        "it, inside a Comment save or delete (old doc_caches.py:48-91)."
+    ),
+    ("activities/signals.py", "rebuild_comment_cache", "model._default_manager"): (
+        "A cache refresh with update(): writes one document's _comments without bumping "
+        "modified (old doc_caches.py:88)."
+    ),
+    ("activities/signals.py", "timestamp_updates_enabled", "FCRMSettings._default_manager"): (
+        "FCRM Settings' update_timestamp_on_new_communication switch, read as the server "
+        "inside a Comment save (old async_signals.py:25-38)."
+    ),
+    ("activities/tasks.py", "update_modified_background", "model._default_manager"): (
+        "The queued bump of a lead's or deal's modified, a bare update that stamps no user "
+        "(old crm_app/tasks.py:198-216); a server job after a comment insert."
+    ),
     ("activities/phone.py", "get_contact", "ContactPhone._default_manager"): (
         "Who a phone number belongs to: every contact's numbers, as the old get_contact "
         "(integrations/phone.py:130-148), for the CRM-role lookups (PE-55) and the call-log "

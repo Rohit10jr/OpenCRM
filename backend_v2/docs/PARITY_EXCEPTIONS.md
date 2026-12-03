@@ -1131,7 +1131,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   this entry
 - **Where:** the `crm_notification` realtime event, sent when a CRM Notification is saved
   (`notifications/models.py` `CRMNotification.on_update`): every write of one, the bell's
-  mark-as-read included
+  mark-as-read included; and, extended by the supervisor on the owner's behalf (`temp` A-162,
+  ACTIVITIES milestone 4), a Comment's `docinfo_update` and the queued `modified` bump of its
+  lead or deal (`activities/signals.py`), which `backend/` sends inside the save
+  (`backend/crm_app/async_signals.py:68-120`)
 - **Old backend:** publishes straight after the save, before any enclosing transaction
   commits (`backend/crm_app/models/metadata.py:219-222`), as upstream does at the port's
   base (`crm/fcrm/doctype/crm_notification/crm_notification.py:32`, `port-base`)
@@ -1309,6 +1312,12 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Not here:** Comment, Communication and File keep the old rule: they follow their parent,
   whose Lead or Deal rule already asks for a CRM role (PE-50), and a file attached to nothing
   stays its owner's, so a user without a CRM role can still upload their own picture.
+- **Rows that follow a parent inherit its v2 rule** (`temp` A-162): a Comment, Communication or
+  File on an organization (PE-29), a vocabulary row (PE-49), a task, note or call log (this
+  entry) is out of reach of a caller without a CRM role, as the parent is. A comment on a task
+  is listed only when the task is: v2 compares the task's integer key as text, where `backend/`
+  left integer-keyed parents out of the list rule (`attachments.py:83-88`), so its list agrees
+  with the record rule.
 - **Task, Note and Call Log never follow their parent:** a caller with a CRM role reads and
   writes them whatever lead or deal they name, as upstream and `backend/`.
 - **Why:** upstream protects these doctypes with role tables that neither Django backend has
