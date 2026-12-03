@@ -16,7 +16,7 @@ from accounts.serializers import (
 )
 from core.access import Access
 from core.inputs import build_payload
-from core.mixins import DeleteAttachmentMixin, LinkSearchMixin, RenameMixin, UploadMixin
+from core.mixins import AssignedUsersMixin, DeleteAttachmentMixin, LinkSearchMixin, RenameMixin, UploadMixin
 from core.renderers import Envelope
 from core.security import rate_limit, resolve_ip
 from core.views import BaseAPIView, DocumentViewSet
@@ -29,7 +29,7 @@ def _is_user_admin(user) -> bool:
     return user.name == ADMINISTRATOR or user.has_role(ROLE_SYSTEM_MANAGER)
 
 
-class UserViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
+class UserViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, LinkSearchMixin, DocumentViewSet):
     """`User`, ruled as `backend/crm_app/permissions/platform_docs.py:90-136` rules it.
     Renamed by System Manager or Administrator only, as upstream (ACCOUNTS §10, PE-32)."""
 
@@ -195,7 +195,7 @@ class LoggedUserView(BaseAPIView):
         return Response(request.user.name)
 
 
-class CRMSalesHierarchyViewSet(UploadMixin, DeleteAttachmentMixin, DocumentViewSet):
+class CRMSalesHierarchyViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, DocumentViewSet):
     """Everyone reads the chart; System Manager alone writes it — not the manager pair,
     since the chart decides what a manager can see (old `platform_docs.py:346-361`)."""
 
@@ -286,7 +286,7 @@ def _is_invitation_manager(user) -> bool:
     return user.name == ADMINISTRATOR or bool(user.get_roles() & INVITATION_MANAGER_ROLES)
 
 
-class CRMInvitationViewSet(UploadMixin, DeleteAttachmentMixin, RenameMixin, DocumentViewSet):
+class CRMInvitationViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, DocumentViewSet):
     """System Manager and Sales Manager list, read and delete; everyone else a deny-all
     list (old `platform_docs.py:394-407`). Stricter than upstream, whose Sales User read is
     what made a pending key redeemable by the wrong person (upstream bug #21). Only System

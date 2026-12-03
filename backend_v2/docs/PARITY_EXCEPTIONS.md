@@ -1426,6 +1426,34 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   deal (`frontend/src/components/CommunicationArea.vue:206-229`), so no screen sees a difference
 - **Recorded by:** the ACTIVITIES milestone 9 build, 3 Dec 2026
 
+### PE-64. Three assignment routes answer a missing required input
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-173, DECISIONS 99); ACTIVITIES milestone 10
+- **Where:** `POST /api/v1/leads/<name>/remove-assignments/`,
+  `POST /api/v1/deals/<name>/remove-assignments/` (old `crm.api.doc.remove_assignments`,
+  `assignees`); `POST /api/v1/leads/apply-assignment-rules/`,
+  `POST /api/v1/deals/apply-assignment-rules/` (old
+  `frappe.automation.doctype.assignment_rule.assignment_rule.bulk_apply`, `docnames`);
+  `POST /api/v1/assignment-rules/<docname>/duplicate/` (old
+  `crm.api.assignment_rule.duplicate_assignment_rule`, `new_name`)
+- **Old backend:** each input is a required argument with no default
+  (`backend/crm_app/api/doc.py:272-274`, `backend/crm_app/assignment_rules.py:473`,
+  `backend/crm_app/api/assignment_rule.py:33`); the dispatcher calls the function with only the
+  keys sent, so without it the call raises on the missing argument, a 500
+  (`backend/frappe_core/whitelist.py:75-92`, `backend/frappe_core/method_views.py:63`)
+- **backend_v2:** `remove-assignments/` without `assignees` answers null before anything is
+  asked, as it already does for an empty list (`doc.py:281-286`); `apply-assignment-rules/`
+  without `docnames` applies nothing and answers null, as for an empty list; `duplicate/` without
+  `new_name` keeps the old order (the source, then create) and is then refused as
+  `POST /api/v1/assignment-rules/` refuses a rule with no name (417), with nothing written
+- **Why:** a crash is not an answer (the kind of PE-57 to PE-59, each of which replaces a 500);
+  the screens always send the input
+  (`assignees`: `frontend/src/components/AssignToBody.vue:195-201`,
+  `frontend/src/components/Modals/AssignmentModal.vue:149-154`, the latter only when the list is
+  not empty; `new_name`: `frontend/src/components/Settings/AssignmentRules/AssignmentRuleListItem.vue:149-156`;
+  no screen calls `bulk_apply`), so no screen sees a difference
+- **Recorded by:** the ACTIVITIES milestone 10 build, 3 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet

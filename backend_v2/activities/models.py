@@ -132,11 +132,13 @@ CODE_ONLY_MESSAGE = (
 class AssignmentRule(BaseDocument):
     """Frappe's Assignment Rule, as v15 `assignment_rule.json` plus the CRM's two JSON
     conditions (`crm/install.py:600-627`); only those are evaluated, as data. Withheld
-    until ACTIVITIES routes it (`core/withheld.py`)."""
+    until ACTIVITIES milestone 10, which serves it at `assignment-rules/`
+    (`activities.views.AssignmentRuleViewSet`)."""
 
     DOCTYPE = "Assignment Rule"
     NAME_STRATEGY = Prompt()
-    # System Manager and Administrator only, until ACTIVITIES' ViewSet carries the rules.
+    # System Manager and Administrator only. The routed ViewSet calls the same two rules;
+    # kept here as Lead and Deal keep theirs (`core.resources.rules_for` answers the route).
     ROW_RULES = "activities.permissions.AssignmentRuleRules"
     POLYMORPHIC_CHILD_TABLES = {
         "assignment_days": "activities.AssignmentRuleDay",

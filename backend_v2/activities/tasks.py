@@ -38,4 +38,15 @@ def send_communication_email(communication_name: str, copy_to: str | None = None
     return send_communication(communication_name, copy_to=copy_to or None)
 
 
+@shared_task(name="activities.apply_assignment_rules")
+def apply_assignment_rules(doctype: str, name: str, user: str | None = None):
+    """The queued half of the old `bulk_apply` (`crm_app/assignment_rules.py:466-469`, the old
+    `crm.assignment_rule.apply`): the enabled rules applied to one document as the user who
+    asked (S16), who must still be able to read it when the job runs
+    (`activities.engine.apply_queued`)."""
+    from activities.engine import apply_queued
+
+    return apply_queued(doctype, name, user)
+
+
 BEAT_SCHEDULE = {}

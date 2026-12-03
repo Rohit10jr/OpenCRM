@@ -11,6 +11,7 @@ from core.delete import check_dynamic_links, check_static_links
 from core.exceptions import DoesNotExistError, PermissionError as APIPermissionError
 from core.inputs import build_payload
 from core.mixins import (
+    AssignedUsersMixin,
     BulkDeleteMixin,
     BulkUpdateMixin,
     DeleteAttachmentMixin,
@@ -30,9 +31,12 @@ from core.views import BaseAPIView, DocumentViewSet
 from . import call_logs, files, mail, phone
 from .email_templates import render_email_template
 from .list_views import CallLogListView, EmailTemplateListView, NoteListView, TaskListView
+from .assignment_rules import duplicate_rule, rules_summary
 from .models import CRMCallLog, CRMTask, FCRMNote
-from .permissions import CommentRules, CommunicationRules, EmailTemplateRules, FileRules
+from .permissions import AssignmentRuleRules,CommentRules, CommunicationRules, EmailTemplateRules, FileRules
 from .serializers import (
+    ASSIGNMENT_RULE_FIELDS,
+    AssignmentRuleSerializer,
     CALL_LOG_FIELDS,
     COMMENT_FIELDS,
     COMMUNICATION_FIELDS,
@@ -54,6 +58,7 @@ from .serializers import (
 class CRMTaskViewSet(
     UploadMixin,
     DeleteAttachmentMixin,
+    AssignedUsersMixin,
     ToggleLikeMixin,
     ListViewMixin, BulkDeleteMixin, BulkUpdateMixin, LinkedDocumentsMixin,
     LinkSearchMixin, ListExportMixin, DocumentViewSet,
@@ -80,7 +85,7 @@ class CRMTaskViewSet(
         return has_crm_role(user)
 
 
-class FCRMNoteViewSet(UploadMixin, DeleteAttachmentMixin, ListViewMixin, LinkSearchMixin, ListExportMixin, RenameMixin, DocumentViewSet):
+class FCRMNoteViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, ListViewMixin, LinkSearchMixin, ListExportMixin, RenameMixin, DocumentViewSet):
     """Notes (act-2): a CRM role (PE-55), whatever lead or deal a note names. Link search
     matches `name` and `title` (`SEARCH_FIELD`), which stays readable and filterable (A-12).
     Rename: `fcrm_note.json` sets `allow_rename` (PE-24)."""
@@ -106,6 +111,7 @@ class FCRMNoteViewSet(UploadMixin, DeleteAttachmentMixin, ListViewMixin, LinkSea
 class CRMCallLogViewSet(
     UploadMixin,
     DeleteAttachmentMixin,
+    AssignedUsersMixin,
     ToggleLikeMixin,
     ListViewMixin, BulkDeleteMixin, LinkedDocumentsMixin, LinkSearchMixin, ListExportMixin,
     RenameMixin, DocumentViewSet,
@@ -198,7 +204,7 @@ class CRMCallLogViewSet(
         )
 
 
-class CommentViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentViewSet):
+class CommentViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, LinkSearchMixin, DocumentViewSet):
     """Comments (act-4), the old generic `/api/resource/Comment`: the record routes and
     `search/`. A comment follows the document it hangs off (`CommentRules`; old
     `crm_app/permissions/attachments.py`): read with the parent's read, write, create and delete
@@ -224,7 +230,7 @@ class CommentViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, Docume
         return CommentRules.has_object_rule(user, document, ptype)
 
 
-class CommunicationViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentViewSet):
+class CommunicationViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, LinkSearchMixin, DocumentViewSet):
     """Communications (act-5), the old generic `/api/resource/Communication`: the record routes
     and `search/`. A communication follows the document it hangs off (`CommunicationRules`; old
     `crm_app/permissions/attachments.py`): read with the parent's read, write, create and
@@ -260,7 +266,7 @@ class CommunicationViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, 
         return Response(Envelope(mail.make(build_payload(request), user=request.user), "message"))
 
 
-class FileViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentViewSet):
+class FileViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, LinkSearchMixin, DocumentViewSet):
     """Files (act-6), the old generic `/api/resource/File`: the record routes, `search/`,
     `upload/` (the old `upload_file` with no doctype: a file attached to nothing, no record
     checked) and `uploader-defaults/` (the old `get_file_uploader_defaults`). A file follows
@@ -305,7 +311,7 @@ class FileViewSet(UploadMixin, DeleteAttachmentMixin, LinkSearchMixin, DocumentV
         return Response(Envelope(files.uploader_defaults(), "message"))
 
 
-class EmailTemplateViewSet(UploadMixin, DeleteAttachmentMixin, ListViewMixin, LinkSearchMixin, RenameMixin, DocumentViewSet):
+class EmailTemplateViewSet(UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, ListViewMixin, LinkSearchMixin, RenameMixin, DocumentViewSet):
     """Email templates (act-9), the old generic `/api/resource/Email Template`: the record routes,
     `search/`, rename (PE-24), the list view, and `render/`, the old `get_email_template`. A CRM
     role first (PE-55), then the old rule: every caller reads, Administrator and System Manager
@@ -335,6 +341,52 @@ class EmailTemplateViewSet(UploadMixin, DeleteAttachmentMixin, ListViewMixin, Li
         Answers `{"subject", "message"}` (`activities/email_templates.py`)."""
         template = self._object_by_name("read")
         return Response(Envelope(render_email_template(template, build_payload(request).get("doc")), "message"))
+
+
+class AssignmentRuleViewSet(
+    UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, LinkSearchMixin, RenameMixin, DocumentViewSet,
+):
+    """Assignment rules (act-10), the old generic `/api/resource/Assignment Rule`: the record
+    routes, `search/`, rename (SHARED_ACTIONS §10), `summary/` (the old
+    `get_assignment_rules_list`) and `duplicate/` (the old `duplicate_assignment_rule`).
+    Administrator or System Manager for every operation, reads included (`AssignmentRuleRules`;
+    old `permissions/assignment_rule.py:15-23`; UPSTREAM_BUGS 53: a Sales Manager is refused).
+    `summary/` is read by every caller with a CRM role (PE-55): the settings screen lists the
+    rules to them, as `backend/` does."""
+
+    access = Access.ruled()
+    serializer_class = AssignmentRuleSerializer
+    readable_fields = (*DOCUMENT_FIELDS, *ASSIGNMENT_RULE_FIELDS)
+    filterable_fields = readable_fields
+    sortable_fields = readable_fields
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return AssignmentRuleRules.list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return AssignmentRuleRules.has_object_rule(user, document, ptype)
+
+    @action(detail=False, methods=("get",), url_path="summary")
+    def summary(self, request):
+        """The old `get_assignment_rules_list` (`api/assignment_rule.py:16-29`): a CRM role
+        first (PE-55; 403 "Not permitted", as the phone lookups), then every rule on a lead or
+        deal, `{name, description, disabled, priority, users_exists}`
+        (`activities/assignment_rules.py`). GET only."""
+        _require_crm_role(request.user)
+        return Response(Envelope(rules_summary(), "message"))
+
+    @action(detail=True, methods=("post",), url_path="duplicate")
+    def duplicate(self, request, *args, **kwargs):
+        """The old `duplicate_assignment_rule` (`api/assignment_rule.py:32-66`): 404 "Assignment
+        Rule {name} not found", then create (403 "Not permitted to create Assignment Rule"),
+        then the copy through this resource's serializer, `last_user` and `current_index`
+        copied; `new_name` in the body. Answers the copy's data. POST only."""
+        docname = str(self.kwargs[self.lookup_url_kwarg or self.lookup_field])
+        data = duplicate_rule(type(self), docname, build_payload(request).get("new_name"), user=request.user)
+        return Response(Envelope(data, "message"))
 
 
 def _require_crm_role(user) -> None:

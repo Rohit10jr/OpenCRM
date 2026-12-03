@@ -2,10 +2,10 @@
 
 Ported from `backend/tests/test_assignment_rule_doctype.py:60-70` (the defaults and select
 options). The file's other five tests go through the old generic routes
-(`frappe.client.insert`, `get`, `set_value`, `rename_doc`, `delete`) and port with
-ACTIVITIES, which routes Assignment Rule. Until then, the same refusals with the same
-messages at the model, which is where the old ones are raised (`frappe_platform/models.py:
-685-742`): new tests here.
+(`frappe.client.insert`, `get`, `set_value`, `rename_doc`, `delete`) and are ported in
+`test_assignment_rule_routes.py` (ACTIVITIES act-10, which routes Assignment Rule). The same
+refusals with the same messages at the model, which is where the old ones are raised
+(`frappe_platform/models.py:685-742`), are new tests here.
 """
 
 import json

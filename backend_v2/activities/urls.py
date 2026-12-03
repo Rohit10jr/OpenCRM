@@ -5,6 +5,7 @@ from django.urls import re_path
 from core.routers import DocumentRouter
 
 from .views import (
+    AssignmentRuleViewSet,
     ContactByNumberView,
     CRMCallLogViewSet,
     CRMTaskViewSet,
@@ -23,6 +24,7 @@ router.register("call-logs", CRMCallLogViewSet, basename="call-log")
 router.register("comments", CommentViewSet, basename="comment")
 router.register("communications", CommunicationViewSet, basename="communication")
 router.register("files", FileViewSet, basename="file")
+router.register("assignment-rules", AssignmentRuleViewSet, basename="assignment-rule")
 router.register("email-templates", EmailTemplateViewSet, basename="email-template")
 urlpatterns = [
     re_path(r"^telephony/contact-by-number/?$", ContactByNumberView.as_view(), name="telephony-contact-by-number"),

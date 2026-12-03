@@ -397,6 +397,19 @@ DIRECT_MANAGER_READS = {
         "The record's own rolling-response rows, child rows of the record being saved "
         "(old sla.py:154-161)."
     ),
+    ("activities/assignment_rules.py", "rules_summary", "AssignmentRule._default_manager"): (
+        "The rules on CRM Lead or CRM Deal for the settings screen, after the route asked a CRM "
+        "role (PE-55); the old get_assignment_rules_list read them whole (assignment_rule.py:16-29, "
+        "UPSTREAM_BUGS 55)."
+    ),
+    ("activities/assignment_rules.py", "rules_summary", "AssignmentRuleUser._default_manager"): (
+        "Whether a rule has any user row, as an Exists subquery; no user row is answered "
+        "(old assignment_rule.py:24-27)."
+    ),
+    ("activities/assignment_rules.py", "duplicate_rule", "AssignmentRule._default_manager"): (
+        "The copy's last_user and current_index written by update() and the copy read back, "
+        "after the resource's rule allowed create (old assignment_rule.py:57-65)."
+    ),
     # The assignment engine (old crm_app/assignment_rules.py) runs inside a document's
     # save, as the server, with no request queryset; Assignment Rule and ToDo have no
     # route. Each read below is the old engine's own.

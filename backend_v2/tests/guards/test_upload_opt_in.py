@@ -8,10 +8,11 @@ serve no POST and are left out, and one that opts in fails the guard (Codex R-61
 opts in with `upload_attaches = False` (a file attached to nothing).
 
 `delete-attachment/` (act-7, the old `delete_attachment`) goes with it: every resource that
-takes an upload also opts in to `core.mixins.DeleteAttachmentMixin`, and no other.
+takes an upload also opts in to `core.mixins.DeleteAttachmentMixin`, and no other; and to
+`core.mixins.AssignedUsersMixin` (act-10, the old `get_assigned_users`), and no other.
 """
 
-from core.mixins import DeleteAttachmentMixin, UploadMixin
+from core.mixins import AssignedUsersMixin, DeleteAttachmentMixin, UploadMixin
 from core.views import SingletonViewSet
 from tests.guards.test_resource_access import _resource_viewsets
 
@@ -60,4 +61,14 @@ def test_every_resource_that_uploads_deletes_attachments_and_no_other():
     assert uploads == deletes, (
         f"UploadMixin without DeleteAttachmentMixin: {sorted(uploads - deletes)}; "
         f"the reverse: {sorted(deletes - uploads)}"
+    )
+
+
+def test_every_resource_that_uploads_answers_its_assignees_and_no_other():
+    viewsets = [v for v in _resource_viewsets(("config.urls",)) if not issubclass(v, SingletonViewSet)]
+    uploads = {v.__name__ for v in viewsets if issubclass(v, UploadMixin)}
+    assigned = {v.__name__ for v in viewsets if issubclass(v, AssignedUsersMixin)}
+    assert uploads == assigned, (
+        f"UploadMixin without AssignedUsersMixin: {sorted(uploads - assigned)}; "
+        f"the reverse: {sorted(assigned - uploads)}"
     )
