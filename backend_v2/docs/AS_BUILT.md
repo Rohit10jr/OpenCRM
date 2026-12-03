@@ -535,7 +535,7 @@ each card, not filtered by the caller's rules, as `backend/`.
 ACTIVITIES milestone 6a adds File (`files/`, migration `activities/0008`): the record routes,
 `search/`, `upload/` (a file attached to nothing: `FileViewSet` sets `upload_attaches = False`, so
 no record is checked) and `uploader-defaults/` (a constant; `doctype` accepted and not required,
-PE-58); no rename (PE-24). A file follows the document it is attached to
+PE-57); no rename (PE-24). A file follows the document it is attached to
 (`activities.permissions.FileRules`: the deferring rule on `attached_to_doctype` /
 `attached_to_name`) behind three short-circuits: a public file is readable by anyone, the file's
 owner passes every operation (the destination re-check included), a private file attached to
@@ -553,6 +553,14 @@ session) and `/private/files/<path>` (bearer header, else the `access_token` coo
 rule on the rows at that URL, `fid` narrowing them) are plain Django views outside `/api/v1/`
 (`activities/file_views.py`, `file_urls.py`). `core.mixins.UploadMixin` holds the upload action;
 the other resources opt in with milestone 6b.
+
+ACTIVITIES milestone 6b opts every document resource but the two settings records into
+`core.mixins.UploadMixin` (`POST <resource>/upload/`, 34 resources; the guard
+`tests/guards/test_upload_opt_in.py` fails a new resource that forgets it): the old
+`upload_file`, with the doctype from the URL and the resource's own object rule asked for write
+on the record `docname` names, or on an empty candidate when the name is not saved yet
+(`upload.py:66-77`), 403 "Not permitted to write {doctype}" otherwise. A record named `upload` on
+one of these resources is shadowed by the action, as `value` and `search` already are.
 
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
@@ -911,6 +919,12 @@ For Link autocomplete, add `LinkSearchMixin`. The model may declare `SEARCH_FIEL
 allowlists; an `enabled` or `disabled` field must also be filterable. The action accepts
 GET and POST at `<resource>/search/`, reads through `get_queryset()`, and deliberately
 ignores `ignore_user_permissions`.
+
+`UploadMixin` writes `POST <resource>/upload/` (the old `upload_file`). Every production
+document resource but the settings records takes it (`tests/guards/test_upload_opt_in.py`);
+a new resource adds it to its bases and its PORT_MAP row. The write check is the resource's
+own `has_object_rule(user, record or candidate, "write")`; `upload_attaches = False` (only
+`FileViewSet`) attaches to nothing and checks no record.
 
 Override `search_filters(self, filters, flags, user)` only for a resource's standard
 query branch. ACCOUNTS' User override (built) copies `filters`, defaults `enabled` to 1,

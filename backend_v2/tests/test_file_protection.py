@@ -479,7 +479,7 @@ def test_uploader_defaults_answer_the_constant(api_as, world):
 
 
 def test_uploader_defaults_without_a_doctype_answers_the_same(api_as, world):
-    """The old call raised on the missing argument (a 500); PE-58 (A-165): `doctype` accepted
+    """The old call raised on the missing argument (a 500); PE-57 (A-165): `doctype` accepted
     and not required, the same constant answered."""
     client = api_as(world["users"]["rep"])
     response = client.get(f"{FILES}uploader-defaults/")

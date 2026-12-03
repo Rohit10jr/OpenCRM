@@ -47,6 +47,7 @@ from .serializers import (
 
 
 class CRMTaskViewSet(
+    UploadMixin,
     ListViewMixin, BulkDeleteMixin, BulkUpdateMixin, LinkedDocumentsMixin,
     LinkSearchMixin, ListExportMixin, DocumentViewSet,
 ):
@@ -72,7 +73,7 @@ class CRMTaskViewSet(
         return has_crm_role(user)
 
 
-class FCRMNoteViewSet(ListViewMixin, LinkSearchMixin, ListExportMixin, RenameMixin, DocumentViewSet):
+class FCRMNoteViewSet(UploadMixin, ListViewMixin, LinkSearchMixin, ListExportMixin, RenameMixin, DocumentViewSet):
     """Notes (act-2): a CRM role (PE-55), whatever lead or deal a note names. Link search
     matches `name` and `title` (`SEARCH_FIELD`), which stays readable and filterable (A-12).
     Rename: `fcrm_note.json` sets `allow_rename` (PE-24)."""
@@ -96,6 +97,7 @@ class FCRMNoteViewSet(ListViewMixin, LinkSearchMixin, ListExportMixin, RenameMix
 
 
 class CRMCallLogViewSet(
+    UploadMixin,
     ListViewMixin, BulkDeleteMixin, LinkedDocumentsMixin, LinkSearchMixin, ListExportMixin,
     RenameMixin, DocumentViewSet,
 ):
@@ -187,7 +189,7 @@ class CRMCallLogViewSet(
         )
 
 
-class CommentViewSet(LinkSearchMixin, DocumentViewSet):
+class CommentViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
     """Comments (act-4), the old generic `/api/resource/Comment`: the record routes and
     `search/`. A comment follows the document it hangs off (`CommentRules`; old
     `crm_app/permissions/attachments.py`): read with the parent's read, write, create and delete
@@ -213,7 +215,7 @@ class CommentViewSet(LinkSearchMixin, DocumentViewSet):
         return CommentRules.has_object_rule(user, document, ptype)
 
 
-class CommunicationViewSet(LinkSearchMixin, DocumentViewSet):
+class CommunicationViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
     """Communications (act-5), the old generic `/api/resource/Communication`: the record routes
     and `search/`. A communication follows the document it hangs off (`CommunicationRules`; old
     `crm_app/permissions/attachments.py`): read with the parent's read, write, create and
@@ -279,7 +281,7 @@ class FileViewSet(UploadMixin, LinkSearchMixin, DocumentViewSet):
     @action(detail=False, methods=("get",), url_path="uploader-defaults")
     def uploader_defaults(self, request):
         """The old `crm.api.get_file_uploader_defaults` (`misc.py:152-172`): a constant.
-        `doctype` is accepted and unused; a missing one answers the same (PE-58: the old call
+        `doctype` is accepted and unused; a missing one answers the same (PE-57: the old call
         raised on the missing argument, a 500)."""
         return Response(Envelope(files.uploader_defaults(), "message"))
 

@@ -1348,7 +1348,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   so no screen sees a difference
 - **Recorded by:** the ACTIVITIES milestone 3 build, 3 Dec 2026
 
-### PE-58. `uploader-defaults/` answers without a `doctype`
+### PE-57. `uploader-defaults/` answers without a `doctype`
 
 - **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-165; it only
   replaces a 500, as PE-61 for `get_chart`'s `type`); built in ACTIVITIES milestone 6
