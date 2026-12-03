@@ -8,7 +8,7 @@ resource's own rule refuses **write**, 403 "No permission for {doctype} {name}".
 "DocType {dt} not found" cannot happen, the resource being the URL's.
 
 `content` absent: the old call raised on the missing argument, a 500 (the dispatcher passes
-only the keys sent); here the comment is saved empty (proposed PE-59). The write is one
+only the keys sent); here the comment is saved empty (PE-59). The write is one
 transaction, as the resource's create.
 
 The work is `activities.comments.add_comment`, imported when the action runs.

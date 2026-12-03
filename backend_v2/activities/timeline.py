@@ -74,6 +74,24 @@ def get_attachments(doctype: str, name) -> list[dict]:
     )
 
 
+def _attachments_by_name(doctype: str, names) -> dict[str, list[dict]]:
+    """`get_attachments` for many records of one doctype in one query (Codex R-63): each
+    name's rows, in the same order and columns."""
+    from activities.models import File
+
+    by_name: dict[str, list[dict]] = {str(name): [] for name in names}
+    if not by_name:
+        return by_name
+    rows = (
+        File._default_manager.filter(attached_to_doctype=doctype, attached_to_name__in=list(by_name))
+        .order_by("-creation")
+        .values("attached_to_name", *ATTACHMENT_FIELDS)
+    )
+    for row in rows:
+        by_name[row.pop("attached_to_name")].append(row)
+    return by_name
+
+
 def get_linked_notes(name, *, user) -> list[dict]:
     """`:64-71`."""
     from activities.models import FCRMNote
@@ -204,9 +222,12 @@ def _comment_activities(doctype: str, name, is_lead: bool) -> list[dict]:
     """`:266-283`: `Comment`-type rows only, each with its own attachments."""
     from activities.models import Comment
 
-    rows = Comment._default_manager.filter(
-        reference_doctype=doctype, reference_name=str(name), comment_type="Comment"
-    ).order_by("creation")
+    rows = list(
+        Comment._default_manager.filter(
+            reference_doctype=doctype, reference_name=str(name), comment_type="Comment"
+        ).order_by("creation")
+    )
+    attachments = _attachments_by_name("Comment", [row.name for row in rows])
     return [
         {
             "name": row.name,
@@ -214,7 +235,7 @@ def _comment_activities(doctype: str, name, is_lead: bool) -> list[dict]:
             "creation": row.creation,
             "owner": row.owner_id,
             "content": row.content,
-            "attachments": get_attachments("Comment", row.name),
+            "attachments": attachments[str(row.name)],
             "is_lead": is_lead,
         }
         for row in rows
@@ -226,11 +247,14 @@ def _communication_activities(doctype: str, name, is_lead: bool) -> list[dict]:
     column, so null."""
     from activities.models import Communication
 
-    rows = Communication._default_manager.filter(
-        reference_doctype=doctype,
-        reference_name=str(name),
-        communication_type__in=["Communication", "Automated Message"],
-    ).order_by("creation")
+    rows = list(
+        Communication._default_manager.filter(
+            reference_doctype=doctype,
+            reference_name=str(name),
+            communication_type__in=["Communication", "Automated Message"],
+        ).order_by("creation")
+    )
+    attachments = _attachments_by_name("Communication", [row.name for row in rows])
     return [
         {
             "activity_type": "communication",
@@ -245,7 +269,7 @@ def _communication_activities(doctype: str, name, is_lead: bool) -> list[dict]:
                 "recipients": row.recipients,
                 "cc": row.cc,
                 "bcc": row.bcc,
-                "attachments": get_attachments("Communication", row.name),
+                "attachments": attachments[str(row.name)],
                 "read_by_recipient": row.read_by_recipient,
                 "delivery_status": None,
             },

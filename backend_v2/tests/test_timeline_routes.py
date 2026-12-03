@@ -15,7 +15,7 @@ the body, and the rows after it: a comment created or not, `_liked_by` changed o
   for {doctype} {name}", no row; a missing record 404 "{doctype} {name} not found".
 - `toggle-like/`: a reader gets the new list and the column; a refused caller 403 "No permission
   for {doctype} {name}", the column unchanged. Also on a contact, an organization, a task and a
-  call log, for a CRM role and for the caller with none (PE-29, PE-55: each needs a CRM role).
+  call log, for five callers (PE-29, PE-55: each needs a CRM role).
 
 New tests: the old suite tests these paths with one caller each (`test_timeline.py`).
 """
@@ -152,16 +152,24 @@ def _other_targets(administrator):
     }
 
 
-@pytest.mark.parametrize("caller", ["owner", "norole"])
+#: Each of the four resources asks a CRM role for read (PE-29, PE-55): the caller with none is
+#: refused; a Sales User, a Sales Manager outside the hierarchy, a System Manager and the
+#: Administrator like (Codex R-63).
+OTHER_FOUR_CALLERS = {
+    "norole": False, "owner": True, "sales_manager_outside_tree": True, "sysmgr": True, "administrator": True,
+}
+
+
+@pytest.mark.parametrize("caller", list(OTHER_FOUR_CALLERS))
 def test_toggle_like_on_the_other_four_resources(world, administrator, make_user, api_as, caller):  # noqa: F811
-    """A CRM role (the rep, a Sales User) likes; the caller with no CRM role is refused, the
-    column unchanged."""
+    """The answer and the stored `_liked_by`: the new list for a caller with a CRM role; 403 and
+    the column unchanged for the caller with none."""
     user = _caller(caller, world, administrator, make_user)
     client = api_as(user)
     for prefix, (record, doctype) in _other_targets(administrator).items():
         response = client.post(at(prefix, record.pk, "toggle-like"), {"add": "Yes"}, format="json")
         liked = type(record).objects.get(pk=record.pk)._liked_by
-        if caller == "owner":
+        if OTHER_FOUR_CALLERS[caller]:
             assert response.status_code == 200, (prefix, response.content[:300])
             assert response.json()["message"] == [user.name], prefix
             assert liked == [user.name], prefix

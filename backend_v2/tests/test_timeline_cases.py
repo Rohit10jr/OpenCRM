@@ -3,13 +3,16 @@
 
 New (the old suite reads only a few entries): the five lists' columns, the grouping by owner, a
 deal inheriting its lead's lists or, for a lead the caller may not read, nothing; a name of the
-other kind; a comment's and an email's entry; the field label (PE-62); a comment's data, its
-copied attachments, the mention notifications (the text, never the author, no unknown user, no
-de-duplication, a deal's organization); `content` absent (PE-59); the `_comments` cache; the
-`add` spellings. The protection matrix is `test_timeline_routes.py`.
+other kind; a comment's and an email's entry, and their files read in one query (Codex R-63);
+the field label (PE-62); a comment's data, its copied attachments, the mention notifications
+(the text, never the author, no unknown user, no de-duplication, a deal's organization);
+`content` absent (PE-59); the `_comments` cache; the `add` spellings. The protection matrix is
+`test_timeline_routes.py`.
 """
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from activities.models import Comment, Communication, CRMCallLog, CRMTask, FCRMNote, File
 from activities.timeline import (
@@ -17,6 +20,8 @@ from activities.timeline import (
     CALL_FIELDS,
     NOTE_FIELDS,
     TASK_FIELDS,
+    _comment_activities,
+    _communication_activities,
     _field_change_activities,
 )
 from contacts.models import CRMOrganization
@@ -188,6 +193,49 @@ def test_a_comment_entry_and_an_email_entry(auth_api, alice, lead_fixture):
     assert email["data"]["attachments"] == []
 
 
+def _attached_entries(lead, user, count):
+    """`count` comments and `count` emails on `lead`, each with one file of its own."""
+    for i in range(count):
+        comment = Comment(comment_type="Comment", content=f"zz {i}", reference_doctype="CRM Lead", reference_name=lead.name)
+        comment.save(user=user)
+        email = Communication(
+            subject=f"zz {i}", content="zz", sender="alice@example.com", recipients="client@zz.test",
+            reference_doctype="CRM Lead", reference_name=lead.name,
+        )
+        email.save(user=user)
+        for doctype, row in (("Comment", comment), ("Communication", email)):
+            File(
+                file_name=f"{doctype}-{i}.txt", file_url=f"https://zz.test/{doctype}-{i}.txt",
+                attached_to_doctype=doctype, attached_to_name=row.name,
+            ).save(user=user)
+
+
+def _entry_queries(lead):
+    with CaptureQueriesContext(connection) as queries:
+        comments = _comment_activities("CRM Lead", lead.name, True)
+        emails = _communication_activities("CRM Lead", lead.name, True)
+    return len(queries.captured_queries), comments, emails
+
+
+def test_the_entries_attachments_are_read_in_one_query_each(alice):
+    """Codex R-63: the comments' and the emails' files are read once per list, not once per
+    entry, so 2 entries and 20 take the same number of queries; each entry keeps its own files,
+    in the old columns."""
+    few, many = _lead(alice), _lead(alice)
+    _attached_entries(few, alice, 2)
+    _attached_entries(many, alice, 20)
+
+    few_count, _, _ = _entry_queries(few)
+    many_count, comments, emails = _entry_queries(many)
+
+    assert many_count == few_count
+    assert [[a["file_name"] for a in c["attachments"]] for c in comments] == [[f"Comment-{i}.txt"] for i in range(20)]
+    assert [[a["file_name"] for a in e["data"]["attachments"]] for e in emails] == [
+        [f"Communication-{i}.txt"] for i in range(20)
+    ]
+    assert set(comments[0]["attachments"][0]) == set(ATTACHMENT_FIELDS)
+
+
 # --- new: add_comment ----------------------------------------------------------------------
 
 
@@ -273,7 +321,7 @@ def test_a_deal_mention_names_its_organization(auth_api, alice, bob, administrat
 
 
 def test_without_content_the_comment_is_saved_empty(auth_api, lead_fixture):
-    """PE-59 (proposed): the old call raised on the missing argument, a 500."""
+    """PE-59: the old call raised on the missing argument, a 500."""
     response = auth_api.post(at(LEADS, lead_fixture.name, "comments"), {}, format="json")
     assert response.status_code == 200, response.content[:300]
     assert Comment.objects.get(pk=response.json()["message"]["name"]).content == ""

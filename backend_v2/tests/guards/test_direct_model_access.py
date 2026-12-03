@@ -21,6 +21,10 @@ DIRECT_MANAGER_READS = {
         "The File rows attached to a lead, deal, comment or email the caller may read, whole, "
         "as the old get_attachments (activities.py:53-61; spec §4)."
     ),
+    ("activities/timeline.py", "_attachments_by_name", "File._default_manager"): (
+        "The File rows attached to the comments and emails of a lead or deal the caller may "
+        "read, in one query, as get_attachments per entry (activities.py:279, :315; Codex R-63)."
+    ),
     ("activities/timeline.py", "get_linked_calls", "DynamicLink._default_manager"): (
         "Which calls a Dynamic Link row ties to the record, and what else those calls link "
         "(a note or a task), as the old get_linked_calls (activities.py:103-129); the rows "

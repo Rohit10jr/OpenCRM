@@ -588,7 +588,9 @@ not found", one the resource's rule refuses for read 403 "Not permitted"; the an
 lists, `[activities, calls, notes, tasks, attachments]`, with the old entries, fields, order and
 grouping (consecutive changes by one owner fold under `other_versions`); a field change is
 labelled by the DocField's label, as upstream (PE-62). Comments, emails and files are read whole;
-tasks, notes and calls through their resource's list rule. A deal inherits its lead's five
+tasks, notes and calls through their resource's list rule. The comments' and the emails' files
+are read in one query per list; each call is still parsed on its own (`parse_call_log`, its
+lookups per call, as `backend/`). A deal inherits its lead's five
 lists first ("converted the lead to this deal") when the Lead rule lets the caller read the
 lead, else nothing, silently. **Comments** (`core.mixins.AddCommentMixin`, `POST
 <resource>/<name>/comments/` on leads and deals; `activities/comments.py`, the old
