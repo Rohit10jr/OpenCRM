@@ -377,6 +377,46 @@ def test_deals_by_salesperson_for_each_caller(world, api_as, caller):
     assert response.json()["message"]["data"] == expected
 
 
+@pytest.mark.parametrize("caller", list(OPEN))
+def test_time_to_close_for_each_caller(world, api_as, caller):
+    """dash-5: `rep`'s Won deals closed in November, from creation (12:00 UTC) to the closing
+    date's midnight, in whole days, truncated: 20 Oct to 1 Nov is 11, 15 Nov to 30 Nov is 14.
+    None came from a lead, so both charts agree. No Won deal closed in October: delta 0."""
+    value = (11 + 14) / 2 if caller in SEES_REP else 0
+    for name, title in (
+        ("average_time_to_close_a_lead", "Avg. time to close a lead"),
+        ("average_time_to_close_a_deal", "Avg. time to close a deal"),
+    ):
+        response = _chart(api_as, world[caller], name)
+        assert response.status_code == 200, response.content[:300]
+        message = response.json()["message"]
+        assert (message["title"], message["value"], message["delta"]) == (title, value, 0), name
+
+
+def _trend(caller):
+    """Per day: the leads and deals created then, and those deals now Won."""
+    days = {"2026-11-15": {"leads": OPEN[caller], "deals": OPEN[caller], "won_deals": 0}}
+    if caller in SEES_REP:
+        days["2026-11-15"]["deals"] += 1  # Won, created 15 Nov
+        days["2026-11-15"]["won_deals"] += 1
+        days["2026-11-10"] = {"leads": 0, "deals": 1, "won_deals": 1}  # Won, closed 2 Dec
+        days["2026-11-12"] = {"leads": 0, "deals": 1, "won_deals": 0}  # Lost
+    if caller in EVERYONE:
+        days["2026-11-01"] = {"leads": 1, "deals": 0, "won_deals": 0}  # `edge`'s, at 00:00
+        days["2026-11-30"] = {"leads": 2, "deals": 0, "won_deals": 0}  # `edge`'s, 20:00 and 23:59
+    return [{"date": day, **days[day]} for day in sorted(days)]
+
+
+@pytest.mark.parametrize("caller", list(OPEN))
+def test_sales_trend_and_the_funnels_leads_for_each_caller(world, api_as, caller):
+    trend = _chart(api_as, world[caller], "sales_trend")
+    assert trend.status_code == 200, trend.content[:300]
+    assert trend.json()["message"]["data"] == _trend(caller)
+    funnel = _chart(api_as, world[caller], "funnel_conversion")
+    assert funnel.status_code == 200, funnel.content[:300]
+    assert funnel.json()["message"]["data"][0] == {"stage": "Leads", "count": LEADS[caller][0]}
+
+
 @pytest.mark.parametrize("caller,requested,expected", REQUESTED)
 def test_the_user_input_for_each_caller(world, api_as, caller, requested, expected):
     response = _chart(api_as, world[caller], "total_leads", user=requested)
@@ -436,7 +476,9 @@ INVALID_DATE = {
     [
         "total_leads", "ongoing_deals", "won_deals", "average_deal_value", "average_won_deal_value",
         "average_ongoing_deal_value", "deals_by_stage_donut", "deals_by_stage_axis", "leads_by_source",
-        "deals_by_source", "deals_by_territory", "deals_by_salesperson", "lost_deal_reasons", "no_such_chart",
+        "deals_by_source", "deals_by_territory", "deals_by_salesperson", "lost_deal_reasons",
+        "average_time_to_close_a_lead", "average_time_to_close_a_deal", "sales_trend", "forecasted_revenue",
+        "funnel_conversion", "deal_status_change_counts", "no_such_chart",
     ],
 )
 def test_a_caller_with_no_crm_role_is_refused(world, api_as, name):

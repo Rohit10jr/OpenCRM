@@ -9,8 +9,14 @@ code's, word for word.
 
 from __future__ import annotations
 
+import datetime
+
+from dateutil.relativedelta import relativedelta
 from django.db.models import Avg, Count, ExpressionWrapper, F, FloatField, Q, Sum, Value
-from django.db.models.functions import Cast, Coalesce
+from django.db.models.functions import Cast, Coalesce, TruncDate
+from django.utils import timezone
+
+from . import services
 
 from .services import (
     base_currency_symbol, deal_queryset, delta, lead_queryset, period_before, require_dashboard_role, resolve_range,
@@ -249,7 +255,194 @@ def get_lost_deal_reasons(from_date, to_date, scope=None, *, user):
     }
 
 
-#: name -> builder. The rest join in dash-3 to dash-5, in the old table's order.
+def _days_between(start: datetime.datetime, end) -> int:
+    """`TIMESTAMPDIFF(DAY, start, end)`: whole days, truncated toward zero. A `closed_date` is
+    a date and stands for its midnight in the site's time zone."""
+    if isinstance(end, datetime.date) and not isinstance(end, datetime.datetime):
+        end = timezone.make_aware(datetime.datetime.combine(end, datetime.time.min))
+    return int((end - start).total_seconds() / 86400)
+
+
+def _average_days_to_close(from_date, to_date, scope, user, *, from_lead: bool, title: str, tooltip: str):
+    """Deals currently Won with a `closed_date` in the window (and the one before, for the
+    delta): whole days from the deal's creation, or its lead's when `from_lead` and it came
+    from one, to `closed_date`. The delta is in days, 0 with no earlier figure."""
+    prev_from, _prev_to = period_before(from_date, to_date)
+    rows = (
+        deal_queryset(user, scope)
+        .filter(status__type="Won", closed_date__isnull=False, closed_date__gte=prev_from, closed_date__lte=to_date)
+        .order_by()
+        .values("creation", "closed_date", "lead__creation")
+    )
+    current: list[int] = []
+    previous: list[int] = []
+    for row in rows:
+        start = row["lead__creation"] if from_lead and row["lead__creation"] else row["creation"]
+        days = _days_between(start, row["closed_date"])
+        if from_date <= row["closed_date"] <= to_date:
+            current.append(days)
+        elif prev_from <= row["closed_date"] < from_date:
+            previous.append(days)
+    current_avg = sum(current) / len(current) if current else 0
+    previous_avg = sum(previous) / len(previous) if previous else 0
+    return {
+        "title": title,
+        "tooltip": tooltip,
+        "value": current_avg,
+        "suffix": " days",
+        "delta": current_avg - previous_avg if previous_avg else 0,
+        "deltaSuffix": " days",
+        "negativeIsBetter": True,
+    }
+
+
+def get_average_time_to_close_a_lead(from_date, to_date, scope=None, *, user):
+    """#14: from the lead's creation when the deal came from one."""
+    return _average_days_to_close(
+        from_date, to_date, scope, user, from_lead=True,
+        title="Avg. time to close a lead", tooltip="Average time taken from lead creation to deal closure",
+    )
+
+
+def get_average_time_to_close_a_deal(from_date, to_date, scope=None, *, user):
+    """#15: from the deal's own creation."""
+    return _average_days_to_close(
+        from_date, to_date, scope, user, from_lead=False,
+        title="Avg. time to close a deal", tooltip="Average time taken from deal creation to deal closure",
+    )
+
+
+def get_sales_trend(from_date, to_date, scope=None, *, user):
+    """#16: per day of `creation`, leads, deals and "won" deals (created that day and
+    currently Won, not closed that day); a day with nothing is absent."""
+    by_day: dict[str, dict] = {}
+
+    def bucket(day):
+        key = day.strftime("%Y-%m-%d")
+        return by_day.setdefault(key, {"date": key, "leads": 0, "deals": 0, "won_deals": 0})
+
+    lead_rows = (
+        _in_window(lead_queryset(user, scope), from_date, to_date)
+        .order_by()
+        .annotate(day=TruncDate("creation"))
+        .values("day")
+        .annotate(count=Count("pk"))
+    )
+    for row in lead_rows:
+        bucket(row["day"])["leads"] += row["count"]
+    deal_rows = (
+        _in_window(deal_queryset(user, scope), from_date, to_date)
+        .order_by()
+        .annotate(day=TruncDate("creation"))
+        .values("day")
+        .annotate(count=Count("pk"), won=Count("pk", filter=Q(status__type="Won")))
+    )
+    for row in deal_rows:
+        day = bucket(row["day"])
+        day["deals"] += row["count"]
+        day["won_deals"] += row["won"]
+    return {
+        "data": [by_day[key] for key in sorted(by_day)],
+        "title": "Sales trend",
+        "subtitle": "Daily performance of leads, deals, and wins",
+        "xAxis": {"title": "Date", "key": "date", "type": "time", "timeGrain": "day"},
+        "yAxis": {"title": "Count"},
+        "series": [
+            {"name": "leads", "type": "line", "showDataPoints": True},
+            {"name": "deals", "type": "line", "showDataPoints": True},
+            {"name": "won_deals", "type": "line", "showDataPoints": True},
+        ],
+    }
+
+
+def get_forecasted_revenue(from_date, to_date, scope=None, *, user):
+    """#17: every deal whose expected closure is on or after today twelve months ago (no upper
+    bound; the chosen dates are not used), by month of `expected_closure_date`. Forecast: a
+    Lost deal's whole expected value, any other's weighted by its probability; actual: a Won
+    deal's value; both times the rate. A month's zero is `""`, which is what the chart plots."""
+    del from_date, to_date
+    twelve_months_ago = services._today() - relativedelta(months=12)
+    rows = (
+        deal_queryset(user, scope)
+        .filter(expected_closure_date__gte=twelve_months_ago)
+        .order_by()
+        .values("expected_closure_date", "expected_deal_value", "deal_value", "probability", "exchange_rate", "status__type")
+    )
+    months: dict[str, dict] = {}
+    for row in rows:
+        key = row["expected_closure_date"].strftime("%Y-%m-01")
+        month = months.setdefault(key, {"forecasted": 0.0, "actual": 0.0})
+        rate = row["exchange_rate"] if row["exchange_rate"] is not None else 1
+        expected = float(row["expected_deal_value"] or 0)
+        if row["status__type"] == "Lost":
+            month["forecasted"] += expected * rate
+        else:
+            month["forecasted"] += expected * (row["probability"] or 0) / 100 * rate
+        if row["status__type"] == "Won":
+            month["actual"] += float(row["deal_value"] or 0) * rate
+    data = [
+        {"month": key, "forecasted": months[key]["forecasted"] or "", "actual": months[key]["actual"] or ""}
+        for key in sorted(months)
+    ]
+    return {
+        "data": data,
+        "title": "Forecasted revenue",
+        "subtitle": "Projected vs actual revenue based on deal probability",
+        "xAxis": {"title": "Month", "key": "month", "type": "time", "timeGrain": "month"},
+        "yAxis": {"title": f"Revenue ({base_currency_symbol()})"},
+        "series": [
+            {"name": "forecasted", "type": "line", "showDataPoints": True},
+            {"name": "actual", "type": "line", "showDataPoints": True},
+        ],
+    }
+
+
+def get_deal_status_change_counts(from_date, to_date, scope=None, *, user):
+    """#18: the status-change rows of the deals created in the window and not currently Lost,
+    counted per target status (a deal that reached a status twice counts twice); a target
+    that is not a deal status is left out. Ordered by the status's position, a status with
+    no position first. A bare list: the funnel appends it after its leads count. Scoped
+    through the caller's Deal rule, as `backend/` (upstream's direct call ignores `user`)."""
+    from sales.models import CRMDealStatus, CRMStatusChangeLog
+
+    deals = list(
+        _in_window(deal_queryset(user, scope), from_date, to_date)
+        .exclude(status__type="Lost")
+        .values_list("pk", flat=True)
+    )
+    if not deals:
+        return []
+    positions = dict(CRMDealStatus._default_manager.values_list("pk", "position"))
+    rows = (
+        CRMStatusChangeLog._default_manager.filter(parenttype="CRM Deal", parent__in=deals)
+        .exclude(to="")
+        .exclude(to__isnull=True)
+        .order_by()
+        .values("to")
+        .annotate(count=Count("pk"))
+    )
+    result = [{"stage": row["to"], "count": row["count"]} for row in rows if row["to"] in positions]
+    result.sort(key=lambda row: (positions[row["stage"]] is not None, positions[row["stage"]] or 0))
+    return result
+
+
+def get_funnel_conversion(from_date, to_date, scope=None, *, user):
+    """#19: the leads created in the window, then #18's rows."""
+    total_leads = _in_window(lead_queryset(user, scope), from_date, to_date).count()
+    data = [{"stage": "Leads", "count": total_leads}]
+    data += get_deal_status_change_counts(from_date, to_date, scope, user=user)
+    return {
+        "data": data,
+        "title": "Funnel conversion",
+        "subtitle": "Lead to deal conversion pipeline",
+        "xAxis": {"title": "Stage", "key": "stage", "type": "category"},
+        "yAxis": {"title": "Count"},
+        "swapXY": True,
+        "series": [{"name": "count", "type": "bar", "echartOptions": {"colorBy": "data"}}],
+    }
+
+
+#: name -> builder, in the old table's order (`api/dashboard.py:779-799`).
 CHART_BUILDERS = {
     "total_leads": get_total_leads,
     "ongoing_deals": get_ongoing_deals,
@@ -264,6 +457,12 @@ CHART_BUILDERS = {
     "deals_by_territory": get_deals_by_territory,
     "deals_by_salesperson": get_deals_by_salesperson,
     "lost_deal_reasons": get_lost_deal_reasons,
+    "average_time_to_close_a_lead": get_average_time_to_close_a_lead,
+    "average_time_to_close_a_deal": get_average_time_to_close_a_deal,
+    "sales_trend": get_sales_trend,
+    "forecasted_revenue": get_forecasted_revenue,
+    "funnel_conversion": get_funnel_conversion,
+    "deal_status_change_counts": get_deal_status_change_counts,
 }
 
 

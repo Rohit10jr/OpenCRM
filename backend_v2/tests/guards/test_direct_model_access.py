@@ -259,6 +259,14 @@ DIRECT_MANAGER_READS = {
         "Writes the derived mirror columns and user of the contact the object rule just "
         "allowed, with update() so `modified` is not bumped (FINDINGS 67, PE-35)."
     ),
+    ("dashboard/charts.py", "get_deal_status_change_counts", "CRMDealStatus._default_manager"): (
+        "Reads only each deal status's position, to order the counts; the statuses are the "
+        "vocabulary every CRM role reads, as the old get_deal_status_change_counts."
+    ),
+    ("dashboard/charts.py", "get_deal_status_change_counts", "CRMStatusChangeLog._default_manager"): (
+        "Counts the status-change rows of the deals the caller's own Deal list rule and scope "
+        "gave (parent__in those deals), as the old get_deal_status_change_counts."
+    ),
     ("dashboard/services.py", "_scoped", "model._default_manager"): (
         "Every chart's Lead or Deal queryset: filtered by the caller's own list rule "
         "(sales.permissions.list_rule, as the resource's), then the scope, as the old "
