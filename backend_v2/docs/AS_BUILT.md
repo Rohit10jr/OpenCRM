@@ -915,7 +915,7 @@ migration that updates only the rows still equal to the old value, frozen as a l
 there. Add a restore writer to `core.defaults.RESTORERS` (`(user, force)`, returning
 rows added plus rewritten) so `manage.py restore_defaults` puts a deleted one back
 (CONFIGURATION §10.3; one transaction, as Administrator, not gated by
-`DEV_DATA_ALLOWED`; `--force` rewrites only the 14 default layouts; the two standard
+`DEV_DATA_ALLOWED`; `--force` rewrites only the 14 default layouts and, in place, the Manager Dashboard's layout (`dashboard/restore.py`, as `backend/`); the two standard
 product-details scripts are re-synced to their shipped text on every run). Never a
 `seed_dev_data` step. **`configuration/data/default_rows.json` is frozen for
 `configuration/0012`:** its keys and shape must not change, and a changed value needs a

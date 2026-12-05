@@ -142,7 +142,7 @@ Every title, subtitle and axis string is copied from the cited lines.
   | `get_dashboard` | `GET /api/v1/dashboard/` (`from_date`, `to_date`, `user` as query); POST 405 |
   | `get_chart` | `GET /api/v1/dashboard/charts/<name>/` (`type`, `from_date`, `to_date`, `user` as query); POST 405 |
   | `reset_to_default` | `POST /api/v1/dashboard/reset-to-default/` |
-  | `/api/resource/CRM Dashboard`, `frappe.client.set_value` / `rename_doc` on it | `GET`, `POST /api/v1/dashboards/`; `GET`, `PATCH`, `DELETE /api/v1/dashboards/<name>/`; `value/`, `search/`, `permissions/`; `POST /api/v1/dashboards/<name>/rename/` |
+  | `/api/resource/CRM Dashboard`, `frappe.client.set_value` / `rename_doc` on it | `GET`, `POST /api/v1/dashboards/`; `GET`, `PATCH`, `DELETE /api/v1/dashboards/<name>/`; `value/`, `search/`, `permissions/`; `POST /api/v1/dashboards/<name>/rename/`; `upload/`, `<name>/delete-attachment/`, `<name>/assigned-users/` (every document resource takes the three, ACTIVITIES §5; the old paths took any doctype) |
 
   GET only for the two reads (S25 (4), A-156): the old POST answers 405, recorded in PORT_MAP,
   and the `.http` generator turns the old POST blocks of `10` into GET.

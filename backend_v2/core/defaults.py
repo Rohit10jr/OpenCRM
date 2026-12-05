@@ -13,6 +13,7 @@ from typing import Callable
 from accounts.models import User
 from configuration import restore as configuration_restore
 from contacts import restore as contacts_restore
+from dashboard import restore as dashboard_restore
 
 RestoreWriter = Callable[[User, bool], int]
 
@@ -30,4 +31,5 @@ RESTORERS: tuple[tuple[str, RestoreWriter], ...] = (
     ("salutations", contacts_restore.salutations),
     ("genders", contacts_restore.genders),
     ("industries", contacts_restore.industries),
+    ("dashboard", dashboard_restore.manager_dashboard),
 )
