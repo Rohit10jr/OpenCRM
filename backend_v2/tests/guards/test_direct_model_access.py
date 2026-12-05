@@ -697,7 +697,7 @@ def _source_files():
     excluded_names = {"models.py", "admin.py", "apps.py", "dev_data.py"}
     # Operator paths called only by restore_defaults (CONFIGURATION §10.3), never by a
     # request; by path, so another app's restore.py is still scanned (A-78 finding 8).
-    excluded_paths = {"configuration/restore.py", "contacts/restore.py"}
+    excluded_paths = {"configuration/restore.py", "contacts/restore.py", "dashboard/restore.py"}
 
     def is_excluded(path, root):
         relative = path.relative_to(root)

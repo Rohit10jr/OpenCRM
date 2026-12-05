@@ -3,7 +3,7 @@
 The old `upload_file` took any doctype as data (`backend/crm_app/api/upload.py:59-189`); v2
 serves it on each document resource (`core.mixins.UploadMixin`, S24), asking that resource's own
 rule for write on the record `docname` names, or on a candidate when the name is not saved yet
-(`upload.py:66-77`). A-165's floor: every one of the 37 resources (34 in act-6b; Email Template joined in act-9, Assignment Rule in act-10, Tag in act-11) (the route exists, a refused
+(`upload.py:66-77`). A-165's floor: every one of the 38 resources (34 in act-6b; Email Template joined in act-9, Assignment Rule in act-10, Tag in act-11, CRM Dashboard in DASHBOARD's dash-1) (the route exists, a refused
 caller, a permitted caller attaches and the File row names the record), and the eleven SALES
 callers on a lead, a deal, a contact, a lead source (PE-49 option B: a Sales User may not
 attach), a manager-only settings resource (CRM Service Level Agreement), a task, and a name not
@@ -22,7 +22,7 @@ from tests.test_file_protection import CALLERS, _caller, world  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
-#: The 37 resources that take an upload (every document resource but the two settings
+#: The 38 resources that take an upload (every document resource but the two settings
 #: records and `files/`, whose `upload/` attaches to nothing).
 EXPECTED = {
     "User", "CRM Invitation", "CRM Sales Hierarchy", "Country", "Language", "Currency",
@@ -32,7 +32,7 @@ EXPECTED = {
     "CRM Lost Reason", "CRM Product", "CRM Lead", "CRM Deal", "CRM Communication Status",
     "CRM Holiday List", "CRM Service Level Agreement", "CRM Notification", "CRM Task",
     "FCRM Note", "CRM Call Log", "Comment", "Communication", "Tag",
-    "Email Template", "Assignment Rule",
+    "Email Template", "Assignment Rule", "CRM Dashboard",
 }
 UNSAVED = "new-zz-record-1"
 #: Resources whose rule lets every signed-in caller write a record not saved yet: CRM Global
@@ -79,7 +79,7 @@ def _post(client, url, docname=None, name="zz-any.txt"):
     return client.post(url, data, format="multipart")
 
 
-def test_exactly_the_37_resources_serve_upload():
+def test_exactly_the_38_resources_serve_upload():
     assert set(_upload_routes()) == EXPECTED
 
 

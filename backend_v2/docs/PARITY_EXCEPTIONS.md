@@ -1400,7 +1400,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   DECISIONS 92, flagged), agreed by the owner on 3 Dec 2026; built in DASHBOARD milestones 1
   (the resource), 2 (`charts/<name>/`) and 6 (`dashboard/`, `reset-to-default/`)
 - **Where:** `/api/v1/dashboards/...` (every route: list, create, read, PATCH, delete, `value/`,
-  `search/`, `permissions/`, `rename/`), `GET /api/v1/dashboard/`,
+  `search/`, `permissions/`, `rename/`, `upload/`, `delete-attachment/`, `assigned-users/`),
+  `GET /api/v1/dashboard/`,
   `GET /api/v1/dashboard/charts/<name>/`, `POST /api/v1/dashboard/reset-to-default/` (old
   `/api/resource/CRM Dashboard`, `frappe.client.set_value` and `rename_doc` on it,
   `crm.api.dashboard.get_dashboard`, `get_chart`, `reset_to_default`)

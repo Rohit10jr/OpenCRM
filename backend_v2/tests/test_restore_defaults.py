@@ -22,6 +22,8 @@ from configuration.models import (
     SystemSettings,
 )
 from contacts.models import CRMIndustry, Gender, Salutation
+from dashboard.layout import DEFAULT_DASHBOARD_LAYOUT_JSON, MANAGER_DASHBOARD
+from dashboard.models import CRMDashboard
 
 pytestmark = pytest.mark.django_db
 
@@ -38,6 +40,7 @@ KEYS = [
     "salutations",
     "genders",
     "industries",
+    "dashboard",
 ]
 
 
@@ -68,6 +71,7 @@ def test_a_migrated_database_needs_nothing():
         ("salutations", lambda: Salutation.objects.filter(pk="Prof").delete()),
         ("genders", lambda: Gender.objects.filter(pk="Other").delete()),
         ("industries", lambda: CRMIndustry.objects.filter(pk="Banking").delete()),
+        ("dashboard", lambda: CRMDashboard.objects.filter(pk=MANAGER_DASHBOARD).delete()),
     ],
 )
 def test_a_deleted_default_comes_back_and_a_second_run_writes_nothing(key, remove):
@@ -152,10 +156,67 @@ def test_force_rewrites_an_edited_default_layout_owned_by_administrator(make_use
     CRMFieldsLayout.objects.filter(pk="CRM Lead-Quick Entry").update(layout="[]", owner=other)
     counts, total = run("--force")
     assert counts["fields_layouts"] == 14
+    assert counts["dashboard"] == 1
     row = CRMFieldsLayout.objects.get(pk="CRM Lead-Quick Entry")
     assert row.layout != "[]"
     assert row.owner_id == "Administrator"
-    assert total == "14 row(s) written"
+    assert total == "15 row(s) written"
+
+
+def _dashboard_fields(row):
+    return {
+        field.attname: getattr(row, field.attname)
+        for field in CRMDashboard._meta.concrete_fields
+    }
+
+
+def test_a_deleted_manager_dashboard_comes_back_whole():
+    """Codex R-69 F2: the row the writer puts back, every column (old
+    `create_default_manager_dashboard`, `backend/crm_app/api/dashboard.py:802-816`)."""
+    CRMDashboard.objects.filter(pk=MANAGER_DASHBOARD).delete()
+    counts, _ = run()
+    assert counts["dashboard"] == 1
+    row = CRMDashboard.objects.get(pk=MANAGER_DASHBOARD)
+    fields = _dashboard_fields(row)
+    assert fields.pop("creation") == fields.pop("modified")
+    assert fields == {
+        "name": MANAGER_DASHBOARD,
+        "title": MANAGER_DASHBOARD,
+        "layout": DEFAULT_DASHBOARD_LAYOUT_JSON,
+        "user_id": None,
+        "private": False,
+        "owner_id": "Administrator",
+        "modified_by_id": "Administrator",
+        "idx": 0,
+        "docstatus": 0,
+        "_assign": [],
+        "_liked_by": [],
+        "_comments": [],
+        "_user_tags": "",
+    }
+
+
+def test_force_rewrites_the_manager_dashboards_layout_in_place(make_user):
+    """As the old `create_default_manager_dashboard(force=True)` (`backend/crm_app/api/
+    dashboard.py:813-815`; ported seed test `test_seed_defaults.py:192-200`): only `layout`
+    goes back, with the save's stamps; the owner, title, `user` and `private` stay. A plain
+    run leaves an edited layout (Codex R-69 F3)."""
+    other = make_user("editor@example.com")
+    CRMDashboard.objects.filter(pk=MANAGER_DASHBOARD).update(layout="[]", owner=other, user=other, private=True)
+    counts, _ = run()
+    assert counts["dashboard"] == 0
+    before = _dashboard_fields(CRMDashboard.objects.get(pk=MANAGER_DASHBOARD))
+    assert before["layout"] == "[]"
+    counts, _ = run("--force")
+    assert counts["dashboard"] == 1
+    after = _dashboard_fields(CRMDashboard.objects.get(pk=MANAGER_DASHBOARD))
+    assert after["layout"] == DEFAULT_DASHBOARD_LAYOUT_JSON
+    assert after["modified"] > before["modified"]
+    assert after["modified_by_id"] == "Administrator"
+    for key in ("layout", "modified", "modified_by_id"):
+        before.pop(key), after.pop(key)
+    assert after == before
+    assert (after["owner_id"], after["user_id"], after["private"]) == (other.pk, other.pk, True)
 
 
 def test_force_leaves_an_edited_quick_filter():
@@ -180,7 +241,7 @@ def test_a_failing_writer_rolls_everything_back(monkeypatch):
     Salutation.objects.filter(pk="Prof").delete()
     CRMIndustry.objects.filter(pk="Banking").delete()
     restorers = list(defaults.RESTORERS)
-    restorers.insert(len(restorers) - 1, ("broken", fail))  # after genders, before industries
+    restorers.insert(len(restorers) - 2, ("broken", fail))  # after genders, before industries
     monkeypatch.setattr(
         "core.management.commands.restore_defaults.RESTORERS", tuple(restorers)
     )

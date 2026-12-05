@@ -20,14 +20,14 @@ from core.defaults import RESTORERS
 class Command(BaseCommand):
     help = _(
         "Put back the default rows that are missing. --force also rewrites the 14 "
-        "default field layouts."
+        "default field layouts and the Manager Dashboard's layout."
     )
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--force",
             action="store_true",
-            help=_("Delete and write again the 14 default field layouts."),
+            help=_("Delete and write again the 14 default field layouts, and set the Manager Dashboard's layout back to the default."),
         )
 
     def handle(self, *args, **options):
