@@ -28,6 +28,11 @@ def require_dashboard_role(user) -> None:
         raise APIPermissionError(_("Not permitted"), title=_("Not Permitted"))
 
 
+def _today() -> datetime.date:
+    """The process's date, as `backend/`'s `datetime.date.today()` (its `_today`)."""
+    return datetime.date.today()
+
+
 def _first_day(value: datetime.date) -> datetime.date:
     return value.replace(day=1)
 
@@ -58,12 +63,11 @@ def parse_date(value) -> datetime.date | None:
 
 def resolve_range(from_date, to_date) -> tuple[datetime.date, datetime.date]:
     """`:132-140`: when either date is missing, the first day of the month of `from_date`
-    (or today) to the last day of the month of `to_date` (or today). Today is the process's
-    date, as `backend/`."""
+    (or today) to the last day of the month of `to_date` (or today)."""
     parsed_from = parse_date(from_date)
     parsed_to = parse_date(to_date)
     if not parsed_from or not parsed_to:
-        today = datetime.date.today()
+        today = _today()
         parsed_from = _first_day(parsed_from or today)
         parsed_to = _last_day(parsed_to or today)
     return parsed_from, parsed_to

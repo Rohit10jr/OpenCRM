@@ -148,3 +148,12 @@ def test_the_dashboard_shows_the_currencys_symbol(administrator):
     assert base_currency_symbol() == "$"
     FCRMSettings.objects.filter(pk=settings.pk).update(currency="EUR")
     assert base_currency_symbol() == "€"
+
+
+def test_a_currency_with_no_symbol_shows_none(administrator):
+    """New (Codex R-70 F3): `dashboard.py:363-379` answers `""` for a currency whose symbol
+    is empty, not its code."""
+    settings = FCRMSettings.load(user=administrator)
+    Currency.objects.filter(pk="EUR").update(symbol="")
+    FCRMSettings.objects.filter(pk=settings.pk).update(currency="EUR")
+    assert base_currency_symbol() == ""

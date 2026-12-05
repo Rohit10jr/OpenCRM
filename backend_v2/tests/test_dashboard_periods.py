@@ -141,3 +141,46 @@ def test_the_formats_getdate_takes_are_taken():
     assert resolve_range("2026-03-05T10:20:30Z", "March 9, 2026")[1] == datetime.date(
         2026, 3, 9
     )
+
+
+# --- new: the missing dates and other windows (Codex R-70 F3) ------------------------------
+# `backend/crm_app/api/dashboard.py:resolve_range`, `_period_before`; the clock is fixed on
+# 15 July 2026 through `dashboard.services._today`.
+
+
+@pytest.fixture
+def july(monkeypatch):
+    monkeypatch.setattr("dashboard.services._today", lambda: datetime.date(2026, 7, 15))
+
+
+@pytest.mark.parametrize("missing", [None, ""])
+def test_no_dates_is_this_month(july, missing):
+    assert resolve_range(missing, missing) == (datetime.date(2026, 7, 1), datetime.date(2026, 7, 31))
+
+
+def test_only_a_from_date_runs_from_its_month_to_the_end_of_this_one(july):
+    assert resolve_range("2026-03-05", "") == (datetime.date(2026, 3, 1), datetime.date(2026, 7, 31))
+
+
+def test_only_a_to_date_runs_from_this_month_to_the_end_of_its_one(july):
+    assert resolve_range(None, "2026-03-05") == (datetime.date(2026, 7, 1), datetime.date(2026, 3, 31))
+
+
+def test_both_dates_are_taken_as_given(july):
+    assert resolve_range("2026-03-05", "2026-03-09") == (datetime.date(2026, 3, 5), datetime.date(2026, 3, 9))
+
+
+@pytest.mark.parametrize(
+    "from_date,to_date,prev_from",
+    [
+        # Part of a month: five days, so the five before.
+        (datetime.date(2026, 3, 5), datetime.date(2026, 3, 9), datetime.date(2026, 2, 28)),
+        # Three months (90 days).
+        (datetime.date(2026, 1, 1), datetime.date(2026, 3, 31), datetime.date(2025, 10, 3)),
+        # Across the year's end (31 days).
+        (datetime.date(2026, 12, 15), datetime.date(2027, 1, 14), datetime.date(2026, 11, 14)),
+    ],
+)
+def test_other_windows_have_a_baseline_of_their_own_length(from_date, to_date, prev_from):
+    assert _period_before(from_date, to_date) == (prev_from, from_date)
+    assert (from_date - prev_from).days == (to_date - from_date).days + 1

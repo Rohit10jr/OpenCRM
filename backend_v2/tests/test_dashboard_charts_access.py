@@ -1,27 +1,44 @@
 """`GET /api/v1/dashboard/charts/<name>/`: who may call it and whose figures they get
-(specs/DASHBOARD.md §3.2, §6 "Figures by caller"; PE-60, PE-61; dash-2).
+(specs/DASHBOARD.md §3.2, §6 "Figures by caller"; PE-60, PE-61; dash-2, Codex R-70).
 
-The data is built once for the module (A-187): the hierarchy on, with a Sales Manager `mgr`
-at the top, a parent `lead_su` holding only Sales User under it, and two Sales Users `rep`
-and `sibling` under that; outside it a Sales User `plain`, a Sales Manager `outside_mgr`, a
-System Manager `sysmgr`, a user with no CRM role, and Administrator with no group. Each of
-the six sales users owns one lead and one open deal created on 15 Nov 2026; `outside_mgr`
-also owns a lead and a deal assigned to `rep` by an Open ToDo, one by a Closed ToDo and one
-by a Cancelled ToDo (the row rule counts the first two, `activities/assignment.py`). `rep`
-owns a won deal closed on 20 Nov 2026 and a lead created on 20 Oct 2026 (the window before).
+The data is built once for the module (A-187), with the hierarchy on: a Sales Manager `mgr` at
+the top, `lead_su` (Sales User only) reporting to it, `rep` and `sibling` (Sales Users)
+reporting to `lead_su`. Outside the tree: a Sales User `plain`, a Sales Manager `outside_mgr`, a
+caller holding Sales User and Sales Manager `su_mgr`, a System Manager, a caller with no CRM
+role, and Administrator with no group. Every kind of record has its own count, so a rule that
+lets in a wrong kind changes the figure (R-70 F1):
+
+| Records (one open lead and one open deal each, 15 Nov 2026) | Count |
+|---|---|
+| no owner, assigned to `rep` by an Open ToDo | 1 |
+| no owner, assigned to `rep` by a Closed ToDo | 2 |
+| no owner, assigned to `rep` by a Cancelled ToDo (the row rule leaves it out) | 4 |
+| `rep`'s | 8 |
+| `sibling`'s | 16 |
+| `lead_su`'s (a report of `mgr`) | 32 |
+| `mgr`'s | 64 |
+| `plain`'s (outside the tree) | 5 |
+| `outside_mgr`'s (outside the tree) | 6 |
+
+Each open deal is worth 100. `rep` also owns a lead created on 20 Oct (the window before) and
+four more deals (R-70 F2): Won, created 20 Oct and closed 1 Nov (1000); Won, created 15 Nov and
+closed 30 Nov (400); Won, created 10 Nov and closed 2 Dec (700); Lost, created 12 Nov (5000). A
+Sales User `edge` owns four leads on the window's edges: 1 Nov 00:00 UTC, 30 Nov 23:59:59 UTC,
+30 Nov 20:00 UTC and 31 Oct 20:00 UTC (the last two on another date in Asia/Kolkata). The
+window is November 2026.
 
 Expected, as `backend/` (`crm_app/api/dashboard.py`: `sales_user_only`, `resolve_scope`,
-`base_queryset`): a caller with no CRM role is refused; a caller holding Sales User and no
-manager role gets their own figures whatever `user` says; a Sales Manager in the tree gets
-its subtree's (owned or assigned), and `user=` names one owner inside it; a Sales Manager
-outside the tree, a System Manager and Administrator get everyone's. Administrator with no
-group is let in by name (PE-60), where `backend/` refused it.
+`base_queryset`): no CRM role is refused; a caller holding Sales User and no manager role gets
+their own figures whatever `user` says; a Sales Manager in the tree gets its subtree's (owned,
+or assigned by an Open or Closed ToDo), and `user=` names one owner inside it; a Sales Manager
+outside the tree, a System Manager and Administrator get everyone's. Administrator with no group
+is let in by name (PE-60), where `backend/` refused it.
 
-Ported: `test_phase3_endpoints.py:1152` and `:1166` (below the matrix). New: the matrix, the
-417 body, a missing `type` (PE-61), the verbs.
+Ported: `test_phase3_endpoints.py:1152` and `:1166` (at the end). New: the rest.
 """
 
 import datetime
+import json
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -35,8 +52,14 @@ from sales.models import CRMDeal, CRMDealStatus, CRMLead, CRMLeadStatus
 
 CHARTS = "/api/v1/dashboard/charts/"
 NOVEMBER = {"from_date": "2026-11-01", "to_date": "2026-11-30", "type": "number_chart"}
-IN_WINDOW = datetime.datetime(2026, 11, 15, 12, tzinfo=datetime.UTC)
-BEFORE_WINDOW = datetime.datetime(2026, 10, 20, 12, tzinfo=datetime.UTC)
+UTC = datetime.UTC
+
+
+def _utc(month, day, hour=12, minute=0, second=0):
+    return datetime.datetime(2026, month, day, hour, minute, second, tzinfo=UTC)
+
+
+IN_WINDOW = _utc(11, 15)
 ROLES = {
     "mgr": ("Sales Manager",),
     "lead_su": ("Sales User",),
@@ -44,39 +67,63 @@ ROLES = {
     "sibling": ("Sales User",),
     "plain": ("Sales User",),
     "outside_mgr": ("Sales Manager",),
+    "su_mgr": ("Sales User", "Sales Manager"),
     "sysmgr": ("System Manager",),
     "norole": (),
+    "edge": ("Sales User",),
 }
-OWNERS = ("mgr", "lead_su", "rep", "sibling", "plain", "outside_mgr")
-ASSIGNED = ("Open", "Closed", "Cancelled")
-
-#: caller -> (leads in November, leads in the window before) with no `user` input.
+OWNED = {"rep": 8, "sibling": 16, "lead_su": 32, "mgr": 64, "plain": 5, "outside_mgr": 6}
+ASSIGNED = {"Open": 1, "Closed": 2, "Cancelled": 4}
+#: `edge`'s leads: (creation, in November in UTC, in November in Asia/Kolkata).
+EDGES = (
+    (_utc(11, 1, 0, 0, 0), True, True),
+    (_utc(11, 30, 23, 59, 59), True, False),
+    (_utc(11, 30, 20), True, False),
+    (_utc(10, 31, 20), False, True),
+)
+EVERYONE = ("outside_mgr", "su_mgr", "sysmgr", "administrator")
+#: The open records each scope reaches.
+SUBTREE = OWNED["mgr"] + OWNED["lead_su"] + OWNED["rep"] + OWNED["sibling"] + ASSIGNED["Open"] + ASSIGNED["Closed"]
+ALL_OPEN = sum(OWNED.values()) + sum(ASSIGNED.values())
+OPEN = {
+    "plain": OWNED["plain"], "rep": OWNED["rep"], "sibling": OWNED["sibling"], "lead_su": OWNED["lead_su"],
+    "mgr": SUBTREE, **{caller: ALL_OPEN for caller in EVERYONE},
+}
+#: Who reaches `rep`'s own records (the extra lead and the four deals).
+SEES_REP = {"rep", "mgr", *EVERYONE}
+#: caller -> (leads in November, leads in the window before), in UTC.
 LEADS = {
-    "plain": (1, 0), "rep": (1, 1), "sibling": (1, 0), "lead_su": (1, 0),
-    "mgr": (6, 1), "outside_mgr": (9, 1), "sysmgr": (9, 1), "administrator": (9, 1),
+    caller: (
+        OPEN[caller] + (3 if caller in EVERYONE else 0),
+        (1 if caller in SEES_REP else 0) + (1 if caller in EVERYONE else 0),
+    )
+    for caller in OPEN
 }
-#: caller -> open deals in November (as the leads: the won deal is not open).
-ONGOING = {caller: current for caller, (current, _previous) in LEADS.items()}
-#: caller -> won deals closed in November.
-WON = {
-    "plain": 0, "rep": 1, "sibling": 0, "lead_su": 0,
-    "mgr": 1, "outside_mgr": 1, "sysmgr": 1, "administrator": 1,
-}
-#: (caller, the `user` asked for, the leads counted).
+#: caller -> won deals closed in November (1 Nov and 30 Nov; not the one closed 2 Dec).
+WON = {caller: 2 if caller in SEES_REP else 0 for caller in OPEN}
+
+#: (caller, the `user` asked for, the leads counted in November).
 REQUESTED = [
-    # A Sales User with no manager role gets their own, whoever they name.
-    ("plain", "outside_mgr@example.com", 1),
-    ("rep", "outside_mgr@example.com", 1),
-    ("lead_su", "outside_mgr@example.com", 1),
-    # A manager in the tree: one owner inside it, or nothing outside it.
-    ("mgr", "rep@example.com", 1),
+    # A caller holding Sales User and no manager role gets their own, whoever they name.
+    ("plain", "outside_mgr@example.com", OWNED["plain"]),
+    ("rep", "sibling@example.com", OWNED["rep"]),
+    ("lead_su", "rep@example.com", OWNED["lead_su"]),
+    # A manager in the tree: one owner inside it, nothing outside it; "" is no `user`.
+    ("mgr", "rep@example.com", OWNED["rep"]),
+    ("mgr", "sibling@example.com", OWNED["sibling"]),
+    ("mgr", "lead_su@example.com", OWNED["lead_su"]),
     ("mgr", "plain@example.com", 0),
-    # Everyone's managers: the owner named (`outside_mgr` owns four).
-    ("outside_mgr", "outside_mgr@example.com", 4),
-    ("sysmgr", "rep@example.com", 1),
+    ("mgr", "", SUBTREE),
+    ("mgr", "nobody@example.com", 0),
+    # Everyone's managers, and Sales User with a manager role: the owner named.
+    ("outside_mgr", "outside_mgr@example.com", OWNED["outside_mgr"]),
+    ("su_mgr", "rep@example.com", OWNED["rep"]),
+    ("su_mgr", "", LEADS["su_mgr"][0]),
+    ("sysmgr", "edge@example.com", 3),
     # Administrator with no group gets the scope it asks for (A-189).
-    ("administrator", "outside_mgr@example.com", 4),
-    ("administrator", "rep@example.com", 1),
+    ("administrator", "rep@example.com", OWNED["rep"]),
+    ("administrator", "", LEADS["administrator"][0]),
+    ("administrator", "nobody@example.com", 0),
 ]
 
 
@@ -122,32 +169,45 @@ def _build():
     new = CRMLeadStatus.objects.get(pk="New")
     qualification = CRMDealStatus.objects.get(pk="Qualification")
 
-    def lead(owner, label):
+    def lead(owner, label, saver=None):
         row = CRMLead(status=new, first_name=label, lead_owner=owner)
-        row.save(user=owner)
+        row.save(user=saver or owner)
         return row
 
-    def deal(owner, label):
-        row = CRMDeal(status=qualification, deal_owner=owner, organization_name=label)
-        row.save(user=owner)
+    def deal(owner, label, saver=None, value=100):
+        row = CRMDeal(status=qualification, deal_owner=owner, organization_name=label, deal_value=value)
+        row.save(user=saver or owner)
         return row
 
-    for key in OWNERS:
-        lead(users[key], key)
-        deal(users[key], key)
-    for status in ASSIGNED:
-        _assign(lead(users["outside_mgr"], f"assigned {status}"), "CRM Lead", users["rep"], status)
-        _assign(deal(users["outside_mgr"], f"assigned {status}"), "CRM Deal", users["rep"], status)
-    # The Open ToDo moved the owner (sales/signals.py); put it back, so the assignment alone
-    # is what reaches `rep`.
-    CRMLead.objects.filter(first_name__startswith="assigned").update(lead_owner=users["outside_mgr"])
-    CRMDeal.objects.filter(organization_name__startswith="assigned").update(deal_owner=users["outside_mgr"])
-    won = deal(users["rep"], "won")
+    for key, count in OWNED.items():
+        for _ in range(count):
+            lead(users[key], key)
+            deal(users[key], key)
+    for status, count in ASSIGNED.items():
+        for _ in range(count):
+            label = f"assigned {status}"
+            _assign(lead(None, label, saver=administrator), "CRM Lead", users["rep"], status)
+            _assign(deal(None, label, saver=administrator), "CRM Deal", users["rep"], status)
+    # An Open ToDo makes the assignee the owner (sales/signals.py); put that back, so the
+    # assignment alone is what reaches `rep`.
+    CRMLead.objects.filter(first_name__startswith="assigned").update(lead_owner=None)
+    CRMDeal.objects.filter(organization_name__startswith="assigned").update(deal_owner=None)
     CRMLead.objects.update(creation=IN_WINDOW)
     CRMDeal.objects.update(creation=IN_WINDOW)
-    CRMDeal.objects.filter(pk=won.pk).update(status="Won", closed_date=datetime.date(2026, 11, 20))
+
     earlier = lead(users["rep"], "earlier")
-    CRMLead.objects.filter(pk=earlier.pk).update(creation=BEFORE_WINDOW)
+    CRMLead.objects.filter(pk=earlier.pk).update(creation=_utc(10, 20))
+    for created, _utc_in, _local_in in EDGES:
+        row = lead(users["edge"], "edge")
+        CRMLead.objects.filter(pk=row.pk).update(creation=created)
+    for status, created, closed, value in (
+        ("Won", _utc(10, 20), datetime.date(2026, 11, 1), 1000),
+        ("Won", _utc(11, 15), datetime.date(2026, 11, 30), 400),
+        ("Won", _utc(11, 10), datetime.date(2026, 12, 2), 700),
+        ("Lost", _utc(11, 12), None, 5000),
+    ):
+        row = deal(users["rep"], f"rep {status}", value=value)
+        CRMDeal.objects.filter(pk=row.pk).update(status=status, creation=created, closed_date=closed)
     return users
 
 
@@ -159,6 +219,12 @@ def world(django_db_setup, django_db_blocker):
         with transaction.atomic():
             yield _build()
             transaction.set_rollback(True)
+
+
+@pytest.fixture(autouse=True)
+def utc(settings):
+    """The figures above are UTC dates; one test moves the site to Asia/Kolkata."""
+    settings.TIME_ZONE = "UTC"
 
 
 pytestmark = pytest.mark.django_db
@@ -175,6 +241,10 @@ def _count_card(response, title, tooltip, value, delta):
     }
 
 
+def _percent(current, previous):
+    return (current - previous) / previous * 100 if previous else 0
+
+
 def test_administrator_holds_no_group(world):
     assert not world["administrator"].groups.exists()
 
@@ -182,22 +252,26 @@ def test_administrator_holds_no_group(world):
 @pytest.mark.parametrize("caller", list(LEADS))
 def test_total_leads_for_each_caller(world, api_as, caller):
     current, previous = LEADS[caller]
-    delta = (current - previous) / previous * 100 if previous else 0
     _count_card(
-        _chart(api_as, world[caller], "total_leads"), "Total leads", "Total number of leads", current, delta
+        _chart(api_as, world[caller], "total_leads"),
+        "Total leads", "Total number of leads", current, _percent(current, previous),
     )
 
 
-@pytest.mark.parametrize("caller", list(ONGOING))
+@pytest.mark.parametrize("caller", list(OPEN))
 def test_ongoing_deals_for_each_caller(world, api_as, caller):
+    """Neither the Won nor the Lost deals; the deal created on 20 Oct is Won, so the window
+    before has no open deal."""
     _count_card(
         _chart(api_as, world[caller], "ongoing_deals"),
-        "Ongoing deals", "Total number of ongoing deals", ONGOING[caller], 0,
+        "Ongoing deals", "Total number of ongoing deals", OPEN[caller], 0,
     )
 
 
 @pytest.mark.parametrize("caller", list(WON))
 def test_won_deals_for_each_caller(world, api_as, caller):
+    """On `closed_date`, both bounds inclusive: the deal created in October and closed 1 Nov
+    counts, the one created in November and closed 2 Dec does not."""
     _count_card(
         _chart(api_as, world[caller], "won_deals"),
         "Won deals", "Total number of won deals based on its closure date", WON[caller], 0,
@@ -211,13 +285,95 @@ def test_the_user_input_for_each_caller(world, api_as, caller, requested, expect
     assert response.json()["message"]["value"] == expected
 
 
-@pytest.mark.parametrize("name", ["total_leads", "ongoing_deals", "won_deals", "no_such_chart"])
+def test_the_window_edges_in_utc(world, api_as):
+    """Both bounds count; the 20:00 UTC lead of 31 Oct is in the window before."""
+    _count_card(
+        _chart(api_as, world["sysmgr"], "total_leads", user="edge@example.com"),
+        "Total leads", "Total number of leads",
+        sum(1 for _created, in_utc, _local in EDGES if in_utc), _percent(3, 1),
+    )
+
+
+def test_the_window_edges_follow_the_site_time_zone(world, api_as, settings):
+    """`creation__date` is the date in the site's zone: in Asia/Kolkata the 31 Oct 20:00 UTC
+    lead is on 1 Nov, and the two late ones of 30 Nov are on 1 Dec."""
+    settings.TIME_ZONE = "Asia/Kolkata"
+    response = _chart(api_as, world["sysmgr"], "total_leads", user="edge@example.com")
+    assert response.status_code == 200, response.content[:300]
+    assert response.json()["message"]["value"] == sum(1 for _created, _utc_in, local in EDGES if local)
+
+
+# --- refusals and the order of the steps --------------------------------------------------
+
+
+def _error_body(response):
+    """The error envelope, `_server_messages` decoded."""
+    body = response.json()
+    body["_server_messages"] = [json.loads(item) for item in json.loads(body["_server_messages"])]
+    return body
+
+
+#: `sales_user_only`'s refusal (`frappe.throw(..., PermissionError)`), the whole envelope.
+FORBIDDEN = {
+    "exc_type": "PermissionError",
+    "exception": "frappe.exceptions.PermissionError: Not permitted",
+    "message": "Not permitted",
+    "messages": ["Not permitted"],
+    "_server_messages": [{"message": "Not permitted", "title": "Not Permitted"}],
+}
+#: `getdate`'s refusal (`data.py:87-107`), the whole envelope.
+_BAD_DATE = "<strong>yesterday</strong> is not a valid date string."
+INVALID_DATE = {
+    "exc_type": "ValidationError",
+    "exception": f"frappe.exceptions.ValidationError: {_BAD_DATE}",
+    "message": _BAD_DATE,
+    "messages": [_BAD_DATE],
+    "_server_messages": [{"message": _BAD_DATE, "title": "Invalid Date"}],
+}
+
+
+@pytest.mark.parametrize(
+    "name", ["total_leads", "ongoing_deals", "won_deals", "no_such_chart"],
+)
 def test_a_caller_with_no_crm_role_is_refused(world, api_as, name):
     response = _chart(api_as, world["norole"], name)
     assert response.status_code == 403, response.content[:300]
-    body = response.json()
-    assert body["message"] == "Not permitted"
-    assert body["exc_type"] == "PermissionError"
+    assert _error_body(response) == FORBIDDEN
+
+
+def test_no_crm_role_is_refused_before_the_dates_are_read(world, api_as):
+    response = _chart(api_as, world["norole"], "total_leads", from_date="yesterday")
+    assert response.status_code == 403, response.content[:300]
+    assert _error_body(response) == FORBIDDEN
+
+
+@pytest.mark.parametrize("name", ["total_leads", "no_such_chart"])
+def test_an_unparseable_date_is_417_before_the_name_is_looked_up(world, api_as, name):
+    """FINDINGS 21: `getdate`'s sentence and title."""
+    response = _chart(api_as, world["rep"], name, from_date="yesterday")
+    assert response.status_code == 417, response.content[:300]
+    assert _error_body(response) == INVALID_DATE
+
+
+@pytest.mark.parametrize("name", ["no_such_chart", "zz.é$ x", "deals_by_stage_donut"])
+def test_an_unknown_name_is_200_with_the_error(world, api_as, name):
+    """Any name the table lacks, odd characters included (`deals_by_stage_donut` until dash-4)."""
+    response = api_as(world["rep"]).get(f"{CHARTS}{name}/", NOVEMBER)
+    assert response.status_code == 200, response.content[:300]
+    assert response.json() == {"message": {"error": "Invalid chart name"}}
+
+
+def test_a_builder_that_fails_is_a_500(world, api_as, monkeypatch):
+    """Nothing catches a builder's own failure, as the old endpoint."""
+    from dashboard import charts
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("broken")
+
+    monkeypatch.setitem(charts.CHART_BUILDERS, "total_leads", broken)
+    client = api_as(world["rep"])
+    client.raise_request_exception = False
+    assert client.get(f"{CHARTS}total_leads/", NOVEMBER).status_code == 500
 
 
 def test_signed_out_is_401(world, api):
@@ -226,8 +382,9 @@ def test_signed_out_is_401(world, api):
 
 def test_only_get_is_served(world, api_as):
     client = api_as(world["rep"])
+    before = CRMLead.objects.count()
     assert client.post(f"{CHARTS}total_leads/", NOVEMBER, format="json").status_code == 405
-    assert CRMLead.objects.count() == 10
+    assert CRMLead.objects.count() == before
 
 
 def test_a_missing_type_answers_as_with_one(world, api_as):
@@ -238,28 +395,19 @@ def test_a_missing_type_answers_as_with_one(world, api_as):
     assert without.json() == with_type.json()
 
 
-@pytest.mark.parametrize("name", ["total_leads", "no_such_chart"])
-def test_an_unparseable_date_is_417(world, api_as, name):
-    """FINDINGS 21: `getdate`'s sentence, before the name is looked up."""
-    response = _chart(api_as, world["rep"], name, from_date="yesterday")
-    assert response.status_code == 417, response.content[:300]
-    body = response.json()
-    assert body["message"] == "<strong>yesterday</strong> is not a valid date string."
-    assert body["exc_type"] == "ValidationError"
-
-
-def test_no_dates_is_the_current_month(world, api_as):
-    """`:132-140`: none of the module's records is in this month."""
-    response = api_as(world["sysmgr"]).get(f"{CHARTS}total_leads/")
+def test_no_dates_is_the_current_month(world, api_as, monkeypatch):
+    """`:132-140`, under a fixed clock: 15 Nov 2026 gives November."""
+    monkeypatch.setattr("dashboard.services._today", lambda: datetime.date(2026, 11, 15))
+    response = api_as(world["mgr"]).get(f"{CHARTS}total_leads/")
     assert response.status_code == 200, response.content[:300]
-    assert response.json()["message"]["value"] == 0
+    assert response.json()["message"]["value"] == LEADS["mgr"][0]
 
 
 # --- ported from backend/tests/test_phase3_endpoints.py --------------------------------------
 
 
 def test_dashboard_scopes_a_sales_user_to_their_own_numbers(auth_api, alice, bob, administrator):
-    """`:1152`. This month's leads (the module's are in November 2026, not this month)."""
+    """`:1152`. This month's leads (the module's are in 2026's October and November)."""
     status = CRMLeadStatus.objects.get(pk="New")
     CRMLead(first_name="Theirs", lead_owner=bob, status=status).save(user=bob)
     CRMLead(first_name="Mine", lead_owner=alice, status=status).save(user=alice)
@@ -273,3 +421,4 @@ def test_get_chart_rejects_an_unknown_name(auth_api):
     """`:1166`."""
     response = auth_api.get(f"{CHARTS}no_such_chart/", {"type": "number"})
     assert response.json()["message"] == {"error": "Invalid chart name"}
+
