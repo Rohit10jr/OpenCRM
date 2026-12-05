@@ -1394,6 +1394,58 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   (`frontend/src/components/CommunicationArea.vue:237-242`), so no screen sees a difference
 - **Recorded by:** the ACTIVITIES milestone 8 build, 3 Dec 2026
 
+### PE-60. CRM Dashboard follows upstream's role table; Administrator is let in by name
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-156,
+  DECISIONS 92, flagged), agreed by the owner on 3 Dec 2026; built in DASHBOARD milestones 1
+  (the resource), 2 (`charts/<name>/`) and 6 (`dashboard/`, `reset-to-default/`)
+- **Where:** `/api/v1/dashboards/...` (every route: list, create, read, PATCH, delete, `value/`,
+  `search/`, `permissions/`, `rename/`), `GET /api/v1/dashboard/`,
+  `GET /api/v1/dashboard/charts/<name>/`, `POST /api/v1/dashboard/reset-to-default/` (old
+  `/api/resource/CRM Dashboard`, `frappe.client.set_value` and `rename_doc` on it,
+  `crm.api.dashboard.get_dashboard`, `get_chart`, `reset_to_default`)
+- **Old backend:** registers no rule for CRM Dashboard (`backend/tests/test_route_surface.py:53`,
+  reviewed-open "chart definitions, not data"): every signed-in user may list, read, create,
+  change, delete and rename one through the generic routes; the shipped screen offers Edit
+  and Save only to a System Manager (`frontend/src/pages/Dashboard.vue:14-39`). `get_dashboard`
+  and `get_chart` need System Manager, Sales Manager or Sales User, and `reset_to_default`
+  System Manager (`backend/crm_app/api/dashboard.py:sales_user_only`, `reset_to_default`);
+  roles are the user's groups, so the literal Administrator account without a System Manager
+  group is refused all three (`backend/frappe_platform/models.py:295-304`)
+- **Upstream:** `crm_dashboard.json:62-95`: System Manager and Sales Manager read, create, write
+  and delete; Sales User reads; Administrator holds every permission
+- **backend_v2:**
+  - CRM Dashboard: a Sales User reads (list, read, `value/`, `search/`, `permissions/`);
+    Sales Manager, System Manager and Administrator also create, change, delete and rename; a
+    caller with no CRM role lists nothing and is refused every record action and create
+    (`core/roles.py`).
+  - `dashboard/` and `charts/<name>/`: a CRM role, or Administrator by name; the figures are
+    then the old backend's for that caller (a System Manager without a sales role still gets
+    every figure, where upstream refuses).
+  - `reset-to-default/`: a System Manager, or Administrator by name.
+- **Who is refused that was let in before:** on CRM Dashboard, a signed-in user without a CRM
+  role (every route), and a Sales User creating, changing, deleting or renaming one. **Who is
+  let in that was refused before:** the literal Administrator account without a System Manager
+  group, on the three method routes, as upstream
+- **Why:** upstream protects the doctype with a role table that neither Django backend has
+  (CLAUDE.md rule 15; the reading of PE-29, PE-49, PE-50 and PE-55); Administrator holds every
+  role upstream
+- **Recorded by:** the DASHBOARD spec, 5 Dec 2026
+
+### PE-61. `charts/<name>/` answers without a `type`
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-156), agreed
+  by the owner on 3 Dec 2026; built in DASHBOARD milestone 2
+- **Where:** `GET /api/v1/dashboard/charts/<name>/` (old `crm.api.dashboard.get_chart`)
+- **Old backend:** `get_chart(name, type, ...)` takes `type` as a required argument and never
+  reads it (`backend/crm_app/api/dashboard.py:get_chart`); the dispatcher calls the function
+  with only the keys sent, so a request without it raises on the missing argument, a 500
+  (`backend/frappe_core/whitelist.py:75-92`, `backend/frappe_core/method_views.py:63`)
+- **backend_v2:** `type` is accepted as a query input and not required; a request without it
+  answers as one with it. `name` moves into the URL (S7)
+- **Why:** a crash is not an answer (the kind of PE-57 to PE-59); the screen always sends `type`
+- **Recorded by:** the DASHBOARD spec, 5 Dec 2026
+
 ### PE-62. The timeline's field label is the DocField's label
 
 - **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-169; the

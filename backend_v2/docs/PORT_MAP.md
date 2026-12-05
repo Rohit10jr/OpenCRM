@@ -425,19 +425,24 @@ comes after the units that build those doctypes.
 
 ## DASHBOARD
 
+**Who may call it** (`specs/DASHBOARD.md` §4, §5): the CRM Dashboard resource follows upstream's
+role table (PE-60); the three method routes need a CRM role, or Administrator by name (PE-60),
+and `reset-to-default/` a System Manager or Administrator. Every figure goes through the
+caller's Lead or Deal row rule.
+
 ### Doctypes (1)
 
-| DocType | Kind | Naming | Old protection | Declared fields | Old model | New app | Status |
-|---|---|---|---|---|---|---|---|
-| CRM Dashboard | main | `FieldValue('title')` | reviewed-open — chart definitions, not data - `get_dashboard` filters the numbers |  | `crm_app.CRMDashboard` | dashboard | — |
+| DocType | Kind | Naming | Old protection | Declared fields | Old model | New route | New app | Status |
+|---|---|---|---|---|---|---|---|---|
+| CRM Dashboard | main | `FieldValue('title')` | reviewed-open — chart definitions, not data - `get_dashboard` filters the numbers |  | `crm_app.CRMDashboard` | `GET /api/v1/dashboards/`, `POST /api/v1/dashboards/`, `GET /api/v1/dashboards/value/`, `GET /api/v1/dashboards/search/`, `POST /api/v1/dashboards/search/`, `GET /api/v1/dashboards/<name>/`, `PATCH /api/v1/dashboards/<name>/` (replaces the screen's `frappe.client.set_value` on the layout), `DELETE /api/v1/dashboards/<name>/`, `GET /api/v1/dashboards/<name>/permissions/`, `POST /api/v1/dashboards/<name>/rename/`; v2: a Sales User reads; Sales Manager, System Manager and Administrator read, create, change, delete and rename; a caller with no CRM role is refused (PE-60) | dashboard | — |
 
 ### Method paths (3)
 
-| Dotted path | Verbs | Access | Old source | New app | Status |
-|---|---|---|---|---|---|
-| `crm.api.dashboard.get_chart` | GET/POST | auth | `crm_app/api/dashboard.py:get_chart` | dashboard | — |
-| `crm.api.dashboard.get_dashboard` | GET/POST | auth | `crm_app/api/dashboard.py:get_dashboard` | dashboard | — |
-| `crm.api.dashboard.reset_to_default` | POST | auth | `crm_app/api/dashboard.py:reset_to_default` | dashboard | — |
+| Dotted path | Verbs | Access | Old source | New route | New app | Status |
+|---|---|---|---|---|---|---|
+| `crm.api.dashboard.get_chart` | GET/POST | auth | `crm_app/api/dashboard.py:get_chart` | `GET /api/v1/dashboard/charts/<name>/` (`name` in the URL; `type`, `from_date`, `to_date`, `user` as query; `type` accepted and not required, PE-61; a CRM role or Administrator by name, PE-60; POST 405) | dashboard | — |
+| `crm.api.dashboard.get_dashboard` | GET/POST | auth | `crm_app/api/dashboard.py:get_dashboard` | `GET /api/v1/dashboard/` (`from_date`, `to_date`, `user` as query; a CRM role or Administrator by name, PE-60; POST 405) | dashboard | — |
+| `crm.api.dashboard.reset_to_default` | POST | auth | `crm_app/api/dashboard.py:reset_to_default` | `POST /api/v1/dashboard/reset-to-default/` (no input; a System Manager or Administrator by name, PE-60; GET 405) | dashboard | — |
 
 ## INTEGRATIONS
 
