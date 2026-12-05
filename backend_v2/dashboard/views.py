@@ -2,8 +2,9 @@
 
 from core.access import Access
 from core.mixins import AssignedUsersMixin, DeleteAttachmentMixin, LinkSearchMixin, RenameMixin, UploadMixin
-from core.views import DocumentViewSet
+from core.views import BaseAPIView, DocumentViewSet
 
+from . import charts
 from .permissions import DashboardRules
 from .serializers import CRMDashboardSerializer
 
@@ -31,3 +32,21 @@ class CRMDashboardViewSet(
     @staticmethod
     def has_object_rule(user, document, ptype):
         return DashboardRules.has_object_rule(user, document, ptype)
+
+
+class DashboardChartView(BaseAPIView):
+    """`GET /api/v1/dashboard/charts/<name>/`, the old `crm.api.dashboard.get_chart` (dash-2):
+    `name` in the URL; `from_date`, `to_date`, `user` and the unused `type` (PE-61) as query
+    inputs. A CRM role or Administrator by name (PE-60); then `charts.get_chart`. GET only."""
+
+    def get(self, request, name):
+        inputs = self.get_inputs(request)
+        return self.envelope(
+            charts.get_chart(
+                name,
+                from_date=inputs.get("from_date"),
+                to_date=inputs.get("to_date"),
+                requested_user=inputs.get("user"),
+                user=request.user,
+            )
+        )
