@@ -1525,6 +1525,25 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   address
 - **Recorded by:** the upload and replay fixes, 3 Dec 2026
 
+### PE-66. The dashboard's refusals use upstream's sentences
+
+- **Status:** approved — decided by the owner, 5 Dec 2026 (`temp` A-195, DECISIONS 101)
+- **Where:** `GET /api/v1/dashboard/`, `GET /api/v1/dashboard/charts/<name>/`,
+  `POST /api/v1/dashboard/reset-to-default/` (old `crm.api.dashboard.get_dashboard`, `get_chart`,
+  `reset_to_default`)
+- **Old backend:** both refusals answer 403 "Not permitted", title "Not Permitted"
+  (`backend/crm_app/api/dashboard.py:sales_user_only`, `reset_to_default`)
+- **Upstream:** the reads' `sales_user_only` throws "You are not permitted to access this
+  resource.", title "Not Allowed" (`crm/utils/__init__.py:127-141`); `reset_to_default` calls
+  `frappe.only_for("System Manager", True)` (`crm/api/dashboard.py:21`), which throws "This action
+  is only allowed for <strong>System Manager</strong>", title "Not Permitted" (version-15
+  `frappe/__init__.py:947-969`, `bold` at `:2360-2361`)
+- **backend_v2:** answers upstream's two sentences and titles, 403 and `PermissionError` as before.
+  Who is let in does not change (PE-60). The phone lookups and the other CRM-role refusals keep
+  "Not permitted"
+- **Why:** the port shortened upstream's user-facing text; the owner chose upstream's
+- **Recorded by:** the owner's decision after the DASHBOARD build, 5 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet

@@ -130,6 +130,11 @@ Every title, subtitle and axis string is copied from the cited lines.
   refusal.
 - **PE-61** (A-156; it replaces a 500 with an answer): `get_chart`'s `type` is accepted and not
   required; a missing `type` no longer fails. `name` moves into the URL (S7).
+- **PE-66** (the owner, 5 Dec 2026; DECISIONS 101): the refusal texts follow upstream. The two
+  reads answer "You are not permitted to access this resource.", title "Not Allowed"
+  (`crm/utils/__init__.py:127-141`); `reset-to-default/` answers "This action is only allowed for
+  <strong>System Manager</strong>", title "Not Permitted" (version-15 `frappe/__init__.py:947-969`).
+  Who is let in does not change.
 - **The resource fields** (rule 10; `backend/` exposes every concrete column,
   `frappe_core/serializers.py:244-271`): returned, filtered, ordered and grouped = `DOCUMENT_FIELDS`
   (`SALES.md` §4), `title`, `layout`, `user`, `private`; `searchable_fields = ()`, link search
@@ -204,3 +209,4 @@ an unknown chart name (the 200 body).
 | 5 | Verbs for the two reads | GET only; POST 405, recorded in PORT_MAP |
 | 6 | The `0009` tests | `:111-123` not ported (no migration history wrote the old default); `:85` kept; no repair service |
 | 7 | `.http` 1.9, 1.11 | PATCH |
+| 8 | The refusal texts (the owner, after the build) | upstream's: **PE-66** |

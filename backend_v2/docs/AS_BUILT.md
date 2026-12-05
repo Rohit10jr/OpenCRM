@@ -750,7 +750,7 @@ DASHBOARD milestones 2 to 5 add `GET dashboard/charts/<name>/` (`dashboard.views
 the old `get_chart`; GET only) and the nineteen builders in `dashboard/charts.py`
 (`CHART_BUILDERS`, the old table's order). `charts.get_chart` runs the old order: the role check
 (`dashboard.services.require_dashboard_role`: a CRM role, or Administrator by name, PE-60; else
-403 "Not permitted"), the dates (`parse_date`, dateutil, 417 "<strong>v</strong> is not a valid
+403 "You are not permitted to access this resource.", title "Not Allowed", upstream's, PE-66), the dates (`parse_date`, dateutil, 417 "<strong>v</strong> is not a valid
 date string." titled "Invalid Date"; a missing one gives the month of the other or of `_today()`),
 the scope (`resolve_scope`: a caller with Sales User and no manager role gets themselves), then the
 builder; an unknown name answers `{"error": "Invalid chart name"}` with 200, and `type` is
@@ -776,7 +776,8 @@ Manager Dashboard's stored tiles in order, each with `data` from its builder or 
 unknown name); the row is written, as the caller, when it is missing, and a stored layout that is not
 JSON fails as in `backend/`. `POST dashboard/reset-to-default/` (`ResetToDefaultView`,
 `services.reset_to_default`; POST only) has its own check, System Manager or Administrator by name
-(PE-60), sets the layout back through the restore writer and answers the layout string. The
+(PE-60; else 403 "This action is only allowed for <strong>System Manager</strong>", title "Not
+Permitted", upstream `only_for`'s, PE-66), sets the layout back through the restore writer and answers the layout string. The
 generated `http/10_dashboard.http` sends both reads as GET with their inputs in the query
 (`EXPECT_REWRITES` holds `10` 2.11 and 2.12: the territory and salesperson charts' first series
 is `deals`, as `backend/`).

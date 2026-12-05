@@ -542,13 +542,14 @@ def _error_body(response):
     return body
 
 
-#: `sales_user_only`'s refusal (`frappe.throw(..., PermissionError)`), the whole envelope.
+#: `sales_user_only`'s refusal, upstream's sentence and title (`crm/utils/__init__.py:127-141`,
+#: PE-66), the whole envelope.
 FORBIDDEN = {
     "exc_type": "PermissionError",
-    "exception": "frappe.exceptions.PermissionError: Not permitted",
-    "message": "Not permitted",
-    "messages": ["Not permitted"],
-    "_server_messages": [{"message": "Not permitted", "title": "Not Permitted"}],
+    "exception": "frappe.exceptions.PermissionError: You are not permitted to access this resource.",
+    "message": "You are not permitted to access this resource.",
+    "messages": ["You are not permitted to access this resource."],
+    "_server_messages": [{"message": "You are not permitted to access this resource.", "title": "Not Allowed"}],
 }
 #: `getdate`'s refusal (`data.py:87-107`), the whole envelope.
 _BAD_DATE = "<strong>yesterday</strong> is not a valid date string."

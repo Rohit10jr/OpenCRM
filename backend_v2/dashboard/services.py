@@ -23,22 +23,27 @@ from core.translate import _
 
 def require_dashboard_role(user) -> None:
     """`sales_user_only` (`:96-100`): System Manager, Sales Manager or Sales User, and
-    Administrator by name (PE-60); anyone else 403 "Not permitted"."""
+    Administrator by name (PE-60); anyone else 403 with upstream's sentence and title
+    (`crm/utils/__init__.py:127-141`, PE-66)."""
     if not has_crm_role(user):
-        raise APIPermissionError(_("Not permitted"), title=_("Not Permitted"))
+        raise APIPermissionError(_("You are not permitted to access this resource."), title=_("Not Allowed"))
 
 
 
 def reset_to_default(user) -> str:
     """`reset_to_default` (`:819-826`): only its own check, a System Manager or Administrator by
-    name (PE-60), else 403 "Not permitted"; the Manager Dashboard's `layout` set back to the
+    name (PE-60), else 403 with upstream `only_for`'s sentence and title (version-15
+    `frappe/__init__.py:947-969`, PE-66); the Manager Dashboard's `layout` set back to the
     default (created when missing). Answers the layout string (upstream answers nothing)."""
     from dashboard.layout import MANAGER_DASHBOARD
     from dashboard.models import CRMDashboard
     from dashboard.restore import manager_dashboard
 
     if user.name != ADMINISTRATOR and ROLE_SYSTEM_MANAGER not in user.get_roles():
-        raise APIPermissionError(_("Not permitted"), title=_("Not Permitted"))
+        raise APIPermissionError(
+            _("This action is only allowed for {0}").format(f"<strong>{_(ROLE_SYSTEM_MANAGER)}</strong>"),
+            title=_("Not Permitted"),
+        )
     manager_dashboard(user, force=True)
     return CRMDashboard._default_manager.get(pk=MANAGER_DASHBOARD).layout
 
