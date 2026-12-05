@@ -29,12 +29,22 @@ CALLERS = {
 }
 RESETTERS = {"sysmgr", "administrator"}
 READERS = {"sales_user", "sales_manager", "sysmgr", "administrator"}
+#: The reads' refusal: upstream `sales_user_only`'s sentence and title (PE-66).
 FORBIDDEN = {
     "exc_type": "PermissionError",
-    "exception": "frappe.exceptions.PermissionError: Not permitted",
-    "message": "Not permitted",
-    "messages": ["Not permitted"],
-    "_server_messages": [{"message": "Not permitted", "title": "Not Permitted"}],
+    "exception": "frappe.exceptions.PermissionError: You are not permitted to access this resource.",
+    "message": "You are not permitted to access this resource.",
+    "messages": ["You are not permitted to access this resource."],
+    "_server_messages": [{"message": "You are not permitted to access this resource.", "title": "Not Allowed"}],
+}
+#: The reset's refusal: version-15 `only_for("System Manager", message=True)` (PE-66).
+_RESET_REFUSAL = "This action is only allowed for <strong>System Manager</strong>"
+FORBIDDEN_RESET = {
+    "exc_type": "PermissionError",
+    "exception": f"frappe.exceptions.PermissionError: {_RESET_REFUSAL}",
+    "message": _RESET_REFUSAL,
+    "messages": [_RESET_REFUSAL],
+    "_server_messages": [{"message": _RESET_REFUSAL, "title": "Not Permitted"}],
 }
 TWO_TILES = json.dumps([
     {"name": "total_leads", "type": "number_chart", "layout": {"x": 0, "y": 0, "w": 4, "h": 3, "i": "total_leads"}},
@@ -76,7 +86,7 @@ def test_reset_for_each_caller(users, api_as, caller):
         assert stored.modified_by_id == users[caller].pk
     else:
         assert response.status_code == 403, response.content[:300]
-        assert _error_body(response) == FORBIDDEN
+        assert _error_body(response) == FORBIDDEN_RESET
         assert stored.layout == TWO_TILES
 
 

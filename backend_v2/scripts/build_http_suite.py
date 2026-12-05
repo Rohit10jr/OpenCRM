@@ -905,6 +905,14 @@ EXPECT_REWRITES = {
         "(backend/crm_app/api/form_load.py:93-106 with frappe_platform/models.py:321-367, :529-563)",
         [("$.docs count 1", ["$.docs count 3"])],
     ),
+    ("10_dashboard.http", "1.2"): (
+        "PE-66: upstream only_for's sentence for System Manager (version-15 frappe/__init__.py:947-969, "
+        "called from crm/api/dashboard.py:21); backend/ answered Not permitted",
+        [(
+            "$.message == Not permitted",
+            ["$.message == This action is only allowed for <strong>System Manager</strong>"],
+        )],
+    ),
     ("10_dashboard.http", "2.11"): (
         "the territory chart's first series is the deal count, named deals "
         "(backend/crm_app/api/dashboard.py:get_deals_by_territory; FINDINGS 88)",
@@ -942,7 +950,8 @@ EXPECT_REWRITES = {
 
 def _rewrite_expectations(blocks: list[HttpBlock], filename: str) -> None:
     """An entry is (source, pairs) or (source, pairs, status): a third item replaces the
-    title's status too (13 5.7's 417 is 404 in the old code)."""
+    title's status too (13 5.7's 417 is 404 in the old code). A source that starts with
+    "PE-" is an approved exception's answer, labelled as such (10 1.2, PE-66)."""
     for block in blocks:
         rewrite = EXPECT_REWRITES.get((filename, _number(block)))
         if rewrite is None:
@@ -958,7 +967,12 @@ def _rewrite_expectations(blocks: list[HttpBlock], filename: str) -> None:
             index = block.lines.index(line)
             block.lines[index : index + 1] = [f"# @expect {item}" for item in new]
         first = next(i for i, item in enumerate(block.lines) if item.startswith("# @expect "))
-        block.lines.insert(first, f"# expectation from the old code, not the old file's database: {source}")
+        label = (
+            "expectation under an approved parity exception"
+            if source.startswith("PE-")
+            else "expectation from the old code, not the old file's database"
+        )
+        block.lines.insert(first, f"# {label}: {source}")
 
 
 #: The shared actions the old backend served as generic calls naming a doctype; each
