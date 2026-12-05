@@ -164,6 +164,27 @@ POST http://localhost:8000/api/method/login
     ]
 
 
+def test_an_exceptions_rewrite_is_labelled_as_one(monkeypatch):
+    """A source that starts with "PE-" is an approved exception's answer, not the old code's
+    (10 1.2, PE-66)."""
+    import scripts.build_http_suite as builder
+
+    monkeypatch.setattr(
+        builder,
+        "EXPECT_REWRITES",
+        {("f.http", "1.2"): ("PE-66: upstream's", [("$.message == old", ["$.message == new"])])},
+    )
+    source = """### 1.2 refused -> 403
+# @expect $.message == old
+POST http://localhost:8000/api/method/login
+"""
+    (block,) = _requests(source, filename="f.http")
+    assert block.lines[:2] == [
+        "# expectation under an approved parity exception: PE-66: upstream's",
+        "# @expect $.message == new",
+    ]
+
+
 def test_every_waits_with_entry_names_two_blocks_of_its_old_file():
     """An entry does nothing while the block it names runs, so a wrong number would never
     show; both numbers must be blocks of the old file."""

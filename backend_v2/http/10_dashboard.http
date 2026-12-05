@@ -58,8 +58,9 @@ POST {{host}}/api/v1/dashboard/reset-to-default/
 Authorization: Bearer {{token}}
 
 ### 1.2 a Sales Manager may not reset it -> 403 "Not permitted" (frappe.only_for("System Manager"))
+# expectation under an approved parity exception: PE-66: upstream only_for's sentence for System Manager (version-15 frappe/__init__.py:947-969, called from crm/api/dashboard.py:21); backend/ answered Not permitted
 # @expect $.exc_type == PermissionError
-# @expect $.message == Not permitted
+# @expect $.message == This action is only allowed for <strong>System Manager</strong>
 POST {{host}}/api/v1/dashboard/reset-to-default/
 Authorization: Bearer {{mtoken}}
 
