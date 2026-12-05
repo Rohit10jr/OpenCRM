@@ -85,3 +85,32 @@ def test_the_migration_on_its_own_apps_writes_the_row_when_missing_and_keeps_an_
     assert row.creation == row.modified
     assert (row.idx, row.docstatus) == (0, 0)
     assert (row._assign, row._liked_by, row._comments, row._user_tags) == ([], [], [], "")
+
+
+# --- the model (Codex R-69 F3) ------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_a_dashboard_goes_with_its_user(make_user, administrator):
+    """`user` is CASCADE, as the old model (`models/metadata.py:146-161`)."""
+    owner = make_user("board-owner@example.com")
+    CRMDashboard(title="zz-mine", user=owner).save(user=administrator)
+    owner.delete()
+    assert not CRMDashboard.objects.filter(pk="zz-mine").exists()
+    assert CRMDashboard.objects.filter(pk=MANAGER_DASHBOARD).exists()
+
+
+@pytest.mark.django_db
+def test_user_and_private_are_not_validated(administrator):
+    """`mandatory_depends_on` on `user` is metadata only (`doctype_meta.json:258-263`): a
+    private dashboard with no user saves, as in `backend/`."""
+    CRMDashboard(title="zz-private", private=True).save(user=administrator)
+    row = CRMDashboard.objects.get(pk="zz-private")
+    assert (row.user_id, row.private, row.layout) == (None, True, "[]")
+
+
+def test_the_migration_reverses_as_a_no_op():
+    from django.db import migrations
+
+    (operation,) = _migration().Migration.operations
+    assert operation.reverse_code is migrations.RunPython.noop

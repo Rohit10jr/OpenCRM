@@ -70,6 +70,13 @@ def users(make_user, administrator):
         for key, roles in CALLERS.items()
         if roles is not None
     }
+    # `accounts/0002` gives the account the System Manager group; without it, only the name
+    # lets it in (PE-60; Codex R-69 F1).
+    administrator.groups.clear()
+    administrator.clear_roles_cache()
+    assert not administrator.groups.exists() and not administrator.get_roles() & {
+        "Sales User", "Sales Manager", "System Manager",
+    }
     made["administrator"] = administrator
     return made
 

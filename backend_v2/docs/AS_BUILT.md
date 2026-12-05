@@ -730,6 +730,22 @@ The table is that recorded replay. The six generator faults (`06` 6.1, 7.3, 7.5;
 8.14) were fixed after it, and a second replay of `06` and `08` showed 6.1 passing, 7.3 and 7.5
 waiting with 6.4 and the three sweeps skipping as cleanups (Codex R-67).
 
+DASHBOARD milestone 1 adds **CRM Dashboard** (`dashboards/`, app `dashboard`, migrations
+`dashboard/0001` and `0002`, `dashboard.views.CRMDashboardViewSet`): `layout` (text, default
+`"[]"`), `title` (the name, `FieldValue("title", label="Name")`), `user` (CASCADE) and `private`,
+no validation, ordered by name, every concrete column in the serializer, as `backend/`.
+`dashboard/0002` writes the **Manager Dashboard** with upstream's 17-tile layout from its own
+frozen copy of `dashboard/layout.py` (`DEFAULT_DASHBOARD_LAYOUT_JSON`); an existing row is kept.
+`restore_defaults` runs `dashboard/restore.py` last: a missing row comes back, `--force` sets an
+existing row's `layout` back in place and keeps its owner, title, `user` and `private`. The
+routes: the record routes, `value/`, `search/` on `name`, `permissions/`, rename (the title
+follows the name, PE-31), `upload/`, `delete-attachment/` and `assigned-users/` (as every
+document resource). Who may do what (`dashboard.permissions.DashboardRules`, PE-60,
+upstream's role table): a Sales User lists, searches, reads, and reads permissions and
+assignees (`permissions/` answers read, share, print and email true); Sales Manager, System
+Manager and Administrator (by name, with no group) also create, PATCH, rename, upload,
+delete attachments and delete; a caller with no CRM role lists nothing and is refused the rest.
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as
