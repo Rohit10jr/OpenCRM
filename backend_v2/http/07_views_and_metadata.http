@@ -64,24 +64,28 @@ GET {{host}}/api/v1/view-settings/?fields=["name"]&filters=[["label","like","ZZ%
 Authorization: Bearer {{token}}
 
 ### 0.5 -> 200|404
+# @purge-notifications CRM View Settings | {{old_views.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/view-settings/{{old_views.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.6 -> 200|404
+# @purge-notifications CRM View Settings | {{old_views.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/view-settings/{{old_views.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.7 -> 200|404
+# @purge-notifications CRM View Settings | {{old_views.response.body.$.message[2].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/view-settings/{{old_views.response.body.$.message[2].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.8 -> 200|404
+# @purge-notifications CRM View Settings | {{old_views.response.body.$.message[3].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/view-settings/{{old_views.response.body.$.message[3].name}}/
@@ -95,12 +99,14 @@ GET {{host}}/api/v1/view-settings/?fields=["name"]&filters=[["dt","=","CRM Lead"
 Authorization: Bearer {{token}}
 
 ### 0.10 -> 200|404
+# @purge-notifications CRM View Settings | {{old_std.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/view-settings/{{old_std.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.11 -> 200|404
+# @purge-notifications CRM View Settings | {{old_std.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/view-settings/{{old_std.response.body.$.message[1].name}}/
@@ -114,18 +120,21 @@ GET {{host}}/api/v1/global-settings/?fields=["name"]&filters=[["dt","=","CRM Tas
 Authorization: Bearer {{token}}
 
 ### 0.13 -> 200|404
+# @purge-notifications CRM Global Settings | {{old_qf.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/global-settings/{{old_qf.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.14 leftover Quick Entry layout for CRM Task -> 200|404
+# @purge-notifications CRM Fields Layout | CRM Task-Quick Entry
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/fields-layouts/CRM%20Task-Quick%20Entry/
 Authorization: Bearer {{token}}
 
 ### 0.15 leftover form script -> 200|404
+# @purge-notifications CRM Form Script | ZZ Lead Script
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/form-scripts/ZZ%20Lead%20Script/
@@ -800,26 +809,31 @@ Content-Type: application/json
 {}
 
 ### 8.3 delete Administrator's standard list and kanban views for CRM Lead -> 200
+# @purge-notifications CRM View Settings | {{std_req.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/view-settings/{{std_req.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.4 -> 200
+# @purge-notifications CRM View Settings | {{kstd_req.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/view-settings/{{kstd_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 8.5 delete the quick-filter override -> 200
+# @purge-notifications CRM Global Settings | {{qf.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/global-settings/{{qf.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.6 delete the task layout -> 200
+# @purge-notifications CRM Fields Layout | CRM Task-Quick Entry
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/fields-layouts/CRM%20Task-Quick%20Entry/
 Authorization: Bearer {{token}}
 
 ### 8.7 delete the form script -> 200
+# @purge-notifications CRM Form Script | ZZ Lead Script
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/form-scripts/ZZ%20Lead%20Script/
 Authorization: Bearer {{token}}

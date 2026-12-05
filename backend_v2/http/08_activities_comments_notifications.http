@@ -65,24 +65,28 @@ GET {{host}}/api/v1/comments/?fields=["name"]&filters=[["content","like","%25ZZ%
 Authorization: Bearer {{token}}
 
 ### 0.5 -> 200|404
+# @purge-notifications Comment | {{old_c.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/comments/{{old_c.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.6 -> 200|404
+# @purge-notifications Comment | {{old_c.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/comments/{{old_c.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.7 -> 200|404
+# @purge-notifications Comment | {{old_c.response.body.$.message[2].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/comments/{{old_c.response.body.$.message[2].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.8 -> 200|404
+# @purge-notifications Comment | {{old_c.response.body.$.message[3].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/comments/{{old_c.response.body.$.message[3].name}}/
@@ -96,18 +100,21 @@ GET {{host}}/api/v1/communications/?fields=["name"]&filters=[["subject","like","
 Authorization: Bearer {{token}}
 
 ### 0.10 -> 200|404
+# @purge-notifications Communication | {{old_m.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/communications/{{old_m.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.11 -> 200|404
+# @purge-notifications Communication | {{old_m.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/communications/{{old_m.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.12 -> 200|404
+# @purge-notifications Communication | {{old_m.response.body.$.message[2].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/communications/{{old_m.response.body.$.message[2].name}}/
@@ -121,18 +128,21 @@ GET {{host}}/api/v1/notifications/?fields=["name"]&filters=[["message","like","%
 Authorization: Bearer {{token}}
 
 ### 0.14 -> 200|404
+# @purge-notifications CRM Notification | {{old_n.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notifications/{{old_n.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.15 -> 200|404
+# @purge-notifications CRM Notification | {{old_n.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notifications/{{old_n.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.16 -> 200|404
+# @purge-notifications CRM Notification | {{old_n.response.body.$.message[2].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notifications/{{old_n.response.body.$.message[2].name}}/
@@ -146,12 +156,14 @@ GET {{host}}/api/v1/leads/?fields=["name"]&filters=[["first_name","like","ZZ Tim
 Authorization: Bearer {{token}}
 
 ### 0.18 -> 200|404
+# @purge-notifications CRM Lead | {{old_l.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.19 -> 200|404
+# @purge-notifications CRM Lead | {{old_l.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[1].name}}/
@@ -658,12 +670,14 @@ GET {{host}}/api/v1/communications/?fields=["name"]&filters=[["subject","like","
 Authorization: Bearer {{token}}
 
 ### 6.29 -> 200|404
+# @purge-notifications Communication | {{sweep_k.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/communications/{{sweep_k.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 6.30 -> 200|404
+# @purge-notifications Communication | {{sweep_k.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/communications/{{sweep_k.response.body.$.message[1].name}}/
@@ -678,6 +692,7 @@ Authorization: Bearer {{token}}
 # ---- deleting a document takes its dependants with it (delete_doc.py:delete_dynamic_links) ---------
 
 ### 7.1 delete lead1 -> 200
+# @purge-notifications CRM Lead | {{lead1_req.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/leads/{{lead1_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
@@ -703,30 +718,35 @@ GET {{host}}/api/v1/comments/?fields=["name"]&filters=[["content","like","%25ZZ%
 Authorization: Bearer {{token}}
 
 ### 8.3 -> 200|404
+# @purge-notifications Comment | {{sweep_c.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/comments/{{sweep_c.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.4 -> 200|404
+# @purge-notifications Comment | {{sweep_c.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/comments/{{sweep_c.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.5 -> 200|404
+# @purge-notifications Comment | {{sweep_c.response.body.$.message[2].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/comments/{{sweep_c.response.body.$.message[2].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.6 -> 200|404
+# @purge-notifications Comment | {{sweep_c.response.body.$.message[3].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/comments/{{sweep_c.response.body.$.message[3].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.6b -> 200|404
+# @purge-notifications Comment | {{sweep_c.response.body.$.message[4].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/comments/{{sweep_c.response.body.$.message[4].name}}/
@@ -739,12 +759,14 @@ GET {{host}}/api/v1/communications/?fields=["name"]&filters=[["subject","like","
 Authorization: Bearer {{token}}
 
 ### 8.8 -> 200|404
+# @purge-notifications Communication | {{sweep_m.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/communications/{{sweep_m.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.9 -> 200|404
+# @purge-notifications Communication | {{sweep_m.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/communications/{{sweep_m.response.body.$.message[1].name}}/
@@ -757,12 +779,14 @@ GET {{host}}/api/v1/notifications/?fields=["name"]&filters=[["message","like","%
 Authorization: Bearer {{token}}
 
 ### 8.11 -> 200|404
+# @purge-notifications CRM Notification | {{sweep_n.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notifications/{{sweep_n.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 8.12 -> 200|404
+# @purge-notifications CRM Notification | {{sweep_n.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notifications/{{sweep_n.response.body.$.message[1].name}}/
@@ -775,6 +799,7 @@ GET {{host}}/api/v1/notifications/?fields=["name"]&filters=[["type","=","Assignm
 Authorization: Bearer {{token}}
 
 ### 8.14 -> 200|404
+# @purge-notifications CRM Notification | {{sweep_a.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notifications/{{sweep_a.response.body.$.message[0].name}}/

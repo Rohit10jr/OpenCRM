@@ -30,24 +30,28 @@ Content-Type: application/json
 # ---- cleanup first, so a run that died halfway does not poison the next --------------
 
 ### 0.2 cleanup Alpha -> 200|404
+# @purge-notifications CRM Organization | ZZ Grammar Alpha
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/organizations/ZZ%20Grammar%20Alpha/
 Authorization: Bearer {{token}}
 
 ### 0.3 cleanup Beta -> 200|404
+# @purge-notifications CRM Organization | ZZ Grammar Beta
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/organizations/ZZ%20Grammar%20Beta/
 Authorization: Bearer {{token}}
 
 ### 0.4 cleanup Gamma -> 200|404
+# @purge-notifications CRM Organization | ZZ Grammar Gamma
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/organizations/ZZ%20Grammar%20Gamma/
 Authorization: Bearer {{token}}
 
 ### 0.5 cleanup industry -> 200|404
+# @purge-notifications CRM Industry | ZZ Grammar Industry
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/industries/ZZ%20Grammar%20Industry/
@@ -535,6 +539,7 @@ DELETE {{host}}/api/v1/industries/ZZ%20Grammar%20Industry/
 Authorization: Bearer {{token}}
 
 ### 10.12 DELETE a name that does not exist -> 404
+# @purge-notifications CRM Organization | ZZ Grammar Nobody
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == DoesNotExistError
 DELETE {{host}}/api/v1/organizations/ZZ%20Grammar%20Nobody/
@@ -557,22 +562,26 @@ GET {{host}}/api/v1/organizations/
 # ---- teardown ------------------------------------------------------------------------------
 
 ### 11.1 delete Alpha -> 200
+# @purge-notifications CRM Organization | ZZ Grammar Alpha
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.message == null
 DELETE {{host}}/api/v1/organizations/ZZ%20Grammar%20Alpha/
 Authorization: Bearer {{token}}
 
 ### 11.2 delete Beta -> 200
+# @purge-notifications CRM Organization | ZZ Grammar Beta
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/organizations/ZZ%20Grammar%20Beta/
 Authorization: Bearer {{token}}
 
 ### 11.3 delete Gamma -> 200
+# @purge-notifications CRM Organization | ZZ Grammar Gamma
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/organizations/ZZ%20Grammar%20Gamma/
 Authorization: Bearer {{token}}
 
 ### 11.4 delete the industry, now unreferenced -> 200
+# @purge-notifications CRM Industry | ZZ Grammar Industry
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/industries/ZZ%20Grammar%20Industry/
 Authorization: Bearer {{token}}

@@ -19,7 +19,8 @@ follows:
    the row is missing or the File rule refuses read (`crm_app/permissions/attachments.py:
    207-223`); nothing is saved.
 4. `method`: `upload.py:174-175`, 417 "upload_file does not accept a method here".
-5. Chunks: `upload.py:139-157`; the temp file is `.temp-<safe name>` (`:146-148`).
+5. Chunks: `upload.py:139-157`; the temp file is `.temp-<safe name>` (`:146-148`), in v2
+   named with the user as well (A-182).
 6. What a client writes on `files/`: `backend/frappe_core/serializers.py:40-49, 62-66`; every
    concrete File column is writable but the standard stamps and caches.
 7. The seven messages: `backend/frappe_platform/models.py:1123, 1132, 1149, 1156, 1183, 1224,
@@ -157,15 +158,45 @@ def test_an_escape_is_not_served_from_the_private_folder(auth_api, alice, secret
         assert response.status_code == 404
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="the answer depends on the platform (`files.py:88-95`)",
-)
 def test_a_nul_byte_is_refused_on_both_folders(api, auth_api, secret):
+    """PE-65: a NUL byte names no file, so each folder answers as for a path it does not
+    serve (404 public, 403 private) where the old `path_for_url` let `Path.resolve`'s
+    ValueError through (`files.py:88-95`, a 500)."""
     assert api.get("/files/secret.txt%00.png").status_code == 404
     refused = auth_api.get("/private/files/secret.txt%00.png")
     assert refused.status_code == 403
     assert refused.content == FORBIDDEN
+
+
+@pytest.mark.parametrize("signed_in", [False, True])
+def test_a_nul_address_makes_no_database_query(api, auth_api, secret, django_assert_num_queries, signed_in):
+    """Codex R-68: the private route checks the address before it looks up the token's user,
+    so a NUL address is refused without a query, anonymous or signed in."""
+    client = auth_api if signed_in else api
+    with django_assert_num_queries(0):
+        refused = client.get("/private/files/secret.txt%00.png")
+        public = client.get("/files/secret.txt%00.png")
+    assert (refused.status_code, refused.content, public.status_code) == (403, FORBIDDEN, 404)
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        (("alice@example.com", "a?.txt"), ("alice@example.com", "a%.txt")),  # lossy escaping
+        (("a@b.co", "x-y.txt"), ("a@b.co-x", "y.txt")),  # an ambiguous separator
+        (("alice@example.com", "Report.txt"), ("alice@example.com", "report.txt")),  # case folding
+        (("alice@example.com", "a" * 300 + "1"), ("alice@example.com", "a" * 300 + "2")),  # long names
+    ],
+)
+def test_each_user_and_file_name_pair_has_its_own_temporary_file(first, second):
+    """Codex R-68: the temporary name is a SHA-256 digest over the length-delimited user and
+    file name, short and of one case, so pairs that escaping, a separator, case folding or
+    truncation would merge stay apart."""
+    from activities.files import chunk_temp_name
+
+    one, two = chunk_temp_name(*first), chunk_temp_name(*second)
+    assert one != two and one.lower() == one and two.lower() == two
+    assert len(one) == len(two) == len(".temp-") + 64
 
 
 def test_a_symlink_out_of_the_public_folder_is_not_followed(api, media, secret):
@@ -307,20 +338,28 @@ def test_a_method_is_refused(auth_api, media):
 # --------------------------------------------------------------------------- 5. chunks
 
 
-def test_chunks_of_one_file_name_from_two_users_share_one_temp_file(auth_api, api_as, bob, media):
-    """`upload.py:146-148`: the temp file is `.temp-<safe name>`; a later chunk is appended."""
+def test_two_users_chunking_one_file_name_each_get_their_own_bytes(auth_api, api_as, bob, media):
+    """`upload.py:139-157`, chunks appended in a temporary file; v2 names that file with the
+    uploading user as well as the file name (A-182), so two users sending the same file name
+    at once each get their own bytes, and no temporary file is left."""
     common = {"total_chunk_count": "2", "total_file_size": "8", "name": "big.txt", "content_type": "text/plain"}
+    bob_api = api_as(bob)
 
     first = upload(auth_api, content=b"AAAA", chunk_index="0", chunk_byte_offset="0", **common)
     assert first.status_code == 200 and first.json()["message"] is None
-    other = upload(api_as(bob), content=b"BBBB", chunk_index="0", chunk_byte_offset="0", **common)
+    other = upload(bob_api, content=b"BBBB", chunk_index="0", chunk_byte_offset="0", **common)
     assert other.status_code == 200 and other.json()["message"] is None
 
-    last = upload(auth_api, content=b"aaaa", chunk_index="1", chunk_byte_offset="4", **common)
-    assert last.status_code == 200, last.content[:300]
-    assert last.json()["message"]["file_url"] == "/private/files/big.txt"
-    assert (media / "private" / "files" / "big.txt").read_bytes() == b"BBBBaaaa"
-    assert not (media / "private" / "files" / ".temp-big.txt").exists()
+    mine = upload(auth_api, content=b"aaaa", chunk_index="1", chunk_byte_offset="4", **common)
+    assert mine.status_code == 200, mine.content[:300]
+    theirs = upload(bob_api, content=b"bbbb", chunk_index="1", chunk_byte_offset="4", **common)
+    assert theirs.status_code == 200, theirs.content[:300]
+
+    folder = media / "private" / "files"
+    for answer, content in ((mine, b"AAAAaaaa"), (theirs, b"BBBBbbbb")):
+        url = answer.json()["message"]["file_url"]
+        assert (folder / url.rsplit("/", 1)[1]).read_bytes() == content
+    assert not [path.name for path in folder.iterdir() if path.name.startswith(".temp-")]
 
 
 # --------------------------------------------------------------------------- 6. writable columns

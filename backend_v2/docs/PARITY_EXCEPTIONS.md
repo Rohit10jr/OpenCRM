@@ -1454,6 +1454,24 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   no screen calls `bulk_apply`), so no screen sees a difference
 - **Recorded by:** the ACTIVITIES milestone 10 build, 3 Dec 2026
 
+### PE-65. A NUL byte in a file address is a path no file has
+
+- **Status:** approved — decided by the supervisor on the owner's behalf; the owner asked for
+  the fix (`temp` A-182)
+- **Where:** `GET /files/<path>` and `GET /private/files/<path>` (old
+  `backend/frappe_core/file_views.py:public_file`, `private_file`)
+- **Old backend:** `path_for_url` resolves the path and catches only `OSError`
+  (`backend/frappe_platform/files.py:89-92`); a NUL byte either makes `Path.resolve` raise
+  `ValueError` or, where it does not, reaches the File query on `/private/files/`, which
+  PostgreSQL refuses (`private_file`, `backend/frappe_core/file_views.py:95-96`): a 500 either way
+- **backend_v2:** `path_for_url` (`activities/files.py`) treats a path holding a NUL byte as one
+  it does not serve, before any read or query, so `/files/...` answers 404 and
+  `/private/files/...` 403 "You don't have permission to access this file", the answers each
+  folder already gives such a path
+- **Why:** a crash is not an answer (the kind of PE-57 to PE-59); no screen builds such an
+  address
+- **Recorded by:** the upload and replay fixes, 3 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet

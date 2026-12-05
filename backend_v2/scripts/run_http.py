@@ -23,6 +23,13 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ENV = ROOT / ".env"
 Request = Callable[..., requests.Response]
 SUBSTITUTION_RE = re.compile(r"\{\{([^{}]+)\}\}")
+#: `# @purge-notifications <doctype> | <name>`, written by the generator before a teardown
+#: delete (A-183): the CRM Notification rows naming the record by either pair below go first.
+PURGE_MARKER = "# @purge-notifications"
+NOTIFICATION_FIELDS = (
+    ("reference_doctype", "reference_name"),
+    ("notification_type_doctype", "notification_type_doc"),
+)
 
 
 class ReplayError(ValueError):
@@ -35,6 +42,7 @@ class BlockResult:
     outcome: str
     detail: str = ""
     response: requests.Response | None = None
+    purged: str = ""
 
 
 def load_dotenv(path: Path) -> dict[str, str]:
@@ -171,6 +179,43 @@ class HttpRunner:
                 return f"@expect {expectation.path} {operator} {raw} failed, actual {shown}"
         return ""
 
+    def purge_notifications(self, block: HttpBlock, url: str, headers: dict[str, str]) -> str:
+        """Expand the block's purge markers: list the notifications naming the record and
+        delete each, with the block's own headers (its caller). Answers what happened, for
+        a line of its own; it never decides the block's outcome."""
+        host = re.match(r"^https?://[^/]+", url).group(0)
+        auth = {key: value for key, value in headers.items() if key.lower() == "authorization"}
+        deleted, problems = 0, []
+        for line in block.lines:
+            if not line.startswith(PURGE_MARKER):
+                continue
+            doctype, _, raw_name = line[len(PURGE_MARKER):].partition("|")
+            doctype, name = doctype.strip(), self.resolve(raw_name.strip())
+            names: list[str] = []
+            for doctype_field, name_field in NOTIFICATION_FIELDS:
+                filters = json.dumps([[doctype_field, "=", doctype], [name_field, "=", name]])
+                listed = self.request(
+                    "GET",
+                    f"{host}/api/v1/notifications/",
+                    headers=auth,
+                    params={"fields": '["name"]', "filters": filters, "limit_page_length": "0"},
+                    timeout=self.timeout,
+                )
+                if listed.status_code != 200:
+                    problems.append(f"list {listed.status_code}")
+                    continue
+                names += [row["name"] for row in listed.json().get("message", []) if row["name"] not in names]
+            for notification in names:
+                gone = self.request(
+                    "DELETE", f"{host}/api/v1/notifications/{quote(str(notification), safe='')}/",
+                    headers=auth, timeout=self.timeout,
+                )
+                if gone.status_code in (200, 404):
+                    deleted += 1
+                else:
+                    problems.append(f"delete {notification} {gone.status_code}")
+        return f"{deleted} notification(s) deleted" + (f"; {', '.join(problems)}" if problems else "")
+
     def run_block(self, block: HttpBlock, check: bool = True) -> BlockResult | None:
         title = block.title or "(untitled)"
         if "# @waiting" in "\n".join(block.lines):
@@ -184,6 +229,12 @@ class HttpRunner:
         if prepared is None:
             return None
         method, url, headers, body = prepared
+        purged = ""
+        if any(line.startswith(PURGE_MARKER) for line in block.lines):
+            try:
+                purged = self.purge_notifications(block, url, headers)
+            except (requests.RequestException, ReplayError, ValueError, KeyError) as exc:
+                purged = f"purge not done: {exc}"
         try:
             response = self.request(
                 method, url, headers=headers, data=body.encode("utf-8") or None, timeout=self.timeout
@@ -194,18 +245,18 @@ class HttpRunner:
         if block.name:
             self.responses[block.name] = response
         if not check:
-            return BlockResult(title, "pass", response=response)
+            return BlockResult(title, "pass", response=response, purged=purged)
         allowed = block.expected_statuses
         good_status = response.status_code in allowed if allowed else 200 <= response.status_code < 300
         if not good_status:
             expected = "|".join(map(str, sorted(allowed))) if allowed else "2xx"
             detail = f"expected {expected}, got {response.status_code} :: {response.text[:200]}"
-            return BlockResult(title, "fail", self.redact(detail), response)
+            return BlockResult(title, "fail", self.redact(detail), response, purged)
         try:
             detail = self.check_expectations(block, response)
         except ReplayError as exc:
             detail = str(exc)
-        return BlockResult(title, "fail" if detail else "pass", self.redact(detail), response)
+        return BlockResult(title, "fail" if detail else "pass", self.redact(detail), response, purged)
 
     def run_file(self, path: Path) -> bool:
         self.output(path.name)
@@ -215,6 +266,9 @@ class HttpRunner:
             if result is None:
                 continue
             results.append(result)
+            if result.purged:
+                # Its own kind of line: the pass/fail/skip counts stay comparable (A-183).
+                self.output(self.redact(f"  [PURGE] {result.title} -- {result.purged}"))
             marker = {"pass": "PASS", "fail": "FAIL", "skipped": "SKIP"}[result.outcome]
             detail = f" -- {result.detail}" if result.detail else ""
             self.output(self.redact(f"  [{marker}] {result.title}{detail}"))

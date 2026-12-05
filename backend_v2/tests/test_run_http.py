@@ -145,3 +145,44 @@ def test_statusless_block_accepts_any_2xx():
     block = parse_http("### request\nPOST http://example.test/path\n").blocks[1]
     runner = HttpRunner(request=lambda *args, **kwargs: response(204, ""))
     assert runner.run_block(block).outcome == "pass"
+
+
+def test_a_purge_marker_deletes_the_records_notifications_first_as_the_blocks_caller():
+    """A-183: before a teardown delete, the notifications naming the record by either field
+    pair are listed and deleted with the block's own Authorization; the purge is reported on
+    its own line and does not change the block's outcome."""
+    blocks = parse_http("""\
+### 7.1 delete the lead -> 200
+# @purge-notifications CRM Lead | {{lead}}
+DELETE http://example.test/api/v1/leads/{{lead}}/
+Authorization: Bearer admin-token
+""").blocks
+    calls = []
+
+    def request(method, url, **kwargs):
+        calls.append((method, url, kwargs.get("params", {}).get("filters"), kwargs.get("headers", {})))
+        if method == "GET":
+            field = json.loads(kwargs["params"]["filters"])[1][0]
+            names = ["n1", "n2"] if field == "reference_name" else ["n2", "n3"]
+            return response(200, json.dumps({"message": [{"name": n} for n in names]}))
+        return response(200, '{"message": null}')
+
+    lines = []
+    runner = HttpRunner(request=request, output=lines.append)
+    runner.variables["lead"] = "CRM-LEAD-1"
+    result = runner.run_block(blocks[1])
+
+    assert result.outcome == "pass"
+    assert result.purged == "3 notification(s) deleted"
+    gets = [call for call in calls if call[0] == "GET"]
+    assert [json.loads(call[2]) for call in gets] == [
+        [["reference_doctype", "=", "CRM Lead"], ["reference_name", "=", "CRM-LEAD-1"]],
+        [["notification_type_doctype", "=", "CRM Lead"], ["notification_type_doc", "=", "CRM-LEAD-1"]],
+    ]
+    assert [call[1] for call in calls if call[0] == "DELETE"] == [
+        "http://example.test/api/v1/notifications/n1/",
+        "http://example.test/api/v1/notifications/n2/",
+        "http://example.test/api/v1/notifications/n3/",
+        "http://example.test/api/v1/leads/CRM-LEAD-1/",
+    ]
+    assert all(call[3] == {"Authorization": "Bearer admin-token"} for call in calls)

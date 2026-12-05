@@ -65,24 +65,28 @@ GET {{host}}/api/v1/organizations/?fields=["name"]&filters=[["name","like","ZZ B
 Authorization: Bearer {{token}}
 
 ### 0.5 -> 200|404
+# @purge-notifications CRM Organization | {{old_o.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/organizations/{{old_o.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.6 -> 200|404
+# @purge-notifications CRM Organization | {{old_o.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/organizations/{{old_o.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.7 -> 200|404
+# @purge-notifications CRM Organization | {{old_o.response.body.$.message[2].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/organizations/{{old_o.response.body.$.message[2].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.8 -> 200|404
+# @purge-notifications CRM Organization | ZZ Inserted
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/organizations/ZZ%20Inserted/
@@ -96,18 +100,21 @@ GET {{host}}/api/v1/leads/?fields=["name"]&filters=[["first_name","like","ZZ Bul
 Authorization: Bearer {{token}}
 
 ### 0.10 -> 200|404
+# @purge-notifications CRM Lead | {{old_l.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.11 -> 200|404
+# @purge-notifications CRM Lead | {{old_l.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.12 -> 200|404
+# @purge-notifications CRM Lead | {{old_l.response.body.$.message[2].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/leads/{{old_l.response.body.$.message[2].name}}/
@@ -121,30 +128,35 @@ GET {{host}}/api/v1/notes/?fields=["name"]&filters=[["title","like","ZZ Bulk%25"
 Authorization: Bearer {{token}}
 
 ### 0.14 -> 200|404
+# @purge-notifications FCRM Note | {{old_n.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notes/{{old_n.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.15 -> 200|404
+# @purge-notifications FCRM Note | {{old_n.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notes/{{old_n.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.16 leftover tag, templates -> 200|404
+# @purge-notifications Tag | ZZ Hot
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/tags/ZZ%20Hot/
 Authorization: Bearer {{token}}
 
 ### 0.17 -> 200|404
+# @purge-notifications Email Template | ZZ Welcome
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/email-templates/ZZ%20Welcome/
 Authorization: Bearer {{token}}
 
 ### 0.18 -> 200|404
+# @purge-notifications Email Template | ZZ Welcome 2
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/email-templates/ZZ%20Welcome%202/
@@ -158,12 +170,14 @@ GET {{host}}/api/v1/files/?fields=["name"]&filters=[["file_name","like","zz-%25"
 Authorization: Bearer {{token}}
 
 ### 0.20 -> 200|404
+# @purge-notifications File | {{old_f.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/files/{{old_f.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.21 -> 200|404
+# @purge-notifications File | {{old_f.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/files/{{old_f.response.body.$.message[1].name}}/
@@ -610,21 +624,25 @@ DELETE {{host}}/api/v1/leads/{{lead_req.response.body.$.message.name}}/
 Authorization: Bearer {{mtoken}}
 
 ### 6.4 delete the template, tag, inserted org, surviving note -> 200
+# @purge-notifications Email Template | ZZ Welcome 2
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/email-templates/ZZ%20Welcome%202/
 Authorization: Bearer {{token}}
 
 ### 6.5 -> 200
+# @purge-notifications Tag | ZZ Hot
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/tags/ZZ%20Hot/
 Authorization: Bearer {{token}}
 
 ### 6.6 -> 200
+# @purge-notifications CRM Organization | ZZ Inserted
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/organizations/ZZ%20Inserted/
 Authorization: Bearer {{token}}
 
 ### 6.7 -> 200
+# @purge-notifications FCRM Note | {{n1_req.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/notes/{{n1_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
@@ -731,6 +749,7 @@ GET {{host}}/api/v1/boot/
 # if a run stops half way.
 
 ### 10.1 a leftover template from an interrupted run -> 200|404
+# @purge-notifications Email Template | ZZ Render
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/email-templates/ZZ%20Render/
 Authorization: Bearer {{token}}
@@ -880,16 +899,19 @@ Content-Type: application/json
 # ---- section 10 teardown ------------------------------------------------------------------------
 
 ### 10.18 delete the template -> 200
+# @purge-notifications Email Template | ZZ Render
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/email-templates/ZZ%20Render/
 Authorization: Bearer {{token}}
 
 ### 10.19 delete the first lead -> 200
+# @purge-notifications CRM Lead | {{b1.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/leads/{{b1.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 10.20 delete the second -> 200
+# @purge-notifications CRM Lead | {{b2.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/leads/{{b2.response.body.$.message.name}}/
 Authorization: Bearer {{token}}

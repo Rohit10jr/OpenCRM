@@ -1005,3 +1005,27 @@ def test_get_single_value_of_a_non_settings_doctype_is_not_served():
     block = _generated_blocks("12_settings_singletons.http")["1.13"]
     assert any(line.startswith("# @not-served PE-54: get_single_value") for line in block)
     assert not any(line.startswith(("GET ", "POST ")) for line in block)
+
+
+def test_a_teardown_delete_purges_the_records_notifications_first():
+    """A-183: a DELETE of a record as `{{token}}` taking only 200 or 404 gets the runner's
+    purge marker; a delete that expects a refusal, or runs as another caller, does not."""
+    source = """\
+@host = http://localhost:8000
+### 7.1 delete the widget -> 200
+DELETE {{host}}/api/resource/CRM Widget/W 1
+Authorization: Bearer {{token}}
+
+### 7.2 refused while linked -> 417
+DELETE {{host}}/api/resource/CRM Widget/W2
+Authorization: Bearer {{token}}
+
+### 7.3 not hers -> 200|404
+DELETE {{host}}/api/resource/CRM Widget/W3
+Authorization: Bearer {{stoken}}
+"""
+    teardown, refused, other = [
+        block for block in parse_http(rewrite_http(source, parse_route_map(ROUTE_MAP_TEXT))).blocks if block.request
+    ]
+    assert "# @purge-notifications CRM Widget | W 1" in teardown.lines
+    assert not any(line.startswith("# @purge-notifications") for line in refused.lines + other.lines)

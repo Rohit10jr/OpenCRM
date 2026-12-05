@@ -543,7 +543,8 @@ owner passes every operation (the destination re-check included), a private file
 nothing is its owner's alone but for create. The list rule is public, or the caller's own, or
 attached to a parent the caller may list. The bytes live under `MEDIA_ROOT/files` and
 `MEDIA_ROOT/private/files` (`activities/files.py`; `MEDIA_ROOT` is `backend_v2/media/`, ignored by
-`backend_v2/.gitignore`, a temporary folder under test); `File.save` runs the old insert pipeline
+`backend_v2/.gitignore`, a temporary folder under test; a chunked upload gathers in a temporary
+file named with the uploading user as well as the file name, A-182); `File.save` runs the old insert pipeline
 (hash, deduplicate, collision-free name, write; the old messages), moves the bytes and repoints the
 parent's Attach field on a privacy flip, and writes an `Attachment` comment on a parent that
 exists; `File.delete(user=...)` (the record route) writes "Attachment Removed". A pre_delete
@@ -1560,8 +1561,14 @@ in its original position but is not runnable until that unit supplies a concrete
 route, marks the row `built`, and regenerates. A block marked `# @negative` deliberately
 exercises a method or URL the REST API does not serve; the runner executes it, while the
 old/new body comparison excludes it. `# @not-served PE-3` records the three
-`frappe.client.get`-by-filter blocks that have no REST copy. Do not edit generated files
-by hand.
+`frappe.client.get`-by-filter blocks that have no REST copy. `# @purge-notifications
+<doctype> | <name>` stands before each teardown delete (a DELETE of a record as `{{token}}`,
+the `{{admin}}` login, taking only 200 or 404; never on a block that expects a refusal): the
+runner first lists the CRM Notification rows naming that record by `reference_doctype` /
+`reference_name` or by `notification_type_doctype` / `notification_type_doc`, and deletes each
+as the block's caller, which may delete every notification; it reports that as its own
+`[PURGE]` line, outside the pass/fail/skip counts (A-183). The old files are untouched. Do not
+edit generated files by hand.
 
 The generated files use `http://localhost:8001`; `{{$dotenv NAME}}` remains intact and
 the runner reads values from `backend_v2/.env`. With the new server already running,
@@ -1589,8 +1596,9 @@ actions (`rename_doc`, `delete_bulk_docs`, `submit_cancel_or_update_docs`,
 `get_linked_docs_of_document`, `export_query`) resolve to the named doctype's own route;
 `remove_linked_doc_reference` names no source record and keeps waiting, and `06` 6.3, 6.5
 and 6.6 with it. `03` 4.4 (`remove_assignments`) runs since ACTIVITIES act-12, but cancelling
-an assignment keeps its notification, in both backends, so each run still leaves lead 3 for
-the next run's cleanup (`03` 0.3) to trip over.
+an assignment keeps its notification, in both backends; since the upload and replay fixes the
+teardown purges a record's notifications before deleting it, so a run leaves nothing for the
+next run's cleanup (`03` 0.3) to trip over.
 
 **Known state of `11` and `13`** (replayed against v2 on 2 Dec 2026; later work L-10, `temp`
 A-150). Stale under an approved exception: `11` 2.18 and `13` 1.4, 1.7, 1.11 expect the old

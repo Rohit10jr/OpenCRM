@@ -40,6 +40,7 @@ GET {{host}}/api/v1/tasks/?fields=["name"]&filters=[["title","like","ZZ%25"]]
 Authorization: Bearer {{token}}
 
 ### 0.3 -> 200|404
+# @purge-notifications CRM Task | {{old_tasks.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 # When 0.2 found nothing, REST Client cannot resolve `$.message[0].name` and sends the
@@ -50,12 +51,14 @@ DELETE {{host}}/api/v1/tasks/{{old_tasks.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.4 -> 200|404
+# @purge-notifications CRM Task | {{old_tasks.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/tasks/{{old_tasks.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.5 -> 200|404
+# @purge-notifications CRM Task | {{old_tasks.response.body.$.message[2].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/tasks/{{old_tasks.response.body.$.message[2].name}}/
@@ -69,18 +72,21 @@ GET {{host}}/api/v1/notes/?fields=["name"]&filters=[["title","like","ZZ%25"]]
 Authorization: Bearer {{token}}
 
 ### 0.7 -> 200|404
+# @purge-notifications FCRM Note | {{old_notes.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notes/{{old_notes.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.8 -> 200|404
+# @purge-notifications FCRM Note | {{old_notes.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notes/{{old_notes.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.9 -> 200|404
+# @purge-notifications FCRM Note | {{old_notes.response.body.$.message[2].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/notes/{{old_notes.response.body.$.message[2].name}}/
@@ -94,18 +100,21 @@ GET {{host}}/api/v1/call-logs/?fields=["name"]&filters=[["to","=","+49 30 7"]]
 Authorization: Bearer {{token}}
 
 ### 0.11 -> 200|404
+# @purge-notifications CRM Call Log | {{old_calls.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/call-logs/{{old_calls.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.12 -> 200|404
+# @purge-notifications CRM Call Log | {{old_calls.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/call-logs/{{old_calls.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.13 -> 200|404
+# @purge-notifications CRM Call Log | ZZ-CALL-1
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/call-logs/ZZ-CALL-1/
@@ -119,18 +128,21 @@ GET {{host}}/api/v1/leads/?fields=["name"]&filters=[["first_name","in",["ZZ Task
 Authorization: Bearer {{token}}
 
 ### 0.15 -> 200|404
+# @purge-notifications CRM Lead | {{old_leads.response.body.$.message[0].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/leads/{{old_leads.response.body.$.message[0].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.15b -> 200|404
+# @purge-notifications CRM Lead | {{old_leads.response.body.$.message[1].name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/leads/{{old_leads.response.body.$.message[1].name}}/
 Authorization: Bearer {{token}}
 
 ### 0.16 cleanup contact -> 200|404
+# @purge-notifications Contact | ZZ Caller
 # @resource-envelope {"data"}/201 -> {"message"}/200
 # @cleanup
 DELETE {{host}}/api/v1/contacts/ZZ%20Caller/
@@ -510,48 +522,57 @@ Authorization: Bearer {{token}}
 # ---- teardown ----------------------------------------------------------------------------------
 
 ### 7.1 delete tasks -> 200
+# @purge-notifications CRM Task | {{task1_req.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/tasks/{{task1_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.2 -> 200
+# @purge-notifications CRM Task | {{task2_req.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/tasks/{{task2_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.3 -> 200
+# @purge-notifications CRM Task | {{calltask_req.response.body.$.message.name}}
 # @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/tasks/{{calltask_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.4 delete notes -> 200
+# @purge-notifications FCRM Note | {{note1_req.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/notes/{{note1_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.5 -> 200
+# @purge-notifications FCRM Note | {{callnote_req.response.body.$.message.name}}
 # @waiting SHARED_ACTIONS
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/notes/{{callnote_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.6 delete the second call log -> 200
+# @purge-notifications CRM Call Log | ZZ-CALL-1
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/call-logs/ZZ-CALL-1/
 Authorization: Bearer {{token}}
 
 ### 7.7 delete the contact -> 200
+# @purge-notifications Contact | ZZ Caller
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/contacts/ZZ%20Caller/
 Authorization: Bearer {{token}}
 
 ### 7.8 delete the lead -> 200
+# @purge-notifications CRM Lead | {{lead_req.response.body.$.message.name}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/leads/{{lead_req.response.body.$.message.name}}/
 Authorization: Bearer {{token}}
 
 ### 7.8b delete the lead 4.7c made from the call -> 200
+# @purge-notifications CRM Lead | {{calllead_req.response.body.$.message}}
 # @resource-envelope {"data"}/201 -> {"message"}/200
 DELETE {{host}}/api/v1/leads/{{calllead_req.response.body.$.message}}/
 Authorization: Bearer {{token}}
