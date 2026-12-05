@@ -5,7 +5,7 @@
 draws only `number_chart`, `axis_chart`, `donut_chart` and `spacer`.
 
 Ported in dash-1: `:49`, `:57`, `:85` (the migration is `dashboard/0002`, which keeps its own
-copy). `:65` and `:70` need the chart builders and `get_dashboard` (dash-6). `:111`, `:117` and
+copy); in dash-6 `:65` and `:70` (`GET /api/v1/dashboard/` for the old `get_dashboard`). `:111`, `:117` and
 `:123` are not ported: they test the old `0009` repair of a layout written before it, and v2 has
 no migration history that wrote the old default (A-156).
 """
@@ -16,6 +16,7 @@ import pytest
 from django.db import connection
 from django.db.migrations.loader import MigrationLoader
 
+from dashboard.charts import CHART_BUILDERS
 from dashboard.layout import DEFAULT_DASHBOARD_LAYOUT, DEFAULT_DASHBOARD_LAYOUT_JSON, MANAGER_DASHBOARD
 from dashboard.models import CRMDashboard
 from tests.upstream_source import CRM_DOCTYPE_DIR
@@ -46,6 +47,27 @@ def test_every_default_tile_has_a_grid_position_and_a_type_the_frontend_draws():
         assert set(tile["layout"]) == {"x", "y", "w", "h", "i"}, tile["name"]
         assert tile["layout"]["i"] == tile["name"]
         assert tile["type"] in RENDERED_TYPES, tile["name"]
+
+
+def test_every_default_tile_but_the_spacer_has_a_builder():
+    names = {tile["name"] for tile in DEFAULT_DASHBOARD_LAYOUT}
+    assert names - set(CHART_BUILDERS) == {"spacer"}
+
+
+@pytest.mark.django_db
+def test_get_dashboard_places_and_fills_every_tile_but_the_spacer(auth_api):
+    response = auth_api.get("/api/v1/dashboard/")
+    assert response.status_code == 200, response.content
+    tiles = response.json()["message"]
+    assert [tile["name"] for tile in tiles] == [tile["name"] for tile in DEFAULT_DASHBOARD_LAYOUT]
+    for tile in tiles:
+        assert tile["layout"]["i"] == tile["name"]
+        if tile["name"] == "spacer":
+            assert tile["data"] is None
+        else:
+            assert tile["data"] is not None, tile["name"]
+    # The row holds upstream's string, byte for byte.
+    assert CRMDashboard.objects.get(pk=MANAGER_DASHBOARD).layout == DEFAULT_DASHBOARD_LAYOUT_JSON
 
 
 def test_the_migration_carries_the_same_default():

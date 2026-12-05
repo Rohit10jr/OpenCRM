@@ -4,7 +4,7 @@ from core.access import Access
 from core.mixins import AssignedUsersMixin, DeleteAttachmentMixin, LinkSearchMixin, RenameMixin, UploadMixin
 from core.views import BaseAPIView, DocumentViewSet
 
-from . import charts
+from . import charts, services
 from .permissions import DashboardRules
 from .serializers import CRMDashboardSerializer
 
@@ -50,3 +50,27 @@ class DashboardChartView(BaseAPIView):
                 user=request.user,
             )
         )
+
+
+class DashboardView(BaseAPIView):
+    """`GET /api/v1/dashboard/`, the old `crm.api.dashboard.get_dashboard` (dash-6):
+    `from_date`, `to_date` and `user` as query inputs; `charts.get_dashboard`. GET only."""
+
+    def get(self, request):
+        inputs = self.get_inputs(request)
+        return self.envelope(
+            charts.get_dashboard(
+                from_date=inputs.get("from_date"),
+                to_date=inputs.get("to_date"),
+                requested_user=inputs.get("user"),
+                user=request.user,
+            )
+        )
+
+
+class ResetToDefaultView(BaseAPIView):
+    """`POST /api/v1/dashboard/reset-to-default/`, the old `crm.api.dashboard.reset_to_default`
+    (dash-6): no input; `services.reset_to_default`. POST only."""
+
+    def post(self, request):
+        return self.envelope(services.reset_to_default(request.user))

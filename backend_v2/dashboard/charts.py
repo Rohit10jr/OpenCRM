@@ -477,3 +477,25 @@ def get_chart(name: str, *, from_date=None, to_date=None, requested_user=None, u
     if builder is None:
         return {"error": "Invalid chart name"}
     return builder(resolved_from, resolved_to, scope, user=user)
+
+
+def get_dashboard(*, from_date=None, to_date=None, requested_user=None, user):
+    """`get_dashboard` (`:829-843`): the role check, the dates, the scope; then the Manager
+    Dashboard's tiles (the row created when missing, saved as the caller, as `backend/`), each
+    with `data` from its builder, or null for a name the table lacks (the spacer, an unknown
+    tile)."""
+    import json
+
+    from .layout import MANAGER_DASHBOARD
+    from .models import CRMDashboard
+    from .restore import manager_dashboard
+
+    require_dashboard_role(user)
+    resolved_from, resolved_to = resolve_range(from_date, to_date)
+    scope = resolve_scope(user, requested_user)
+    manager_dashboard(user)
+    layout = json.loads(CRMDashboard._default_manager.get(pk=MANAGER_DASHBOARD).layout or "[]")
+    for tile in layout:
+        builder = CHART_BUILDERS.get(tile.get("name"))
+        tile["data"] = builder(resolved_from, resolved_to, scope, user=user) if builder else None
+    return layout

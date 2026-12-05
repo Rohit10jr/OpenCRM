@@ -476,6 +476,37 @@ def test_status_counts_follow_the_user_input(world, api_as, caller, requested):
     assert response.json() == {"message": expected}
 
 
+@pytest.mark.parametrize("caller", list(OPEN))
+def test_the_dashboard_for_each_caller(world, api_as, caller):
+    """dash-6: `GET dashboard/` fills each tile through the same builders and the same scope:
+    the first tile is `total_leads` with the caller's figure."""
+    response = api_as(world[caller]).get("/api/v1/dashboard/", NOVEMBER)
+    assert response.status_code == 200, response.content[:300]
+    tiles = response.json()["message"]
+    assert len(tiles) == 17
+    current, previous = LEADS[caller]
+    assert tiles[0]["data"]["value"] == current
+    assert tiles[0]["data"]["delta"] == _percent(current, previous)
+    assert tiles[2]["data"]["value"] == WON[caller]
+
+
+def test_the_dashboard_refuses_a_caller_with_no_crm_role(world, api_as):
+    response = api_as(world["norole"]).get("/api/v1/dashboard/", NOVEMBER)
+    assert response.status_code == 403, response.content[:300]
+    assert _error_body(response) == FORBIDDEN
+
+
+@pytest.mark.parametrize("caller,requested,expected", [
+    ("plain", "outside_mgr@example.com", OWNED["plain"]),
+    ("mgr", "rep@example.com", OWNED["rep"]),
+    ("administrator", "nobody@example.com", 0),
+])
+def test_the_dashboard_takes_the_user_input(world, api_as, caller, requested, expected):
+    response = api_as(world[caller]).get("/api/v1/dashboard/", {**NOVEMBER, "user": requested})
+    assert response.status_code == 200, response.content[:300]
+    assert response.json()["message"][0]["data"]["value"] == expected
+
+
 @pytest.mark.parametrize("caller,requested,expected", REQUESTED)
 def test_the_user_input_for_each_caller(world, api_as, caller, requested, expected):
     response = _chart(api_as, world[caller], "total_leads", user=requested)
