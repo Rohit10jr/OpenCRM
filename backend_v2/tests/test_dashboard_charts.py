@@ -259,6 +259,24 @@ def test_every_upstream_chart_is_registered():
         assert name in CHART_BUILDERS
 
 
+def test_the_table_is_the_old_nineteen_in_order():
+    """New (Codex R-71 F2): every name, its builder and the order of the old
+    `CHART_BUILDERS` (`backend/crm_app/api/dashboard.py:779-799`)."""
+    from dashboard import charts
+
+    assert [(name, builder.__name__) for name, builder in CHART_BUILDERS.items()] == [
+        (name, f"get_{name}")
+        for name in (
+            "total_leads", "ongoing_deals", "won_deals", "average_deal_value", "average_won_deal_value",
+            "average_ongoing_deal_value", "deals_by_stage_donut", "deals_by_stage_axis", "leads_by_source",
+            "deals_by_source", "deals_by_territory", "deals_by_salesperson", "lost_deal_reasons",
+            "average_time_to_close_a_lead", "average_time_to_close_a_deal", "sales_trend",
+            "forecasted_revenue", "funnel_conversion", "deal_status_change_counts",
+        )
+    ]
+    assert all(builder.__module__ == charts.__name__ for builder in CHART_BUILDERS.values())
+
+
 def test_average_time_to_close_a_deal(alice, pipeline):
     chart = get_average_time_to_close_a_deal(FROM, TO, user=alice)
     assert chart["value"] == 10  # (5 + 15) / 2

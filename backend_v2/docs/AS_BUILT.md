@@ -757,13 +757,18 @@ builder; an unknown name answers `{"error": "Invalid chart name"}` with 200, and
 accepted and never read (PE-61). Each builder is `(from_date, to_date, scope, *, user)` and starts
 from `services.lead_queryset` / `deal_queryset`: the caller's own SALES list rule, then the
 owner scope. Windows are `creation__date` in the site's zone, inclusive, except the Won counts
-and averages and the time to close (`closed_date`); the comparison window is the same length
+and averages and the time to close (`closed_date`), and the forecast, which ignores the chosen
+dates and takes every deal expected to close on or after today twelve months ago (`_today()`,
+no upper bound); the comparison window is the same length
 (`period_before`, half-open); a count's delta is a percentage, an average's or a duration's a
 difference; money is `deal_value * exchange_rate`, prefixed with the FCRM Settings currency's
 symbol (USD's when none, `""` for a currency without one). Tests: `test_dashboard_periods.py`,
 `test_dashboard_charts.py` and `test_dashboard_charts_access.py`, whose module data (built once,
 rolled back) gives each kind of record its own count so a caller's figure shows which kinds it
-reached.
+reached. Per caller, that file asserts the count and value cards, the stage and salesperson rows,
+the time to close, the sales trend, the status counts and the whole funnel; the source,
+territory, lost-reason and forecast charts are checked per caller only through the shared
+`lead_queryset` / `deal_queryset` they start from, and on their own in `test_dashboard_charts.py`.
 
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
