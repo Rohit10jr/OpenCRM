@@ -770,6 +770,17 @@ the time to close, the sales trend, the status counts and the whole funnel; the 
 territory, lost-reason and forecast charts are checked per caller only through the shared
 `lead_queryset` / `deal_queryset` they start from, and on their own in `test_dashboard_charts.py`.
 
+DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
+the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the
+Manager Dashboard's stored tiles in order, each with `data` from its builder or null (the spacer, an
+unknown name); the row is written, as the caller, when it is missing, and a stored layout that is not
+JSON fails as in `backend/`. `POST dashboard/reset-to-default/` (`ResetToDefaultView`,
+`services.reset_to_default`; POST only) has its own check, System Manager or Administrator by name
+(PE-60), sets the layout back through the restore writer and answers the layout string. The
+generated `http/10_dashboard.http` sends both reads as GET with their inputs in the query
+(`EXPECT_REWRITES` holds `10` 2.11 and 2.12: the territory and salesperson charts' first series
+is `deals`, as `backend/`).
+
 SALES milestone 11 does the same for `CRMDealViewSet` with `DealListView`; a deal in another
 document's linked list is titled by its organization, else its name
 (`CRMDeal.linked_document_title`). Lead's and Deal's `salutation` and `gender` are checked as

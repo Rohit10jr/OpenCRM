@@ -267,6 +267,15 @@ DIRECT_MANAGER_READS = {
         "Counts the status-change rows of the deals the caller's own Deal list rule and scope "
         "gave (parent__in those deals), as the old get_deal_status_change_counts."
     ),
+    ("dashboard/charts.py", "get_dashboard", "CRMDashboard._default_manager"): (
+        "Reads the Manager Dashboard's layout for a caller the dashboard's role check let in "
+        "(PE-60), as the old get_dashboard; the figures in each tile go through the caller's "
+        "own Lead and Deal rules."
+    ),
+    ("dashboard/services.py", "reset_to_default", "CRMDashboard._default_manager"): (
+        "Answers the Manager Dashboard's layout after the reset, for a System Manager or "
+        "Administrator (PE-60), as the old reset_to_default."
+    ),
     ("dashboard/services.py", "_scoped", "model._default_manager"): (
         "Every chart's Lead or Deal queryset: filtered by the caller's own list rule "
         "(sales.permissions.list_rule, as the resource's), then the scope, as the old "

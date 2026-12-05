@@ -441,8 +441,8 @@ caller's Lead or Deal row rule.
 | Dotted path | Verbs | Access | Old source | New route | New app | Status |
 |---|---|---|---|---|---|---|
 | `crm.api.dashboard.get_chart` | GET/POST | auth | `crm_app/api/dashboard.py:get_chart` | `GET /api/v1/dashboard/charts/<name>/` (`name` in the URL; `type`, `from_date`, `to_date`, `user` as query; `type` accepted and not required, PE-61; a CRM role or Administrator by name, PE-60; POST 405; the nineteen charts, dash-2 to dash-5) | dashboard | built |
-| `crm.api.dashboard.get_dashboard` | GET/POST | auth | `crm_app/api/dashboard.py:get_dashboard` | `GET /api/v1/dashboard/` (`from_date`, `to_date`, `user` as query; a CRM role or Administrator by name, PE-60; POST 405) | dashboard | — |
-| `crm.api.dashboard.reset_to_default` | POST | auth | `crm_app/api/dashboard.py:reset_to_default` | `POST /api/v1/dashboard/reset-to-default/` (no input; a System Manager or Administrator by name, PE-60; GET 405) | dashboard | — |
+| `crm.api.dashboard.get_dashboard` | GET/POST | auth | `crm_app/api/dashboard.py:get_dashboard` | `GET /api/v1/dashboard/` (`from_date`, `to_date`, `user` as query; a CRM role or Administrator by name, PE-60; POST 405; the Manager Dashboard is created, as the caller, when missing; dash-6) | dashboard | built |
+| `crm.api.dashboard.reset_to_default` | POST | auth | `crm_app/api/dashboard.py:reset_to_default` | `POST /api/v1/dashboard/reset-to-default/` (no input; a System Manager or Administrator by name, PE-60; GET 405; answers the layout string; dash-6) | dashboard | built |
 
 ## INTEGRATIONS
 

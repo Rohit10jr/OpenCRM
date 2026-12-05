@@ -14,7 +14,7 @@ import datetime
 from dateutil import parser as date_parser
 from dateutil.parser import ParserError
 
-from accounts.roles import ROLE_SALES_MANAGER, ROLE_SALES_USER, ROLE_SYSTEM_MANAGER
+from accounts.roles import ADMINISTRATOR, ROLE_SALES_MANAGER, ROLE_SALES_USER, ROLE_SYSTEM_MANAGER
 from core.exceptions import PermissionError as APIPermissionError
 from core.exceptions import ValidationError
 from core.roles import has_crm_role
@@ -27,6 +27,20 @@ def require_dashboard_role(user) -> None:
     if not has_crm_role(user):
         raise APIPermissionError(_("Not permitted"), title=_("Not Permitted"))
 
+
+
+def reset_to_default(user) -> str:
+    """`reset_to_default` (`:819-826`): only its own check, a System Manager or Administrator by
+    name (PE-60), else 403 "Not permitted"; the Manager Dashboard's `layout` set back to the
+    default (created when missing). Answers the layout string (upstream answers nothing)."""
+    from dashboard.layout import MANAGER_DASHBOARD
+    from dashboard.models import CRMDashboard
+    from dashboard.restore import manager_dashboard
+
+    if user.name != ADMINISTRATOR and ROLE_SYSTEM_MANAGER not in user.get_roles():
+        raise APIPermissionError(_("Not permitted"), title=_("Not Permitted"))
+    manager_dashboard(user, force=True)
+    return CRMDashboard._default_manager.get(pk=MANAGER_DASHBOARD).layout
 
 def _today() -> datetime.date:
     """The process's date, as `backend/`'s `datetime.date.today()` (its `_today`)."""

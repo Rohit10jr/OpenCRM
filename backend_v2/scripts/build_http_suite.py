@@ -905,6 +905,16 @@ EXPECT_REWRITES = {
         "(backend/crm_app/api/form_load.py:93-106 with frappe_platform/models.py:321-367, :529-563)",
         [("$.docs count 1", ["$.docs count 3"])],
     ),
+    ("10_dashboard.http", "2.11"): (
+        "the territory chart's first series is the deal count, named deals "
+        "(backend/crm_app/api/dashboard.py:get_deals_by_territory; FINDINGS 88)",
+        [("$.message.series[0].name == count", ["$.message.series[0].name == deals"])],
+    ),
+    ("10_dashboard.http", "2.12"): (
+        "the salesperson chart's first series is the deal count, named deals "
+        "(backend/crm_app/api/dashboard.py:get_deals_by_salesperson; FINDINGS 88)",
+        [("$.message.series[0].name == count", ["$.message.series[0].name == deals"])],
+    ),
     ("12_settings_singletons.http", "1.1"): (
         "the settings row is named after its doctype, FCRM Settings "
         "(backend/crm_app/models/telephony.py:58-63)",

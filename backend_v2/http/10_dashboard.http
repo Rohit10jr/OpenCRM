@@ -52,27 +52,23 @@ Content-Type: application/json
 # ---- the layout -------------------------------------------------------------------------
 
 ### 1.1 reset_to_default as a System Manager -> 200, the default layout as a JSON string
-# @waiting DASHBOARD
 # @expect $.message contains total_leads
 # @expect $.message contains deals_by_stage_donut
-POST {{host}}/api/method/{{dash}}.reset_to_default
+POST {{host}}/api/v1/dashboard/reset-to-default/
 Authorization: Bearer {{token}}
 
 ### 1.2 a Sales Manager may not reset it -> 403 "Not permitted" (frappe.only_for("System Manager"))
-# @waiting DASHBOARD
 # @expect $.exc_type == PermissionError
 # @expect $.message == Not permitted
-POST {{host}}/api/method/{{dash}}.reset_to_default
+POST {{host}}/api/v1/dashboard/reset-to-default/
 Authorization: Bearer {{mtoken}}
 
 ### 1.3 nor a Sales User -> 403
-# @waiting DASHBOARD
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/method/{{dash}}.reset_to_default
+POST {{host}}/api/v1/dashboard/reset-to-default/
 Authorization: Bearer {{stoken}}
 
 ### 1.4 get_dashboard -> upstream's seventeen default tiles, each placed on the grid and filled in
-# @waiting DASHBOARD
 # (FINDINGS.md 41: the grid needs `layout`, and DashboardItem.vue draws number_chart,
 # axis_chart, donut_chart and spacer only; the spacer is the one tile with no data)
 # @expect $.message count 17
@@ -87,274 +83,176 @@ Authorization: Bearer {{stoken}}
 # @expect $.message[11].name == deals_by_stage_donut
 # @expect $.message[11].data.categoryColumn == stage
 # @expect $.message[16].type == axis_chart
-POST {{host}}/api/method/{{dash}}.get_dashboard
+GET {{host}}/api/v1/dashboard/
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{}
 
 ### 1.5 an explicit range covering the demo data -> a non-zero lead count
-# @waiting DASHBOARD
 # @expect $.message[0].data.value != 0
-POST {{host}}/api/method/{{dash}}.get_dashboard
+GET {{host}}/api/v1/dashboard/?from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 1.6 a Sales User gets the dashboard scoped to herself (dashboard.py:36-40) -> 200
-# @waiting DASHBOARD
 # @expect $.message count 17
 # @expect $.message[0].data.value exists
-POST {{host}}/api/method/{{dash}}.get_dashboard
+GET {{host}}/api/v1/dashboard/?from_date=2026-01-01&to_date=2026-12-31&user={{manager}}
 Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"from_date": "2026-01-01", "to_date": "2026-12-31", "user": "{{manager}}"}
 
 ### 1.7 a manager may scope it to anyone -> 200
-# @waiting DASHBOARD
 # @expect $.message count 17
-POST {{host}}/api/method/{{dash}}.get_dashboard
+GET {{host}}/api/v1/dashboard/?from_date=2026-01-01&to_date=2026-12-31&user={{sales}}
 Authorization: Bearer {{mtoken}}
-Content-Type: application/json
-
-{"from_date": "2026-01-01", "to_date": "2026-12-31", "user": "{{sales}}"}
 
 ### 1.8 the row behind it: CRM Dashboard "Manager Dashboard", named by its title
-# @waiting DASHBOARD
-# @expect $.data.name == Manager Dashboard
-# @expect $.data.layout contains total_leads
-GET {{host}}/api/resource/CRM%20Dashboard/Manager%20Dashboard
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.name == Manager Dashboard
+# @expect $.message.layout contains total_leads
+GET {{host}}/api/v1/dashboards/Manager%20Dashboard/
 Authorization: Bearer {{token}}
 
 ### 1.9 the layout is editable through the resource route (reviewed-open: chart definitions, not data) -> 200
-# @waiting DASHBOARD
-PUT {{host}}/api/resource/CRM%20Dashboard/Manager%20Dashboard
+# @resource-envelope {"data"}/201 -> {"message"}/200
+PATCH {{host}}/api/v1/dashboards/Manager%20Dashboard/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"layout": "[{\"name\": \"total_leads\", \"type\": \"number_chart\", \"layout\": {\"x\": 0, \"y\": 0, \"w\": 4, \"h\": 3, \"i\": \"total_leads\"}}, {\"name\": \"won_deals\", \"type\": \"number_chart\", \"layout\": {\"x\": 4, \"y\": 0, \"w\": 4, \"h\": 3, \"i\": \"won_deals\"}}, {\"name\": \"lost_deal_reasons\", \"type\": \"axis_chart\", \"layout\": {\"x\": 0, \"y\": 3, \"w\": 20, \"h\": 9, \"i\": \"lost_deal_reasons\"}}]"}
 
 ### 1.10 -> get_dashboard follows the saved layout
-# @waiting DASHBOARD
 # @expect $.message count 3
 # @expect $.message[1].name == won_deals
 # @expect $.message[2].data.series[0].name == count
-POST {{host}}/api/method/{{dash}}.get_dashboard
+GET {{host}}/api/v1/dashboard/
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{}
 
 ### 1.11 a tile naming a chart nobody knows gets data null, the page still renders
-# @waiting DASHBOARD
-PUT {{host}}/api/resource/CRM%20Dashboard/Manager%20Dashboard
+# @resource-envelope {"data"}/201 -> {"message"}/200
+PATCH {{host}}/api/v1/dashboards/Manager%20Dashboard/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"layout": "[{\"name\": \"total_leads\", \"type\": \"number_chart\", \"layout\": {\"x\": 0, \"y\": 0, \"w\": 4, \"h\": 3, \"i\": \"total_leads\"}}, {\"name\": \"no_such_chart\", \"type\": \"number_chart\", \"layout\": {\"x\": 4, \"y\": 0, \"w\": 4, \"h\": 3, \"i\": \"no_such_chart\"}}]"}
 
 ### 1.12 -> null data for the unknown tile
-# @waiting DASHBOARD
 # @expect $.message count 2
 # @expect $.message[1].data == null
-POST {{host}}/api/method/{{dash}}.get_dashboard
+GET {{host}}/api/v1/dashboard/
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{}
 
 # ---- get_chart by name --------------------------------------------------------------------
 
 ### 2.1 total_leads -> a number tile: title, value, delta, deltaSuffix
-# @waiting DASHBOARD
 # @expect $.message.title == Total leads
 # @expect $.message.value exists
 # @expect $.message.deltaSuffix == %
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/total_leads/?type=number&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "total_leads", "type": "number", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.2 ongoing_deals -> 200
-# @waiting DASHBOARD
 # @expect $.message.title exists
 # @expect $.message.value exists
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/ongoing_deals/?type=number&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "ongoing_deals", "type": "number", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.3 won_deals -> 200
-# @waiting DASHBOARD
 # @expect $.message.value exists
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/won_deals/?type=number&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "won_deals", "type": "number", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.4 average_deal_value -> 200
-# @waiting DASHBOARD
 # @expect $.message.title exists
 # @expect $.message.value exists
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/average_deal_value/?type=number&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "average_deal_value", "type": "number", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.5 average_won_deal_value -> 200
-# @waiting DASHBOARD
 # @expect $.message.value exists
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/average_won_deal_value/?type=number&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "average_won_deal_value", "type": "number", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.6 average_ongoing_deal_value -> 200
-# @waiting DASHBOARD
 # @expect $.message.value exists
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/average_ongoing_deal_value/?type=number&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "average_ongoing_deal_value", "type": "number", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.7 deals_by_stage_donut -> data rows with stage, count, status_type
-# @waiting DASHBOARD
 # @expect $.message.categoryColumn == stage
 # @expect $.message.valueColumn == count
 # @expect $.message.data[0].stage exists
 # @expect $.message.data[0].status_type exists
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/deals_by_stage_donut/?type=donut&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "deals_by_stage_donut", "type": "donut", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.8 deals_by_stage_axis -> a bar series
-# @waiting DASHBOARD
 # @expect $.message.series[0].name == count
 # @expect $.message.series[0].type == bar
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/deals_by_stage_axis/?type=axis&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "deals_by_stage_axis", "type": "axis", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.9 leads_by_source -> a donut; leads with no source are grouped as "Empty"
-# @waiting DASHBOARD
 # @expect $.message.data exists
 # @expect $.message.categoryColumn exists
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/leads_by_source/?type=donut&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "leads_by_source", "type": "donut", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.10 deals_by_source -> 200
-# @waiting DASHBOARD
 # @expect $.message.data exists
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/deals_by_source/?type=donut&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "deals_by_source", "type": "donut", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.11 deals_by_territory -> 200
-# @waiting DASHBOARD
-# @expect $.message.series[0].name == count
-POST {{host}}/api/method/{{dash}}.get_chart
+# expectation from the old code, not the old file's database: the territory chart's first series is the deal count, named deals (backend/crm_app/api/dashboard.py:get_deals_by_territory; FINDINGS 88)
+# @expect $.message.series[0].name == deals
+GET {{host}}/api/v1/dashboard/charts/deals_by_territory/?type=axis&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "deals_by_territory", "type": "axis", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.12 deals_by_salesperson -> 200
-# @waiting DASHBOARD
-# @expect $.message.series[0].name == count
-POST {{host}}/api/method/{{dash}}.get_chart
+# expectation from the old code, not the old file's database: the salesperson chart's first series is the deal count, named deals (backend/crm_app/api/dashboard.py:get_deals_by_salesperson; FINDINGS 88)
+# @expect $.message.series[0].name == deals
+GET {{host}}/api/v1/dashboard/charts/deals_by_salesperson/?type=axis&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "deals_by_salesperson", "type": "axis", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.13 lost_deal_reasons -> 200
-# @waiting DASHBOARD
 # @expect $.message.series[0].name == count
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/lost_deal_reasons/?type=axis&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "lost_deal_reasons", "type": "axis", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.14 an unknown name -> 200 with {"error": "Invalid chart name"}, not a raise (dashboard.py:88)
-# @waiting DASHBOARD
 # @expect $.message.error == Invalid chart name
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/no_such_chart/?type=number
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "no_such_chart", "type": "number"}
 
 ### 2.15 sales_trend (dashboard.py:555) -> a line chart: leads, deals and wins per day
-# @waiting DASHBOARD
 # @expect $.message.error absent
 # @expect $.message.series count 3
 # @expect $.message.xAxis.timeGrain == day
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/sales_trend/?type=axis&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "sales_trend", "type": "axis", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.16 funnel_conversion (dashboard.py:736) -> the leads count first, then each status reached
-# @waiting DASHBOARD
 # @expect $.message.error absent
 # @expect $.message.data[0].stage == Leads
 # @expect $.message.swapXY == true
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/funnel_conversion/?type=funnel&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "funnel_conversion", "type": "funnel", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 2.17 without a token -> 401
-# @waiting DASHBOARD
 # @expect $.exc_type == AuthenticationError
-POST {{host}}/api/method/{{dash}}.get_chart
-Content-Type: application/json
-
-{"name": "total_leads", "type": "number"}
+GET {{host}}/api/v1/dashboard/charts/total_leads/?type=number
 
 ### 2.18 dates that do not parse -> 417, frappe.utils.getdate's sentence, frappe.bold included
-# @waiting DASHBOARD
 # @expect $.exc_type == ValidationError
 # @expect $.message == <strong>yesterday</strong> is not a valid date string.
-POST {{host}}/api/method/{{dash}}.get_chart
+GET {{host}}/api/v1/dashboard/charts/total_leads/?type=number&from_date=yesterday&to_date=soon
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"name": "total_leads", "type": "number", "from_date": "yesterday", "to_date": "soon"}
 
 # ---- teardown ------------------------------------------------------------------------------
 
 ### 3.1 put the default layout back -> 200
-# @waiting DASHBOARD
 # @expect $.message contains deals_by_salesperson
-POST {{host}}/api/method/{{dash}}.reset_to_default
+POST {{host}}/api/v1/dashboard/reset-to-default/
 Authorization: Bearer {{token}}
 
 ### 3.2 -> seventeen tiles again
-# @waiting DASHBOARD
 # @expect $.message count 17
-POST {{host}}/api/method/{{dash}}.get_dashboard
+GET {{host}}/api/v1/dashboard/
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{}
