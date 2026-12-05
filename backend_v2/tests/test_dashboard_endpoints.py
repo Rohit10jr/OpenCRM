@@ -142,9 +142,17 @@ def test_the_dashboard_writes_the_row_when_it_is_missing(users, api_as):
 def test_the_dashboard_refuses_a_bad_date_after_the_role(users, api_as):
     refused = api_as(users["norole"]).get(DASHBOARD, {"from_date": "yesterday"})
     assert refused.status_code == 403
+    assert _error_body(refused) == FORBIDDEN
     bad = api_as(users["sales_user"]).get(DASHBOARD, {"from_date": "yesterday"})
     assert bad.status_code == 417, bad.content[:300]
-    assert bad.json()["message"] == "<strong>yesterday</strong> is not a valid date string."
+    message = "<strong>yesterday</strong> is not a valid date string."
+    assert _error_body(bad) == {
+        "exc_type": "ValidationError",
+        "exception": f"frappe.exceptions.ValidationError: {message}",
+        "message": message,
+        "messages": [message],
+        "_server_messages": [{"message": message, "title": "Invalid Date"}],
+    }
 
 
 def test_the_dashboard_is_get_only_and_signed_in(users, api, api_as):
@@ -179,3 +187,84 @@ def test_the_three_routes_exist(users, api_as):
     assert client.get(DASHBOARD).status_code == 200
     assert client.get("/api/v1/dashboard/charts/total_leads/").status_code == 200
     assert client.post(RESET, {}, format="json").status_code == 200
+
+
+# --- R-72: layouts the screen does not write, and what each route leaves behind ------------
+
+
+def _rows():
+    return [
+        {field.attname: getattr(row, field.attname) for field in CRMDashboard._meta.concrete_fields}
+        for row in CRMDashboard.objects.order_by("pk")
+    ]
+
+
+def test_a_tile_with_no_name_has_no_data(users, api_as):
+    layout = [{"type": "spacer", "layout": {"x": 0, "y": 0, "w": 4, "h": 3, "i": "gap"}}]
+    CRMDashboard.objects.filter(pk=MANAGER_DASHBOARD).update(layout=json.dumps(layout))
+    response = api_as(users["sales_user"]).get(DASHBOARD)
+    assert response.status_code == 200, response.content[:300]
+    assert response.json() == {"message": [{**layout[0], "data": None}]}
+
+
+@pytest.mark.parametrize("stored", ["", "[]"])
+def test_an_empty_layout_is_no_tiles(users, api_as, stored):
+    """`json.loads(layout or "[]")`, as `backend/`."""
+    CRMDashboard.objects.filter(pk=MANAGER_DASHBOARD).update(layout=stored)
+    response = api_as(users["sales_user"]).get(DASHBOARD)
+    assert response.status_code == 200, response.content[:300]
+    assert response.json() == {"message": []}
+
+
+def test_a_layout_that_is_not_json_is_a_500(users, api_as):
+    """`json.loads` raises, as in `backend/` (Q-130: no PE; only the screen and the API write it)."""
+    CRMDashboard.objects.filter(pk=MANAGER_DASHBOARD).update(layout="not json")
+    client = api_as(users["sales_user"])
+    client.raise_request_exception = False
+    assert client.get(DASHBOARD).status_code == 500
+
+
+def test_reset_keeps_the_title_user_and_private(users, api_as):
+    """The layout alone goes back (`create_default_manager_dashboard(force=True)`)."""
+    owner = users["sales_manager"]
+    CRMDashboard.objects.filter(pk=MANAGER_DASHBOARD).update(layout=TWO_TILES, user=owner, private=True)
+    before = _rows()
+    response = api_as(users["sysmgr"]).post(RESET, {}, format="json")
+    assert response.status_code == 200, response.content[:300]
+    (after,) = _rows()
+    (was,) = before
+    assert after["layout"] == DEFAULT_DASHBOARD_LAYOUT_JSON
+    assert after["modified_by_id"] == users["sysmgr"].pk and after["modified"] > was["modified"]
+    for key in ("layout", "modified", "modified_by_id"):
+        after.pop(key), was.pop(key)
+    assert after == was
+    assert (after["title"], after["user_id"], after["private"]) == (MANAGER_DASHBOARD, owner.pk, True)
+
+
+@pytest.mark.parametrize("caller", sorted(set(CALLERS) - RESETTERS))
+def test_a_refused_reset_writes_no_missing_row(users, api_as, caller):
+    CRMDashboard.objects.all().delete()
+    response = api_as(users[caller]).post(RESET, {}, format="json")
+    assert response.status_code == 403, response.content[:300]
+    assert not CRMDashboard.objects.exists()
+
+
+def test_the_row_the_read_writes_is_the_callers(users, api_as):
+    CRMDashboard.objects.all().delete()
+    assert api_as(users["sales_manager"]).get(DASHBOARD).status_code == 200
+    (row,) = _rows()
+    assert (row["owner_id"], row["modified_by_id"]) == (users["sales_manager"].pk, users["sales_manager"].pk)
+    assert (row["title"], row["user_id"], row["private"]) == (MANAGER_DASHBOARD, None, False)
+
+
+@pytest.mark.parametrize("caller", sorted(READERS))
+def test_a_read_changes_nothing_when_the_row_exists(users, api_as, caller):
+    before = _rows()
+    assert api_as(users[caller]).get(DASHBOARD).status_code == 200
+    assert _rows() == before
+
+
+def test_a_refused_read_writes_no_missing_row(users, api_as):
+    CRMDashboard.objects.all().delete()
+    assert api_as(users["norole"]).get(DASHBOARD).status_code == 403
+    assert not CRMDashboard.objects.exists()
