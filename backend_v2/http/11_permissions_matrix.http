@@ -656,15 +656,11 @@ Content-Type: application/json
 {"new_role": "Sales User"}
 
 ### 6.13 the dashboard reads through the same permission layer (base_queryset), so a manager in the
-# @waiting DASHBOARD
 # tree counts her subtree's leads plus the demo rows she may see, never the whole company -> 200
 # (the exact number depends on who owns the demo leads; 6.2 and 6.9 pin the rule on the list route)
 # @expect $.message.value exists
-POST {{host}}/api/method/crm.api.dashboard.get_chart
+GET {{host}}/api/v1/dashboard/charts/total_leads/?type=number&from_date=2026-01-01&to_date=2026-12-31
 Authorization: Bearer {{mtoken}}
-Content-Type: application/json
-
-{"name": "total_leads", "type": "number", "from_date": "2026-01-01", "to_date": "2026-12-31"}
 
 ### 6.14 switch it off again -> 200
 # @resource-envelope {"data"}/201 -> {"message"}/200
