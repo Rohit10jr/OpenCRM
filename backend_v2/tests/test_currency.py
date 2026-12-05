@@ -5,11 +5,11 @@ resource routes are `/api/v1/currencies/` (specs/CONFIGURATION.md 4.2). Expected
 are unchanged. The rows come from `configuration`'s data migration, whose
 `add_currencies` stands in for `frappe_platform.reference_data.add_currencies`.
 
-Waiting for later work: `test_a_currency_that_names_nothing_is_refused` (an organization,
-SALES; its System Settings half, with the "eur" -> "EUR" spelling, is in
-test_system_settings.py),
-`test_the_dashboard_currency_can_be_chosen` (FCRM Settings, milestone 3),
-`test_the_dashboard_shows_the_currencys_symbol` (DASHBOARD).
+Elsewhere: `test_a_currency_that_names_nothing_is_refused` waits for an organization (SALES;
+its System Settings half, with the "eur" -> "EUR" spelling, is in test_system_settings.py);
+`test_the_dashboard_currency_can_be_chosen` is `test_settings_access.py`'s
+`test_an_unknown_currency_is_refused`. `test_the_dashboard_shows_the_currencys_symbol` is
+ported here (DASHBOARD dash-2).
 """
 
 import importlib
@@ -18,7 +18,8 @@ import json
 import pytest
 from django.apps import apps
 
-from configuration.models import DEFAULT_ENABLED_CURRENCIES, Currency
+from configuration.models import DEFAULT_ENABLED_CURRENCIES, Currency, FCRMSettings
+from dashboard.services import base_currency_symbol
 
 pytestmark = pytest.mark.django_db
 
@@ -139,3 +140,11 @@ def test_enabled_is_filterable(auth_api):
     assert response.status_code == 200, response.content[:300]
     names = {row["name"] for row in response.json()["message"]}
     assert names == set(DEFAULT_ENABLED_CURRENCIES)
+
+
+def test_the_dashboard_shows_the_currencys_symbol(administrator):
+    """`dashboard.py:1150-1156`: USD's when none is set, the chosen one's otherwise."""
+    settings = FCRMSettings.load(user=administrator)
+    assert base_currency_symbol() == "$"
+    FCRMSettings.objects.filter(pk=settings.pk).update(currency="EUR")
+    assert base_currency_symbol() == "€"

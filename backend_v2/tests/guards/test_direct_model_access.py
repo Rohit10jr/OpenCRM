@@ -259,6 +259,19 @@ DIRECT_MANAGER_READS = {
         "Writes the derived mirror columns and user of the contact the object rule just "
         "allowed, with update() so `modified` is not bumped (FINDINGS 67, PE-35)."
     ),
+    ("dashboard/services.py", "_scoped", "model._default_manager"): (
+        "Every chart's Lead or Deal queryset: filtered by the caller's own list rule "
+        "(sales.permissions.list_rule, as the resource's), then the scope, as the old "
+        "base_queryset (specs/DASHBOARD.md 3.3)."
+    ),
+    ("dashboard/services.py", "base_currency_symbol", "FCRMSettings._default_manager"): (
+        "Reads only the dashboard currency's code for the card prefix, which every caller of "
+        "the dashboard sees, as the old get_base_currency_symbol."
+    ),
+    ("dashboard/services.py", "base_currency_symbol", "Currency._default_manager"): (
+        "Reads only that currency's symbol for the card prefix, after the dashboard's role "
+        "check (a CRM role, PE-60), as the old get_base_currency_symbol."
+    ),
     ("notifications/services.py", "get_notifications", "User._default_manager"): (
         "The bell shows each sender's full name whoever may read that User row, as "
         "upstream's frappe.get_value and the old bell (api/notifications.py:70-73); it "
