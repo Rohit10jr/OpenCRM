@@ -102,6 +102,25 @@ LEADS = {
 #: caller -> won deals closed in November (1 Nov and 30 Nov; not the one closed 2 Dec).
 WON = {caller: 2 if caller in SEES_REP else 0 for caller in OPEN}
 
+#: Won and open deals created in November: `rep`'s two Won ones (400, 700) where seen.
+_REP_WON_CREATED_IN_NOVEMBER = (400, 700)
+
+
+def _average_deal_value(caller):
+    """caller -> (Avg. deal value in November, in the window before): open deals at 100 and,
+    where `rep`'s are seen, the Won deals created in each window; never the Lost one."""
+    values = [100] * OPEN[caller]
+    previous = []
+    if caller in SEES_REP:
+        values += list(_REP_WON_CREATED_IN_NOVEMBER)
+        previous = [1000]
+    current = sum(values) / len(values)
+    return current, (current - sum(previous) / len(previous)) if previous else 0
+
+
+#: caller -> "Avg. won deal value": the deals closed 1 Nov (1000) and 30 Nov (400).
+AVERAGE_WON = {caller: 700.0 if caller in SEES_REP else 0.0 for caller in OPEN}
+
 #: (caller, the `user` asked for, the leads counted in November).
 REQUESTED = [
     # A caller holding Sales User and no manager role gets their own, whoever they name.
@@ -278,6 +297,35 @@ def test_won_deals_for_each_caller(world, api_as, caller):
     )
 
 
+@pytest.mark.parametrize("caller", list(OPEN))
+def test_the_value_cards_for_each_caller(world, api_as, caller):
+    """dash-3 (`dashboard.py:299-360`): the delta is the difference of the averages; only
+    "Avg. deal value" has `deltaSuffix` "%"; USD's "$" as no currency is set. The Lost deal
+    (5000) and the Won deal closed on 2 Dec stay out of the won average."""
+    average, average_delta = _average_deal_value(caller)
+    cards = {
+        "average_deal_value": (
+            "Avg. deal value", "Average deal value of ongoing & won deals", average, average_delta,
+        ),
+        "average_won_deal_value": (
+            "Avg. won deal value", "Average deal value of won deals", AVERAGE_WON[caller], 0,
+        ),
+        "average_ongoing_deal_value": (
+            "Avg. ongoing deal value", "Average deal value of non won/lost deals", 100.0, 0,
+        ),
+    }
+    for name, (title, tooltip, value, delta) in cards.items():
+        response = _chart(api_as, world[caller], name)
+        assert response.status_code == 200, response.content[:300]
+        expected = {
+            "title": title, "tooltip": tooltip, "value": pytest.approx(value),
+            "delta": pytest.approx(delta), "prefix": "$",
+        }
+        if name == "average_deal_value":
+            expected["deltaSuffix"] = "%"
+        assert response.json()["message"] == expected, name
+
+
 @pytest.mark.parametrize("caller,requested,expected", REQUESTED)
 def test_the_user_input_for_each_caller(world, api_as, caller, requested, expected):
     response = _chart(api_as, world[caller], "total_leads", user=requested)
@@ -333,7 +381,11 @@ INVALID_DATE = {
 
 
 @pytest.mark.parametrize(
-    "name", ["total_leads", "ongoing_deals", "won_deals", "no_such_chart"],
+    "name",
+    [
+        "total_leads", "ongoing_deals", "won_deals", "average_deal_value", "average_won_deal_value",
+        "average_ongoing_deal_value", "no_such_chart",
+    ],
 )
 def test_a_caller_with_no_crm_role_is_refused(world, api_as, name):
     response = _chart(api_as, world["norole"], name)

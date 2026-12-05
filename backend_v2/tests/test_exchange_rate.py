@@ -3,8 +3,9 @@
 `crm.api.exchange_rate.get_exchange_rate` is `GET /api/v1/exchange-rate/`
 (specs/CONFIGURATION.md 4.3); the service is `configuration.exchange_rate`, which takes
 the caller as `user` (S16) where the old code read the session. Expected answers are
-unchanged. The organization, refresh-command and dashboard cases (`:144-241`) are SALES'
-and DASHBOARD's.
+unchanged. The organization cases (`:144-174`) are in `test_organization_model.py`; the
+refresh command (`:176-194`) and the dashboard's value cards (`:197-241`) are at the end of
+this file.
 
 No test here reaches the network: the switch is off in the test settings, and the tests
 that turn it on replace the one HTTP call with `FakeHTTP`.
@@ -346,3 +347,68 @@ def test_the_refresh_command_rates_rows_saved_before_the_rule(http, alice):
     assert CRMDeal.objects.get(pk=deal.pk).exchange_rate == 1.09
     assert CRMOrganization.objects.get(pk=org.pk).exchange_rate == 1.09
     assert [url for url, _ in http.calls] == [FRANKFURTER], "one call, the second from the cache"
+
+
+# --- the dashboard's value cards (DASHBOARD dash-3) -------------------------------------------
+# Ported from `backend/tests/test_exchange_rate.py:197-241`; expected answers unchanged. The
+# builders take the caller as `user` (S16) where the old ones read the session; `objects.create`
+# becomes `save(user=...)`; the shipped "Lost" status stands in for the old test's "ZZ Lost"
+# (both of type Lost).
+
+
+def _open_deal(owner, **fields):
+    from sales.models import CRMDeal, CRMDealStatus
+
+    deal = CRMDeal(deal_owner=owner, status=CRMDealStatus.objects.get(pk="Qualification"), **fields)
+    deal.save(user=owner)
+    return deal
+
+
+def test_the_average_cards_are_upstreams(http, alice):
+    """`dashboard.py:197-424`: "Avg. deal value" leaves lost deals out; the delta is the
+    difference of the averages, with `%` on that card alone (UPSTREAM_BUGS.md 51)."""
+    from django.utils import timezone
+
+    from dashboard.charts import get_average_deal_value, get_average_ongoing_deal_value, get_average_won_deal_value
+
+    _open_deal(alice, currency="USD", deal_value=100)
+    today = timezone.localdate()
+    all_deals = get_average_deal_value(today, today, user=alice)
+    won = get_average_won_deal_value(today, today, user=alice)
+    ongoing = get_average_ongoing_deal_value(today, today, user=alice)
+    assert all_deals["title"] == "Avg. deal value"
+    assert all_deals["tooltip"] == "Average deal value of ongoing & won deals"
+    assert all_deals["deltaSuffix"] == "%" and all_deals["delta"] == 0
+    assert (won["title"], ongoing["title"]) == ("Avg. won deal value", "Avg. ongoing deal value")
+    assert "deltaSuffix" not in won and "deltaSuffix" not in ongoing
+
+
+def test_a_lost_deal_is_left_out_of_the_average(http, alice):
+    from django.utils import timezone
+
+    from dashboard.charts import get_average_deal_value
+    from sales.models import CRMDeal
+
+    _open_deal(alice, currency="USD", deal_value=100)
+    lost_deal = _open_deal(alice, currency="USD", deal_value=900)
+    CRMDeal.objects.filter(pk=lost_deal.pk).update(status="Lost")
+    today = timezone.localdate()
+    assert get_average_deal_value(today, today, user=alice)["value"] == 100
+
+
+def test_a_deal_is_converted_into_the_dashboard_currency(http, alice, administrator):
+    """The dashboard currency is FCRM Settings', USD when unset; a deal in it is rate 1,
+    one in another is the provider's rate, and the average counts the converted value."""
+    from django.utils import timezone
+
+    from dashboard.charts import get_average_deal_value
+
+    FCRMSettings.load(user=administrator)
+    FCRMSettings.objects.update(currency="GBP")
+    http.answers = {"https://api.frankfurter.app/latest?from=EUR&to=GBP": {"rates": {"GBP": 0.5}}}
+    euro = _open_deal(alice, currency="EUR", deal_value=300)
+    pound = _open_deal(alice, currency="GBP", deal_value=100)
+    today = timezone.localdate()
+    average = get_average_deal_value(today, today, user=alice)
+    assert (euro.exchange_rate, pound.exchange_rate) == (0.5, 1)
+    assert average["value"] == pytest.approx((300 * 0.5 + 100) / 2)
