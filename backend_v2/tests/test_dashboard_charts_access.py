@@ -326,6 +326,57 @@ def test_the_value_cards_for_each_caller(world, api_as, caller):
         assert response.json()["message"] == expected, name
 
 
+def _stage_rows(caller):
+    """dash-4: the deals created in November per status: the open ones, and where `rep`'s are
+    seen the two Won ones created in November and the Lost one."""
+    rows = [{"stage": "Qualification", "count": OPEN[caller], "status_type": "Open"}]
+    if caller in SEES_REP:
+        rows += [
+            {"stage": "Won", "count": 2, "status_type": "Won"},
+            {"stage": "Lost", "count": 1, "status_type": "Lost"},
+        ]
+    return rows
+
+
+@pytest.mark.parametrize("caller", list(OPEN))
+def test_deals_by_stage_for_each_caller(world, api_as, caller):
+    for name in ("deals_by_stage_donut", "deals_by_stage_axis"):
+        response = _chart(api_as, world[caller], name)
+        assert response.status_code == 200, response.content[:300]
+        assert response.json()["message"]["data"] == _stage_rows(caller), name
+
+
+#: owner -> (deals created in November, their value): the open ones at 100; `rep`'s also the
+#: Won ones of 15 Nov (400) and 10 Nov (700) and the Lost one (5000).
+_BY_OWNER = {
+    **{f"{key}@example.com": (count, count * 100.0) for key, count in OWNED.items()},
+    "rep@example.com": (OWNED["rep"] + 3, OWNED["rep"] * 100.0 + 6100),
+}
+_SALESPEOPLE = {
+    "plain": ["plain"], "rep": ["rep"], "sibling": ["sibling"], "lead_su": ["lead_su"],
+    "mgr": ["mgr", "lead_su", "sibling", "rep", None],
+    **{caller: ["mgr", "lead_su", "sibling", "rep", None, "outside_mgr", "plain"] for caller in EVERYONE},
+}
+
+
+@pytest.mark.parametrize("caller", list(OPEN))
+def test_deals_by_salesperson_for_each_caller(world, api_as, caller):
+    """Most deals first; the deals with no owner (assigned) are one row with no name, as
+    `backend/`'s `IfNull(full_name, deal_owner)` of two nulls. The users here have no full
+    name, so each is named by the id."""
+    unowned = ASSIGNED["Open"] + ASSIGNED["Closed"] + (ASSIGNED["Cancelled"] if caller in EVERYONE else 0)
+    expected = []
+    for key in _SALESPEOPLE[caller]:
+        if key is None:
+            expected.append({"salesperson": None, "deals": unowned, "value": unowned * 100.0})
+        else:
+            deals, value = _BY_OWNER[f"{key}@example.com"]
+            expected.append({"salesperson": f"{key}@example.com", "deals": deals, "value": value})
+    response = _chart(api_as, world[caller], "deals_by_salesperson")
+    assert response.status_code == 200, response.content[:300]
+    assert response.json()["message"]["data"] == expected
+
+
 @pytest.mark.parametrize("caller,requested,expected", REQUESTED)
 def test_the_user_input_for_each_caller(world, api_as, caller, requested, expected):
     response = _chart(api_as, world[caller], "total_leads", user=requested)
@@ -384,7 +435,8 @@ INVALID_DATE = {
     "name",
     [
         "total_leads", "ongoing_deals", "won_deals", "average_deal_value", "average_won_deal_value",
-        "average_ongoing_deal_value", "no_such_chart",
+        "average_ongoing_deal_value", "deals_by_stage_donut", "deals_by_stage_axis", "leads_by_source",
+        "deals_by_source", "deals_by_territory", "deals_by_salesperson", "lost_deal_reasons", "no_such_chart",
     ],
 )
 def test_a_caller_with_no_crm_role_is_refused(world, api_as, name):
@@ -407,9 +459,9 @@ def test_an_unparseable_date_is_417_before_the_name_is_looked_up(world, api_as, 
     assert _error_body(response) == INVALID_DATE
 
 
-@pytest.mark.parametrize("name", ["no_such_chart", "zz.é$ x", "deals_by_stage_donut"])
+@pytest.mark.parametrize("name", ["no_such_chart", "zz.é$ x", "Total_Leads"])
 def test_an_unknown_name_is_200_with_the_error(world, api_as, name):
-    """Any name the table lacks, odd characters included (`deals_by_stage_donut` until dash-4)."""
+    """Any name the table lacks, odd characters and another case included."""
     response = api_as(world["rep"]).get(f"{CHARTS}{name}/", NOVEMBER)
     assert response.status_code == 200, response.content[:300]
     assert response.json() == {"message": {"error": "Invalid chart name"}}
