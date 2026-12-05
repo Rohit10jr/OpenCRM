@@ -48,7 +48,7 @@ from django.db import transaction
 from accounts.models import CRMSalesHierarchy
 from activities.models import ToDo
 from configuration.models import FCRMSettings
-from sales.models import CRMDeal, CRMDealStatus, CRMLead, CRMLeadStatus
+from sales.models import CRMDeal, CRMDealStatus, CRMLead, CRMLeadStatus, CRMStatusChangeLog
 
 CHARTS = "/api/v1/dashboard/charts/"
 NOVEMBER = {"from_date": "2026-11-01", "to_date": "2026-11-30", "type": "number_chart"}
@@ -120,6 +120,17 @@ def _average_deal_value(caller):
 
 #: caller -> "Avg. won deal value": the deals closed 1 Nov (1000) and 30 Nov (400).
 AVERAGE_WON = {caller: 700.0 if caller in SEES_REP else 0.0 for caller in OPEN}
+
+def _status_counts(caller):
+    """#18 per caller: the log rows of the deals created in November that the caller reaches
+    and that are not Lost now, in status position order. Out: `rep`'s Lost deal (all its rows),
+    the Won deal created in October, the target that is no deal status, and every deal the
+    caller's rule or scope leaves out."""
+    rows = [{"stage": "Qualification", "count": OPEN[caller] + (2 if caller in SEES_REP else 0)}]
+    if caller in SEES_REP:
+        rows += [{"stage": "Negotiation", "count": 1}, {"stage": "Won", "count": 2}]
+    return rows
+
 
 #: (caller, the `user` asked for, the leads counted in November).
 REQUESTED = [
@@ -219,14 +230,36 @@ def _build():
     for created, _utc_in, _local_in in EDGES:
         row = lead(users["edge"], "edge")
         CRMLead.objects.filter(pk=row.pk).update(creation=created)
-    for status, created, closed, value in (
-        ("Won", _utc(10, 20), datetime.date(2026, 11, 1), 1000),
-        ("Won", _utc(11, 15), datetime.date(2026, 11, 30), 400),
-        ("Won", _utc(11, 10), datetime.date(2026, 12, 2), 700),
-        ("Lost", _utc(11, 12), None, 5000),
+    specials = {}
+    for key, status, created, closed, value in (
+        ("won_before", "Won", _utc(10, 20), datetime.date(2026, 11, 1), 1000),
+        ("won_in", "Won", _utc(11, 15), datetime.date(2026, 11, 30), 400),
+        ("won_later", "Won", _utc(11, 10), datetime.date(2026, 12, 2), 700),
+        ("lost", "Lost", _utc(11, 12), None, 5000),
     ):
         row = deal(users["rep"], f"rep {status}", value=value)
         CRMDeal.objects.filter(pk=row.pk).update(status=status, creation=created, closed_date=closed)
+        specials[key] = row
+
+    # The status-change log (R-71 F1): the rows the saves wrote are replaced by these, so each
+    # caller's counts show which deals' rows it reached. Every deal reached Qualification;
+    # `rep`'s Won and Lost deals went on, and one open deal of `rep`'s names a target that is
+    # no deal status.
+    CRMStatusChangeLog.objects.filter(parenttype="CRM Deal").delete()
+    reached = {pk: ["Qualification"] for pk in CRMDeal.objects.values_list("pk", flat=True)}
+    reached[specials["won_in"].pk] += ["Won"]
+    reached[specials["won_later"].pk] += ["Negotiation", "Won"]
+    reached[specials["lost"].pk] += ["Lost"]
+    reached[CRMDeal.objects.filter(deal_owner=users["rep"], status="Qualification").first().pk] += ["ZZ Unknown"]
+    CRMStatusChangeLog.objects.bulk_create(
+        CRMStatusChangeLog(
+            name=f"zz-log-{index}", parenttype="CRM Deal", parentfield="status_change_log", parent=parent,
+            **{"to": target},
+        )
+        for index, (parent, target) in enumerate(
+            (parent, target) for parent, targets in reached.items() for target in targets
+        )
+    )
     return users
 
 
@@ -377,6 +410,72 @@ def test_deals_by_salesperson_for_each_caller(world, api_as, caller):
     assert response.json()["message"]["data"] == expected
 
 
+@pytest.mark.parametrize("caller", list(OPEN))
+def test_time_to_close_for_each_caller(world, api_as, caller):
+    """dash-5: `rep`'s Won deals closed in November, from creation (12:00 UTC) to the closing
+    date's midnight, in whole days, truncated: 20 Oct to 1 Nov is 11, 15 Nov to 30 Nov is 14.
+    None came from a lead, so both charts agree. No Won deal closed in October: delta 0."""
+    value = (11 + 14) / 2 if caller in SEES_REP else 0
+    for name, title in (
+        ("average_time_to_close_a_lead", "Avg. time to close a lead"),
+        ("average_time_to_close_a_deal", "Avg. time to close a deal"),
+    ):
+        response = _chart(api_as, world[caller], name)
+        assert response.status_code == 200, response.content[:300]
+        message = response.json()["message"]
+        assert (message["title"], message["value"], message["delta"]) == (title, value, 0), name
+
+
+def _trend(caller):
+    """Per day: the leads and deals created then, and those deals now Won."""
+    days = {"2026-11-15": {"leads": OPEN[caller], "deals": OPEN[caller], "won_deals": 0}}
+    if caller in SEES_REP:
+        days["2026-11-15"]["deals"] += 1  # Won, created 15 Nov
+        days["2026-11-15"]["won_deals"] += 1
+        days["2026-11-10"] = {"leads": 0, "deals": 1, "won_deals": 1}  # Won, closed 2 Dec
+        days["2026-11-12"] = {"leads": 0, "deals": 1, "won_deals": 0}  # Lost
+    if caller in EVERYONE:
+        days["2026-11-01"] = {"leads": 1, "deals": 0, "won_deals": 0}  # `edge`'s, at 00:00
+        days["2026-11-30"] = {"leads": 2, "deals": 0, "won_deals": 0}  # `edge`'s, 20:00 and 23:59
+    return [{"date": day, **days[day]} for day in sorted(days)]
+
+
+@pytest.mark.parametrize("caller", list(OPEN))
+def test_sales_trend_for_each_caller(world, api_as, caller):
+    trend = _chart(api_as, world[caller], "sales_trend")
+    assert trend.status_code == 200, trend.content[:300]
+    assert trend.json()["message"]["data"] == _trend(caller)
+
+
+@pytest.mark.parametrize("caller", list(OPEN))
+def test_status_counts_and_the_funnel_for_each_caller(world, api_as, caller):
+    """R-71 F1: the log rows read after the caller's deals are chosen reach only those deals."""
+    counts = _chart(api_as, world[caller], "deal_status_change_counts")
+    assert counts.status_code == 200, counts.content[:300]
+    assert counts.json() == {"message": _status_counts(caller)}
+    funnel = _chart(api_as, world[caller], "funnel_conversion")
+    assert funnel.status_code == 200, funnel.content[:300]
+    assert funnel.json() == {
+        "message": {
+            "data": [{"stage": "Leads", "count": LEADS[caller][0]}, *_status_counts(caller)],
+            "title": "Funnel conversion",
+            "subtitle": "Lead to deal conversion pipeline",
+            "xAxis": {"title": "Stage", "key": "stage", "type": "category"},
+            "yAxis": {"title": "Count"},
+            "swapXY": True,
+            "series": [{"name": "count", "type": "bar", "echartOptions": {"colorBy": "data"}}],
+        }
+    }
+
+
+@pytest.mark.parametrize("caller,requested", [("mgr", "rep@example.com"), ("administrator", "plain@example.com")])
+def test_status_counts_follow_the_user_input(world, api_as, caller, requested):
+    key = requested.split("@")[0]
+    expected = _status_counts(key)
+    response = _chart(api_as, world[caller], "deal_status_change_counts", user=requested)
+    assert response.json() == {"message": expected}
+
+
 @pytest.mark.parametrize("caller,requested,expected", REQUESTED)
 def test_the_user_input_for_each_caller(world, api_as, caller, requested, expected):
     response = _chart(api_as, world[caller], "total_leads", user=requested)
@@ -436,7 +535,9 @@ INVALID_DATE = {
     [
         "total_leads", "ongoing_deals", "won_deals", "average_deal_value", "average_won_deal_value",
         "average_ongoing_deal_value", "deals_by_stage_donut", "deals_by_stage_axis", "leads_by_source",
-        "deals_by_source", "deals_by_territory", "deals_by_salesperson", "lost_deal_reasons", "no_such_chart",
+        "deals_by_source", "deals_by_territory", "deals_by_salesperson", "lost_deal_reasons",
+        "average_time_to_close_a_lead", "average_time_to_close_a_deal", "sales_trend", "forecasted_revenue",
+        "funnel_conversion", "deal_status_change_counts", "no_such_chart",
     ],
 )
 def test_a_caller_with_no_crm_role_is_refused(world, api_as, name):

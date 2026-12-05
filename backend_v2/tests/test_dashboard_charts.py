@@ -4,8 +4,14 @@ the builders take the caller as `user` (S16) where the old ones read the session
 `objects.create` becomes `save(user=...)`; expected answers unchanged.
 
 dash-4: the category charts #7-#13 (the territory and salesperson case is ported; the stage,
-source and lost-reason cases are new: the old suite has none). Who gets which figures is
+source and lost-reason cases are new: the old suite has none). dash-5: the time charts #14-#17,
+the status-change counts #18 and the funnel #19, all ported. Who gets which figures is
 `test_dashboard_charts_access.py`.
+
+The `pipeline` data is the old fixture's. Statuses: v2's shipped Qualification, Negotiation,
+Won and Lost, in the old fixture's position order. A deal's own save sets its probability,
+expected value and status-change rows, so those columns are set after it and the rows the save
+wrote are cleared: the log holds exactly the old fixture's rows.
 """
 
 import datetime
@@ -15,6 +21,14 @@ from django.utils import timezone
 
 from contacts.models import CRMTerritory
 from dashboard.charts import (
+    CHART_BUILDERS,
+    get_average_time_to_close_a_deal,
+    get_average_time_to_close_a_lead,
+    get_chart,
+    get_deal_status_change_counts,
+    get_forecasted_revenue,
+    get_funnel_conversion,
+    get_sales_trend,
     get_deals_by_salesperson,
     get_deals_by_source,
     get_deals_by_stage_axis,
@@ -23,7 +37,15 @@ from dashboard.charts import (
     get_leads_by_source,
     get_lost_deal_reasons,
 )
-from sales.models import CRMDeal, CRMDealStatus, CRMLead, CRMLeadSource, CRMLeadStatus, CRMLostReason
+from sales.models import (
+    CRMDeal,
+    CRMDealStatus,
+    CRMLead,
+    CRMLeadSource,
+    CRMLeadStatus,
+    CRMLostReason,
+    CRMStatusChangeLog,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -51,7 +73,7 @@ def _deal(owner, status, **fields):
 
 
 def _lead(owner, **fields):
-    lead = CRMLead(lead_owner=owner, status=CRMLeadStatus.objects.get(pk="New"), first_name="ZZ", **fields)
+    lead = CRMLead(lead_owner=owner, status=CRMLeadStatus.objects.get(pk="New"), **{"first_name": "ZZ", **fields})
     lead.save(user=owner)
     return lead
 
@@ -178,3 +200,166 @@ def test_a_salesperson_with_no_full_name_is_named_by_the_id(make_user, administr
     _stamp(_deal(nameless, "Qualification", deal_value=10), _at(3))
     chart = get_deals_by_salesperson(FROM, TO, user=administrator)
     assert chart["data"] == [{"salesperson": "nameless@example.com", "deals": 1, "value": 10.0}]
+
+
+# --- dash-5: ported ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def pipeline(alice, administrator):
+    """Two won deals closed in March (5 and 15 days after creation, the first from a
+    lead created 14 days before it closed), one won in February (20 days), one lost, one
+    open; three leads created in March; status-change rows for the March deals."""
+    lead = _stamp(_lead(alice, first_name="ZZ Origin"), _at(20, 2))
+    for day in (2, 2, 9):
+        _stamp(_lead(alice, first_name="ZZ March"), _at(day))
+
+    won_a = _stamp(
+        _deal(alice, "Qualification", lead=lead), _at(1), status="Won", deal_value=1000, exchange_rate=1,
+        closed_date=datetime.date(2026, 3, 6), expected_closure_date=datetime.date(2026, 3, 6),
+    )  # 5 days; 14 from the lead
+    won_b = _stamp(
+        _deal(alice, "Qualification"), _at(10), status="Won", deal_value=500,
+        closed_date=datetime.date(2026, 3, 25), expected_closure_date=datetime.date(2026, 4, 1),
+    )  # 15 days
+    won_feb = _stamp(
+        _deal(alice, "Qualification"), _at(1, 2), status="Won", closed_date=datetime.date(2026, 2, 21),
+    )  # 20 days, previous window
+    churn = CRMLostReason(lost_reason="ZZ Churn")
+    churn.save(user=administrator)
+    lost = _stamp(
+        _deal(alice, "Qualification"), _at(9), status="Lost", lost_reason=churn, expected_deal_value=800,
+        probability=50, expected_closure_date=datetime.date(2026, 3, 20),
+    )
+    open_deal = _stamp(
+        _deal(alice, "Qualification"), _at(9), status="Negotiation", expected_deal_value=2000,
+        probability=25, expected_closure_date=datetime.date(2026, 4, 15),
+    )
+
+    CRMStatusChangeLog.objects.filter(parenttype="CRM Deal").delete()
+    for deal, reached in (
+        (won_a, ("Qualification", "Negotiation", "Won")),
+        (won_b, ("Qualification", "Won")),
+        (lost, ("Qualification", "Lost")),
+        (open_deal, ("Qualification", "Negotiation")),
+    ):
+        for status in reached:
+            CRMStatusChangeLog(
+                parenttype="CRM Deal", parentfield="status_change_log", parent=deal.name, **{"to": status},
+            ).save(user=alice)
+    return {"lead": lead, "won_a": won_a, "won_b": won_b, "won_feb": won_feb, "lost": lost, "open_deal": open_deal}
+
+
+def test_every_upstream_chart_is_registered():
+    for name in (
+        "sales_trend", "forecasted_revenue", "funnel_conversion",
+        "average_time_to_close_a_lead", "average_time_to_close_a_deal",
+        "deal_status_change_counts",
+    ):
+        assert name in CHART_BUILDERS
+
+
+def test_the_table_is_the_old_nineteen_in_order():
+    """New (Codex R-71 F2): every name, its builder and the order of the old
+    `CHART_BUILDERS` (`backend/crm_app/api/dashboard.py:779-799`)."""
+    from dashboard import charts
+
+    assert [(name, builder.__name__) for name, builder in CHART_BUILDERS.items()] == [
+        (name, f"get_{name}")
+        for name in (
+            "total_leads", "ongoing_deals", "won_deals", "average_deal_value", "average_won_deal_value",
+            "average_ongoing_deal_value", "deals_by_stage_donut", "deals_by_stage_axis", "leads_by_source",
+            "deals_by_source", "deals_by_territory", "deals_by_salesperson", "lost_deal_reasons",
+            "average_time_to_close_a_lead", "average_time_to_close_a_deal", "sales_trend",
+            "forecasted_revenue", "funnel_conversion", "deal_status_change_counts",
+        )
+    ]
+    assert all(builder.__module__ == charts.__name__ for builder in CHART_BUILDERS.values())
+
+
+def test_average_time_to_close_a_deal(alice, pipeline):
+    chart = get_average_time_to_close_a_deal(FROM, TO, user=alice)
+    assert chart["value"] == 10  # (5 + 15) / 2
+    assert chart["suffix"] == " days"
+    assert chart["delta"] == 10 - 20  # the February deal took 20
+    assert chart["negativeIsBetter"] is True
+
+
+def test_average_time_to_close_a_lead_starts_at_the_leads_creation(alice, pipeline):
+    chart = get_average_time_to_close_a_lead(FROM, TO, user=alice)
+    assert chart["value"] == 14.5  # (14 from the lead + 15) / 2
+    assert chart["tooltip"] == "Average time taken from lead creation to deal closure"
+
+
+def test_sales_trend_counts_per_day(alice, pipeline):
+    chart = get_sales_trend(FROM, TO, user=alice)
+    rows = {row["date"]: row for row in chart["data"]}
+    assert rows["2026-03-02"] == {"date": "2026-03-02", "leads": 2, "deals": 0, "won_deals": 0}
+    assert rows["2026-03-01"] == {"date": "2026-03-01", "leads": 0, "deals": 1, "won_deals": 1}
+    assert rows["2026-03-09"] == {"date": "2026-03-09", "leads": 1, "deals": 2, "won_deals": 0}
+    assert rows["2026-03-10"]["won_deals"] == 1
+    assert [row["date"] for row in chart["data"]] == sorted(rows)
+    assert chart["xAxis"]["timeGrain"] == "day"
+    assert [s["name"] for s in chart["series"]] == ["leads", "deals", "won_deals"]
+
+
+def test_forecasted_revenue_by_month(alice, pipeline, monkeypatch):
+    monkeypatch.setattr("dashboard.services._today", lambda: datetime.date(2026, 4, 1))
+    chart = get_forecasted_revenue(FROM, TO, user=alice)
+    rows = {row["month"]: row for row in chart["data"]}
+    # March: the lost deal at its full 800, the won deal has no expected value; actual
+    # is that won deal's 1000. April: 2000 * 25% = 500 forecast, and won_b's 500 actual.
+    assert rows["2026-03-01"] == {"month": "2026-03-01", "forecasted": 800.0, "actual": 1000.0}
+    assert rows["2026-04-01"] == {"month": "2026-04-01", "forecasted": 500.0, "actual": 500.0}
+    assert list(rows) == ["2026-03-01", "2026-04-01"]
+    assert chart["xAxis"]["timeGrain"] == "month"
+
+
+def test_a_month_with_nothing_plots_empty_strings(alice, monkeypatch):
+    monkeypatch.setattr("dashboard.services._today", lambda: datetime.date(2026, 4, 1))
+    _stamp(
+        _deal(alice, "Qualification"), _at(1), status="Negotiation",
+        expected_deal_value=None, probability=None, expected_closure_date=datetime.date(2026, 5, 1),
+    )
+    chart = get_forecasted_revenue(FROM, TO, user=alice)
+    assert chart["data"] == [{"month": "2026-05-01", "forecasted": "", "actual": ""}]
+
+
+def test_deal_status_change_counts_in_position_order(alice, pipeline):
+    rows = get_deal_status_change_counts(FROM, TO, user=alice)
+    # The lost deal is excluded outright (current status Lost), so its Qualification row
+    # does not count either.
+    assert rows == [
+        {"stage": "Qualification", "count": 3},
+        {"stage": "Negotiation", "count": 2},
+        {"stage": "Won", "count": 2},
+    ]
+
+
+def test_a_status_without_a_position_sorts_first(alice, pipeline, administrator):
+    """`ORDER BY st.position` ascending, and MariaDB sorts NULL before every number."""
+    CRMDealStatus(deal_status="Unranked", type="Open", position=None).save(user=administrator)
+    CRMStatusChangeLog(
+        parenttype="CRM Deal", parentfield="status_change_log",
+        parent=pipeline["open_deal"].name, **{"to": "Unranked"},
+    ).save(user=alice)
+    rows = get_deal_status_change_counts(FROM, TO, user=alice)
+    assert rows[0] == {"stage": "Unranked", "count": 1}
+    assert [row["stage"] for row in rows[1:]] == ["Qualification", "Negotiation", "Won"]
+
+
+def test_funnel_conversion_starts_with_the_leads(alice, pipeline):
+    chart = get_funnel_conversion(FROM, TO, user=alice)
+    assert chart["data"][0] == {"stage": "Leads", "count": 3}
+    assert chart["data"][1]["stage"] == "Qualification"
+    assert chart["swapXY"] is True
+    assert chart["series"][0]["echartOptions"] == {"colorBy": "data"}
+
+
+def test_the_six_answer_through_get_chart(alice, pipeline):
+    for name in (
+        "sales_trend", "forecasted_revenue", "funnel_conversion",
+        "average_time_to_close_a_lead", "average_time_to_close_a_deal",
+    ):
+        chart = get_chart(name, from_date="2026-03-01", to_date="2026-03-31", user=alice)
+        assert "error" not in chart, name
