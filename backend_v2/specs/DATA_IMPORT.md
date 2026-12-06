@@ -1,7 +1,7 @@
 # DATA_IMPORT — CSV import of new records, and the import template
 
-**Status: Ready (6 Dec 2026; `temp` A-197; spec check Q-134, A-198, Codex R-75; spec review
-Q-135, A-199, Codex R-76, every finding applied; DECISIONS 106, 107).** Read from `backend/` at
+**Status: Built (6 Dec 2026, di-0 to di-4; `temp` A-197; spec check Q-134, A-198, Codex R-75;
+spec review Q-135, A-199, Codex R-76, every finding applied; DECISIONS 106 to 108).** Read from `backend/` at
 `django-rebuild` `25dd711`, and the version-15 originals (`git show
 version-15:frappe/core/doctype/data_import/{importer,exporter,data_import}.py`). Paths under
 `backend/` unless stated; `B:` is `backend/crm_app/`, `V2:` is `backend_v2/`. **One
