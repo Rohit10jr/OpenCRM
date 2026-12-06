@@ -438,3 +438,101 @@ def _lock_tree_before_delete(sender, **kwargs):
 def _rebuild_tree_after_delete(sender, **kwargs):
     if _is_tree_model(sender):
         sender.rebuild_tree()
+
+
+# --- Data Import (specs/DATA_IMPORT.md §3.1; old `backend/frappe_platform/models.py:745-815`,
+# version-15 `data_import.json`, `data_import_log.json`). The two models live here, the app's
+# models module; the parser, validation, rules, services and routes are in `core/data_import/`.
+
+DATA_IMPORT_STATUSES = (
+    "Pending",
+    "Success",
+    "Partial Success",
+    "Error",
+    "Timed Out",
+)
+
+#: The fields the import job writes. A save naming only these skips the validation, as the
+#: old job's partial saves did (`backend/crm_app/data_import/validation.py:14-26`; upstream's
+#: job uses `db_set`, which runs no `validate`).
+JOB_UPDATE_FIELDS = frozenset(
+    {"status", "template_warnings", "job_claimed_at", "modified", "modified_by"}
+)
+
+
+class DataImport(BaseDocument):
+    """A CSV import of new records into one of the six importable doctypes. Named
+    "<doctype> Import on <time>" at generation time (the old port's `DataImportTimestamp`;
+    upstream's `format:` naming read `creation`, stamped after naming). System Manager or
+    Administrator by name only (`core.data_import.permissions`)."""
+
+    DOCTYPE = "Data Import"
+    NAME_STRATEGY = naming.DataImportTimestamp()
+
+    reference_doctype = models.CharField("Document Type", max_length=140)
+    import_type = models.CharField("Import Type", max_length=50, blank=True, default="")
+    import_file = models.CharField("Import File", max_length=500, blank=True, default="")
+    template_options = models.TextField("Template Options", blank=True, default="")
+    status = models.CharField(
+        "Status",
+        max_length=20,
+        choices=[(status, status) for status in DATA_IMPORT_STATUSES],
+        default="Pending",
+    )
+    template_warnings = models.TextField("Template Warnings", blank=True, default="")
+    mute_emails = models.BooleanField("Don't Send Emails", default=True)
+    google_sheets_url = models.CharField(
+        "Import from Google Sheets", max_length=500, blank=True, default=""
+    )
+    payload_count = models.IntegerField("Payload Count", default=0)
+    submit_after_import = models.BooleanField("Submit After Import", default=False)
+    show_failed_logs = models.BooleanField("Show Only Failed Logs", default=False)
+    # The job's claim (§3.6, §5): internal state, never served.
+    job_claimed_at = models.DateTimeField(null=True, blank=True)
+
+    ATTACH_FIELDS = ("import_file",)
+    DOCTYPE_LINK_FIELDS = ("reference_doctype",)
+    READONLY_FIELDS = ("status", "template_warnings", "payload_count")
+    SENSITIVE_FIELDS = ("job_claimed_at",)
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["-modified"]
+
+    def save(self, *args, user, **kwargs):
+        """The save validation of §3.2, skipped only when `update_fields` is given and lies
+        within the job's fields (A-200 point 5)."""
+        update_fields = kwargs.get("update_fields")
+        if not (update_fields and set(update_fields) <= JOB_UPDATE_FIELDS):
+            from core.data_import.validation import validate_data_import
+
+            validate_data_import(self, user=user)
+        return super().save(*args, user=user, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        """Version-15 `DataImport.on_trash`: its log rows go with it, in one transaction."""
+        with transaction.atomic():
+            DataImportLog._default_manager.filter(data_import=str(self.pk)).delete()
+            return super().delete(*args, **kwargs)
+
+
+class DataImportLog(BaseDocument):
+    """One row result of a Data Import. Withheld: no route (`core.withheld`); read through
+    `data-imports/<name>/logs/` and `preview/`. `data_import` is a plain indexed column, not a
+    declared Link, so a Data Import's delete removes its logs instead of being refused by them
+    (the old `test_data_import_doctypes.py:217`)."""
+
+    DOCTYPE = "Data Import Log"
+    NAME_STRATEGY = naming.Hash()
+    #: Withheld, so no ViewSet supplies its rules: the Data Import rule, the same audience.
+    ROW_RULES = "core.data_import.permissions.DataImportRules"
+
+    data_import = models.CharField("Data Import", max_length=140, db_index=True)
+    log_index = models.IntegerField("Log Index", default=0)
+    success = models.BooleanField("Success", default=False)
+    row_indexes = models.TextField("Row Indexes", blank=True, default="")
+    docname = models.CharField("Reference Name", max_length=140, blank=True, default="")
+    messages = models.TextField("Messages", null=True, blank=True)
+    exception = models.TextField("Exception", blank=True, default="")
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["log_index"]

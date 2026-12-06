@@ -472,3 +472,28 @@ def test_a_link_check_reveals_only_whether_the_value_exists():
     }
     assert set(link_warnings[1]) == {"row", "field", "message"}
     assert link_warnings[1]["row"] == 3
+
+
+def test_a_doctype_only_the_old_backend_had_is_a_missing_link_pe_80():
+    # PE-80 (A-201): the old parser accepted any doctype its registry held, ERPNext CRM Settings
+    # included; v2 checks the doctypes the rebuild declares, so the value warns and is dropped.
+    from core.doctypes import declared_doctypes
+
+    assert "ERPNext CRM Settings" not in declared_doctypes()
+    imported = _docs(
+        "Subject,Reference Document Type\nFollow up,ERPNext CRM Settings\n",
+        doctype="CRM Task",
+    )
+    assert {
+        "col": 2,
+        "message": "The following values do not exist for DocType: ERPNext CRM Settings",
+        "type": "warning",
+    } in imported.get_warnings()
+    # The row warning is raised while the payload is built.
+    assert "reference_doctype" not in imported.get_payloads_for_import()[0].doc
+    assert any(
+        warning["message"]
+        == "Value <strong>ERPNext CRM Settings</strong> missing for <strong>DocType</strong>"
+        and warning["row"] == 2
+        for warning in imported.get_warnings()
+    )

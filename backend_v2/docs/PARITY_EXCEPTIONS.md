@@ -1544,6 +1544,28 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** the port shortened upstream's user-facing text; the owner chose upstream's
 - **Recorded by:** the owner's decision after the DASHBOARD build, 5 Dec 2026
 
+PE-67 to PE-79 are reserved for INTEGRATIONS (its draft spec, paused by the owner).
+
+### PE-80. An imported Link to DocType names a doctype the rebuild declares
+
+- **Status:** decided on the owner's behalf, flagged for the owner (6 Dec 2026; `temp` A-201,
+  DECISIONS 108; Codex R-77b finding 1); built in DATA_IMPORT di-1, recorded in di-2
+- **Where:** the Data Import parser (`core/data_import/importer.py:_link_exists`), behind
+  `POST`/`PATCH /api/v1/data-imports/` (`payload_count`) and `GET
+  /api/v1/data-imports/<name>/preview/`; a column whose field is a Link to DocType (CRM Task's
+  and CRM Call Log's `reference_doctype`)
+- **Old backend:** a value passes when the old doctype registry holds it
+  (`backend/crm_app/data_import/importer.py:105-110`), which includes doctypes the rebuild has
+  not built, such as ERPNext CRM Settings
+- **backend_v2:** a value passes when it names a doctype the rebuild declares
+  (`core.doctypes.declared_doctypes()`); any other gets the column's "The following values do
+  not exist for DocType: …" warning and the row's "Value … missing for DocType" warning, and the
+  cell is dropped, as for a value no registry holds. The same for every caller who may import
+  (System Manager, Administrator by name)
+- **Why:** an imported record cannot name a doctype the rebuild does not have, and a frozen copy
+  of the old registry's names would go stale as units are built
+- **Recorded by:** A-201, after the di-1/di-2 review
+
 ---
 
 ## Candidates — not exceptions yet
