@@ -257,11 +257,13 @@ is skipped, and assignment rules apply to imported rows (version-15 inserts with
 
 ## 5. Design
 
-- **Where:** `core/data_import/` — `models.py` (Data Import, Data Import Log; a `core`
-  migration), `permissions.py`, `importer.py`, `exporter.py`, `validation.py` (called from the
-  model's save, not a signal, rule 13), `services.py` (`claim`, `release`, `run_import`,
-  `write_row`, `get_logs`, `preview`), `tasks.py`, `views.py`, `urls.py`. Services take `user=`
-  (S16).
+- **Where:** the two models in `core/models.py` (the app's models module, which the model guard
+  requires; a `core` migration); the rest in `core/data_import/` — `permissions.py`,
+  `importer.py`, `exporter.py`, `documents.py` (the importable set, the file), `validation.py`
+  (called from the model's save, not a signal, rule 13), `serializers.py`, `services.py`
+  (`get_data_import`, `preview`; di-3 adds `claim`, `release`, `run_import`, `write_row`,
+  `get_logs`), `tasks.py`, `views.py`, `urls.py` (included from `core/urls.py`). Services take
+  `user=` (S16).
 - **The row writer** (A-198, A-199; DI-2 finding 3, SR-DI-1 finding 3). Resolve the routed
   `DocumentViewSet` for the doctype's model through `routed_rule_map()` (`V2:core/resources.py:57-61`;
   `routed_viewsets()` is an unordered set), then:

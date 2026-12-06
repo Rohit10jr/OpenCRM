@@ -614,6 +614,19 @@ DIRECT_MANAGER_READS = {
         "only, as a warning or none, never a row, and only a System Manager or "
         "Administrator reaches the parser (specs/DATA_IMPORT.md §3.4, A-200)."
     ),
+    ("core/data_import/services.py", "get_data_import", "DataImport._default_manager"): (
+        "The old method routes' own lookup (backend/crm_app/api/data_import.py:77-82): "
+        "404 when the import is missing, then the System Manager or Administrator check "
+        "before anything of the record is used (specs/DATA_IMPORT.md §3.5)."
+    ),
+    ("core/data_import/services.py", "preview", "DataImportLog._default_manager"): (
+        "The withheld log of an import the caller was already authorized to read: its "
+        "first ten row indexes and outcomes for the preview (old documents.py:68-80)."
+    ),
+    ("core/data_import/validation.py", "validate_data_import", "type(instance)._default_manager"): (
+        "The stored import_file of the import being saved, to clear the template options "
+        "when the file changes (old validation.py:28-37); the save itself was authorized."
+    ),
     ("core/mixins/bulk_delete.py", "existing_names", "model._default_manager"): (
         "Only which sent names exist, to drop the missing ones (and count the batch "
         "for the queue threshold); every existing item is then authorized on its own "
