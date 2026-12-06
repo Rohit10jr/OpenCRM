@@ -608,6 +608,12 @@ DIRECT_MANAGER_READS = {
         "Retention housekeeping is a scheduled job without a request user and deletes "
         "only expired saved-view history."
     ),
+    ("core/data_import/importer.py", "_link_exists", "model._default_manager"): (
+        "Whether an imported Link value names a record, as the old importer's unfiltered "
+        "check (backend/crm_app/data_import/importer.py:106-111): it answers existence "
+        "only, as a warning or none, never a row, and only a System Manager or "
+        "Administrator reaches the parser (specs/DATA_IMPORT.md §3.4, A-200)."
+    ),
     ("core/mixins/bulk_delete.py", "existing_names", "model._default_manager"): (
         "Only which sent names exist, to drop the missing ones (and count the batch "
         "for the queue threshold); every existing item is then authorized on its own "
@@ -777,7 +783,7 @@ def _source_files():
             for path in candidates
             if path.relative_to(root).as_posix()
             in {"views.py", "viewsets.py", "tasks.py", "rename.py"}
-            or path.relative_to(root).parts[0] == "mixins"
+            or path.relative_to(root).parts[0] in {"mixins", "data_import"}
             or defines_routed_handler(path)
         )
     return sorted(files)
