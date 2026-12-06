@@ -35,6 +35,13 @@ class DataImportViewSet(
     def has_object_rule(user, document, ptype):
         return DataImportRules.has_object_rule(user, document, ptype)
 
+    @action(detail=False, methods=("get",), url_path="template")
+    def template(self, request, *args, **kwargs):
+        """`GET data-imports/template/`, the old `download_template` (di-4): `doctype`,
+        `export_fields`, `export_records`, `export_filters`, `file_type` as query inputs, JSON
+        decoded; any other input ignored. Answers the CSV or Excel file itself. GET only."""
+        return services.download_template(request.query_params, user=request.user)
+
     @action(detail=True, methods=("get",), url_path="preview")
     def preview(self, request, *args, **kwargs):
         """`GET data-imports/<name>/preview/`, the old `get_preview_from_template`:
