@@ -4,10 +4,11 @@
 Q-135, A-199, Codex R-76, every finding applied; DECISIONS 106, 107).** Read from `backend/` at
 `django-rebuild` `25dd711`, and the version-15 originals (`git show
 version-15:frappe/core/doctype/data_import/{importer,exporter,data_import}.py`). Paths under
-`backend/` unless stated; `B:` is `backend/crm_app/`, `V2:` is `backend_v2/`. **No new
-DATA_IMPORT parity exception;** the approved exceptions an imported document shows are listed
-in §8 A. The routes are PORT_MAP rows and the task follows PE-6; PE-80 stays the next free
-number for this unit. Committed in di-0 on `rebuild/data-import-0`.
+`backend/` unless stated; `B:` is `backend/crm_app/`, `V2:` is `backend_v2/`. **One
+DATA_IMPORT parity exception, PE-80** (the review of di-1, A-201: §8 B); the approved exceptions
+an imported document shows are listed in §8 A. The routes are PORT_MAP rows and the task follows
+PE-6; the next free number for this unit is PE-81. Committed in di-0 on
+`rebuild/data-import-0`.
 
 ## 1. Scope
 
@@ -409,8 +410,11 @@ and Administrator by name, may create all six (`V2:core/roles.py:17-26`;
 
 Generated names, hashes and timestamps differ between servers (`V2:docs/API_CONTRACT.md:14-16`).
 
-**B. Parity exceptions:** no new DATA_IMPORT-specific exception; the approved ones an imported
-document shows are in §8 A. The four route moves are PORT_MAP rows
+**B. Parity exceptions:** one, **PE-80** (decided on the owner's behalf, flagged; A-201,
+DECISIONS 108): an imported Link to DocType passes when it names a doctype the rebuild
+declares (`declared_doctypes()`), where the old parser accepted any doctype its registry held;
+a doctype only the old backend had gets the "do not exist" warning and the cell is dropped. The
+approved exceptions an imported document shows are in §8 A. The four route moves are PORT_MAP rows
 (`V2:docs/API_CONTRACT.md:42-60`); the task's name and `user_name` follow PE-6; its claim
 ownership is a `v2 only` step no client sees (§5).
 
@@ -432,6 +436,7 @@ warning, the date-format tie, the template's 0/1 and floats); the broadcast `dat
 | 7 | Anything for the owner | nothing: no route reads a caller-chosen path or URL, nothing leaves the machine, no protection changes |
 | 8 | The task and its claim (spec review, A-199, DECISIONS 106) | the task takes `claimed_at` and owns only that claim; `v2 only`, in AS_BUILT |
 | 9 | A gone or disabled user at the worker (A-199, DECISIONS 107) | no import; "Error"; the owned claim released; the refresh broadcast (§5 state 4) |
+| 10 | An imported Link to DocType naming a doctype only the old backend had (review R-77b, A-201, DECISIONS 108, flagged) | **PE-80**: checked against `declared_doctypes()`; the "do not exist" warning, the cell dropped |
 
 ## Appendix A. Warnings and errors (`B:data_import/importer.py`), with their key sets
 

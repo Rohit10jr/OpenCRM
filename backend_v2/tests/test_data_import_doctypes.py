@@ -22,8 +22,11 @@ import re
 from urllib.parse import quote
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
+from rest_framework.fields import DateTimeField
 
+from activities.models import File
 from core.models import DataImport, DataImportLog
 
 pytestmark = pytest.mark.django_db
@@ -214,9 +217,22 @@ CALLERS = {
 }
 IMPORTERS = {"sysmgr", "administrator"}
 ROUTES = (
-    "list", "search", "value", "read", "permissions", "assigned_users",
-    "create", "patch", "preview", "delete",
+    "list", "search_get", "search_post", "value", "read", "permissions", "assigned_users",
+    "create", "patch", "upload", "delete_attachment", "preview", "delete",
 )
+READ_ROUTES = {
+    "list", "search_get", "search_post", "value", "read", "permissions", "assigned_users", "preview",
+}
+PTYPES = ("read", "write", "delete", "create", "share", "print", "email")
+URL = "/private/files/zz-import-attached.csv"
+REFUSED_ATTACHMENT = "You don't have permission to delete this attachment"
+DATETIME = DateTimeField()
+
+
+@pytest.fixture(autouse=True)
+def media(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    return tmp_path
 
 
 @pytest.fixture
@@ -233,12 +249,43 @@ def callers(make_user, administrator):
     return made
 
 
-def _call(client, route, name):
+def _record(row, doctype, *, owner, modified_by, **fields):
+    return {
+        "name": row.pk,
+        "owner": owner.pk,
+        "modified_by": modified_by.pk,
+        "creation": DATETIME.to_representation(row.creation),
+        "modified": DATETIME.to_representation(row.modified),
+        "idx": 0,
+        "docstatus": 0,
+        "_assign": "[]",
+        "_liked_by": "[]",
+        "_comments": "[]",
+        "_user_tags": "",
+        "doctype": doctype,
+        **fields,
+    }
+
+
+def _import_body(row, *, owner, modified_by):
+    return _record(
+        row, "Data Import", owner=owner, modified_by=modified_by,
+        reference_doctype=row.reference_doctype, import_type=row.import_type,
+        import_file=row.import_file, template_options=row.template_options, status=row.status,
+        template_warnings=row.template_warnings, mute_emails=row.mute_emails,
+        google_sheets_url=row.google_sheets_url, payload_count=row.payload_count,
+        submit_after_import=row.submit_after_import, show_failed_logs=row.show_failed_logs,
+    )
+
+
+def _call(client, route, name, administrator):
     record = _detail(name)
     if route == "list":
         return client.get(IMPORTS)
-    if route == "search":
+    if route == "search_get":
         return client.get(f"{IMPORTS}search/", {"txt": "Contact"})
+    if route == "search_post":
+        return client.post(f"{IMPORTS}search/", {"txt": "Contact"}, format="json")
     if route == "value":
         return client.get(f"{IMPORTS}value/", {"fieldname": "status", "filters": json.dumps({"name": name})})
     if route == "read":
@@ -251,53 +298,114 @@ def _call(client, route, name):
         return client.post(IMPORTS, _payload(reference_doctype="CRM Lead"), format="json")
     if route == "patch":
         return client.patch(record, {"mute_emails": False}, format="json")
+    if route == "upload":
+        upload = SimpleUploadedFile("zz-import.txt", b"ZZ import", content_type="text/plain")
+        return client.post(f"{IMPORTS}upload/", {"file": upload, "docname": name}, format="multipart")
+    if route == "delete_attachment":
+        File(file_url=URL, is_private=True, attached_to_doctype="Data Import", attached_to_name=name).save(
+            user=administrator
+        )
+        return client.post(f"{record}delete-attachment/", {"file_url": URL}, format="json")
     if route == "preview":
         return client.get(f"{record}preview/")
     return client.delete(record)
 
 
+def _state(name):
+    row = DataImport.objects.filter(pk=name).values().first()
+    logs = list(DataImportLog.objects.filter(data_import=name).values())
+    return row, logs
+
+
 @pytest.mark.parametrize("route", ROUTES)
 @pytest.mark.parametrize("caller", list(CALLERS))
-def test_every_route_for_every_caller(api_as, callers, caller, route):
-    document = _saved(callers["sysmgr"])
-    before = DataImport.objects.count()
-    response = _call(api_as(callers[caller]), route, document.name)
+def test_every_route_for_every_caller(api_as, callers, administrator, caller, route):
+    saved_by = callers["sysmgr"]
+    document = _saved(saved_by)
+    DataImportLog(data_import=document.name, log_index=0, row_indexes="[2]").save(user=saved_by)
+    before = _state(document.name)
+    count = DataImport.objects.count()
+    user = callers[caller]
+    response = _call(api_as(user), route, document.name, administrator)
+    text = response.content.decode()
     body = response.json()
 
     if caller in IMPORTERS:
-        assert response.status_code == 200, (route, response.content[:300])
+        assert response.status_code == 200, (route, text[:300])
         if route == "list":
             assert [row["name"] for row in body["message"]] == [document.name]
+        elif route.startswith("search"):
+            assert body == {"message": [{"value": document.name, "description": ""}]}, route
+        elif route == "value":
+            assert body == {"message": {"status": "Pending"}}
         elif route == "read":
-            assert body["message"]["name"] == document.name
-            assert "job_claimed_at" not in body["message"]
+            row = DataImport.objects.get(pk=document.name)
+            assert body == {"message": _import_body(row, owner=saved_by, modified_by=saved_by)}
+        elif route == "permissions":
+            assert body["message"]["permissions"] == {ptype: True for ptype in PTYPES}
+        elif route == "assigned_users":
+            assert body == {"message": []}
         elif route == "create":
-            assert body["message"]["reference_doctype"] == "CRM Lead"
-            assert DataImport.objects.count() == before + 1
+            row = DataImport.objects.exclude(pk=document.name).get()
+            assert body == {"message": _import_body(row, owner=user, modified_by=user)}
+            assert (row.reference_doctype, row.status, row.template_warnings, row.payload_count) == (
+                "CRM Lead", "Pending", "", 0,
+            )
+            assert DataImport.objects.count() == count + 1
         elif route == "patch":
-            assert body["message"]["mute_emails"] is False
+            row = DataImport.objects.get(pk=document.name)
+            assert row.mute_emails is False
+            assert body == {"message": _import_body(row, owner=saved_by, modified_by=user)}
+        elif route == "upload":
+            row = File.objects.get(file_name="zz-import.txt")
+            assert body == {
+                "message": _record(
+                    row, "File", owner=user, modified_by=user,
+                    file_name="zz-import.txt", file_url=row.file_url, is_private=True,
+                    attached_to_doctype="Data Import", attached_to_name=document.name,
+                    attached_to_field="", folder="Home", file_size=len(b"ZZ import"),
+                    content_hash=row.content_hash,
+                )
+            }
+        elif route == "delete_attachment":
+            assert body == {"message": None}
+            assert not File.objects.filter(file_url=URL).exists()
         elif route == "preview":
-            assert body["message"] is None
+            assert body == {"message": None}
         elif route == "delete":
-            assert not DataImport.objects.filter(pk=document.name).exists()
+            assert body == {"message": None}
+            assert _state(document.name) == (None, [])
+        if route in READ_ROUTES:
+            assert _state(document.name) == before, route
         return
 
-    # Refused: lists empty, every record route and write refused, nothing changed.
-    if route in ("list", "search"):
-        assert response.status_code == 200 and body["message"] == [], (route, body)
+    # Refused: lists empty, every record route and write refused with its sentence, nothing
+    # changed: the import, its log, and no File.
+    if route in ("list", "search_get", "search_post"):
+        assert response.status_code == 200 and body == {"message": []}, (route, text[:300])
     elif route == "value":
-        assert response.status_code == 200 and body["message"] == {}, (route, body)
+        assert response.status_code == 200 and body == {"message": {}}, (route, text[:300])
     elif route == "create":
-        assert response.status_code == 403, (route, body)
+        assert response.status_code == 403, text[:300]
         assert body["message"] == "Not permitted to create Data Import"
+    elif route == "upload":
+        assert response.status_code == 403, text[:300]
+        assert body["message"] == "Not permitted to write Data Import"
+        assert not File.objects.filter(file_name="zz-import.txt").exists()
+    elif route == "delete_attachment":
+        assert response.status_code == 403, text[:300]
+        assert body["message"] == REFUSED_ATTACHMENT
+        assert File.objects.filter(file_url=URL, attached_to_name=document.name).exists()
     elif route == "preview":
-        assert response.status_code == 403, (route, body)
+        assert response.status_code == 403, text[:300]
+        assert body["exc_type"] == "PermissionError"
         assert body["message"] == f"Not permitted to read Data Import {document.name}"
     else:
-        assert response.status_code == 403, (route, body)
-    assert DataImport.objects.count() == before
-    document.refresh_from_db()
-    assert document.mute_emails is True
+        assert response.status_code == 403, (route, text[:300])
+        assert body["exc_type"] == "PermissionError", route
+        assert body["message"] == f"No permission for Data Import {document.name}", route
+    assert DataImport.objects.count() == count
+    assert _state(document.name) == before, route
 
 
 @pytest.mark.parametrize("caller", list(CALLERS))
@@ -322,6 +430,9 @@ def test_read_only_fields_are_ignored_on_create_and_patch(api_as, system_manager
         client, status="Success", template_warnings="[1]", payload_count=99,
     ).json()["message"]
     assert (created["status"], created["template_warnings"], created["payload_count"]) == ("Pending", "", 0)
+    # Stored as well as answered (no file was sent, so payload_count stays 0).
+    stored = DataImport.objects.get(pk=created["name"])
+    assert (stored.status, stored.template_warnings, stored.payload_count) == ("Pending", "", 0)
 
     patched = client.patch(
         _detail(created["name"]),
@@ -331,6 +442,10 @@ def test_read_only_fields_are_ignored_on_create_and_patch(api_as, system_manager
     assert patched.status_code == 200, patched.content[:500]
     body = patched.json()["message"]
     assert (body["status"], body["template_warnings"], body["payload_count"], body["mute_emails"]) == (
+        "Pending", "", 0, False,
+    )
+    stored = DataImport.objects.get(pk=created["name"])
+    assert (stored.status, stored.template_warnings, stored.payload_count, stored.mute_emails) == (
         "Pending", "", 0, False,
     )
 
@@ -353,6 +468,22 @@ def test_job_claimed_at_is_in_no_answer_and_no_field_naming_input(api_as, system
     for label, (params, status, sentence) in refused.items():
         response = client.get(IMPORTS, params)
         assert (response.status_code, response.json()["message"]) == (status, sentence), label
+    # And through `search/`, GET and POST: `filters` naming it is refused; `or_filters` is not a
+    # search input (the old `search_link` takes none, `backend/crm_app/api/client.py:653-661`; v2
+    # builds its own from `txt`, `core/mixins/search.py:63-69`), so it is ignored and the answer is
+    # the plain search's.
+    condition = json.dumps([["job_claimed_at", "is", "set"]])
+    plain = [{"value": document.name, "description": ""}]
+    for send in (
+        lambda params: client.get(f"{IMPORTS}search/", params),
+        lambda params: client.post(f"{IMPORTS}search/", params, format="json"),
+    ):
+        refused_search = send({"txt": "Contact", "filters": condition})
+        assert (refused_search.status_code, refused_search.json()["message"]) == (
+            400, "Cannot filter on 'job_claimed_at'",
+        )
+        ignored = send({"txt": "Contact", "or_filters": condition})
+        assert (ignored.status_code, ignored.json()) == (200, {"message": plain})
     value = client.get(f"{IMPORTS}value/", {"fieldname": "job_claimed_at", "filters": json.dumps({"name": document.name})})
     assert (value.status_code, value.json()["message"]) == (417, "Field 'job_claimed_at' is not readable")
     # A client's value for it is not written.

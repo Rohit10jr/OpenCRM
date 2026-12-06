@@ -11,6 +11,7 @@ expected answers. The old doors move to their v2 routes: ``upload_file`` is
 
 from __future__ import annotations
 
+import json
 from urllib.parse import quote
 
 import pytest
@@ -351,3 +352,86 @@ def test_preview_refuses_a_persisted_private_file_the_owner_cannot_read(
     assert response.status_code == 417
     assert message(response) == "Invalid template file for import"
     assert response.json()["_server_messages"]
+
+
+# --- Added by the review (R-77b 2) -----------------------------------------------------------
+
+
+def server_messages(response):
+    return [json.loads(item) for item in json.loads(response.json()["_server_messages"])]
+
+
+def test_changing_the_file_clears_template_warnings_too(api_as, system_manager, media):
+    client = api_as(system_manager)
+    first = upload(client, "first.csv")
+    document = insert(client, import_file=first["file_url"]).json()["message"]
+    DataImport.objects.filter(pk=document["name"]).update(
+        template_options='{"column_to_field_map": {"0": "first_name"}}',
+        template_warnings='[{"message": "x"}]',
+    )
+
+    second = upload(client, "second.csv", b"First Name\nGrace\n")
+    changed = set_value(client, document["name"], {"import_file": second["file_url"]})
+    assert changed.status_code == 200, changed.content[:500]
+    assert (changed.json()["message"]["template_options"], changed.json()["message"]["template_warnings"]) == ("", "")
+    stored = DataImport.objects.get(pk=document["name"])
+    assert (stored.template_options, stored.template_warnings) == ("", "")
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        # The old order (backend/crm_app/data_import/validation.py:39-52): the doctype first,
+        # then Google Sheets, then the import type.
+        (
+            {"reference_doctype": "User", "google_sheets_url": "https://docs.google.com/sheets/d/one"},
+            "Data Import is not allowed for User. Enable 'Allow Import' in DocType settings.",
+        ),
+        (
+            {"google_sheets_url": "https://docs.google.com/sheets/d/one", "import_type": "Update Existing Records"},
+            "Google Sheets imports are not supported",
+        ),
+    ],
+)
+def test_the_first_refusal_in_the_old_order_wins(api_as, system_manager, changes, expected):
+    response = insert(api_as(system_manager), **changes)
+    assert response.status_code == 417
+    assert server_messages(response) == [{"message": expected, "title": "Message"}]
+    assert not DataImport.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "expected", "title"),
+    [
+        ("contacts.xlsx", b"not an xlsx", "Import template should be of type .csv, .xlsx or .xls", "Template Error"),
+        ("header.csv", b"First Name\n", "Import template should contain a Header and atleast one row.", "Template Error"),
+    ],
+)
+def test_template_refusals_carry_their_titles(api_as, system_manager, media, name, content, expected, title):
+    client = api_as(system_manager)
+    uploaded = upload(client, name, content)
+    response = insert(client, import_file=uploaded["file_url"])
+    assert response.status_code == 417
+    assert server_messages(response) == [{"message": expected, "title": title}]
+
+
+def test_a_missing_file_row_carries_the_default_title(api_as, system_manager):
+    response = insert(api_as(system_manager), import_file="/private/files/missing.csv")
+    assert response.status_code == 417
+    assert server_messages(response) == [{"message": "Invalid template file for import", "title": "Message"}]
+
+
+def test_a_file_row_whose_url_leaves_the_file_folders_is_refused(api_as, system_manager, media):
+    # A File row the caller may read (its own), whose stored URL resolves outside the private
+    # folder. A save refuses such a URL ("The File URL you've entered is incorrect"), so the row is
+    # stored with its own URL and the column changed underneath, as a stored value could be.
+    escaped = media / "escape.csv"
+    escaped.write_bytes(b"First Name\nOutside\n")
+    uploaded = upload(api_as(system_manager), "inside.csv", b"First Name\nInside\n")
+    url = "/private/files/../../escape.csv"
+    File.objects.filter(pk=uploaded["name"]).update(file_url=url)
+
+    response = insert(api_as(system_manager), import_file=url)
+    assert response.status_code == 417
+    assert server_messages(response) == [{"message": "Invalid template file for import", "title": "Message"}]
+    assert not DataImport.objects.exists()
