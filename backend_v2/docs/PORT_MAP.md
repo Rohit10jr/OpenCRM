@@ -423,8 +423,8 @@ written through its doctype's own create rule, serializer and save, as the impor
 | Dotted path | Verbs | Access | Old source | New route | New app | Status |
 |---|---|---|---|---|---|---|
 | `frappe.core.doctype.data_import.data_import.download_template` | GET/POST | auth | `crm_app/api/data_import.py:download_template` | `GET /api/v1/data-imports/template/` (`doctype`, `export_fields`, `export_records`, `export_filters`, `file_type` as query, JSON-decoded; other inputs ignored; answers the file, not JSON; POST 405; di-4) | core | — |
-| `frappe.core.doctype.data_import.data_import.form_start_import` | POST | auth | `crm_app/api/data_import.py:form_start_import` | `POST /api/v1/data-imports/<name>/start/` (`data_import` in the URL; GET 405; di-3) | core | — |
-| `frappe.core.doctype.data_import.data_import.get_import_logs` | GET/POST | auth | `crm_app/api/data_import.py:get_import_logs` | `GET /api/v1/data-imports/<name>/logs/` (`data_import` in the URL; POST 405; di-3) | core | — |
+| `frappe.core.doctype.data_import.data_import.form_start_import` | POST | auth | `crm_app/api/data_import.py:form_start_import` | `POST /api/v1/data-imports/<name>/start/` (`data_import` in the URL; GET 405; queues `core.data_import.start` with the claim it took; di-3) | core | built |
+| `frappe.core.doctype.data_import.data_import.get_import_logs` | GET/POST | auth | `crm_app/api/data_import.py:get_import_logs` | `GET /api/v1/data-imports/<name>/logs/` (`data_import` in the URL; POST 405; di-3) | core | built |
 | `frappe.core.doctype.data_import.data_import.get_preview_from_template` | GET/POST | auth | `crm_app/api/data_import.py:get_preview_from_template` | `GET /api/v1/data-imports/<name>/preview/` (`data_import` in the URL; `import_file`, `google_sheets_url` accepted and ignored; POST 405; di-2) | core | built |
 
 ## DASHBOARD

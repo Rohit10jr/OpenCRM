@@ -46,3 +46,25 @@ class DataImportViewSet(
             ptype=services.READ,
         )
         return Response(Envelope(services.preview(document, user=request.user), "message"))
+
+    @action(detail=True, methods=("get",), url_path="logs")
+    def logs(self, request, *args, **kwargs):
+        """`GET data-imports/<name>/logs/`, the old `get_import_logs` (di-3). GET only."""
+        document = services.get_data_import(
+            self.kwargs[self.lookup_url_kwarg or self.lookup_field],
+            user=request.user,
+            ptype=services.READ,
+        )
+        return Response(Envelope(services.get_logs(document), "message"))
+
+    @action(detail=True, methods=("post",), url_path="start")
+    def start(self, request, *args, **kwargs):
+        """`POST data-imports/<name>/start/`, the old `form_start_import` (di-3): write on the
+        import, then the claim; `false` when already claimed, else the job queued and `true`.
+        POST only."""
+        document = services.get_data_import(
+            self.kwargs[self.lookup_url_kwarg or self.lookup_field],
+            user=request.user,
+            ptype=services.WRITE,
+        )
+        return Response(Envelope(services.start(document, user=request.user), "message"))

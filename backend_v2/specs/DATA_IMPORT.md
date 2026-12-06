@@ -262,9 +262,10 @@ is skipped, and assignment rules apply to imported rows (version-15 inserts with
   requires; a `core` migration); the rest in `core/data_import/` — `permissions.py`,
   `importer.py`, `exporter.py`, `documents.py` (the importable set, the file), `validation.py`
   (called from the model's save, not a signal, rule 13), `serializers.py`, `services.py`
-  (`get_data_import`, `preview`; di-3 adds `claim`, `release`, `run_import`, `write_row`,
-  `get_logs`), `tasks.py`, `views.py`, `urls.py` (included from `core/urls.py`). Services take
-  `user=` (S16).
+  (`get_data_import`, `preview`, `get_logs`, `claim`, `release`, `start`, `run_task` (the six
+  states), `write_row`, `run_import`), `views.py`, `urls.py` (included from `core/urls.py`).
+  The task is `core.tasks.start_data_import`, in `core/tasks.py`, because Celery discovers only
+  an app's `tasks` module (A-201); it calls `services.run_task`. Services take `user=` (S16).
 - **The row writer** (A-198, A-199; DI-2 finding 3, SR-DI-1 finding 3). Resolve the routed
   `DocumentViewSet` for the doctype's model through `routed_rule_map()` (`V2:core/resources.py:57-61`;
   `routed_viewsets()` is an unordered set), then:
