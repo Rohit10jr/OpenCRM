@@ -160,7 +160,8 @@ therefore writes one row. The old guest request stamps these writes as Guest (`:
 still updated; a fetched record's `start_time` and `end_time` are Twilio's RFC 2822 strings
 (`Tue, 31 Aug 2010 20:36:29 +0000`), handed unconverted to a DateTimeField `update()`
 (`twilio/handler.py:376-399`, `call_log.py:182-201`, `models/telephony.py:99-100`), which fails
-before the recording or the status is written (PE-75).
+before the recording or the status is written (PE-75). Twilio documents both as RFC 2822, or null
+(twilio.com/docs/voice/api/call-resource).
 
 **Outbound** (`B:integrations/http.py`, `V2:core/http.py`): a (5, 20) second timeout, three
 attempts, 429/502/503/504 retried, POST included; the reason for retrying POST is the call-log
@@ -387,7 +388,7 @@ alone**; one sent to `facebook-pages/` is dropped, as `backend/` drops it.
 
 **The webhook contract** (A-196). Twilio's four are POST, form-encoded, `AllowAny` with no
 authentication classes (v2 has JWT only, `V2:config/settings/base.py:109-115`, so no session or
-CSRF). The signature is computed over the absolute URL as Twilio called it (the
+CSRF); another body is 415 (`temp` A-207). The signature is computed over the absolute URL as Twilio called it (the
 `/api/v1/webhooks/.../` path with its trailing slash and any query string) followed by the POST
 form fields sorted by key (not query fields, not JSON), with the header read from the request, the
 decrypted `auth_token` and `hmac.compare_digest`. Exotel's is POST with `key` in the query string
@@ -399,7 +400,8 @@ and to `resolve_and_link`; the authenticated routes save as the caller.
 signature needs the scheme and host Twilio used, and adds
 `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` only when `TRUST_PROXY_SSL_HEADER`
 is on in the environment: off by default, for a deployment whose proxy always sets that header
-itself.
+itself. Twilio drops a port from an `https` voice address before signing it, so the public address
+is best on 443 (twilio.com/docs/usage/security).
 
 **The Twilio account (PE-78).** With `ENABLE_TWILIO` on and an `account_sid` in the row after the
 PATCH, saving the settings does what upstream's save does
@@ -431,7 +433,9 @@ builder confirms them in Twilio's documentation before int-4.
 **The call status on the call screen (PE-79).** `update_call_status_info`, after the log is
 written and `twilio_call_status` published, sends the same six fields to Twilio as a
 `user_defined_message` on the parent call (`U:integrations/twilio/api.py:168-182`), which the
-call screen listens for (`TwilioCallUI.vue:395-404`). Sent once. Upstream answers an error when it
+call screen listens for (`TwilioCallUI.vue:395-404`): `POST
+.../Calls/{call}/UserDefinedMessages.json`, the form field `Content`
+(twilio.com/docs/voice/api/userdefinedmessage-resource). Sent once. Upstream answers an error when it
 fails; v2 logs it and answers `{"ok": true}`, because the status is already stored and an error
 would make Twilio report the webhook as failed.
 
@@ -645,6 +649,7 @@ Each is written out in `V2:docs/PARITY_EXCEPTIONS.md` with the old answer, the n
 | PE-91 | CRM Telephony Agent needs a CRM role | int-1 |
 | PE-92 | an agent's number and its phone table stay in step | int-1 |
 | PE-93 | `default-medium/` names a missing `medium` | int-1 |
+| PE-94 | a provider's call by Administrator keeps its caller | int-2, int-3 |
 
 **Kept as `backend/` (recorded here, no PE):**
 
