@@ -195,6 +195,22 @@ DIRECT_MANAGER_READS = {
     ("accounts/directory.py", "get_users", "Group.objects"): (
         "get_users reads the role names of the users it already selected, in one query."
     ),
+    ("accounts/directory.py", "get_users", "CRMTelephonyAgent.objects"): (
+        "get_users marks the listed users that have a telephony agent row, as the old one does "
+        "(session.py:105-124); only that yes or no is answered, to a caller with a CRM role."
+    ),
+    ("integrations/telephony.py", "_provider_enabled", "model.objects"): (
+        "Whether a provider is on: the settings row's `enabled` alone, answered as a bool to any "
+        "signed-in account, as the old is_call_integration_enabled (integrations/api.py:28-47)."
+    ),
+    ("integrations/telephony.py", "default_calling_medium", "CRMTelephonyAgent.objects"): (
+        "The caller's own agent row's default provider, keyed on the caller, as the old "
+        "get_user_default_calling_medium (integrations/api.py:50-60)."
+    ),
+    ("integrations/telephony.py", "set_default_calling_medium", "CRMTelephonyAgent.objects"): (
+        "Writes the caller's own agent row by update(), keyed on the caller, so any signed-in "
+        "account sets its own preference and no other row (integrations/api.py:79-97)."
+    ),
     ("accounts/directory.py", "get_user_info", "User._default_manager"): (
         "get_user_info returns five public fields for named users, including built-in "
         "and disabled ones, as the old one does (session.py:151-155); CRM role required."
@@ -781,7 +797,10 @@ def _source_files():
     excluded_names = {"models.py", "admin.py", "apps.py", "dev_data.py"}
     # Operator paths called only by restore_defaults (CONFIGURATION §10.3), never by a
     # request; by path, so another app's restore.py is still scanned (A-78 finding 8).
-    excluded_paths = {"configuration/restore.py", "contacts/restore.py", "dashboard/restore.py"}
+    excluded_paths = {
+        "configuration/restore.py", "contacts/restore.py", "dashboard/restore.py",
+        "integrations/restore.py",
+    }
 
     def is_excluded(path, root):
         relative = path.relative_to(root)

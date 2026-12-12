@@ -1,0 +1,124 @@
+"""The integrations' resources and actions (specs/INTEGRATIONS.md §5)."""
+
+from accounts.models import User
+from core.access import Access
+from core.exceptions import LinkValidationError, ValidationError
+from core.mixins import (
+    AssignedUsersMixin,
+    DeleteAttachmentMixin,
+    LinkSearchMixin,
+    RenameMixin,
+    UploadMixin,
+)
+from core.query import by_name
+from core.roles import crm_role_list_rule, has_crm_role, is_manager, manager_list_rule
+from core.translate import _
+from core.views import BaseAPIView, DocumentViewSet, SingletonViewSet
+
+from . import telephony
+from .serializers import (
+    TELEPHONY_AGENT_FIELDS,
+    CRMExotelSettingsSerializer,
+    CRMTelephonyAgentSerializer,
+    CRMTwilioSettingsSerializer,
+)
+
+
+def required_input(inputs: dict, name: str):
+    """An input the old call could not run without (PE-86, PE-93): refused when its key is
+    absent, taken as it is otherwise."""
+    if name not in inputs:
+        raise ValidationError(_("{0} is required").format(name))
+    return inputs[name]
+
+
+class CRMTwilioSettingsViewSet(SingletonViewSet):
+    """Managers only, reads included (old `platform_docs.py:239-257`)."""
+
+    access = Access.ruled()
+    serializer_class = CRMTwilioSettingsSerializer
+    readable_fields = CRMTwilioSettingsSerializer.Meta.fields
+    filterable_fields = sortable_fields = readable_fields
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return manager_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return is_manager(user)
+
+
+class CRMExotelSettingsViewSet(SingletonViewSet):
+    """Managers only, reads included (old `platform_docs.py:239-257`)."""
+
+    access = Access.ruled()
+    serializer_class = CRMExotelSettingsSerializer
+    readable_fields = CRMExotelSettingsSerializer.Meta.fields
+    filterable_fields = sortable_fields = readable_fields
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return manager_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return is_manager(user)
+
+
+class CRMTelephonyAgentViewSet(
+    UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, LinkSearchMixin, DocumentViewSet
+):
+    """Every CRM role reads, writes, creates and deletes, as upstream's role table (S21,
+    PE-91). A rename sets `user` too (PE-31)."""
+
+    access = Access.ruled()
+    serializer_class = CRMTelephonyAgentSerializer
+    readable_fields = filterable_fields = sortable_fields = TELEPHONY_AGENT_FIELDS
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return crm_role_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return has_crm_role(user)
+
+    def check_new_name(self, new_name):
+        new_name = super().check_new_name(new_name)
+        if not by_name(User, new_name).exists():
+            raise LinkValidationError(_("Could not find {0}").format(f"User: {new_name}"))
+        return new_name
+
+
+class CallIntegrationsView(BaseAPIView):
+    """`crm.integrations.api.is_call_integration_enabled`, for any signed-in account."""
+
+    def get(self, request):
+        return self.envelope(telephony.integrations_enabled(request.user))
+
+
+class DefaultMediumView(BaseAPIView):
+    """`crm.integrations.api.set_default_calling_medium`: any signed-in account, its own agent
+    row only."""
+
+    def post(self, request):
+        medium = required_input(self.get_inputs(request), "medium")
+        return self.envelope(telephony.set_default_calling_medium(medium, user=request.user))
+
+
+class TwilioEnabledView(BaseAPIView):
+    """`crm.integrations.twilio.api.is_enabled`, for any signed-in account."""
+
+    def get(self, request):
+        return self.envelope(telephony.twilio_enabled())
+
+
+class ExotelEnabledView(BaseAPIView):
+    """`crm.integrations.exotel.handler.is_integration_enabled`, for any signed-in account."""
+
+    def get(self, request):
+        return self.envelope(telephony.exotel_enabled())

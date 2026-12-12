@@ -74,6 +74,9 @@ def get_users(user, include_all=False):
     role_scope = (
         users.all() if include_all else users.filter(name__in=list(crm_user_names))
     )
+    from integrations.models import CRMTelephonyAgent
+
+    agents = set(CRMTelephonyAgent.objects.values_list("user", flat=True))
     roles_by_user: dict[str, list[str]] = {}
     for user_name, role in Group.objects.filter(user__in=role_scope).values_list(
         "user__name", "name"
@@ -93,8 +96,7 @@ def get_users(user, include_all=False):
             row["role"] = next(
                 (role for role in ROLE_PRIORITY if role in row["roles"]), ""
             )
-        # CRM Telephony Agent arrives with INTEGRATIONS (specs/ACCOUNTS.md section 2).
-        row["is_telephony_agent"] = False
+        row["is_telephony_agent"] = row["name"] in agents
         if row["role"] in CRM_ALLOWED_ROLES:
             crm_users.append(row)
 

@@ -70,6 +70,18 @@ REVIEWED_RESTRICTED_ONLY = {
         "Managers read it back on the Dashboard settings screen (DashboardSettings.vue:157), "
         "so it cannot be write-only; everyone else gets it absent and value/ refused."
     ),
+    ("integrations.CRMTwilioSettings", "api_key"): (
+        "The Twilio API key's identifier, stored as plain restricted text as in backend/; its "
+        "secret half, api_secret, is encrypted and sensitive. Managers alone read the record."
+    ),
+    ("integrations.CRMExotelSettings", "api_key"): (
+        "The Exotel API key, stored as plain restricted text as in backend/; its secret half, "
+        "api_token, is encrypted and sensitive. Managers read it back on the settings screen."
+    ),
+    ("integrations.CRMExotelSettings", "webhook_verify_token"): (
+        "Plain restricted text as backend/ records it (SECURITY_MODEL, the Exotel settings): the "
+        "settings screen edits it as text, so managers read it back; nobody else reads the record."
+    ),
     ("token_blacklist.OutstandingToken", "token"): (
         "SimpleJWT owns this server-only model and requires the encoded token for its "
         "blacklist checks. The model has no CRM resource route, so clients cannot read, "
@@ -223,6 +235,10 @@ def test_known_credentials_remain_covered():
         ("configuration.EmailAccount", "api_secret"),
         ("configuration.EmailAccount", "password"),
         ("configuration.FCRMSettings", "access_key"),
+        ("integrations.CRMExotelSettings", "api_token"),
+        ("integrations.CRMExotelSettings", "webhook_verify_token"),
+        ("integrations.CRMTwilioSettings", "api_secret"),
+        ("integrations.CRMTwilioSettings", "auth_token"),
         ("tests_support.SecuredDocument", "secret"),
         ("tests_support.SecuredDocument", "encrypted_secret"),
     }

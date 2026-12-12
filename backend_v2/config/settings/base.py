@@ -238,6 +238,14 @@ CELERY_RESULT_EXPIRES = 60 * 60 * 24
 # because publishing is never load-bearing (specs/NOTIFICATIONS.md section 4).
 ENABLE_REALTIME = env.bool("ENABLE_REALTIME", default=True)
 
+# The outside services (specs/INTEGRATIONS.md §3.1), each with its own switch and off unless
+# the deployment turns it on. Off, nothing of that service leaves the machine and its actions
+# refuse; its stored records stay readable under their own rules.
+ENABLE_TWILIO = env.bool("ENABLE_TWILIO", default=False)
+ENABLE_EXOTEL = env.bool("ENABLE_EXOTEL", default=False)
+ENABLE_FACEBOOK_LEAD_SYNC = env.bool("ENABLE_FACEBOOK_LEAD_SYNC", default=False)
+ENABLE_WHATSAPP = env.bool("ENABLE_WHATSAPP", default=False)
+
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",

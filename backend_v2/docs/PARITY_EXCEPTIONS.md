@@ -772,10 +772,10 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Old backend:** the record takes the new name and the naming field keeps the old
   value (`backend/frappe_core/rename.py:41-45`)
 - **backend_v2:** the naming field is set to the new name, in the same transaction
-- **Differs from upstream too, for a link naming field:** it keeps its value; upstream
-  writes the new name into any `field:` autoname field, a Link included. The one
-  upstream doctype it reaches is CRM Telephony Agent (`autoname: field:user`,
-  `allow_rename: 1`), not built yet: the rule is decided when INTEGRATIONS specifies it
+- **A link naming field** is set too, as upstream. The one doctype it reaches is CRM
+  Telephony Agent (`autoname: field:user`, `allow_rename: 1`; INTEGRATIONS int-1, `temp`
+  A-206). **Differs from upstream there:** the new name must be a user, else 417
+  "Could not find User: {name}" before anything is written; upstream writes any text
 - **Why:** upstream updates it (`frappe/model/rename_doc.py:323-328`, for `field:`
   autonames)
 - **Recorded by:** A-48 group 3, 21 Nov 2026
@@ -1917,6 +1917,51 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** Twilio signs the `https` address it called, and a proxy that ends TLS passes the request on
   as `http`. Only a deployment whose proxy always sets that header itself turns it on
 - **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-91. CRM Telephony Agent needs a CRM role
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-206, DECISIONS 114;
+  flagged for the owner); INTEGRATIONS int-1
+- **Where:** `/api/v1/telephony-agents/...`, every route (old `/api/resource/CRM Telephony Agent`,
+  `frappe.client.*`)
+- **Old backend:** registers no rule (`backend/crm_app/permissions/__init__.py`): every signed-in user
+  may do everything
+- **Upstream:** System Manager, Sales Manager and Sales User (`crm_telephony_agent.json:103-139`)
+- **backend_v2:** those three roles and Administrator read, create, change, rename and delete; any
+  other account lists nothing and is refused every record action.
+  `POST /api/v1/telephony/default-medium/` stays open to any signed-in account, which writes its own
+  row only
+- **Why:** upstream protects the doctype with a role table that neither Django backend has; the same
+  reading as PE-49 and PE-55
+- **Recorded by:** INTEGRATIONS int-1, 13 Dec 2026
+
+### PE-92. An agent's number and its phone table stay in step
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-206, DECISIONS 114);
+  INTEGRATIONS int-1
+- **Where:** `POST /api/v1/telephony-agents/`, `PATCH /api/v1/telephony-agents/<name>/`
+- **Old backend:** stores `mobile_no` and `phone_nos` as sent, each on its own
+  (`backend/crm_app/models/telephony.py:261-284`)
+- **Upstream:** its `validate` (`crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.py:33-80`)
+- **backend_v2:** as upstream: a changed `mobile_no` joins the table as its primary row and the number it
+  replaces leaves; an agent with a number and no rows gets one; `mobile_no` is then the primary
+  row's number, or empty when no row is primary; more than one primary row is 417 "Only one
+  <strong>Mobile No</strong> can be set as primary."
+- **Why:** `mobile_no` is the number calls ring, and the port missed the rule that sets it
+- **Recorded by:** INTEGRATIONS int-1, 13 Dec 2026
+
+### PE-93. `telephony/default-medium/` names a missing `medium`
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-206, DECISIONS 114);
+  INTEGRATIONS int-1
+- **Where:** `POST /api/v1/telephony/default-medium/` (old
+  `crm.integrations.api.set_default_calling_medium`)
+- **Old backend:** `medium` is a required argument, so a request without it fails when its inputs are
+  bound, a 500 (`backend/crm_app/integrations/api.py:79-97`, `backend/frappe_core/method_views.py:57-64`)
+- **backend_v2:** 417 "medium is required". Only a key that is absent: one sent empty clears the
+  caller's default, as before
+- **Why:** a crash is not an answer (the kind of PE-57 to PE-59); the screen always sends it
+- **Recorded by:** INTEGRATIONS int-1, 13 Dec 2026
 
 ---
 
