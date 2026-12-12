@@ -399,6 +399,18 @@ def test_one_broken_source_does_not_stop_the_others(source, leads, administrator
     assert "abroken-token" not in caplog.text
 
 
+def test_what_facebook_refuses_with_is_logged_and_answered_without_the_token(
+    source, leads, caplog
+):
+    """R-82b 2."""
+    leads["form-1"] = {"error": {"message": "Token acme-token is for another app"}}
+    assert tasks.sync_leads("Every 5 Minutes")["sources"] == {
+        "acme": {"error": "Token [REDACTED] is for another app"}
+    }
+    assert "[REDACTED] is for another app" in caplog.text
+    assert "acme-token" not in caplog.text
+
+
 def test_a_source_with_no_token_is_skipped(source, leads, administrator):
     LeadSyncSource.objects.update(access_token="")
     assert sync(source, administrator) == {"skipped": "no access token"}
@@ -557,8 +569,11 @@ def test_retrys_refusals(retry, source, settings):
     assert refusal(response)[:2] == (417, "Can't retry sync for this without source!")
     LeadSyncSource.objects.update(type="Other")
     assert refusal(retry(_lead())[0])[:2] == (417, "Not implemented yet!")
+    # R-82c 1: the form is not asked for; no question is mapped, so the lead refuses itself.
     LeadSyncSource.objects.update(type="Facebook", facebook_lead_form=None)
-    assert refusal(retry(_lead())[0])[:2] == (417, "Please select a lead gen form before syncing!")
+    assert refusal(retry(_lead())[0])[:2] == (
+        417, "A Lead requires either a person's name or an organization's name",
+    )
     settings.ENABLE_FACEBOOK_LEAD_SYNC = False
     assert refusal(retry(_lead())[0]) == SWITCH_OFF
     assert not CRMLead.objects.exists()

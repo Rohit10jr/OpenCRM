@@ -1688,7 +1688,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   title "Not Permitted". `sync/` without a form is 417 "Please select a lead gen form before
   syncing!"; else the sync is queued on `long` whatever the source's `enabled` says, and the answer
   is null. `retry/` is 417 "Can't retry sync for this without source!" or "Not implemented yet!"
-  (a source that is not Facebook's); else it creates the lead, sets the log to "Synced" and answers
+  (a source that is not Facebook's), and the source's form is not asked for, as upstream; else it creates the lead, sets the log to "Synced" and answers
   the lead. A retry that fails changes nothing: the lead's own refusal, or, for a duplicate, 417
   with `exc_type` `DuplicateLeadError` and no sentence of its own, as upstream
 - **Why:** the two buttons exist on the lead-sync screens. Upstream's developer mode, which runs

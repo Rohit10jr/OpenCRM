@@ -469,8 +469,8 @@ would make Twilio report the webhook as failed.
   source's `enabled`, as upstream. The job re-resolves its user (PE-6) and stops when they are gone,
   disabled or no longer a manager, when the source is gone, or when the flag is off; otherwise it is
   §3.4's "One source".
-- **`retry/`** (PE-76): managers, the flag, the two refusals (417), the form missing (the sentence
-  above), then the one-lead step in one transaction with the log set to "Synced"; the answer is the
+- **`retry/`** (PE-76): managers, the flag, the two refusals (417), then, without asking for the form
+  (upstream does not), the one-lead step in one transaction with the log set to "Synced"; the answer is the
   CRM Lead, through its serializer. On a failure everything rolls back and the log is unchanged:
   the lead's own refusal as the lead resource answers it, or, for a duplicate, 417 with `exc_type`
   `DuplicateLeadError` and no sentence of its own (upstream raises it without one, and the error

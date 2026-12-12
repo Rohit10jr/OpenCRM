@@ -148,7 +148,10 @@ def create_lead(lead: dict, form_id: str, *, user):
 def _in_crm(values: dict, answered: dict) -> bool:
     """Whether this form already gave this lead: Facebook's own id, or the same answers. Only the
     answers given count (UPSTREAM_BUGS #30), and only on this form: the same person on another
-    form is another lead. With no question mapped, the form alone decides."""
+    form is another lead. With no question mapped, the form alone decides; with no form, there is
+    nothing to compare."""
+    if not values["facebook_form_id"]:
+        return False
     given = CRMLead.objects.filter(facebook_form_id=values["facebook_form_id"])
     lead_id = values["facebook_lead_id"]
     if lead_id and given.filter(facebook_lead_id=lead_id).exists():
@@ -263,15 +266,16 @@ def sync_for_user(source_name: str, user_name: str) -> dict:
 
 @transaction.atomic
 def retry_lead(log: FailedLeadSyncLog, *, user):
-    """`retry_sync`: the lead Facebook sent, tried again as `user`. Whatever refuses it leaves the
-    log as it was."""
+    """`retry_sync`: the lead Facebook sent, tried again as `user`. The source's form is not
+    asked for, as upstream: a lead with none is the lead's own to refuse. Whatever refuses it
+    leaves the log as it was."""
     if log.source is None:
         throw(_("Can't retry sync for this without source!"))
     if log.source.type != "Facebook":
         throw(_("Not implemented yet!"))
     lead = parse_json_param(log.lead_data, {})
     created = create_lead(
-        lead if isinstance(lead, dict) else {}, require_form(log.source), user=user
+        lead if isinstance(lead, dict) else {}, log.source.facebook_lead_form_id or "", user=user
     )
     log.type = "Synced"
     log.save(user=user)
