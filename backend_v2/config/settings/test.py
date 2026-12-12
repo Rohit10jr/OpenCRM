@@ -29,6 +29,7 @@ EMAIL_HOST = ""
 # No test reaches an exchange-rate provider; the tests that need one turn it on and fake it.
 ENABLE_EXCHANGE_RATE_API = False
 # Off whatever the developer's .env says; a test turns on the one it is about.
+SECURE_PROXY_SSL_HEADER = None
 ENABLE_TWILIO = False
 ENABLE_EXOTEL = False
 ENABLE_FACEBOOK_LEAD_SYNC = False

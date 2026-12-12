@@ -211,6 +211,37 @@ DIRECT_MANAGER_READS = {
         "Writes the caller's own agent row by update(), keyed on the caller, so any signed-in "
         "account sets its own preference and no other row (integrations/api.py:79-97)."
     ),
+    ("integrations/calls.py", "record_call", "CRMCallLog.objects"): (
+        "A provider's call, keyed on its call id: written by a checked webhook as Guest, or by "
+        "the caller who placed it; no row is answered (old integrations/call_log.py:134-202)."
+    ),
+    ("integrations/twilio.py", "twilio_settings", "CRMTwilioSettings.objects"): (
+        "The account's credentials, used to check a signature, sign a token or call Twilio; "
+        "none of it is answered (old integrations/twilio/client.py:25-43)."
+    ),
+    ("integrations/twilio.py", "_twilio_number", "CRMTelephonyAgent.objects"): (
+        "The Twilio number of the user who dials: the caller's own row, or the one the signed "
+        "voice webhook names (old integrations/twilio/handler.py:263-325)."
+    ),
+    ("integrations/twilio.py", "number_owners", "CRMTelephonyAgent.objects"): (
+        "Which agents a dialled number rings, for the signed webhook's TwiML, as the old "
+        "get_twilio_number_owners (handler.py:110-136)."
+    ),
+    ("integrations/twilio.py", "_owner_for_caller", "CRMDeal.objects"): (
+        "Whose deal the caller's number is on, to ring that agent first; only the choice among "
+        "agents depends on it (old handler.py:186-206)."
+    ),
+    ("integrations/twilio.py", "_owner_for_caller", "CRMLead.objects"): (
+        "Whose open lead the caller's number is on, to ring that agent first; only the choice "
+        "among agents depends on it (old handler.py:186-206)."
+    ),
+    ("integrations/twilio.py", "update_call", "CRMCallLog.objects"): (
+        "Whether the call a signed webhook reports on is logged (old handler.py:376-399)."
+    ),
+    ("integrations/twilio.py", "recording_ready", "CRMCallLog.objects"): (
+        "The recording's address written by update() on the call a signed webhook names, with "
+        "no stamps, as backend/ (old handler.py:402-420)."
+    ),
     ("accounts/directory.py", "get_user_info", "User._default_manager"): (
         "get_user_info returns five public fields for named users, including built-in "
         "and disabled ones, as the old one does (session.py:151-155); CRM role required."

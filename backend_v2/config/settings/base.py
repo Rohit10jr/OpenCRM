@@ -141,6 +141,11 @@ FRONTEND_ORIGIN = env("FRONTEND_ORIGIN", default="http://localhost:8080")
 # This backend's own public URL, `frappe.utils.get_url()` (backend/config/settings/base.py:
 # 178-182): a File URL starting with it is a local file after all.
 SITE_URL = env("SITE_URL", default="http://localhost:8001")
+# PE-90: Twilio signs the `https` address it calls, and a proxy that ends TLS passes the
+# request on as `http`. Turn this on only where the proxy always sets X-Forwarded-Proto
+# itself; off, the address is the one this server sees.
+if env.bool("TRUST_PROXY_SSL_HEADER", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 CORS_ALLOWED_ORIGINS = [FRONTEND_ORIGIN]
 CORS_ALLOW_CREDENTIALS = True
 
