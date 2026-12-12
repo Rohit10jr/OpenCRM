@@ -19,7 +19,7 @@ from core.roles import crm_role_list_rule, has_crm_role, is_manager, manager_lis
 from core.translate import _
 from core.views import BaseAPIView, DocumentViewSet, SingletonViewSet
 
-from . import telephony, twilio
+from . import exotel, telephony, twilio
 from .serializers import (
     TELEPHONY_AGENT_FIELDS,
     CRMExotelSettingsSerializer,
@@ -191,3 +191,42 @@ class TwilioCallStatusView(_TwilioWebhookView):
 
     def answer(self, params, row):
         return self.envelope(twilio.call_status_changed(params, row))
+
+
+class ExotelCallsView(BaseAPIView):
+    """`crm.integrations.exotel.handler.make_a_call`, for any signed-in account."""
+
+    def post(self, request):
+        inputs = self.get_inputs(request)
+        return self.envelope(
+            exotel.make_a_call(
+                required_input(inputs, "to_number"),
+                inputs.get("from_number"),
+                inputs.get("caller_id"),
+                user=request.user,
+            )
+        )
+
+
+class ExotelWebhookView(BaseAPIView):
+    """`crm.integrations.exotel.handler.handle_request`, guest. Exotel reports an incoming call
+    by GET, the event in the query string (its Passthru applet and its popup), and a placed
+    call's progress by POST, in the body: multipart, or JSON. The key is read from the query
+    string only. Every value stays as it was sent (PE-98)."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    def get(self, request):
+        return self._handle(request, {})
+
+    def post(self, request):
+        body = request.data
+        return self._handle(request, body.dict() if hasattr(body, "dict") else body)
+
+    def _handle(self, request, body):
+        event = request.query_params.dict()
+        key = event.get("key")
+        if isinstance(body, dict):
+            event.update(body)
+        return self.envelope(exotel.handle_event(event, key=key))
