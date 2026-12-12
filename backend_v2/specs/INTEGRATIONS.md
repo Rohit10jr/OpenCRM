@@ -421,9 +421,10 @@ PATCH, saving the settings does what upstream's save does
 5. `fetch_applications`: check the account again as in step 1, then store the names of the
    account's apps in `twilio_apps`, comma-separated.
 
-The applications are listed in one page of 1,000, as many as an account may hold, and matched by
-`friendly_name` here, because Twilio's page does not say how its own filter matches. `twilio_apps`
-is a text column for the same reason. What the setup stores is a second history row.
+The application is asked for by name, as upstream, the settings' one first and then "Frappe CRM", and
+its `friendly_name` is compared here too, because Twilio's page does not say how its filter matches.
+The names are then listed in one page of 1,000, as many as an account may hold, so `twilio_apps` is a
+text column. What the setup stores is a second history row.
 
 **A failure rolls the row back, not Twilio:** an API key or an app already created there stays, and
 the next save makes a new key if the row still has none. Only steps 1, 3 and 5's account check carry

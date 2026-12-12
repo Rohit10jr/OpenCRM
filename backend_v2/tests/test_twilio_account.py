@@ -36,11 +36,15 @@ class Twilio:
 
     def __init__(self):
         self.sent, self.apps, self.keys, self.failing = [], [], 0, set()
+        #: The nth time (from 1) something is asked that fails, and what to look at meanwhile.
+        self.failing_at, self.watch = {}, {}
 
     def request(self, method, url, **kwargs):
         self.sent.append((method, url, kwargs))
         what = (method, url.removeprefix(ROOT))
-        if what in self.failing:
+        if what in self.watch:
+            self.watch[what]()
+        if what in self.failing or self.asked().count(what) == self.failing_at.get(what):
             return _Answer({}, 500)
         if kwargs["auth"] != ("AC1", TOKEN):
             return _Answer({}, 401)
@@ -50,7 +54,8 @@ class Twilio:
             self.keys += 1
             return _Answer({"sid": f"SK{self.keys}", "secret": f"secret-{self.keys}"}, 201)
         if what == ("GET", "/Applications.json"):
-            return _Answer({"applications": self.apps})
+            named = kwargs["params"].get("FriendlyName", "")
+            return _Answer({"applications": [a for a in self.apps if named in a["friendly_name"]]})
         if what == ("POST", "/Applications.json"):
             app = {"sid": f"AP{len(self.apps) + 1}", "friendly_name": kwargs["data"]["FriendlyName"]}
             self.apps.append(app)
@@ -112,11 +117,12 @@ def test_the_first_save_makes_the_key_and_the_application(twilio, client):
         ("GET", ".json"),
         ("POST", "/Keys.json"),
         ("GET", "/Applications.json"),
+        ("GET", "/Applications.json"),
         ("POST", "/Applications.json"),
         ("GET", ".json"),
         ("GET", "/Applications.json"),
     ]
-    key, app = twilio.sent[1][2], twilio.sent[3][2]
+    key, app = twilio.sent[1][2], twilio.sent[4][2]
     assert (key["data"], key["attempts"]) == ({"FriendlyName": "Frappe CRM"}, 1)
     assert (app["data"], app["attempts"]) == (
         {
@@ -128,17 +134,51 @@ def test_the_first_save_makes_the_key_and_the_application(twilio, client):
     )
 
 
+def test_the_settings_are_saved_before_the_key_is_made(twilio, client):
+    """R-81c 2: checked first, then stored, then set up."""
+    seen = {}
+
+    def look(step):
+        seen[step] = CRMTwilioSettings.objects.values_list("account_sid", "enabled").get()
+
+    twilio.watch = {
+        ("GET", ".json"): lambda: seen.setdefault("check", stored()[0]),
+        ("POST", "/Keys.json"): lambda: look("key"),
+    }
+    assert save(client).status_code == 200
+    assert seen == {"check": "", "key": ("AC1", True)}
+
+
+def test_neither_secret_is_shown_anywhere(twilio, client, caplog):
+    """R-81c 2: the answer, the record read back, the history rows and the log."""
+    shown = save(client).content.decode() + client.get(SETTINGS).content.decode() + caplog.text
+    versions = Version.objects.filter(ref_doctype="CRM Twilio Settings")
+    shown += "".join(versions.values_list("data", flat=True))
+    assert versions.exists()
+    for secret in (TOKEN, "secret-1", "auth_token", "api_secret"):
+        assert secret not in shown
+
+
 def test_a_later_save_makes_nothing(twilio, client, ready):
+    """With the stored credentials: the check, the application, the check, the names."""
     assert save(client, record_calls=True).status_code == 200
-    assert [what for what in twilio.asked() if what[0] == "POST"] == []
+    assert twilio.asked() == [
+        ("GET", ".json"), ("GET", "/Applications.json"), ("GET", ".json"), ("GET", "/Applications.json"),
+    ]
+    assert {kwargs["auth"] for _, _, kwargs in twilio.sent} == {("AC1", TOKEN)}
+    assert [kwargs.get("params") for _, _, kwargs in twilio.sent] == [
+        None, {"PageSize": 1000, "FriendlyName": "Frappe CRM"}, None, {"PageSize": 1000},
+    ]
     assert stored() == ("AC1", "SK1", "secret-1", "AP1", "Frappe CRM", "Frappe CRM")
 
 
 def test_the_application_the_settings_name_is_used(twilio, client, ready):
-    """Its name, else "Frappe CRM"; a name no application has falls back."""
+    """Its name, else "Frappe CRM"; a name no application has falls back, and one that only
+    holds the name is not it."""
     twilio.apps += [{"sid": "AP2", "friendly_name": "Sales line"}]
+    twilio.apps.insert(0, {"sid": "AP0", "friendly_name": "Old Sales line"})
     assert save(client, app_name="Sales line").status_code == 200
-    assert stored()[3:] == ("AP2", "Sales line", "Frappe CRM,Sales line")
+    assert stored()[3:] == ("AP2", "Sales line", "Old Sales line,Frappe CRM,Sales line")
     assert save(client, app_name="Nobody").status_code == 200
     assert stored()[3:5] == ("AP1", "Frappe CRM")
 
@@ -179,16 +219,32 @@ def test_a_key_that_cannot_be_made_stores_nothing(twilio, client):
     assert stored() == ("", "", "", "", "", "")
 
 
-@pytest.mark.parametrize("step", [("GET", "/Applications.json"), ("POST", "/Applications.json")])
-def test_a_failure_after_the_key_rolls_this_side_back(twilio, client, step):
-    """Twilio keeps the key; the next save, with none stored, makes another."""
-    twilio.failing.add(step)
-    assert save(client).status_code == 500
+@pytest.mark.parametrize(
+    "step,occurrence,status",
+    [
+        (("GET", "/Applications.json"), 1, 500),
+        (("POST", "/Applications.json"), 1, 500),
+        (("GET", ".json"), 2, 417),
+        (("GET", "/Applications.json"), 3, 500),
+    ],
+)
+def test_a_failure_after_the_key_rolls_this_side_back(
+    twilio, client, caplog, step, occurrence, status
+):
+    """The application asked for, made, the second check, the names. Twilio keeps the key; the
+    next save, with none stored, makes another."""
+    twilio.failing_at[step] = occurrence
+    response = save(client)
+    assert response.status_code == status
+    if status == 417:
+        assert response.json()["message"] == "Invalid Account SID or Auth Token."
+    for secret in (TOKEN, "secret-1"):
+        assert secret not in response.content.decode() + caplog.text
     assert stored() == ("", "", "", "", "", "")
     assert not Version.objects.filter(ref_doctype="CRM Twilio Settings").exists()
     assert twilio.keys == 1
 
-    twilio.failing.clear()
+    twilio.failing_at.clear()
     assert save(client).status_code == 200
     assert stored()[1] == "SK2"
 
@@ -205,7 +261,7 @@ def test_many_applications_fit(twilio, client):
     twilio.apps = [{"sid": f"AP{n}", "friendly_name": f"{n:064d}"} for n in range(1000)]
     assert save(client).status_code == 200
     assert len(stored()[5].split(",")) == 1001
-    assert twilio.sent[2][2]["params"] == {"PageSize": 1000}
+    assert twilio.sent[-1][2]["params"] == {"PageSize": 1000}
 
 
 # --- Refresh Apps -----------------------------------------------------------------------------
@@ -232,7 +288,9 @@ def test_refreshs_refusals(twilio, client, settings):
     "roles,expected",
     [([], 403), (["Sales User"], 403), (["Sales Manager"], 200), (["System Manager"], 200), (None, 200)],
 )
-def test_who_refreshes(twilio, ready, make_user, administrator, api_as, api, roles, expected):
+def test_who_refreshes(
+    twilio, ready, make_user, administrator, api_as, api, settings, roles, expected
+):
     if roles is None:
         administrator.groups.clear()
         administrator.clear_roles_cache()
@@ -243,3 +301,8 @@ def test_who_refreshes(twilio, ready, make_user, administrator, api_as, api, rol
     assert bool(twilio.sent) is (expected == 200)
     assert api.post(REFRESH, {}, format="json").status_code == 401
     assert api_as(user).get(REFRESH).status_code == 405
+    # The rule is asked before the switch.
+    settings.ENABLE_TWILIO = False
+    assert api_as(user).post(REFRESH, {}, format="json").status_code == (
+        417 if expected == 200 else 403
+    )

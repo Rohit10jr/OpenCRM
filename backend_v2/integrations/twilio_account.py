@@ -60,17 +60,19 @@ def _create_key(row: CRMTwilioSettings) -> tuple[str, str]:
         throw(_("Twilio API credential creation error."))
 
 
-def _applications(row: CRMTwilioSettings) -> list[dict]:
-    answer = account_request(row, "GET", "/Applications.json", params={"PageSize": PAGE_SIZE})
-    return answer.json()["applications"]
+def _applications(row: CRMTwilioSettings, **named) -> list[dict]:
+    params = {"PageSize": PAGE_SIZE, **named}
+    return account_request(row, "GET", "/Applications.json", params=params).json()["applications"]
 
 
 def _application(row: CRMTwilioSettings) -> dict | None:
-    """The one the settings name, else the one upstream makes."""
-    by_name = {}
-    for app in _applications(row):
-        by_name.setdefault(app["friendly_name"], app)
-    return by_name.get(row.app_name or RESOURCE_NAME) or by_name.get(RESOURCE_NAME)
+    """The one the settings name, else the one upstream makes, asked for in that order. Twilio
+    does not say how its filter matches, so the name is compared here too."""
+    for name in (row.app_name or RESOURCE_NAME, RESOURCE_NAME):
+        for app in _applications(row, FriendlyName=name):
+            if app["friendly_name"] == name:
+                return app
+    return None
 
 
 def _create_application(row: CRMTwilioSettings) -> dict:

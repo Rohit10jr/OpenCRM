@@ -1721,7 +1721,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **backend_v2:** as upstream, with `ENABLE_TWILIO` on and an `account_sid`: the account is checked
   (417 "Invalid Account SID or Auth Token."), the row saved, an API key named "Frappe CRM" created
   when the row has none or the SID changed (417 "Twilio API credential creation error."), the TwiML
-  app found or created, the account checked again and its apps' names stored. A failure rolls the
+  app found or created (asked for by name, as upstream, and the name compared here too, which is
+  v2's: Twilio does not say how its filter matches), the account checked again and its apps' names stored. A failure rolls the
   row back; a key or an app already created at Twilio stays there. A failed request for the apps is
   not translated, as upstream: 500. With the flag off, or no SID, the PATCH only stores, as the old
   backend. `twilio_apps` is text of any length (the old column holds 280 characters, about ten
