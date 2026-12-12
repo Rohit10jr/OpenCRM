@@ -25,7 +25,7 @@ import pytest
 from billiard.exceptions import SoftTimeLimitExceeded
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import OperationalError, connection
 from django.utils import timezone
 
 from activities.files import path_for_url
@@ -42,6 +42,7 @@ from configuration.models import FCRMSettings
 from contacts.models import Contact, CRMOrganization
 from core.data_import import services
 from core.models import DataImport, DataImportLog
+from core.resources import routed_rule_map
 from core.tasks import start_data_import
 from sales.models import CRMDeal, CRMLead
 
@@ -578,6 +579,139 @@ def test_a_refused_row_leaves_no_document_and_no_success_log(api_as, system_mana
     with patch("core.data_import.services.write_row", side_effect=write_then_fail):
         _start(client, name)
     assert list(Contact.objects.values_list("first_name", flat=True)) == ["Kept"]
+    # An exception that is neither the API's nor the serializer's has no message for the log,
+    # only its traceback (old `run.py:79-86`).
     assert list(
-        DataImportLog.objects.filter(data_import=name).order_by("log_index").values_list("success", flat=True)
-    ) == [True, False]
+        DataImportLog.objects.filter(data_import=name).order_by("log_index").values_list("success", "messages")
+    ) == [(True, None), (False, "[]")]
+    failed = DataImportLog.objects.get(data_import=name, success=False)
+    assert "RuntimeError: after the save" in failed.exception
+
+
+# --- New: what the review added (R-78) -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("failing", ["after the success log", "during the first status write"])
+def test_the_document_its_success_log_and_the_first_status_roll_back_together(
+    api_as, system_manager, media, failing
+):
+    client = api_as(system_manager)
+    name = _import(client, b"First Name\nLost\nKept\n")
+    real_log, real_save = services._create_log, services._save_job_field
+    seen = []
+    failed = False
+
+    def stored():
+        return (
+            DataImport.objects.get(pk=name).status,
+            list(Contact.objects.values_list("first_name", flat=True)),
+            list(DataImportLog.objects.filter(data_import=name).values_list("success", "row_indexes")),
+        )
+
+    def log(*args, **details):
+        nonlocal failed
+        if not details["success"]:
+            # What is stored when the failure is logged: nothing of the refused row.
+            seen.append(stored())
+        row = real_log(*args, **details)
+        if details["success"] and failing == "after the success log" and not failed:
+            failed = True
+            raise RuntimeError("after the success log")
+        return row
+
+    def save(document, field, value, *, user):
+        nonlocal failed
+        real_save(document, field, value, user=user)
+        if value == "Partial Success" and failing == "during the first status write" and not failed:
+            failed = True
+            raise RuntimeError("during the first status write")
+
+    with (
+        patch("core.data_import.services._create_log", side_effect=log),
+        patch("core.data_import.services._save_job_field", side_effect=save),
+    ):
+        assert _start(client, name).json() == {"message": True}
+
+    assert failed
+    assert seen == [("Pending", [], [])]
+    assert stored() == ("Partial Success", ["Kept"], [(False, "[2]"), (True, "[3]")])
+
+
+def test_a_target_whose_create_rule_refuses_the_importer_logs_its_sentence(api_as, system_manager, media):
+    viewset = routed_rule_map()[Contact]
+    real_rule = viewset.has_object_rule
+    client = api_as(system_manager)
+    name = _import(client, b"First Name\nRefused\n")
+
+    def refuse_create(user, document, ptype):
+        return False if ptype == "create" else real_rule(user, document, ptype)
+
+    with patch.object(viewset, "has_object_rule", staticmethod(refuse_create)):
+        assert _start(client, name).json() == {"message": True}
+
+    assert not Contact.objects.exists()
+    assert DataImport.objects.get(pk=name).status == "Error"
+    log = DataImportLog.objects.get(data_import=name)
+    assert (log.success, log.docname, log.row_indexes) == (False, "", "[2]")
+    assert json.loads(log.messages) == [{"message": "Not permitted to create Contact"}]
+
+
+def test_a_warning_of_type_warning_stops_the_import_and_an_info_one_is_not_stored(api_as, system_manager, media):
+    client = api_as(system_manager)
+    name = _import(client, b"First Name\nWarned\n")
+    blocking = {"col": 1, "message": "Blocking", "type": "warning"}
+    warnings = [{"col": 1, "message": "Advisory", "type": "info"}, blocking]
+    with patch("core.data_import.importer.ImportFile.get_warnings", return_value=warnings):
+        assert _start(client, name).json() == {"message": True}
+    document = DataImport.objects.get(pk=name)
+    assert (document.status, json.loads(document.template_warnings)) == ("Pending", [blocking])
+    assert not Contact.objects.exists()
+    assert not DataImportLog.objects.filter(data_import=name).exists()
+
+
+def test_fewer_successes_than_documents_with_no_failure_ends_pending(api_as, system_manager, media):
+    # One logged success covers both rows of a file that now holds two documents: both are
+    # skipped, so there is one success, no failure and two documents (old `run.py:179-188`).
+    client = api_as(system_manager)
+    name = _import(client, b"First Name\nOne\nTwo\n")
+    DataImportLog(data_import=name, log_index=0, success=True, row_indexes="[2, 3]").save(user=system_manager)
+    DataImport.objects.filter(pk=name).update(status="Partial Success")
+    assert _start(client, name).json() == {"message": True}
+    assert DataImport.objects.get(pk=name).status == "Pending"
+    assert not Contact.objects.exists()
+    assert DataImportLog.objects.filter(data_import=name).count() == 1
+
+
+def _another_session_can_lock(name) -> bool:
+    other_connection = connection.copy()
+    try:
+        with other_connection.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_lock(hashtext(%s))", [name])
+            return bool(cursor.fetchone()[0])
+    finally:
+        # Closing the session releases whatever it took.
+        other_connection.close()
+
+
+def test_an_exception_right_after_the_lock_query_leaves_no_lock(api_as, system_manager, media):
+    name = _import(api_as(system_manager), b"First Name\nLocked\n")
+    claimed_at = _claimed(name)
+    real_try = services._try_lock
+
+    def take_then_raise(locked):
+        assert real_try(locked) is True
+        assert not _another_session_can_lock(locked)
+        raise SoftTimeLimitExceeded()
+
+    with patch("core.data_import.services._try_lock", side_effect=take_then_raise):
+        with pytest.raises(SoftTimeLimitExceeded):
+            start_data_import.run(name, system_manager.name, claimed_at.isoformat())
+    assert _another_session_can_lock(name)
+    assert not Contact.objects.exists()
+
+
+def test_a_failed_unlock_closes_the_session_that_holds_the_lock():
+    with patch("core.data_import.services.connection") as session:
+        session.cursor.side_effect = OperationalError("the query was cut off")
+        services._unlock("Contact Import on anything")
+    session.close.assert_called_once_with()
