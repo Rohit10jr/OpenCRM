@@ -3,10 +3,18 @@
 from django.conf import settings
 from django.db import transaction
 
-from core.serializers import DocumentSerializer, WriteOnlySecretsMixin
+from core.serializers import DocumentSerializer, WriteOnlySecretsMixin, duplicate_name_error
 
-from . import twilio_account
-from .models import CRMExotelSettings, CRMTelephonyAgent, CRMTwilioSettings
+from . import facebook, twilio_account
+from .models import (
+    CRMExotelSettings,
+    CRMTelephonyAgent,
+    CRMTwilioSettings,
+    FacebookLeadForm,
+    FacebookPage,
+    FailedLeadSyncLog,
+    LeadSyncSource,
+)
 
 DOCUMENT_FIELDS = (
     "name",
@@ -96,3 +104,68 @@ class CRMTelephonyAgentSerializer(DocumentSerializer):
     class Meta:
         model = CRMTelephonyAgent
         fields = (*TELEPHONY_AGENT_FIELDS, "phone_nos")
+
+
+class FacebookPageSerializer(DocumentSerializer):
+    class Meta:
+        model = FacebookPage
+        fields = (*DOCUMENT_FIELDS, "id", "page_name", "category", "account_id")
+
+
+FACEBOOK_LEAD_FORM_FIELDS = (*DOCUMENT_FIELDS, "id", "form_name", "page")
+
+
+class FacebookLeadFormSerializer(DocumentSerializer):
+    CHILD_TABLES = {"questions": ("integrations.FacebookLeadFormQuestion", "parent_form")}
+
+    class Meta:
+        model = FacebookLeadForm
+        fields = (*FACEBOOK_LEAD_FORM_FIELDS, "questions")
+
+
+class LeadSyncSourceSerializer(WriteOnlySecretsMixin, DocumentSerializer):
+    """PE-69: `access_token` is stored when sent, however long, and never answered."""
+
+    WRITE_ONLY_SECRETS = {"access_token": "Access Token"}
+
+    def get_fields(self):
+        fields = super().get_fields()
+        # The model's own check answers, with upstream's sentences (PE-72).
+        fields["facebook_lead_form"].validators = []
+        return fields
+
+    def create(self, validated_data):
+        """A new source with a token stores the pages and forms the token can see first
+        (PE-77). What would refuse the source is asked before Facebook is."""
+        validated_data = self._secrets_checked(validated_data, validated_data.get("name"))
+        token = validated_data.get("access_token")
+        row = LeadSyncSource(**validated_data)
+        if not token or row.type != "Facebook" or not facebook.sync_enabled():
+            return super().create(validated_data)
+
+        taken = duplicate_name_error(LeadSyncSource, validated_data)
+        if taken is not None:
+            raise taken
+        row.check_form()
+        pages = facebook.find_pages(token)
+        with transaction.atomic():
+            facebook.store_pages(pages, user=self.user)
+            return super().create(validated_data)
+
+    class Meta:
+        model = LeadSyncSource
+        fields = (
+            *DOCUMENT_FIELDS,
+            "type",
+            "enabled",
+            "last_synced_at",
+            "background_sync_frequency",
+            "facebook_page",
+            "facebook_lead_form",
+        )
+
+
+class FailedLeadSyncLogSerializer(DocumentSerializer):
+    class Meta:
+        model = FailedLeadSyncLog
+        fields = (*DOCUMENT_FIELDS, "type", "lead_data", "traceback", "source")

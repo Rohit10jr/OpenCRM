@@ -153,7 +153,7 @@ class DocumentSerializer(serializers.ModelSerializer):
                     instance.refresh_from_db()
                     instance.save(user=self.user)
         except IntegrityError as exc:
-            duplicate = _duplicate_name_error(self.Meta.model, validated_data)
+            duplicate = duplicate_name_error(self.Meta.model, validated_data)
             if duplicate is not None:
                 raise duplicate from exc
             raise
@@ -244,7 +244,7 @@ class WriteOnlySecretsMixin:
         return super().update(instance, self._secrets_checked(validated_data, instance.pk))
 
 
-def _duplicate_name_error(model, validated_data):
+def duplicate_name_error(model, validated_data):
     if is_single(model):
         value = doctype_of(model)
     else:

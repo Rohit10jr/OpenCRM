@@ -1707,7 +1707,9 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   nothing is fetched. A page or form already stored is left as it is. The account request refused:
   417 "Please check your access token"; no account in its answer: 417 "Invalid access token provided
   for Facebook."; a later request failing: 500 with the server's plain error page, as upstream
-  leaves it untranslated. Any failure stores nothing, the source included. An update never fetches
+  leaves it untranslated. Any failure stores nothing, the source included. An update never fetches.
+  Every page of Facebook's answers is read (upstream asks once), and a question's label and key
+  are kept whole (the old columns hold 280 and 140 characters)
 - **Why:** the page and the form are chosen from what this stores
 - **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
 
