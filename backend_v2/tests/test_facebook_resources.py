@@ -389,6 +389,37 @@ def test_when_nothing_is_fetched(facebook, client, settings):
     assert stored() == [[], [], ["new", "no-token"]]
 
 
+def test_a_next_address_goes_without_its_token(facebook):
+    """R-82b 1: whatever the parameter's case, and each copy of it."""
+    facebook.answers["x"] = {
+        "data": [1],
+        "paging": {"next": f"{ROOT}/x?Access_Token=t1&after=1&ACCESS_TOKEN=t2&access_token=t3"},
+    }
+    facebook.answers["x?after=1"] = {"data": [2]}
+    assert graph.get_all("x", "t") == ([1, 2], True)
+
+
+@pytest.mark.parametrize(
+    "said,kept",
+    [
+        ("Invalid OAuth access token", "Invalid OAuth access token"),
+        ("Token user-token has expired", "Token [REDACTED] has expired"),
+        (
+            "Failed: https://graph.facebook.com/me?fields=id&Access_Token=abc&x=1",
+            "Failed: https://graph.facebook.com/me?fields=id&Access_Token=[REDACTED]&x=1",
+        ),
+        ("See https://ann:secret@example.com/a?b=1", "See https://[REDACTED]@example.com/a?b=1"),
+        ({"message": "nested"}, "{'message': 'nested'}"),
+    ],
+)
+def test_what_facebook_says_is_cleaned(facebook, said, kept):
+    """R-82b 2."""
+    facebook.answers["x"] = {"error": {"message": said}, "status": 400}
+    with pytest.raises(graph.FacebookApiError) as raised:
+        graph.get("x", "user-token")
+    assert str(raised.value) == kept
+
+
 def test_the_page_limit(facebook, monkeypatch):
     """`get_all` says whether it read everything."""
     monkeypatch.setattr(graph, "MAX_PAGES", 2)
