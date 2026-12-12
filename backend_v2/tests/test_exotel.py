@@ -10,6 +10,7 @@ New: the two ways in, the key's place, the stamps, and the order of `exotel/call
 """
 
 import json
+import logging
 from urllib.parse import urlencode
 
 import pytest
@@ -18,6 +19,7 @@ from activities.models import CRMCallLog
 from core import http
 from integrations import exotel
 from integrations.models import CRMExotelSettings, CRMTelephonyAgent
+from integrations.request_log import REQUEST_LOGGERS
 
 pytestmark = pytest.mark.django_db
 
@@ -123,6 +125,44 @@ def test_a_request_without_the_key_is_refused(exotel_on, api, published, key):
     assert not CRMCallLog.objects.exists() and not published
 
 
+def test_the_key_is_checked_before_the_body_is_read(exotel_on, api, published):
+    """R-81a 1."""
+
+    def post(address):
+        return api.post(address, "{not JSON", content_type="application/json")
+
+    for address in (HOOK, f"{HOOK}?key=wrong"):
+        response = post(address)
+        assert (response.status_code, response.json()["message"]) == (403, "Unauthorized request")
+    assert post(f"{HOOK}?key={KEY}").status_code == 400
+    assert not published and not CRMCallLog.objects.exists()
+
+
+@pytest.mark.parametrize("name", REQUEST_LOGGERS)
+def test_the_request_line_is_written_without_the_key(name):
+    """R-81b 1, as each server writes it: daphne's `runserver` with a dict, Django's with a
+    tuple."""
+    lines = []
+
+    class Keep(logging.Handler):
+        def emit(self, record):
+            lines.append(self.format(record))
+
+    logger, keep = logging.getLogger(name), Keep()
+    logger.addHandler(keep)
+    try:
+        for query in (f"key={KEY}", f"CallSid=EX1&key={KEY}&To=%2B91"):
+            path = f"{HOOK}?{query}"
+            logger.warning("HTTP %(method)s %(path)s", {"method": "GET", "path": path})
+            logger.warning('"%s" %s', f"GET {path} HTTP/1.1", 200, extra={"status_code": 200})
+        logger.warning("HTTP GET /api/v1/leads/?key=value")
+    finally:
+        logger.removeHandler(keep)
+    assert len(lines) == 5 and KEY not in "".join(lines)
+    assert lines[2] == f"HTTP GET {HOOK}?CallSid=EX1&key=[REDACTED]&To=%2B91"
+    assert lines[4] == "HTTP GET /api/v1/leads/?key=value"
+
+
 def test_an_unset_token_refuses_everything(exotel_on, api):
     CRMExotelSettings.objects.update(webhook_verify_token="")
     for key in ("", "anything"):
@@ -200,6 +240,35 @@ def test_a_number_without_its_plus_sign_is_still_the_leads(exotel_on, api, alice
     report(api, _event(CallFrom="9876543210"))
     assert CRMCallLog.objects.get().reference_docname == lead.pk
     assert published[0][0][1]["CallFrom"] == "9876543210"
+
+
+def test_a_json_bodys_values_are_text(exotel_on, api, alice, published):
+    """R-81a 2: the event, the lookup and the log, from a number written without quotes."""
+    from sales.models import CRMLead
+
+    lead = CRMLead(first_name="Ada", lead_owner=alice, mobile_no="+919876543210")
+    lead.save(user=alice)
+    body = (
+        '{"CallSid": "EX-json", "CallFrom": 9876543210, "Status": "completed", "Price": 1.50,'
+        ' "Answered": true, "AgentEmail": null, "Legs": [{"OnCallDuration": 21}]}'
+    )
+    response = api.post(f"{HOOK}?key={KEY}", body, content_type="application/json")
+    assert response.json() == {"message": {"ok": True, "call_log": "EX-json"}}
+    assert published[0][0][1] == {
+        "CallSid": "EX-json", "CallFrom": "9876543210", "Status": "completed", "Price": "1.50",
+        "Answered": "true", "AgentEmail": "", "Legs": [{"OnCallDuration": "21"}],
+    }
+    log = CRMCallLog.objects.get()
+    assert (getattr(log, "from"), log.reference_docname) == ("9876543210", lead.pk)
+
+
+def test_a_json_body_that_is_no_object_adds_nothing(exotel_on, api, published):
+    """As the old dispatcher (`frappe_core/method_views.py:77-88`): the query string is the
+    event."""
+    address = f"{HOOK}?{urlencode({'key': KEY, 'CallSid': 'EX-query'})}"
+    response = api.post(address, "[1, 2]", content_type="application/json")
+    assert response.json() == {"message": {"ok": True, "call_log": "EX-query"}}
+    assert published[0][0][1] == {"CallSid": "EX-query"}
 
 
 def test_a_free_status_is_acknowledged_without_logging(exotel_on, api, published):
@@ -328,8 +397,17 @@ def test_what_is_sent_to_exotel(exotel_on, agent, auth_api, outbound):
         "StatusCallbackEvents[0]": "terminal",
         "StatusCallbackEvents[1]": "answered",
     }
-    connect, read = http.DEFAULT_TIMEOUT
-    assert connect > 0 and read > 0
+    # Neither request names its own, so the shared timeout and attempts apply (R-81b 3).
+    for _, _, kwargs in outbound:
+        assert not {"timeout", "attempts"} & set(kwargs)
+    assert (http.DEFAULT_TIMEOUT, http.DEFAULT_ATTEMPTS) == ((5, 20), 3)
+
+
+def test_an_answer_without_a_sid_is_not_logged(exotel_on, agent, auth_api, outbound):
+    """R-81b 3."""
+    outbound.connect = _Answer({"Call": {"Status": "queued"}})
+    assert call(auth_api).json() == {"message": {"Status": "queued", "CallSid": ""}}
+    assert not CRMCallLog.objects.exists()
 
 
 def test_numbers_that_are_sent_come_before_the_agents(exotel_on, auth_api, outbound):
@@ -375,10 +453,20 @@ def test_what_exotel_refuses(exotel_on, agent, auth_api, outbound):
     assert not CRMCallLog.objects.exists()
 
 
-def test_who_places_a_call(exotel_on, api, auth_api, make_user, api_as, outbound):
-    """Any signed-in account, as `backend/`."""
+@pytest.mark.parametrize(
+    "roles", [[], ["Sales User"], ["Sales Manager"], ["System Manager"], None]
+)
+def test_who_places_a_call(exotel_on, api, make_user, administrator, api_as, outbound, roles):
+    """Any signed-in account, as `backend/`; None is Administrator by name."""
     outbound.connect = _placed()
-    assert call(api).status_code == 401
-    assert auth_api.get(CALLS).status_code == 405
-    client = api_as(make_user("norole@example.com"))
+    if roles is None:
+        administrator.groups.clear()
+        administrator.clear_roles_cache()
+        user = administrator
+    else:
+        user = make_user("caller@example.com", roles=roles)
+    client = api_as(user)
     assert call(client, from_number="+913", caller_id="+912222222222").status_code == 200
+    assert CRMCallLog.objects.get().caller_id == user.name
+    assert call(api).status_code == 401
+    assert client.get(CALLS).status_code == 405

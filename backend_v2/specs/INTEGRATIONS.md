@@ -395,7 +395,8 @@ decrypted `auth_token` and `hmac.compare_digest`. Exotel's takes GET and POST, `
 only (`temp` A-207): an incoming call is reported by GET with the event in the query string, by the
 Passthru applet and by the Connect applet's popup (support.exotel.com, articles 48283 and 48284), a
 placed call's progress by POST, multipart by default or JSON (developer.exotel.com, status-callback).
-The event is the query string, with the body over it on POST, each value as it was sent (PE-98). Each webhook service saves as Guest, passed explicitly to the save
+The event is the query string, with the body over it on POST, each value as it was sent (PE-98); the key is checked before a body is read. The server's request
+lines are written with that `key` as `[REDACTED]` (`integrations/request_log.py`). Each webhook service saves as Guest, passed explicitly to the save
 and to `resolve_and_link`; the authenticated routes save as the caller.
 
 **Behind a proxy** (PE-90). int-2 documents that Twilio's
@@ -689,5 +690,8 @@ Each is written out in `V2:docs/PARITY_EXCEPTIONS.md` with the old answer, the n
 - **The provider consoles:** whoever runs each account points the TwiML App, the Twilio number URLs
   and Exotel's callback at the new routes when they move. An app the old backend made keeps its old
   voice URL until then.
+- **Access logs outside the application:** a reverse proxy's, and daphne's own when it is started on its
+  command line (`--access-log`, or its console output), write the whole address. Each needs the same
+  redaction of `key` on `/api/v1/webhooks/exotel/`.
 - **The frontend** keeps calling the old URLs until it moves to v2 (REBUILD_PLAN S4).
 - **Sending WhatsApp messages** would be its own unit: a provider, its accounts and its templates.
