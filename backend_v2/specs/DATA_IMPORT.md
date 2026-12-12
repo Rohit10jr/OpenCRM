@@ -1,13 +1,14 @@
 # DATA_IMPORT — CSV import of new records, and the import template
 
 **Status: Built (6 Dec 2026, di-0 to di-4; `temp` A-197; spec check Q-134, A-198, Codex R-75;
-spec review Q-135, A-199, Codex R-76, every finding applied; DECISIONS 106 to 108).** Read from `backend/` at
+spec review Q-135, A-199, Codex R-76, every finding applied; the milestones' reviews R-77 and
+R-78, A-201, A-202; DECISIONS 106 to 109).** Read from `backend/` at
 `django-rebuild` `25dd711`, and the version-15 originals (`git show
 version-15:frappe/core/doctype/data_import/{importer,exporter,data_import}.py`). Paths under
-`backend/` unless stated; `B:` is `backend/crm_app/`, `V2:` is `backend_v2/`. **One
-DATA_IMPORT parity exception, PE-80** (the review of di-1, A-201: §8 B); the approved exceptions
+`backend/` unless stated; `B:` is `backend/crm_app/`, `V2:` is `backend_v2/`. **Two
+DATA_IMPORT parity exceptions, PE-80 and PE-81** (§8 B); the approved exceptions
 an imported document shows are listed in §8 A. The routes are PORT_MAP rows and the task follows
-PE-6; the next free number for this unit is PE-81. Committed in di-0 on
+PE-6. Committed in di-0 on
 `rebuild/data-import-0`.
 
 ## 1. Scope
@@ -27,8 +28,9 @@ doctypes `CRM Lead`, `CRM Deal`, `Contact`, `CRM Organization`, `CRM Task`, `CRM
 "Update Existing Records" are refused on save; failed rows cannot be downloaded
 (`specs/KNOWN_ISSUES.md` §8). The template download offers CSV and Excel.
 
-V2 has nothing yet but the naming strategy `DataImportTimestamp` (`V2:core/naming.py:73-79`) and
-a test model (`V2:tests_support/models.py:79`).
+V2 holds the whole unit: the two models in `V2:core/models.py` (migration `core/0005`), the
+naming strategy `DataImportTimestamp` (`V2:core/naming.py:73-79`), the rest in
+`V2:core/data_import/`, and the task in `V2:core/tasks.py` (§5; `V2:docs/AS_BUILT.md`).
 
 **The screen** is the framework's `DataImport` component (`frontend/src/pages/DataImport.vue`,
 `@framework/ui/components/DataImport`, aliased to `CRM\frappe\ui\src`). Besides the four paths
@@ -320,7 +322,8 @@ is skipped, and assignment rules apply to imported rows (version-15 inserts with
   | 6 | otherwise | `run_import`; Timed Out on the soft limit, Error (logged) on any other exception; release the owned claim; broadcast; release the lock |
 
   "Release the owned claim" is the conditional update on `job_claimed_at = claimed_at`
-  (`B:data_import/run.py:54-58`).
+  (`B:data_import/run.py:54-58`). The lock is held through a context manager that gives it back
+  however the delivery ends (A-202; `v2 only`, in AS_BUILT).
 - **The event:** `core.realtime.publish("data_import_refresh", {"data_import": name},
   user=None)` from the task: **the one task event not sent to the enqueuing user**, because the
   old backend and version-15 broadcast it (`data_import.py:160-176`); AS_BUILT's rule
@@ -334,7 +337,7 @@ is skipped, and assignment rules apply to imported rows (version-15 inserts with
   | Old | New route |
   |---|---|
   | `/api/resource/Data Import`, `frappe.client.*` on it | `GET`, `POST /api/v1/data-imports/`; `GET`, `PATCH`, `DELETE /api/v1/data-imports/<name>/`; `value/`, `search/`, `permissions/`; `upload/`, `delete-attachment/`, `assigned-users/` (ACTIVITIES §5: every document resource); no `rename/` (no `allow_rename` in version-15) |
-  | `download_template` | `GET /api/v1/data-imports/template/` (`doctype`, `export_fields`, `export_records`, `export_filters`, `file_type` as query, JSON-decoded; others ignored); POST 405 |
+  | `download_template` | `GET /api/v1/data-imports/template/` (`doctype`, `export_fields`, `export_records`, `export_filters`, `file_type` as query, each JSON-decoded as the old dispatcher did; `file_type` is CSV only when not sent; others ignored; a `doctype` not sent is refused, PE-81); POST 405 |
   | `get_preview_from_template` | `GET /api/v1/data-imports/<name>/preview/` (`import_file`, `google_sheets_url` accepted, ignored); POST 405 |
   | `get_import_logs` | `GET /api/v1/data-imports/<name>/logs/`; POST 405 |
   | `form_start_import` | `POST /api/v1/data-imports/<name>/start/`; GET 405 |
@@ -411,10 +414,13 @@ and Administrator by name, may create all six (`V2:core/roles.py:17-26`;
 
 Generated names, hashes and timestamps differ between servers (`V2:docs/API_CONTRACT.md:14-16`).
 
-**B. Parity exceptions:** one, **PE-80** (decided on the owner's behalf, flagged; A-201,
+**B. Parity exceptions:** two. **PE-80** (decided on the owner's behalf, flagged; A-201,
 DECISIONS 108): an imported Link to DocType passes when it names a doctype the rebuild
 declares (`declared_doctypes()`), where the old parser accepted any doctype its registry held;
-a doctype only the old backend had gets the "do not exist" warning and the cell is dropped. The
+a doctype only the old backend had gets the "do not exist" warning and the cell is dropped.
+**PE-81** (decided on the owner's behalf; A-202, DECISIONS 109): `template/` refuses a `doctype`
+that is not sent, or is a list or an object, with 403 "{doctype} is not available for data
+import", where the old call answered 500. The
 approved exceptions an imported document shows are in §8 A. The four route moves are PORT_MAP rows
 (`V2:docs/API_CONTRACT.md:42-60`); the task's name and `user_name` follow PE-6; its claim
 ownership is a `v2 only` step no client sees (§5).
@@ -430,7 +436,7 @@ warning, the date-format tie, the template's 0/1 and floats); the broadcast `dat
 |---|---|---|
 | 1 | `data_import_refresh`'s audience | a broadcast, `user=None`, as `backend/` and version-15; written in AS_BUILT as the one exception to the enqueuing-user rule |
 | 2 | How the template download authenticates | the global fetch interceptor's bearer header (`frontend/src/auth/interceptor.js:38-51`); nothing on the server |
-| 3 | PE-80, PE-81 | withdrawn: route-map rows and PE-6 |
+| 3 | The spec check's first two candidates (then numbered PE-80 and PE-81) | withdrawn: route-map rows and PE-6; the two numbers are used in §8 B |
 | 4 | The row writer | §5, as DI-2 finding 3; `run_import` owns the row transaction |
 | 5 | Milestones | re-cut: the parser first (§7) |
 | 6 | Rename | none (no `allow_rename` in version-15) |
@@ -438,6 +444,7 @@ warning, the date-format tie, the template's 0/1 and floats); the broadcast `dat
 | 8 | The task and its claim (spec review, A-199, DECISIONS 106) | the task takes `claimed_at` and owns only that claim; `v2 only`, in AS_BUILT |
 | 9 | A gone or disabled user at the worker (A-199, DECISIONS 107) | no import; "Error"; the owned claim released; the refresh broadcast (§5 state 4) |
 | 10 | An imported Link to DocType naming a doctype only the old backend had (review R-77b, A-201, DECISIONS 108, flagged) | **PE-80**: checked against `declared_doctypes()`; the "do not exist" warning, the cell dropped |
+| 11 | `template/` without a `doctype` (review R-78b1, A-202, DECISIONS 109) | **PE-81**: 403 "None is not available for data import", where the old call answered 500 |
 
 ## Appendix A. Warnings and errors (`B:data_import/importer.py`), with their key sets
 

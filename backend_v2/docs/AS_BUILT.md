@@ -784,7 +784,9 @@ own `list_rule` and field lists (`exporter.rule_queryset`). The stored file is r
 `activities.file_views.find_file_by_url(url, user)` and the folder confinement of
 `activities.files.path_for_url`. `<name>/preview/`, `<name>/logs/` and `<name>/start/` use the
 old routes' own lookup (`services.get_data_import`: 404, then 403 "Not permitted to read|write
-Data Import {name}"); `template/` answers the file. **The row writer** (`services.write_row`)
+Data Import {name}"); `template/` answers the file, its query inputs decoded by `build_payload`
+and bound to the old function's signature, the caller positional only (a missing `doctype` is
+PE-81). **The row writer** (`services.write_row`)
 resolves the doctype's routed ViewSet through `core.resources.routed_rule_map()`, asks its create
 rule on `_candidate_instance(values)` (refusing only on `False`), and saves through
 `get_serializer_class()(data=..., context={"user": user})` with `save(user=user)`, never
@@ -793,7 +795,9 @@ success log and the first Partial Success together; a refused row logged after i
 **The job** is `core.tasks.start_data_import(data_import, user_name, claimed_at)` (in
 `core/tasks.py`, where Celery finds it): `start/` claims with one conditional update (a
 three-hour lease) and queues the claim it took; the task takes a Postgres advisory lock and runs
-only under that claim (`v2 only`: the old task ran under any claim; no client sees it), refuses a
+only under that claim (`v2 only`: the old task ran under any claim; no client sees it). The lock
+is held through `services._import_lock`, which gives it back however the delivery ends and closes
+a session that cannot run the unlock (`v2 only`, no client sees it). The task refuses a
 gone or disabled requester (PE-6) or one who may no longer write as "Error", and otherwise runs
 the import as the importing user; every owned run releases its own claim and broadcasts
 `data_import_refresh` (the one task event without a user, §2 "Background work"). The old `.http`
