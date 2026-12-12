@@ -850,6 +850,16 @@ only on `graph.facebook.com` (PE-89). With `ENABLE_FACEBOOK_LEAD_SYNC` on, creat
 and forms the token can see, then stores them and the source together (PE-77). One source per form:
 `LeadSyncSource.check_form` (PE-72).
 
+INTEGRATIONS int-6 adds the lead sync (`integrations/facebook.py`). Six beat entries run
+`integrations.sync_leads(frequency)` as Administrator (PE-87); `lead-sync-sources/<name>/sync/` queues
+`integrations.sync_lead_source` as the manager who asked. Both run on the **`long` queue**, the first
+`backend_v2` tasks to name one, so the worker must read it: `celery -A config worker -Q default,long`.
+`sync_source` reads every page before it writes a lead, and the time it asked is the next sync's
+starting point (PE-96, PE-97). `create_lead` writes one lead through `CRMLeadSerializer` (PE-84); one
+that is refused is a Failed Lead Sync Log, "Duplicate" or "Failure", and the batch goes on.
+`failed-lead-sync-logs/<name>/retry/` runs the same step for one log, in one transaction, and
+answers the lead.
+
 DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
 the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the
 Manager Dashboard's stored tiles in order, each with `data` from its builder or null (the spacer, an
@@ -1826,7 +1836,8 @@ Each of these has already cost time on this machine:
    records, and switch two FCRM Settings flags and back.
 6. **Queued work needs a Celery worker.** Bulk delete of more than 10 records, bulk update
    of 20 or more, and emails sent without `now` go to a queue. With no worker running,
-   nothing happens — it is not a bug.
+   nothing happens — it is not a bug. The Facebook lead sync is on the `long` queue, so a worker
+   started without `-Q default,long` never runs it.
 
 ## 4. Invariants that will bite you
 
