@@ -1544,7 +1544,208 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** the port shortened upstream's user-facing text; the owner chose upstream's
 - **Recorded by:** the owner's decision after the DASHBOARD build, 5 Dec 2026
 
-PE-67 to PE-79 are reserved for INTEGRATIONS (its draft spec).
+### PE-67. Twilio's call webhooks answer TwiML as XML
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-196); INTEGRATIONS int-2
+- **Where:** `POST /api/v1/webhooks/twilio/voice/`, `POST /api/v1/webhooks/twilio/incoming-call/`
+  (old `crm.integrations.twilio.api.voice`, `twilio_incoming_call_handler`)
+- **Old backend:** 200 with JSON, `{"message": "<the TwiML as text>"}`
+  (`backend/crm_app/integrations/twilio/handler.py:303-373`, `backend/frappe_core/method_views.py:63-74`)
+- **Upstream:** 200, `text/xml`, the TwiML itself (`crm/integrations/twilio/api.py:53-83`)
+- **backend_v2:** as upstream; the TwiML's own content stays the old backend's
+- **Why:** Twilio reads the answer as instructions for the call and expects TwiML, not JSON
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-68. The WhatsApp rows carry the keys the screen reads
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-204); INTEGRATIONS int-7
+- **Where:** `GET /api/v1/leads/<name>/whatsapp-messages/`, `GET
+  /api/v1/deals/<name>/whatsapp-messages/` (old `crm.api.whatsapp.get_whatsapp_messages`)
+- **Old backend:** nineteen stored fields, and `reply_to_message` and `reply_to_from` on a reply
+  (`backend/crm_app/integrations/whatsapp/api.py:33-39`, `:117-186`)
+- **Upstream:** the same nineteen, and `template_name`, `header`, `footer`, `reaction`, `from_name`,
+  `reply_message`, `reply_to`, `reply_to_type`, `reply_to_from` where they apply
+  (`crm/api/whatsapp.py:186-252`)
+- **backend_v2:** upstream's keys and conditions; `reply_to_message` goes. WhatsApp Templates are not
+  ported, so `template_name` never occurs and `header` and `footer` are empty
+  (`backend_v2/specs/INTEGRATIONS.md` §5 has each key's rule)
+- **Why:** the screen reads upstream's keys (`frontend/src/components/Activities/WhatsAppArea.vue:5-168`,
+  `WhatsAppBox.vue:4-21`), and no screen reads `reply_to_message`
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-69. Four credentials are stored when sent
+
+- **Status:** approved — decided by the owner (`temp` A-197); the Lead Sync Source token by the
+  supervisor on the owner's behalf (`temp` A-204; flagged for the owner); INTEGRATIONS int-1, int-5
+- **Where:** `PATCH /api/v1/twilio-settings/` (`auth_token`, `api_secret`), `PATCH
+  /api/v1/exotel-settings/` (`api_token`), `POST /api/v1/lead-sync-sources/` and `PATCH
+  /api/v1/lead-sync-sources/<name>/` (`access_token`)
+- **Old backend:** the four are left out of every serializer, so a value sent is discarded
+  (`backend/frappe_core/serializers.py:250-257`, `backend/crm_app/api/client.py:298-324`)
+- **backend_v2:** a manager (Sales Manager, System Manager, Administrator by name) may send them; the
+  value is stored encrypted and as sent, and never answered to anyone. Empty or null keeps the
+  stored one. Over 140 characters is refused as PE-30 refuses it, except `access_token`, which has
+  no limit in either system. Every other field of the three keeps the old visibility and writing;
+  a Facebook Page's own token is written by the fetch alone (PE-77)
+- **Why:** without this the two settings screens and the lead-sync form cannot save what they ask for
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-70. WhatsApp notifications go through the notification service
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-204); INTEGRATIONS int-7
+- **Where:** the notifications an Incoming WhatsApp Message creates
+- **Old backend:** writes a row for every assignee directly, with the message in `reference_*` and the
+  record in `notification_type_*` (`backend/crm_app/integrations/whatsapp/signals.py:75-123`)
+- **Upstream:** `notify_user`, with the message as the notification's subject and the record as where
+  it leads (`crm/api/whatsapp.py:61-90`)
+- **backend_v2:** as upstream, through `notifications.services.notify_user`: only an Incoming message
+  that has a record; every assignee but the message's `owner`; `notification_type_doctype` and
+  `notification_type_doc` name the message, `reference_doctype` and `reference_name` the record;
+  nothing when the same notification already exists
+- **Why:** the bell opens what `reference_*` names, which should be the lead or deal
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-71. The lead-sync defaults are upstream's
+
+- **Status:** approved — decided by the owner (DECISIONS 110); INTEGRATIONS int-5
+- **Where:** `POST /api/v1/lead-sync-sources/`, `POST /api/v1/failed-lead-sync-logs/`
+- **Old backend:** `background_sync_frequency` and the log's `type` default to empty
+  (`backend/crm_app/models/lead_syncing.py:114-193`)
+- **Upstream:** "Hourly" and "Failure" (`lead_sync_source.json:77-82`, `failed_lead_sync_log.json:17-25`)
+- **backend_v2:** upstream's two defaults. `enabled` stays off when not sent (upstream on), the rule for
+  every integration; the screen always sends it on when it creates a source
+  (`frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:256`)
+- **Why:** a source saved without a frequency would never be on any schedule
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-72. One source per Facebook Lead Form
+
+- **Status:** approved — decided by the owner (DECISIONS 110); INTEGRATIONS int-5
+- **Where:** `POST /api/v1/lead-sync-sources/`, `PATCH /api/v1/lead-sync-sources/<name>/`
+- **Old backend:** the check for another enabled source exists and no save calls it
+  (`backend/crm_app/models/lead_syncing.py:146-171`); a form may be shared
+- **Upstream:** the check runs on every save and refuses an enabled source whose form another enabled
+  source uses (`crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.py:33-49`), and the field
+  is unique whatever `enabled` says (`lead_sync_source.json:54-58`)
+- **backend_v2:** both. Enabled against enabled: 417 "A lead sync source is already enabled for this
+  Facebook Lead Form!". Any other second source on a form: 417, `UniqueValidationError`, "Facebook
+  Lead Form must be unique". Any number of sources may have no form
+- **Why:** two sources on one form fetch the same leads. The old test that let a disabled source
+  share a form (`backend/tests/test_facebook_lead_sync.py:555-562`) is ported with the opposite
+  expectation
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-73. A lead the database already holds is logged "Duplicate"
+
+- **Status:** approved — decided by the owner (DECISIONS 110); INTEGRATIONS int-6
+- **Where:** the Facebook lead sync's Failed Lead Sync Log rows
+- **Old backend:** a lead refused by the database's unique rule on form and lead id is logged
+  "Failure" with a traceback (`backend/crm_app/integrations/facebook/sync.py:170-198`)
+- **Upstream:** logs a unique refusal "Duplicate", as it does a duplicate it finds itself
+  (`crm/lead_syncing/doctype/lead_sync_source/facebook.py:51-64`)
+- **backend_v2:** as upstream, for the unique refusal only; any other database refusal stays a Failure
+- **Why:** the log's type tells a manager whether there is anything to retry
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-74. Administrator by name passes WhatsApp's role check
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-204); INTEGRATIONS int-7
+- **Where:** the WhatsApp conversation routes (old `crm.api.whatsapp.get_whatsapp_messages`,
+  `create_whatsapp_message`, `send_whatsapp_template`, `react_on_whatsapp_message`)
+- **Old backend:** refuses the literal Administrator only when the account has none of System Manager,
+  Sales Manager and Sales User; a default-seeded Administrator passes as a System Manager
+  (`backend/crm_app/integrations/whatsapp/api.py:66-74`)
+- **backend_v2:** also admits Administrator by account name. Read on the record is still asked
+- **Why:** Frappe gives Administrator every role (version-15 `frappe/permissions.py:500-507`), and v2
+  admits it by name everywhere else (PE-60)
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-75. Twilio's call times are converted
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-196); INTEGRATIONS int-2
+- **Where:** `POST /api/v1/webhooks/twilio/recording/`, `POST /api/v1/webhooks/twilio/call-status/`
+  (old `crm.integrations.twilio.api.update_recording_info`, `update_call_status_info`)
+- **Old backend:** Twilio's `start_time` and `end_time` ("Tue, 31 Aug 2010 20:36:29 +0000") go to the
+  call log as text, which its date columns refuse, so the recording or the status is not written: a
+  500 (`backend/crm_app/integrations/twilio/handler.py:376-399`,
+  `backend/crm_app/integrations/call_log.py:182-201`)
+- **backend_v2:** the two are converted to dates with their time zone; one that cannot be read is
+  left out and the rest is written
+- **Why:** a crash is not an answer (the kind of PE-57 to PE-59), and the call log keeps its recording
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-76. "Sync Now" and "Retry Sync" are served
+
+- **Status:** approved — decided by the owner (DECISIONS 110); the flag's refusal by the supervisor on
+  the owner's behalf (`temp` A-205, DECISIONS 113); INTEGRATIONS int-6
+- **Where:** `POST /api/v1/lead-sync-sources/<name>/sync/`, `POST
+  /api/v1/failed-lead-sync-logs/<name>/retry/` (upstream's document methods `sync_leads`, `retry_sync`)
+- **Old backend:** serves neither
+- **Upstream:** `crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.py:56-69`,
+  `crm/lead_syncing/doctype/failed_lead_sync_log/failed_lead_sync_log.py:25-40`
+- **backend_v2:** managers (Sales Manager, System Manager, Administrator by name); 403 for anyone else.
+  With `ENABLE_FACEBOOK_LEAD_SYNC` off, 403 "Facebook lead sync is not enabled for this deployment.",
+  title "Not Permitted". `sync/` without a form is 417 "Please select a lead gen form before
+  syncing!"; else the sync is queued on `long` whatever the source's `enabled` says, and the answer
+  is null. `retry/` is 417 "Can't retry sync for this without source!" or "Not implemented yet!"
+  (a source that is not Facebook's); else it creates the lead, sets the log to "Synced" and answers
+  the lead. A retry that fails changes nothing: the lead's own refusal, or, for a duplicate, 417
+  with `exc_type` `DuplicateLeadError` and no sentence of its own, as upstream
+- **Why:** the two buttons exist on the lead-sync screens. Upstream's developer mode, which runs
+  `sync_leads` at once and shows its errors, has no counterpart in v2, so `sync/` is always queued
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-77. A new lead sync source fetches its pages and forms
+
+- **Status:** approved — decided by the owner (DECISIONS 110); INTEGRATIONS int-5
+- **Where:** `POST /api/v1/lead-sync-sources/` with an `access_token`
+- **Old backend:** holds the fetch and never calls it (`backend/crm_app/integrations/facebook/sync.py:249-325`)
+- **Upstream:** before the source is saved, asks Facebook for the account, its pages and each page's
+  forms, and stores the new ones (`crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.py:51-54`,
+  `facebook.py:142-217`)
+- **backend_v2:** as upstream, with `ENABLE_FACEBOOK_LEAD_SYNC` on; off, the source is stored and
+  nothing is fetched. A page or form already stored is left as it is. The account request refused:
+  417 "Please check your access token"; no account in its answer: 417 "Invalid access token provided
+  for Facebook."; a later request failing: 500 with the server's plain error page, as upstream
+  leaves it untranslated. Any failure stores nothing, the source included. An update never fetches
+- **Why:** the page and the form are chosen from what this stores
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-78. Saving the Twilio settings sets the account up
+
+- **Status:** approved — decided by the owner (`temp` A-197); INTEGRATIONS int-4
+- **Where:** `PATCH /api/v1/twilio-settings/`, `POST /api/v1/twilio-settings/fetch-applications/`
+  (upstream's `validate`, `on_update` and the document method `fetch_applications`)
+- **Old backend:** stores the fields; does not serve `fetch_applications`
+- **Upstream:** `crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:32-125`
+- **backend_v2:** as upstream, with `ENABLE_TWILIO` on and an `account_sid`: the account is checked
+  (417 "Invalid Account SID or Auth Token."), the row saved, an API key named "Frappe CRM" created
+  when the row has none or the SID changed (417 "Twilio API credential creation error."), the TwiML
+  app found or created, the account checked again and its apps' names stored. A failure rolls the
+  row back; a key or an app already created at Twilio stays there. A failed request for the apps is
+  not translated, as upstream: 500. With the flag off, or no SID, the PATCH only stores, as the old
+  backend. The second route does the last part alone, for the managers, and answers null; with the
+  flag off, 417 "Twilio configuration is missing"
+- **Why:** calling from the browser needs the key and the app, and the settings screen has no field
+  for either
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-79. The call status is also sent to the call
+
+- **Status:** approved — decided by the owner (`temp` A-197); the answer when the sending fails by the
+  supervisor on the owner's behalf (`temp` A-205; flagged for the owner); INTEGRATIONS int-2
+- **Where:** `POST /api/v1/webhooks/twilio/call-status/` (old
+  `crm.integrations.twilio.api.update_call_status_info`)
+- **Old backend:** publishes `twilio_call_status` on its own live channel, which no screen reads
+  (`backend/crm_app/integrations/twilio/handler.py:423-455`)
+- **Upstream:** sends the same six fields to Twilio as a user-defined message on the parent call
+  (`crm/integrations/twilio/api.py:158-182`), which the call screen listens for
+  (`frontend/src/components/Telephony/TwilioCallUI.vue:395-404`); a failure to send is raised
+- **backend_v2:** both, the message sent once. When sending fails it is logged and the webhook still
+  answers `{"ok": true}`
+- **Why:** the call screen shows the status. The log already holds it when the message is sent, so an
+  error answer would report a webhook that did its work as failed
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
 
 ### PE-80. An imported Link to DocType names a doctype the rebuild declares
 
@@ -1583,6 +1784,139 @@ PE-67 to PE-79 are reserved for INTEGRATIONS (its draft spec).
   403 "Not permitted" first, as for any other input
 - **Why:** the caller is told which input is wrong
 - **Recorded by:** A-202, after the di-3/di-4 review
+
+### PE-82. Call recordings have a route
+
+- **Status:** approved — decided by the owner (`temp` A-197); its path by the supervisor on the owner's
+  behalf (`temp` A-205, DECISIONS 113); INTEGRATIONS int-9
+- **Where:** `GET /private/files/call-recordings/<call log>/`, outside `/api/v1/` (upstream
+  `crm.integrations.api.get_recording_url`); a call log's `recording_url_path`
+- **Old backend:** answers a `recording_url_path` naming a path it does not serve
+  (`backend/crm_app/api/call_log.py:43-46`)
+- **Upstream:** streams the provider's recording after the read check on the call log
+  (`crm/integrations/api.py:168-299`)
+- **backend_v2:** as upstream, for a caller who may read the call log, with upstream's checks on the
+  recording's address at every hop (`backend_v2/specs/INTEGRATIONS.md` §5);
+  `recording_url_path` names this route
+- **Why:** the two players are audio elements, which carry the cookie the frontend keeps for
+  `/private/files` and no header (`frontend/src/auth/tokens.js:46-62`), so the route stands under
+  that path and the screens do not change
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-83. ERPNext is not built
+
+- **Status:** approved — decided by the owner (DECISIONS 111); INTEGRATIONS int-0
+- **Where:** ERPNext CRM Settings, CRM Product Sync Issue, the nine
+  `crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.*` paths, the deal hook, the
+  reconciliation, the events `crm_customer_created` and `crm_product_sync_complete`; `.http`
+  `12` 0.8, 0.9, 3.5 to 3.7, 4.3
+- **Old backend:** serves them, off unless `ENABLE_ERPNEXT` (`backend/crm_app/integrations/erpnext/`)
+- **backend_v2:** serves none of them; a request answers the 404 of any unknown URL. Deal's
+  `erpnext_customer` and Product's `erpnext_item_code` stay as fields
+- **Why:** the owner does not expect to use ERPNext; it can be its own unit if that changes. The
+  settings screen already hides it (`frontend/src/components/Settings/Settings.vue:241-259`)
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-84. A synced lead resolves its Link answers
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
+  INTEGRATIONS int-6
+- **Where:** the Facebook lead sync and `retry/`, for a form question mapped to `lead_owner`, `source`,
+  `status`, `industry`, `territory` or `lost_reason`
+- **Old backend:** gives the model the answer as text, which a foreign key refuses, so the lead is
+  logged as a Failure (`backend/crm_app/integrations/facebook/sync.py:133-188`)
+- **Upstream:** sets the answer by name; a missing record is refused by the link check; `source` is
+  then always "Facebook" (`crm/lead_syncing/doctype/lead_sync_source/facebook.py:41-58`)
+- **backend_v2:** the lead is written through its serializer: an answer naming a record is linked, one
+  naming none is the serializer's refusal, logged as that lead's Failure. `source` is always
+  "Facebook". An answer mapped to `lead_owner` that names a user wins; otherwise Administrator. The
+  lead's save hooks run as before
+- **Why:** the mapping screen offers these fields, and upstream accepts them
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-85. WhatsApp replies and reactions link without a provider id
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
+  INTEGRATIONS int-7
+- **Where:** `POST /api/v1/leads/<name>/whatsapp-messages/`, `POST
+  /api/v1/deals/<name>/whatsapp-messages/` with `reply_to`, `POST
+  /api/v1/whatsapp-messages/<name>/react/`, and the two lists that show them
+- **Old backend:** a reply or reaction to a message with no `message_id` stores an empty reference and
+  shows no original (`backend/crm_app/integrations/whatsapp/api.py:176-186`)
+- **Upstream:** stores the same empty reference and shows the first row that also has no id
+  (`crm/api/whatsapp.py:209-250`)
+- **backend_v2:** `reply_to_message_id` holds the original's `message_id`, or its name when that is
+  empty; the original is looked up by either, among the rows already collected for the record
+- **Why:** no message gets a provider id here, because nothing is sent, and a reply should show what it
+  answers
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-86. A missing WhatsApp input is named
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
+  INTEGRATIONS int-7
+- **Where:** `POST /api/v1/leads/<name>/whatsapp-template/`, `POST
+  /api/v1/deals/<name>/whatsapp-template/` (`template`, `to`), `POST
+  /api/v1/whatsapp-messages/<name>/react/` (`emoji`)
+- **Old backend:** the three are required arguments, so a request without one fails when its inputs are
+  bound, a 500 (`backend/crm_app/integrations/whatsapp/api.py:233-255`,
+  `backend/frappe_core/method_views.py:57-64`)
+- **backend_v2:** 417 "template is required", "to is required" or "emoji is required", before the flag
+  and the access checks, as the old order. Only a key that is absent: one sent empty goes on as before
+- **Why:** a crash is not an answer (the kind of PE-57 to PE-59); the screen always sends them
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-87. The scheduled lead sync writes as Administrator
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
+  INTEGRATIONS int-6
+- **Where:** `owner` and `modified_by` on what the six scheduled Facebook jobs write: the leads, their
+  related rows, the Failed Lead Sync Logs
+- **Old backend:** the jobs run with no user, so the rows are stamped Guest
+  (`backend/crm_app/tasks.py:144-160`, `backend/frappe_core/session.py:24-34`)
+- **backend_v2:** Administrator, as Frappe's scheduler. `sync/` and `retry/` write as the manager who
+  called them. `lead_owner` is separate (PE-84)
+- **Why:** it is the system's own work, and upstream stamps it so
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-88. WhatsApp conversations are on leads and deals only
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
+  INTEGRATIONS int-7
+- **Where:** `GET` and `POST .../whatsapp-messages/`, `POST .../whatsapp-template/` under `leads/<name>/`
+  and `deals/<name>/` (old `crm.api.whatsapp.get_whatsapp_messages`, `create_whatsapp_message`,
+  `send_whatsapp_template`)
+- **Old backend:** takes any `reference_doctype` (`backend/crm_app/integrations/whatsapp/api.py:117-251`)
+- **backend_v2:** the two records the tab is on. A message on another record is read and written
+  through `whatsapp-messages/`, under that resource's rule, as before
+- **Why:** a REST route names its record (REBUILD_PLAN S6), and the screen uses only these two
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-89. Facebook paging stays on Facebook's host
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
+  INTEGRATIONS int-6
+- **Where:** the Facebook lead sync's and the fetch's next-page requests
+- **Old backend:** requests the next-page address the answer names
+  (`backend/crm_app/integrations/facebook/graph.py:95-102`)
+- **backend_v2:** requests it when its host is `graph.facebook.com`. Any other is not requested and
+  counts as a failed request: in a sync the source fails, with no lead of that run written and
+  `last_synced_at` unmoved; in the fetch the create is refused as PE-77 says
+- **Why:** v2 sends a source's token to Facebook's API host only
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
+
+### PE-90. An opt-in for Twilio's signature behind a proxy
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-204, A-205; flagged
+  for the owner); INTEGRATIONS int-2
+- **Where:** the four `POST /api/v1/webhooks/twilio/...` routes
+- **Old backend:** checks the signature over the address the server sees
+  (`backend/crm_app/integrations/twilio/handler.py:46-102`)
+- **backend_v2:** the same, unless `TRUST_PROXY_SSL_HEADER` is on in the environment; then the address
+  is `https` when the proxy's `X-Forwarded-Proto` says so. Off by default
+- **Why:** Twilio signs the `https` address it called, and a proxy that ends TLS passes the request on
+  as `http`. Only a deployment whose proxy always sets that header itself turns it on
+- **Recorded by:** the INTEGRATIONS spec, 12 Dec 2026
 
 ---
 
