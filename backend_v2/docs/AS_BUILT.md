@@ -842,6 +842,14 @@ is found or made, and the applications' names are stored in `twilio_apps` (text:
 280 characters). A failure undoes the row, not what Twilio made. `twilio-settings/fetch-applications/`
 does the last step alone.
 
+INTEGRATIONS int-5 adds the Facebook resources, all managers only: **Facebook Page**, **Facebook Lead
+Form** with its questions, **Lead Sync Source** and **Failed Lead Sync Log**. `integrations/graph.py` is
+the only code that asks Facebook: the token in a header, every page of an answer read, a next page
+only on `graph.facebook.com` (PE-89). With `ENABLE_FACEBOOK_LEAD_SYNC` on, creating a source with a token
+(`LeadSyncSourceSerializer.create`) first asks what would refuse the source, then fetches the pages
+and forms the token can see, then stores them and the source together (PE-77). One source per form:
+`LeadSyncSource.check_form` (PE-72).
+
 DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
 the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the
 Manager Dashboard's stored tiles in order, each with `data` from its builder or null (the spacer, an
