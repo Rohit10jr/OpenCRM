@@ -803,6 +803,19 @@ the import as the importing user; every owned run releases its own claim and bro
 `data_import_refresh` (the one task event without a user, §2 "Background work"). The old `.http`
 suite has no Data Import block, so nothing is generated for it.
 
+INTEGRATIONS (int-1) adds the outside services' ground in `integrations`. Four switches,
+`ENABLE_TWILIO`, `ENABLE_EXOTEL`, `ENABLE_FACEBOOK_LEAD_SYNC` and `ENABLE_WHATSAPP`, are read from
+the environment and off by default; the test settings turn each off whatever `.env` says. A phone
+provider is on when its switch **and** its settings row's `enabled` are (`integrations/telephony.py`);
+no provider SDK is imported (`tests/test_integration_isolation.py`). **CRM Twilio Settings** and
+**CRM Exotel Settings** are singletons, managers only, whose two rows `integrations/0002` writes
+blank; `auth_token`, `api_secret` and `api_token` are stored when sent and never answered (PE-69).
+**CRM Telephony Agent** (`telephony-agents/`) is any CRM role's (PE-91); its `save` keeps `mobile_no`
+and the phone table in step (PE-92), and its rename sets `user` (PE-31). `telephony/integrations/`,
+`telephony/twilio/enabled/`, `telephony/exotel/enabled/` and `telephony/default-medium/` answer any
+signed-in account, the last writing its own agent row only. `get_users` fills
+`is_telephony_agent`.
+
 DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
 the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the
 Manager Dashboard's stored tiles in order, each with `data` from its builder or null (the spacer, an
@@ -1100,6 +1113,14 @@ cannot create a list, create, delete, PUT, or name route. The inherited
 `GET <settings>/value/?field=<field>` action returns the scalar or `null` and applies the
 read object rule before sensitive and restricted field access.
 
+Nothing in the API creates the row, so write it with a data migration and a restore writer
+(`integrations/0002`, `integrations/restore.py`).
+
+**A credential the resource takes in and never shows** (PE-30, PE-69): an encrypted model field in
+`SENSITIVE_FIELDS`, and `core.serializers.WriteOnlySecretsMixin` before `DocumentSerializer` with
+`WRITE_ONLY_SECRETS = {field: upstream's label}` and `SECRET_MAX_LENGTH` (None for no limit). Empty
+or null keeps the stored value.
+
 ### Adding an action or an endpoint
 
 For an endpoint that is not a resource, subclass `core.views.BaseAPIView`, implement
@@ -1253,7 +1274,8 @@ object-write rule. Merge, missing, unchanged, taken, and write-denied refusals k
 old order, 417 status, and wording before `core.naming.validate_name` runs. A resource
 that renames its own way overrides four hooks (ACCOUNTS §10): `before_rename(instance,
 old, new)` right after the record is found, answering the name every later check uses;
-`name_taken(new, old)`; `rename_rule(user, instance)` in place of the write rule; and
+`name_taken(new, old)`; `rename_rule(user, instance)` in place of the write rule;
+`check_new_name(new)`, after the rule, which may refuse (CRM Telephony Agent: a user); and
 `on_renamed(old, new)`, which `rename_document` calls inside its transaction after the
 repointing and before the old row's delete. `core.rename.repoint_json_name_lists(old,
 new)` rewrites exact matches in every `_assign` / `_liked_by` list with `update()`. A
@@ -1262,8 +1284,8 @@ opts in where upstream's `allow_rename` is on (PE-24): today Email Account, Curr
 CRM Fields Layout, CRM Form Script, Salutation, Address and CRM Industry.
 
 `core.rename.rename_document` locks the original and completes the rename in one
-transaction. It inserts a hook-free copy under the new primary key (with a plain
-`FieldValue` naming field set to the new name, PE-31), temporarily parks
+transaction. It inserts a hook-free copy under the new primary key (with a
+`FieldValue` naming field, a link included, set to the new name, PE-31), temporarily parks
 non-key unique values, repoints every reverse FK/O2O (including hidden through-table
 relations), declared polymorphic child parent, declared `DYNAMIC_LINK_FIELDS` pair, and
 (PE-5, approved) every model's declared `TEXT_LINK_FIELDS` column that targets the renamed
