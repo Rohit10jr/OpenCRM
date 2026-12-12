@@ -26,8 +26,9 @@ from core.renderers import Envelope
 from core.roles import crm_role_list_rule, has_crm_role, is_manager, manager_list_rule
 from core.translate import _
 from core.views import BaseAPIView, DocumentViewSet, SingletonViewSet
+from sales.serializers import CRMLeadSerializer
 
-from . import exotel, telephony, twilio, twilio_account
+from . import exotel, facebook, tasks, telephony, twilio, twilio_account
 from .serializers import (
     FACEBOOK_LEAD_FORM_FIELDS,
     TELEPHONY_AGENT_FIELDS,
@@ -343,6 +344,16 @@ class LeadSyncSourceViewSet(
     def has_object_rule(user, document, ptype):
         return is_manager(user)
 
+    @action(detail=True, methods=("post",), url_path="sync")
+    def sync(self, request, *args, **kwargs):
+        """Upstream's document method `sync_leads`, "Sync Now" (PE-76): always queued, and not
+        asked whether the source is enabled."""
+        source = self._object_by_name("write")
+        facebook.check_switch()
+        facebook.require_form(source)
+        tasks.sync_lead_source.delay(source.pk, request.user.name)
+        return Response(Envelope(None, "message"))
+
 
 class FailedLeadSyncLogViewSet(
     UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, LinkSearchMixin, DocumentViewSet
@@ -361,3 +372,12 @@ class FailedLeadSyncLogViewSet(
     @staticmethod
     def has_object_rule(user, document, ptype):
         return is_manager(user)
+
+    @action(detail=True, methods=("post",), url_path="retry")
+    def retry(self, request, *args, **kwargs):
+        """Upstream's document method `retry_sync`, "Retry Sync" (PE-76): answers the lead."""
+        log = self._object_by_name("write")
+        facebook.check_switch()
+        lead = facebook.retry_lead(log, user=request.user)
+        serializer = CRMLeadSerializer(lead, context={"user": request.user})
+        return Response(Envelope(serializer.data, "message"))

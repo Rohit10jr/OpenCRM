@@ -2011,6 +2011,35 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** a phone number is not a number to count with, and a call from a known contact should say so
 - **Recorded by:** INTEGRATIONS int-3, 13 Dec 2026
 
+### PE-96. A later page that fails fails the Facebook sync
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-208, DECISIONS 116);
+  INTEGRATIONS int-6
+- **Where:** the Facebook lead sync, when a form's leads take more than one page
+- **Old backend:** a later page that is refused or cannot be read ends the list; the leads before it are
+  written and `last_synced_at` moves, so the rest are not asked for again
+  (`backend/crm_app/integrations/facebook/graph.py:get_paged`). The same past 100 pages. Upstream reads
+  one page
+- **backend_v2:** the source fails as when the first page is refused: no lead of that run is written,
+  `last_synced_at` stays, and the next run asks again. Past 100 pages (50,000 leads) what was read is
+  written and `last_synced_at` stays, and the log warns with the source's name: until somebody acts,
+  each run reads those pages again and logs their leads as duplicates
+- **Why:** every lead a form collects arrives
+- **Recorded by:** INTEGRATIONS int-6, 13 Dec 2026
+
+### PE-97. The next Facebook sync starts where this one asked
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-208, DECISIONS 116);
+  INTEGRATIONS int-6
+- **Where:** a Lead Sync Source's `last_synced_at` after a sync
+- **Old backend:** the time the batch ended (`backend/crm_app/integrations/facebook/sync.py:215-228`),
+  as upstream (`crm/lead_syncing/doctype/lead_sync_source/facebook.py:120-126`): a lead sent between
+  the request and that time is older than the next run's starting point
+- **backend_v2:** the time just before the request. A lead near it may be read twice, and the duplicate
+  check answers that
+- **Why:** every lead a form collects arrives
+- **Recorded by:** INTEGRATIONS int-6, 13 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet
