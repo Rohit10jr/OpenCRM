@@ -1,7 +1,11 @@
 """Serializers for the integrations resources."""
 
+from django.conf import settings
+from django.db import transaction
+
 from core.serializers import DocumentSerializer, WriteOnlySecretsMixin
 
+from . import twilio_account
 from .models import CRMExotelSettings, CRMTelephonyAgent, CRMTwilioSettings
 
 DOCUMENT_FIELDS = (
@@ -24,6 +28,22 @@ class CRMTwilioSettingsSerializer(WriteOnlySecretsMixin, DocumentSerializer):
 
     WRITE_ONLY_SECRETS = {"auth_token": "Auth Token", "api_secret": "API Secret"}
     SECRET_MAX_LENGTH = 140
+
+    def update(self, instance, validated_data):
+        """With Twilio on and an account named, the account is checked before anything is
+        stored and set up after it (PE-78); else the values are only stored."""
+        validated_data = self._secrets_checked(validated_data, instance.pk)
+        previous = instance.account_sid
+        account_sid = validated_data.get("account_sid", previous)
+        if not settings.ENABLE_TWILIO or not account_sid:
+            return super().update(instance, validated_data)
+
+        token = validated_data.get("auth_token") or instance.get_password("auth_token")
+        twilio_account.check_account(CRMTwilioSettings(account_sid=account_sid, auth_token=token))
+        with transaction.atomic():
+            row = super().update(instance, validated_data)
+            twilio_account.set_up_account(row, new_account=account_sid != previous, user=self.user)
+        return row
 
     class Meta:
         model = CRMTwilioSettings

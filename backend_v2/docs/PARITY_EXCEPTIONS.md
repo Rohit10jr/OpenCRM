@@ -1724,7 +1724,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   app found or created, the account checked again and its apps' names stored. A failure rolls the
   row back; a key or an app already created at Twilio stays there. A failed request for the apps is
   not translated, as upstream: 500. With the flag off, or no SID, the PATCH only stores, as the old
-  backend. The second route does the last part alone, for the managers, and answers null; with the
+  backend. `twilio_apps` is text of any length (the old column holds 280 characters, about ten
+  names; Twilio allows a thousand applications). The second route does the last part alone, for the managers, and answers null; with the
   flag off, 417 "Twilio configuration is missing"
 - **Why:** calling from the browser needs the key and the app, and the settings screen has no field
   for either

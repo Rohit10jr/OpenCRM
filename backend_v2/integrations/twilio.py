@@ -312,7 +312,7 @@ def call_time(value) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
-def _account_request(row: CRMTwilioSettings, method: str, path: str, **kwargs):
+def account_request(row: CRMTwilioSettings, method: str, path: str, **kwargs):
     """One REST call on the settings' account; raises on a refusal."""
     response = http.request(
         method,
@@ -328,7 +328,7 @@ def fetch_call(row: CRMTwilioSettings, call_sid: str) -> dict:
     """Twilio's own record of the call; `{}` when it cannot be had, so the webhook still
     writes what it brought."""
     try:
-        return _account_request(row, "GET", f"/Calls/{quote(call_sid, safe='')}.json").json() or {}
+        return account_request(row, "GET", f"/Calls/{quote(call_sid, safe='')}.json").json() or {}
     except Exception:
         logger.warning("twilio: call %s could not be fetched", call_sid, exc_info=True)
         return {}
@@ -403,7 +403,7 @@ def _send_to_call(row: CRMTwilioSettings, call_sid: str, status: dict) -> None:
     """A user-defined message on the call, sent once. The log already holds the status, so a
     failure is logged and the webhook still succeeds."""
     try:
-        _account_request(
+        account_request(
             row,
             "POST",
             f"/Calls/{quote(call_sid, safe='')}/UserDefinedMessages.json",

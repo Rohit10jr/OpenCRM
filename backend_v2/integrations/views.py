@@ -1,12 +1,16 @@
 """The integrations' resources and actions (specs/INTEGRATIONS.md §5)."""
 
+from django.conf import settings
+from django.db import transaction
 from django.http import HttpResponse
+from rest_framework.decorators import action
 from rest_framework.parsers import FormParser
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 
 from accounts.models import User
 from core.access import Access
-from core.exceptions import LinkValidationError, ValidationError
+from core.exceptions import LinkValidationError, ValidationError, throw
 from core.mixins import (
     AssignedUsersMixin,
     DeleteAttachmentMixin,
@@ -15,11 +19,12 @@ from core.mixins import (
     UploadMixin,
 )
 from core.query import by_name
+from core.renderers import Envelope
 from core.roles import crm_role_list_rule, has_crm_role, is_manager, manager_list_rule
 from core.translate import _
 from core.views import BaseAPIView, DocumentViewSet, SingletonViewSet
 
-from . import exotel, telephony, twilio
+from . import exotel, telephony, twilio, twilio_account
 from .serializers import (
     TELEPHONY_AGENT_FIELDS,
     CRMExotelSettingsSerializer,
@@ -41,6 +46,8 @@ class CRMTwilioSettingsViewSet(SingletonViewSet):
 
     access = Access.ruled()
     serializer_class = CRMTwilioSettingsSerializer
+    #: POST for `fetch-applications/` alone; the record itself is still read and changed only.
+    http_method_names = (*SingletonViewSet.http_method_names, "post")
     readable_fields = CRMTwilioSettingsSerializer.Meta.fields
     filterable_fields = sortable_fields = readable_fields
     searchable_fields = ()
@@ -52,6 +59,16 @@ class CRMTwilioSettingsViewSet(SingletonViewSet):
     @staticmethod
     def has_object_rule(user, document, ptype):
         return is_manager(user)
+
+    @action(detail=False, methods=("post",), url_path="fetch-applications")
+    def fetch_applications(self, request):
+        """Upstream's document method `fetch_applications`, "Refresh Apps" (PE-78)."""
+        row = self._singleton("write")
+        if not settings.ENABLE_TWILIO:
+            throw(_("Twilio configuration is missing"))
+        with transaction.atomic():
+            twilio_account.fetch_applications(row, user=request.user)
+        return Response(Envelope(None, "message"))
 
 
 class CRMExotelSettingsViewSet(SingletonViewSet):
