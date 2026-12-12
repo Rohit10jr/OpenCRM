@@ -55,11 +55,10 @@ def check_key(key: str | None) -> None:
         raise PermissionError(_("Unauthorized request"), title=_("Unauthorized"))
 
 
-def handle_event(event: dict, *, key: str | None) -> dict:
-    """`handle_request`, in the old order: the key, the switch, the live event for the call
-    screen, then the call log. A call that cannot be logged is acknowledged, not raised,
-    since Exotel sends a refused event again."""
-    check_key(key)
+def handle_event(event: dict) -> dict:
+    """`handle_request` after its key, which the view checks before it reads the event: the
+    switch, the live event for the call screen, then the call log. A call that cannot be
+    logged is acknowledged, not raised, since Exotel sends a refused event again."""
     if not exotel_enabled():
         return {"ok": False, "reason": "integration disabled"}
 

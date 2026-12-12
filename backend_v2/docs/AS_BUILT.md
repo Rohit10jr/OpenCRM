@@ -829,7 +829,8 @@ is right only with `TRUST_PROXY_SSL_HEADER` (PE-90).
 INTEGRATIONS int-3 adds Exotel calls (`integrations/exotel.py`). `webhooks/exotel/` is guest and takes
 GET (an incoming call: the event is the query string) and POST (a placed call's progress: the body),
 each value as it was sent (PE-98); the `key` in the query string is compared with the settings'
-`webhook_verify_token` before anything else. An event is published as `exotel_call` to everyone, then
+`webhook_verify_token` before anything else, a POST's body included, and the server's request lines show
+it as `[REDACTED]` (`integrations/request_log.py`). An event is published as `exotel_call` to everyone, then
 logged as `Guest`; one that cannot be logged answers `{"ok": false, "reason": "error"}`, not an error.
 `telephony/exotel/calls/` places a call from the caller's own agent numbers and logs it as theirs.
 
