@@ -212,6 +212,11 @@ def test_the_checks_come_in_order(twilio_on, api, settings, route):
     """`test_a_signed_request_from_another_account_is_refused`,
     `test_the_application_sid_is_checked_when_required` (voice only) and
     `test_a_disabled_integration_refuses_webhooks`."""
+    # R-80c 2: an address not signed for, with the wrong account and application too.
+    for wrong in ({"AccountSid": "AC-someone-else"}, {"ApplicationSid": "AP-wrong"}):
+        unsigned = deliver(api, route, _params(**wrong), token="another-token")
+        assert (unsigned.status_code, unsigned.json()["message"]) == (403, "Invalid Twilio signature")
+
     other = deliver(api, route, _params(AccountSid="AC-someone-else", ApplicationSid="AP-wrong"))
     assert (other.status_code, other.json()["message"]) == (403, "Invalid Twilio account")
 
@@ -283,6 +288,8 @@ def test_the_call_log_shape_matches_exotels(twilio_on, api):
     exotel, _ = record_call(
         call_id="EX-1", medium=MEDIUM_EXOTEL, call_type="Incoming", status="Completed", user="Guest"
     )
+    exotel = _log(exotel.pk)
+    assert set(vars(_log())) == set(vars(exotel))
     assert (exotel.type, exotel.status) == (_log().type, _log().status)
 
 
@@ -550,12 +557,39 @@ def test_the_status_is_kept_published_and_sent_to_the_call(logged, api, outbound
     assert (kwargs["attempts"], kwargs["auth"]) == (1, (ACCOUNT_SID, AUTH_TOKEN))
 
 
-def test_a_message_that_cannot_be_sent_leaves_the_webhook_done(logged, api, published):
+def test_the_log_then_the_event_then_one_message(logged, api, outbound, monkeypatch):
+    """R-80c 1: the order, and what one outbound request may take."""
+    steps = []
+    real = twilio.record_call
+    monkeypatch.setattr(
+        twilio, "record_call", lambda **kwargs: steps.append("log") or real(**kwargs)
+    )
+    monkeypatch.setattr(twilio.realtime, "publish", lambda *args: steps.append("event"))
+    sending = http.request
+
+    def request(method, url, **kwargs):
+        if method == "POST":
+            steps.append("message")
+        return sending(method, url, **kwargs)
+
+    monkeypatch.setattr(http, "request", request)
+    outbound.answers["/UserDefinedMessages.json"] = {"sid": "KX1"}
+    deliver(api, "call-status", _params(ParentCallSid="CA-twilio-1", Caller="+919876543210"))
+    assert steps == ["log", "event", "message"]
+    # No request names a timeout of its own, so the shared one applies.
+    assert all("timeout" not in kwargs for _, _, kwargs in outbound)
+    assert http.DEFAULT_TIMEOUT == (5, 20)
+
+
+def test_a_message_that_cannot_be_sent_leaves_the_webhook_done(logged, api, published, caplog):
     params = _params(ParentCallSid="CA-twilio-1", CallStatus="completed", Caller="+919876543210")
     response = deliver(api, "call-status", params)
     assert (response.status_code, response.json()) == (200, {"message": {"ok": True}})
     assert _log().status == "Completed"
     assert len(published) == 1
+    assert "the status of call CA-twilio-1 was not sent" in caplog.text
+    for secret in (AUTH_TOKEN, API_SECRET, "eyJ"):
+        assert secret not in caplog.text
 
 
 @pytest.mark.parametrize("route", ["recording", "call-status"])

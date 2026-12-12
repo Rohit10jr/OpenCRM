@@ -5,6 +5,8 @@ Ported from ``backend/tests/test_telephony_shared.py:221-286`` (REBUILD_PLAN S14
 that file is ACTIVITIES' (`tests/test_telephony_shared.py`). The writer is passed (S16).
 """
 
+from datetime import UTC, datetime
+
 import pytest
 
 from activities.models import CRMCallLog
@@ -44,6 +46,16 @@ def test_a_later_callback_does_not_blank_what_an_earlier_one_set():
     assert (getattr(log, "from"), getattr(log, "to")) == ("+911111111111", "+912222222222")
     # New: a call that lasted no time is a value; the type and the provider never change.
     assert (log.duration, log.type, log.telephony_medium) == (0, "Outgoing", "Twilio")
+
+
+def test_a_redelivery_keeps_who_and_when(alice, bob):
+    """New (R-80c 3): the four details a later callback leaves out."""
+    start, end = datetime(2026, 12, 1, 9, 0, tzinfo=UTC), datetime(2026, 12, 1, 9, 5, tzinfo=UTC)
+    record("CA-who", status="Ringing", caller=alice, receiver=bob, start_time=start, end_time=end)
+    log, created = record("CA-who")
+    assert created is False
+    assert (log.caller_id, log.receiver_id) == (alice.name, bob.name)
+    assert (log.start_time, log.end_time) == (start, end)
 
 
 def test_both_providers_produce_the_same_shape():
