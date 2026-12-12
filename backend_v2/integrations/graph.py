@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from core import http
@@ -46,7 +47,11 @@ def _next_page(address: str) -> str:
     parts = urlsplit(address)
     if (parts.scheme, parts.netloc) != ("https", API_HOST):
         raise FacebookApiError("The next page is not on Facebook's API host")
-    query = [(name, value) for name, value in parse_qsl(parts.query) if name != "access_token"]
+    query = [
+        (name, value)
+        for name, value in parse_qsl(parts.query)
+        if name.casefold() != "access_token"
+    ]
     return urlunsplit(parts._replace(query=urlencode(query)))
 
 
@@ -61,6 +66,16 @@ def _request(address: str, token: str, params: dict | None) -> dict:
     if not isinstance(body, dict):
         raise FacebookApiError(f"HTTP {response.status_code}, no readable answer")
     if response.status_code >= 400 or "error" in body:
-        message = (body.get("error") or {}).get("message")
-        raise FacebookApiError(message or f"HTTP {response.status_code}")
+        error = body.get("error")
+        message = error.get("message") if isinstance(error, dict) else error
+        raise FacebookApiError(_cleaned(str(message or f"HTTP {response.status_code}"), token))
     return body
+
+
+def _cleaned(message: str, token: str) -> str:
+    """Facebook's sentence with `[REDACTED]` for the token in use, for the userinfo of an address
+    in it, and for an address's `access_token`."""
+    if token:
+        message = message.replace(token, "[REDACTED]")
+    message = re.sub(r"(://)[^/\s@]+@", r"\1[REDACTED]@", message)
+    return re.sub(r"(access_token=)[^&\s\"'<>]+", r"\1[REDACTED]", message, flags=re.IGNORECASE)
