@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from core import children
 from core.doctypes import doctype_of, is_single
-from core.exceptions import DuplicateEntryError
+from core.exceptions import DuplicateEntryError, ValidationError
 from core.field_access import (
     hidden_from,
     readonly_fields,
@@ -180,6 +180,68 @@ class DocumentSerializer(serializers.ModelSerializer):
                 rows or [],
                 user=self.user,
             )
+
+
+def check_secret_length(reference, label, value, limit) -> None:
+    """PE-30: a secret over `limit` characters is refused, upstream's "Value too big" without
+    the value it echoes; the value is never trimmed."""
+    if value and len(value) > limit:
+        raise ValidationError(
+            _(
+                "{0}: '<strong>{1}</strong>' will get truncated, as max characters allowed is {2}"
+            ).format(reference, label, limit),
+            title=_("Value too big"),
+        )
+
+
+class WriteOnlySecretsMixin:
+    """PE-30, PE-69: the credentials a resource takes in and never shows. One sent on create
+    or PATCH is stored as sent (encrypted by the model); null or "" keeps the stored value.
+    They stay sensitive: never in a response, a filter or `fields`."""
+
+    #: Field name to upstream's label.
+    WRITE_ONLY_SECRETS = {}
+    #: None where the column has no limit.
+    SECRET_MAX_LENGTH = None
+
+    def get_fields(self):
+        fields = super().get_fields()
+        for name in self.WRITE_ONLY_SECRETS:
+            # Stored as sent: upstream does not trim a Password.
+            fields[name] = serializers.CharField(
+                write_only=True,
+                required=False,
+                allow_blank=True,
+                allow_null=True,
+                trim_whitespace=False,
+            )
+        return fields
+
+    def secrets_owner_name(self, validated_data) -> str:
+        """The name a refused create is reported under."""
+        return validated_data.get("name") or ""
+
+    def _secrets_checked(self, validated_data, name):
+        for fieldname, label in self.WRITE_ONLY_SECRETS.items():
+            if fieldname not in validated_data:
+                continue
+            if not validated_data[fieldname]:
+                validated_data.pop(fieldname)
+            elif self.SECRET_MAX_LENGTH is not None:
+                check_secret_length(
+                    f"{doctype_of(self.Meta.model)} {name}",
+                    label,
+                    validated_data[fieldname],
+                    self.SECRET_MAX_LENGTH,
+                )
+        return validated_data
+
+    def create(self, validated_data):
+        name = self.secrets_owner_name(validated_data)
+        return super().create(self._secrets_checked(validated_data, name))
+
+    def update(self, instance, validated_data):
+        return super().update(instance, self._secrets_checked(validated_data, instance.pk))
 
 
 def _duplicate_name_error(model, validated_data):
