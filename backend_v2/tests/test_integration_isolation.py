@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from integrations.models import CRMExotelSettings, CRMTelephonyAgent, CRMTwilioSettings
 
@@ -40,6 +42,12 @@ def test_every_integration_flag_is_off_by_default_and_has_its_own_switch():
     source = Path(base_settings.__file__).read_text(encoding="utf-8")
     for flag in FLAGS:
         assert f'{flag} = env.bool("{flag}", default=False)' in source, flag
+    # R-79b 4: the two other places that name them.
+    test_lines = (BACKEND / "config/settings/test.py").read_text(encoding="utf-8").splitlines()
+    example = (BACKEND / ".env.example").read_text(encoding="utf-8").splitlines()
+    for flag in FLAGS:
+        assert f"{flag} = False" in test_lines, flag
+        assert f"{flag}=False" in example, flag
 
 
 def test_no_provider_sdk_is_imported():
@@ -103,6 +111,19 @@ def test_a_provider_is_on_with_its_switch_and_its_row_only(make_user, api_as, se
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("path", [INTEGRATIONS, *ENABLED])
+def test_a_switch_that_is_off_reads_no_settings(auth_api, path):
+    """R-79b 3: the switch is asked first."""
+    CRMTwilioSettings.objects.update(enabled=True)
+    CRMExotelSettings.objects.update(enabled=True)
+    with CaptureQueriesContext(connection) as queries:
+        assert auth_api.get(path).status_code == 200
+    tables = (CRMTwilioSettings._meta.db_table, CRMExotelSettings._meta.db_table)
+    assert queries.captured_queries
+    assert not [q["sql"] for q in queries if any(table in q["sql"] for table in tables)]
+
+
+@pytest.mark.django_db
 def test_signed_out_and_the_other_methods(api, auth_api):
     for path in (INTEGRATIONS, *ENABLED):
         assert api.get(path).status_code == 401
@@ -127,6 +148,9 @@ def test_the_default_medium_is_the_callers_own(make_user, bob, administrator, ap
     assert CRMTelephonyAgent.objects.get(pk=bob.name).default_medium == "Exotel"
     assert client.get(INTEGRATIONS).json()["message"]["default_calling_medium"] == "Twilio"
 
+    # R-79b 2: the value is not checked, as `backend/`.
+    assert client.post(DEFAULT_MEDIUM, {"medium": "SIP"}, format="json").json() == {"message": "SIP"}
+    assert CRMTelephonyAgent.objects.get(pk=caller.name).default_medium == "SIP"
     assert client.post(DEFAULT_MEDIUM, {"medium": ""}, format="json").json() == {"message": None}
     assert CRMTelephonyAgent.objects.filter(user=caller).count() == 1
 

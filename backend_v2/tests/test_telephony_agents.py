@@ -7,8 +7,10 @@ New: who may use it (PE-91), the numbers kept in step (PE-92, upstream's
 """
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from accounts.models import User
+from activities.models import File
 from integrations.models import CRMTelephonyAgent, CRMTelephonyPhone
 
 pytestmark = pytest.mark.django_db
@@ -87,6 +89,43 @@ def test_who_uses_the_agents(caller, agent, api_as, make_user, name):
     assert client.post(AGENTS, {"user": other.name}, format="json").status_code == expected
     assert client.delete(record).status_code in ((200, 202) if allowed else (403,))
     assert CRMTelephonyAgent.objects.filter(pk=agent.pk).exists() is not allowed
+
+
+@pytest.mark.parametrize("name", CALLERS)
+def test_who_uses_the_agents_other_actions(
+    caller, agent, api_as, make_user, settings, tmp_path, name
+):
+    """The same rule on every routed action (R-79b 1)."""
+    settings.MEDIA_ROOT = tmp_path
+    client, allowed = api_as(caller(name)), CALLERS[name]
+    record, expected = f"{AGENTS}{agent.pk}/", 200 if allowed else 403
+
+    query = {"fieldname": "twilio_number", "filters": agent.pk}
+    value = client.get(f"{AGENTS}value/", query).json()["message"]
+    assert value == ({"twilio_number": "+15550001"} if allowed else {})
+    for found in (
+        client.get(f"{AGENTS}search/", {"txt": "bob"}),
+        client.post(f"{AGENTS}search/", {"txt": "bob"}, format="json"),
+    ):
+        assert found.status_code == 200
+        assert bool(found.json()["message"]) is allowed
+
+    assert client.get(f"{record}permissions/").status_code == expected
+    assert client.get(f"{record}assigned-users/").status_code == expected
+    attached = File.objects.filter(attached_to_doctype="CRM Telephony Agent", attached_to_name=agent.pk)
+    sent = client.post(
+        f"{AGENTS}upload/",
+        {"file": SimpleUploadedFile("zz.txt", b"zz"), "docname": agent.pk},
+        format="multipart",
+    )
+    assert (sent.status_code, attached.count()) == (expected, int(allowed))
+    removed = client.post(f"{record}delete-attachment/", {"file_url": "/files/none"}, format="json")
+    assert removed.status_code == expected
+
+    make_user("new@example.com")
+    renamed = client.post(f"{record}rename/", {"new_name": "new@example.com"}, format="json")
+    assert renamed.status_code == (200 if allowed else 417)
+    assert CRMTelephonyAgent.objects.get().user_id == ("new@example.com" if allowed else agent.pk)
 
 
 def test_the_rename_asks_the_same_rule(caller, agent, api_as, make_user):
