@@ -6,11 +6,12 @@ from __future__ import annotations
 import json
 import logging
 import traceback
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 from billiard.exceptions import SoftTimeLimitExceeded
 from django.contrib.auth import get_user_model
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -125,8 +126,30 @@ def _try_lock(name) -> bool:
 
 
 def _unlock(name) -> None:
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_unlock(hashtext(%s))", [str(name)])
+    """Give the lock back; when the query cannot run, close the session, which frees it."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock(hashtext(%s))", [str(name)])
+    except DatabaseError:
+        logger.exception("Data import lock not released, closing its session: %s", name)
+        connection.close()
+
+
+@contextmanager
+def _import_lock(name):
+    """Whether this delivery holds the import's lock, given back on the way out.
+
+    v2 only: it counts as held until the query has answered "no", so an exception raised once
+    the query ran (a soft time limit, a cursor failing to close) still gives it back. The old
+    task took the lock before its `try` (`run.py:210-213`). Unlocking a lock this session does
+    not hold does nothing."""
+    held = True
+    try:
+        held = _try_lock(name)
+        yield held
+    finally:
+        if held:
+            _unlock(name)
 
 
 def _publish_refresh(name) -> None:
@@ -146,10 +169,10 @@ def run_task(name, user_name, claimed_at) -> None:
     """The worker's six states, in order (specs/DATA_IMPORT.md §5; A-199, DECISIONS 106, 107).
     `claimed_at` is the ISO timestamp `start` queued; the job owns only that claim."""
     owned = datetime.fromisoformat(claimed_at) if isinstance(claimed_at, str) else claimed_at
-    # 1. Another delivery holds the lock: touch nothing.
-    if not _try_lock(name):
-        return
-    try:
+    with _import_lock(name) as held:
+        # 1. Another delivery holds the lock: touch nothing.
+        if not held:
+            return
         document = DataImport._default_manager.filter(pk=str(name)).first()
         # 2. The import is gone. 3. A stale or redelivered delivery: not its claim.
         if document is None or document.job_claimed_at is None or document.job_claimed_at != owned:
@@ -174,8 +197,6 @@ def run_task(name, user_name, claimed_at) -> None:
         finally:
             release(name, owned)
             _publish_refresh(name)
-    finally:
-        _unlock(name)
 
 
 def _reload(name) -> DataImport:
