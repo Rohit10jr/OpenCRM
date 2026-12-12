@@ -339,13 +339,26 @@ def run_import(document: DataImport, *, user):
 # --- The template -----------------------------------------------------------------------------
 
 
-def download_template(inputs, *, user):
+def download_template(
+    user,
+    /,
+    doctype=None,
+    export_fields=None,
+    export_records=None,
+    export_filters=None,
+    file_type="CSV",
+    **_ignored,
+):
     """`download_template` (old `api/data_import.py:26-68`), its checks in the old order: a
     System Manager or Administrator by name (403 "Not permitted"; UPSTREAM_BUGS.md 82); one of
     the six importable doctypes (403 "{doctype} is not available for data import"); a
     permission-filtered one-row read of it, an empty result accepted; CSV or Excel (417 "File
     type must be CSV or Excel"; UPSTREAM_BUGS.md 83). The old registry refusal after the
-    six-doctype check cannot be reached and is not carried. Answers the file itself."""
+    six-doctype check cannot be reached and is not carried. Answers the file itself.
+
+    The signature is the old function's, so a default stands only for an input that was not
+    sent. `doctype` was required there; not sent, it is refused as `None` is, and so is a list
+    or an object (PE-81). `user` is positional only: the caller, never an input."""
     from core.exceptions import throw
     from core.query import fetch_rows, parse_json_param
 
@@ -354,8 +367,7 @@ def download_template(inputs, *, user):
 
     if not is_importer(user):
         raise PermissionError(_("Not permitted"))
-    doctype = inputs.get("doctype")
-    if doctype not in IMPORTABLE_DOCTYPES:
+    if not isinstance(doctype, str) or doctype not in IMPORTABLE_DOCTYPES:
         raise PermissionError(
             _("{0} is not available for data import").format(doctype), title=_("Not Permitted")
         )
@@ -364,15 +376,12 @@ def download_template(inputs, *, user):
     # resource's list route makes, for a blank template too.
     fetch_rows(rule_queryset(resource_for(doctype), user), user=user, fields=["name"], limit_page_length=1)
 
-    file_type = inputs.get("file_type") or "CSV"
     if file_type not in ("CSV", "Excel"):
         throw(_("File type must be CSV or Excel"))
 
-    export_records = inputs.get("export_records")
-    export_filters = inputs.get("export_filters")
     return Exporter(
         doctype,
-        export_fields=parse_json_param(inputs.get("export_fields"), {}) or {},
+        export_fields=parse_json_param(export_fields, {}) or {},
         export_data=export_records != "blank_template",
         export_filters=parse_json_param(export_filters, export_filters),
         export_page_length=5 if export_records == "5_records" else None,

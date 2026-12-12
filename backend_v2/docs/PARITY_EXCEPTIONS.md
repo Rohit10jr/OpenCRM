@@ -1544,7 +1544,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** the port shortened upstream's user-facing text; the owner chose upstream's
 - **Recorded by:** the owner's decision after the DASHBOARD build, 5 Dec 2026
 
-PE-67 to PE-79 are reserved for INTEGRATIONS (its draft spec, paused by the owner).
+PE-67 to PE-79 are reserved for INTEGRATIONS (its draft spec).
 
 ### PE-80. An imported Link to DocType names a doctype the rebuild declares
 
@@ -1565,6 +1565,24 @@ PE-67 to PE-79 are reserved for INTEGRATIONS (its draft spec, paused by the owne
 - **Why:** an imported record cannot name a doctype the rebuild does not have, and a frozen copy
   of the old registry's names would go stale as units are built
 - **Recorded by:** A-201, after the di-1/di-2 review
+
+### PE-81. The import template refuses a missing or unusable `doctype`
+
+- **Status:** decided on the owner's behalf (12 Dec 2026; `temp` A-202, DECISIONS 109; Codex
+  R-78b1 finding 1): a crash replaced by a proper answer; built in DATA_IMPORT di-4
+- **Where:** `GET /api/v1/data-imports/template/` (old
+  `frappe.core.doctype.data_import.data_import.download_template`)
+- **Old backend:** `doctype` is a required argument (`backend/crm_app/api/data_import.py:27-33`),
+  so a request without it fails when its inputs are bound, a 500, for every signed-in caller; a
+  JSON list or object sent as `doctype` fails in the importable check (`:40`), a 500 for an importer
+- **backend_v2:** a System Manager, or Administrator by name, gets the refusal the old backend
+  gives any other doctype that cannot be imported: 403, `PermissionError`, title "Not Permitted",
+  "{doctype} is not available for data import" with the value as that sentence shows it. A
+  `doctype` not sent reads "None is not available for data import", the old answer to an explicit
+  `null`; a list reads "['CRM Task'] is not available for data import". Every other caller gets
+  403 "Not permitted" first, as for any other input
+- **Why:** the caller is told which input is wrong
+- **Recorded by:** A-202, after the di-3/di-4 review
 
 ---
 

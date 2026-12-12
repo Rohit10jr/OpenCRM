@@ -365,3 +365,101 @@ def test_an_unknown_input_is_ignored(api_as, callers):
         api_as(callers["sysmgr"]), "CRM Task", {"CRM Task": ["title"]}, export_page_length="5", junk="x",
     )
     assert (extra.status_code, extra.content) == (plain.status_code, plain.content)
+
+
+def test_an_input_named_user_is_not_the_caller(api_as, callers):
+    refused = download(api_as(callers["sales_user"]), "CRM Task", {"CRM Task": ["title"]}, user="Administrator")
+    assert (refused.status_code, refused.json()["message"]) == (403, "Not permitted")
+    allowed = download(api_as(callers["sysmgr"]), "CRM Task", {"CRM Task": ["title"]}, user="Guest")
+    assert allowed.status_code == 200
+
+
+# --- New: what the review added (R-78) -----------------------------------------------------------
+
+
+def test_json_string_inputs_are_decoded_as_the_old_dispatcher_decoded_them(api_as, system_manager):
+    CRMTask(title="Stored").save(user=system_manager)
+    client = api_as(system_manager)
+    blank = client.get(
+        PATH,
+        {
+            "doctype": '"CRM Task"',
+            "export_fields": json.dumps({"CRM Task": ["title"]}),
+            "export_records": '"blank_template"',
+            "file_type": '"CSV"',
+        },
+    )
+    assert blank.status_code == 200, blank.content[:300]
+    assert rows_of(blank) == [["Title"], [], []]
+    excel = download(client, '"CRM Task"', {"CRM Task": ["title"]}, file_type='"Excel"')
+    assert excel["Content-Disposition"] == 'attachment; filename="CRM Task.xlsx"'
+    limited = download(client, "CRM Task", {"CRM Task": ["title"]}, export_records='"5_records"')
+    assert rows_of(limited) == [["Title"], ["Stored"]]
+
+
+def test_the_file_type_defaults_only_when_it_is_not_sent(api_as, system_manager):
+    client = api_as(system_manager)
+    absent = client.get(
+        PATH,
+        {
+            "doctype": "CRM Task",
+            "export_fields": json.dumps({"CRM Task": ["title"]}),
+            "export_records": "blank_template",
+        },
+    )
+    assert absent.status_code == 200
+    assert absent["Content-Type"] == "text/csv"
+    for sent in ("", "null", '""', '["CSV"]'):
+        refused = download(client, "CRM Task", {"CRM Task": ["title"]}, file_type=sent)
+        assert refused.status_code == 417, sent
+        assert server_messages(refused) == [{"message": "File type must be CSV or Excel", "title": "Message"}]
+
+
+@pytest.mark.parametrize(
+    ("sent", "shown"),
+    [
+        (None, "None"),
+        ("null", "None"),
+        ("", ""),
+        ('["CRM Task"]', "['CRM Task']"),
+        ('{"name": "CRM Task"}', "{'name': 'CRM Task'}"),
+    ],
+)
+def test_a_missing_or_unusable_doctype_is_refused_pe_81(api_as, callers, sent, shown):
+    params = {} if sent is None else {"doctype": sent}
+    response = api_as(callers["sysmgr"]).get(PATH, params)
+    sentence = f"{shown} is not available for data import"
+    assert response.status_code == 403
+    body = response.json()
+    assert (body["exc_type"], body["message"], body["messages"]) == ("PermissionError", sentence, [sentence])
+    assert server_messages(response) == [{"message": sentence, "title": "Not Permitted"}]
+    # Who may call comes first, whatever the inputs.
+    refused = api_as(callers["sales_manager"]).get(PATH, params)
+    assert (refused.status_code, refused.json()["message"]) == (403, "Not permitted")
+
+
+def test_the_csv_quotes_text_and_not_numbers(api_as, system_manager):
+    deal = CRMDeal(status=CRMDealStatus.objects.get(pk="Qualification"), lead_name="100")
+    deal.save(user=system_manager)
+    CRMProducts(
+        parenttype="CRM Deal", parent=str(deal.pk), parentfield="products", idx=1, product_name="One", rate=10,
+    ).save(user=system_manager)
+    response = download(
+        api_as(system_manager),
+        "CRM Deal",
+        {"CRM Deal": ["lead_name"], "products": ["product_name", "rate"]},
+        export_records="all",
+    )
+    label = response.content.split(b"\r\n")[0].split(b",")[0]
+    assert response.content == label + b',"Product Name (Products)","Rate (Products)"\r\n"100","One",10.0\r\n'
+    assert label.startswith(b'"') and label.endswith(b'"')
+
+
+@pytest.mark.parametrize("trigger", ["=", "+", "-", "@", "\t", "\r"])
+def test_the_csv_guards_text_that_starts_like_a_formula(api_as, system_manager, trigger):
+    CRMTask(title=f"{trigger}1+1").save(user=system_manager)
+    CRMTask(title=f"a{trigger}b").save(user=system_manager)
+    response = download(api_as(system_manager), "CRM Task", {"CRM Task": ["title"]}, export_records="all")
+    # Newest first; only the leading character is guarded.
+    expected = f'"Title"\r\n"a{trigger}b"\r\n"\'{trigger}1+1"\r\n'
+    assert response.content == expected.encode()
