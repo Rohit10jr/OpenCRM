@@ -15,11 +15,14 @@ names the message and opens the lead (PE-70).
 New: the hierarchy's callers at both doors, PE-74, PE-85, PE-86, PE-88 and the destination check.
 """
 
+from datetime import UTC, datetime
+
 import pytest
 
 from accounts.models import User
 from activities.assignment import assign_to_user
 from activities.models import ToDo
+from contacts.models import Contact, ContactPhone
 from integrations import whatsapp
 from integrations.models import WhatsAppMessage
 from notifications.models import CRMNotification
@@ -310,24 +313,42 @@ def test_a_reply_carries_a_preview_of_what_it_replies_to(auth_api, alice, lead):
 PREVIEW = ("reply_message", "header", "footer", "reply_to", "reply_to_type", "reply_to_from")
 
 
-def test_a_reply_and_a_reaction_to_a_message_with_no_provider_id(auth_api, alice, lead):
-    """PE-85, written through the routes: each finds its own original, not the first with no id."""
+@pytest.mark.parametrize("kind", ["lead", "deal"])
+def test_a_reply_and_a_reaction_to_a_message_with_no_provider_id(auth_api, alice, lead, deal, kind):
+    """PE-85, written through the routes: each finds its own original, not the first with no id. The
+    deal shows its lead's earlier message as well (R-83c 4)."""
+    record = {"lead": lead, "deal": deal}[kind]
     _message(lead, alice, message="Earlier")
-    first = auth_api.post(thread(lead), {"message": "One", "to": "+9"}, format="json").json()["message"]
-    sent = auth_api.post(template(lead), {"template": "welcome", "to": "+9"}, format="json")
+    first = auth_api.post(thread(record), {"message": "One", "to": "+9"}, format="json").json()["message"]
+    sent = auth_api.post(template(record), {"template": "welcome", "to": "+9"}, format="json")
     second = sent.json()["message"]
     reply = {"message": "Answer", "to": "+9", "reply_to": second}
-    answer = auth_api.post(thread(lead), reply, format="json").json()["message"]
+    answer = auth_api.post(thread(record), reply, format="json").json()["message"]
     for emoji in ("\N{THUMBS UP SIGN}", "\N{HEAVY BLACK HEART}"):
         auth_api.post(f"{MESSAGES}{first}/react/", {"emoji": emoji}, format="json")
 
-    found = {row["name"]: row for row in rows(auth_api, lead)}
+    found = {row["name"]: row for row in rows(auth_api, record)}
     assert len(found) == 4
     assert found[first]["reaction"] == "\N{HEAVY BLACK HEART}"
     assert [name for name, row in found.items() if "reaction" in row] == [first]
     assert (found[answer]["reply_to"], found[answer]["reply_message"]) == (second, "welcome")
     assert (found[answer]["reply_to_from"], found[answer]["is_reply"]) == ("You", True)
     assert WhatsAppMessage.objects.get(pk=first).message_id == ""
+
+
+def test_a_deals_reply_to_its_leads_message(auth_api, alice, lead, deal):
+    """R-83c 4: the lead's rows are the deal's conversation too, for a reaction as for a reply."""
+    original = _message(lead, alice, message="Before", type="Incoming", **{"from": "+919876543210"})
+    sent = {"message": "After", "to": "+9", "reply_to": original.pk}
+    assert auth_api.post(thread(deal), sent, format="json").status_code == 200
+    auth_api.post(f"{MESSAGES}{original.pk}/react/", {"emoji": "x"}, format="json")
+    before, after = rows(auth_api, deal)
+    assert (before["reaction"], before["from_name"]) == ("x", "Ada Lovelace")
+    # `reply_to_from` names the reply's own record, as upstream.
+    assert (after["reply_to"], after["reply_message"], after["reply_to_from"]) == (
+        original.pk, "Before", "Ada L.",
+    )
+    assert "reply_to" not in rows(auth_api, lead)[0]
 
 
 def test_an_original_on_another_record_is_not_shown(auth_api, alice, lead):
@@ -432,6 +453,45 @@ def test_an_incoming_message_resolves_its_lead_from_the_number(alice, lead):
     assert sent.reference_name == lead.pk
 
 
+def test_whose_number_it_is_when_several_have_it(alice, administrator, deal):
+    """R-83c 1: a deal's primary contact, then the newest lead not converted, then the newest
+    contact; each by `modified`."""
+    number = "+919812345678"
+
+    def contact(name, year):
+        row = Contact.objects.create_for_user(user=administrator, first_name=name)
+        ContactPhone(parent_contact=row, phone=number, idx=1).save(user=administrator)
+        return dated(row, year)
+
+    def dated(row, year):
+        type(row).objects.filter(pk=row.pk).update(modified=datetime(year, 1, 1, tzinfo=UTC))
+        return row
+
+    def found():
+        row = WhatsAppMessage(type="Incoming", message="Hi", **{"from": number})
+        row.save(user=alice)
+        return row.reference_doctype, row.reference_name
+
+    older, newer = contact("Older", 2020), contact("Newer", 2021)
+    assert found() == ("Contact", newer.pk)
+
+    dated(_lead(alice, first_name="Old lead", mobile_no=number), 2020)
+    newest = dated(_lead(alice, first_name="New lead", mobile_no=number), 2021)
+    dated(_lead(alice, first_name="Converted", mobile_no=number, converted=True), 2022)
+    assert found() == ("CRM Lead", newest.pk)
+
+    CRMContacts(parent_deal=deal, contact=older, is_primary=False, idx=1).save(user=administrator)
+    assert found() == ("CRM Lead", newest.pk)
+    CRMContacts.objects.update(is_primary=True)
+    assert found() == ("CRM Deal", deal.pk)
+
+    other = CRMDeal(deal_owner=alice, status=CRMDealStatus.objects.get(pk="Qualification"))
+    other.save(user=alice)
+    CRMContacts(parent_deal=other, contact=newer, is_primary=True, idx=1).save(user=administrator)
+    dated(older, 2020), dated(newer, 2021)
+    assert found() == ("CRM Deal", other.pk)
+
+
 def test_an_unresolvable_number_still_stores_the_message(alice, monkeypatch, caplog):
     row = WhatsAppMessage(type="Incoming", message="Hi", **{"from": "+919999999999"})
     row.save(user=alice)
@@ -489,6 +549,19 @@ def test_an_incoming_message_notifies_the_assigned_agent(auth_api, alice, bob, a
     assert CRMNotification.objects.filter(type="WhatsApp").count() == 1
 
 
+def test_the_same_message_is_told_once_and_one_with_no_record_to_nobody(alice, bob, lead):
+    """R-83c 3."""
+    assign_to_user("CRM Lead", lead.pk, bob.name, by=alice.name)
+    incoming = _message(lead, alice, type="Incoming", **{"from": "+919876543210"})
+    whatsapp.notify_assignees(incoming, user=alice)
+    assert CRMNotification.objects.filter(type="WhatsApp").count() == 1
+
+    unknown = WhatsAppMessage(type="Incoming", message="Hi", **{"from": "+919999999999"})
+    unknown.save(user=alice)
+    assert unknown.reference_name == ""
+    assert CRMNotification.objects.filter(type="WhatsApp").count() == 1
+
+
 def test_an_outgoing_message_notifies_nobody(alice, bob, lead):
     assign_to_user("CRM Lead", lead.pk, bob.name, by=alice.name)
     _message(lead, alice)
@@ -504,27 +577,60 @@ def test_the_notification_text_escapes_the_reference_name():
 # --- ported: deleting a deal that has messages --------------------------------------------------------------
 
 
-def test_a_whatsapp_message_blocks_the_delete(api_as, administrator, alice, deal):
-    message = _message(deal, alice)
-    response = api_as(administrator).delete(f"/api/v1/deals/{deal.pk}/")
+def detail(record):
+    return thread(record).removesuffix("whatsapp-messages/")
+
+
+@pytest.fixture
+def talked_to(request, alice):
+    """The deal of the old tests, and a lead (R-83c 2), each with a message and no deal of its
+    own."""
+    if request.param == "deal":
+        return request.getfixturevalue("deal")
+    return _lead(alice, first_name="Solo")
+
+
+@pytest.mark.parametrize("talked_to", ["deal", "lead"], indirect=True)
+def test_a_whatsapp_message_blocks_the_delete(api_as, administrator, alice, talked_to):
+    message = _message(talked_to, alice)
+    response = api_as(administrator).delete(detail(talked_to))
     assert refusal(response) == (
         417,
-        f"Cannot delete or cancel because CRM Deal {deal.pk} is linked with WhatsApp Message {message.pk}",
+        f"Cannot delete or cancel because {talked_to.DOCTYPE} {talked_to.pk} is linked with "
+        f"WhatsApp Message {message.pk}",
     )
 
 
-def test_the_dialogs_unlink_clears_a_whatsapp_message_so_the_delete_works(auth_api, alice, deal):
-    message = _message(deal, alice)
-    linked = auth_api.get(f"/api/v1/deals/{deal.pk}/linked-documents/").json()["message"]
+def test_deleting_a_message(auth_api, alice, bob, lead):
+    """R-83c 2: gone when nothing links to it, kept while a notification does."""
+    quiet = _message(lead, alice)
+    assert auth_api.delete(f"{MESSAGES}{quiet.pk}/").status_code == 200
+    assert not WhatsAppMessage.objects.filter(pk=quiet.pk).exists()
+
+    assign_to_user("CRM Lead", lead.pk, bob.name, by=alice.name)
+    CRMLead.objects.filter(pk=lead.pk).update(lead_owner=alice)
+    told = _message(lead, alice, type="Incoming", **{"from": "+919876543210"})
+    notification = CRMNotification.objects.get(type="WhatsApp")
+    assert refusal(auth_api.delete(f"{MESSAGES}{told.pk}/")) == (
+        417,
+        f"Cannot delete or cancel because WhatsApp Message {told.pk} is linked with "
+        f"CRM Notification {notification.pk}",
+    )
+
+
+@pytest.mark.parametrize("talked_to", ["deal", "lead"], indirect=True)
+def test_the_dialogs_unlink_clears_a_whatsapp_message_so_the_delete_works(auth_api, alice, talked_to):
+    message = _message(talked_to, alice)
+    linked = auth_api.get(f"{detail(talked_to)}linked-documents/").json()["message"]
     items = [
         {"doctype": row["reference_doctype"], "docname": row["reference_docname"]} for row in linked
     ]
     assert items == [{"doctype": "WhatsApp Message", "docname": message.pk}]
     unlinked = auth_api.post(
-        f"/api/v1/deals/{deal.pk}/linked-documents/", {"items": items, "delete": False}, format="json"
+        f"{detail(talked_to)}linked-documents/", {"items": items, "delete": False}, format="json"
     )
     assert unlinked.status_code == 200, unlinked.content[:300]
-    deleted = auth_api.delete(f"/api/v1/deals/{deal.pk}/")
+    deleted = auth_api.delete(detail(talked_to))
     assert deleted.status_code == 200, deleted.content[:300]
     assert WhatsAppMessage.objects.get(pk=message.pk).reference_name == ""
     assert User.objects.filter(pk=alice.pk).exists()
