@@ -1,5 +1,9 @@
 """The integrations' resources and actions (specs/INTEGRATIONS.md §5)."""
 
+from django.http import HttpResponse
+from rest_framework.parsers import FormParser
+from rest_framework.permissions import AllowAny
+
 from accounts.models import User
 from core.access import Access
 from core.exceptions import LinkValidationError, ValidationError
@@ -15,7 +19,7 @@ from core.roles import crm_role_list_rule, has_crm_role, is_manager, manager_lis
 from core.translate import _
 from core.views import BaseAPIView, DocumentViewSet, SingletonViewSet
 
-from . import telephony
+from . import telephony, twilio
 from .serializers import (
     TELEPHONY_AGENT_FIELDS,
     CRMExotelSettingsSerializer,
@@ -122,3 +126,68 @@ class ExotelEnabledView(BaseAPIView):
 
     def get(self, request):
         return self.envelope(telephony.exotel_enabled())
+
+
+class TwilioAccessTokenView(BaseAPIView):
+    """`crm.integrations.twilio.api.generate_access_token`, for any signed-in account: its own
+    identity only."""
+
+    def post(self, request):
+        return self.envelope(twilio.access_token(request.user))
+
+
+class _TwilioWebhookView(BaseAPIView):
+    """A request Twilio signs: guest, a form POST. Only the form's fields are the event, and
+    the address is signed with its query string, so nothing is read from there."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+    parser_classes = (FormParser,)
+    needs_application = False
+
+    def post(self, request):
+        fields = request.data
+        params = fields.dict() if hasattr(fields, "dict") else dict(fields)
+        row = twilio.check_request(
+            params,
+            url=request.build_absolute_uri(),
+            signature=request.headers.get("X-Twilio-Signature"),
+            application=self.needs_application,
+        )
+        return self.answer(params, row)
+
+
+class _TwilioCallView(_TwilioWebhookView):
+    """Twilio asks what to do with a call: TwiML, as XML (PE-67)."""
+
+    handle = None
+
+    def answer(self, params, row):
+        return HttpResponse(type(self).handle(params, row), content_type="text/xml")
+
+
+class TwilioVoiceView(_TwilioCallView):
+    """`crm.integrations.twilio.api.voice`: a call placed from the browser."""
+
+    needs_application = True
+    handle = staticmethod(twilio.voice)
+
+
+class TwilioIncomingCallView(_TwilioCallView):
+    """`crm.integrations.twilio.api.twilio_incoming_call_handler`."""
+
+    handle = staticmethod(twilio.incoming_call)
+
+
+class TwilioRecordingView(_TwilioWebhookView):
+    """`crm.integrations.twilio.api.update_recording_info`."""
+
+    def answer(self, params, row):
+        return self.envelope(twilio.recording_ready(params, row))
+
+
+class TwilioCallStatusView(_TwilioWebhookView):
+    """`crm.integrations.twilio.api.update_call_status_info`."""
+
+    def answer(self, params, row):
+        return self.envelope(twilio.call_status_changed(params, row))

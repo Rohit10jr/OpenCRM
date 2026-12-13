@@ -11,7 +11,12 @@ from .views import (
     CRMTwilioSettingsViewSet,
     DefaultMediumView,
     ExotelEnabledView,
+    TwilioAccessTokenView,
+    TwilioCallStatusView,
     TwilioEnabledView,
+    TwilioIncomingCallView,
+    TwilioRecordingView,
+    TwilioVoiceView,
 )
 
 urlpatterns = [
@@ -19,6 +24,12 @@ urlpatterns = [
     re_path(r"^telephony/default-medium/?$", DefaultMediumView.as_view(), name="telephony-default-medium"),
     re_path(r"^telephony/twilio/enabled/?$", TwilioEnabledView.as_view(), name="telephony-twilio-enabled"),
     re_path(r"^telephony/exotel/enabled/?$", ExotelEnabledView.as_view(), name="telephony-exotel-enabled"),
+    re_path(r"^telephony/twilio/access-token/?$", TwilioAccessTokenView.as_view(), name="telephony-twilio-access-token"),
+    # Called by the provider, not by the frontend (REBUILD_PLAN S25 (6)).
+    re_path(r"^webhooks/twilio/voice/?$", TwilioVoiceView.as_view(), name="webhook-twilio-voice"),
+    re_path(r"^webhooks/twilio/incoming-call/?$", TwilioIncomingCallView.as_view(), name="webhook-twilio-incoming-call"),
+    re_path(r"^webhooks/twilio/recording/?$", TwilioRecordingView.as_view(), name="webhook-twilio-recording"),
+    re_path(r"^webhooks/twilio/call-status/?$", TwilioCallStatusView.as_view(), name="webhook-twilio-call-status"),
 ]
 
 singleton_router = SingletonRouter()

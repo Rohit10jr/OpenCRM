@@ -816,6 +816,16 @@ and the phone table in step (PE-92), and its rename sets `user` (PE-31). `teleph
 signed-in account, the last writing its own agent row only. `get_users` fills
 `is_telephony_agent`.
 
+INTEGRATIONS int-2 adds Twilio calls (`integrations/twilio.py`). `telephony/twilio/access-token/`
+signs the caller's own browser token. The four `webhooks/twilio/` routes are guest form POSTs with
+no authentication class; `check_request` asks, in order, that Twilio is on, the signature over the
+address Twilio called and the form's fields, the account, and for `voice/` the application.
+`voice/` and `incoming-call/` answer TwiML as XML (PE-67). Every provider call is written by
+`integrations/calls.py:record_call`, keyed on the provider's call id, as the user passed to it:
+`Guest` for a webhook. `call-status/` publishes `twilio_call_status` and sends the same fields to the
+call, and a failure to send is logged only (PE-79). Behind a proxy that ends HTTPS the signed address
+is right only with `TRUST_PROXY_SSL_HEADER` (PE-90).
+
 DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
 the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the
 Manager Dashboard's stored tiles in order, each with `data` from its builder or null (the spacer, an

@@ -1963,6 +1963,20 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** a crash is not an answer (the kind of PE-57 to PE-59); the screen always sends it
 - **Recorded by:** INTEGRATIONS int-1, 13 Dec 2026
 
+### PE-94. A provider's call by Administrator keeps its caller
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-207, DECISIONS 115);
+  INTEGRATIONS int-2
+- **Where:** the `caller` and `receiver` of a call log written by a Twilio or Exotel webhook, or by
+  `POST /api/v1/telephony/exotel/calls/`
+- **Old backend:** looks the user up in lower case only
+  (`backend/crm_app/integrations/twilio/handler.py:_user`, `exotel/handler.py:_agent_user`), so
+  "Administrator" is not found and the call has no caller
+- **Upstream:** stores the name as it comes (`crm/integrations/twilio/twilio_handler.py:248-252`)
+- **backend_v2:** looks for the name as it comes, then in lower case
+- **Why:** the timeline shows who called
+- **Recorded by:** INTEGRATIONS int-2, 13 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet
