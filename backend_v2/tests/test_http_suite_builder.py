@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -1028,7 +1029,13 @@ def test_what_the_old_file_created_and_deleted_is_written_by_patch():
     ):
         assert f"PATCH {{{{host}}}}/api/v1/{route}-settings/" in blocks[number]
     assert "# @expect $.message.api_secret absent" in blocks["2.2a"]
-    assert any('"auth_token": "ZZ-token"' in line for line in blocks["2.2a"])
+    # R-84c 1: the API cannot clear a secret, so none is written; every other value is blanked.
+    written = {}
+    for number in ("2.2a", "3.1a", "4.1a", "4.2a"):
+        body = json.loads(next(line for line in blocks[number] if line.startswith("{")))
+        assert not {"api_secret", "auth_token", "api_token"} & set(body), number
+        written[number] = {field for field, value in body.items() if field != "enabled"}
+    assert (written["2.2a"], written["3.1a"]) == (written["4.1a"], written["4.2a"])
 
 
 def test_a_teardown_delete_purges_the_records_notifications_first():

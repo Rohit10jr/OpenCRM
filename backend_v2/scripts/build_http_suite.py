@@ -994,8 +994,9 @@ def _rewrite_expectations(blocks: list[HttpBlock], filename: str) -> None:
 #: A request the old file does not have, added after the block it names: (file, block) ->
 #: (title, method, route, body, expectations). A settings record has one row, which the API
 #: neither creates nor deletes (PE-1), so what 12 2.2 and 3.1 created is written by PATCH, and
-#: what 4.1 and 4.2 deleted is blanked (a secret sent empty is kept, PE-69). A body of None is
-#: the named block's own.
+#: what 4.1 and 4.2 deleted is blanked. A body of None is the named block's own, less
+#: `WRITE_ONLY`: a secret sent empty is kept (PE-69), so one written here could not be put back.
+WRITE_ONLY = ("api_secret", "auth_token", "api_token")
 ADDED_AFTER: dict[tuple[str, str], tuple] = {
     ("12_settings_singletons.http", "2.2"): (
         "2.2a its one row exists already: a PATCH writes the values -> 200", "PATCH",
@@ -1029,7 +1030,9 @@ def _add_requests(blocks: list[HttpBlock], filename: str, bodies: dict[str, str 
         if added is None:
             continue
         title, method, route, body, expects = added
-        sent = bodies[_number(blocks[index])] if body is None else json.dumps(body)
+        if body is None:
+            body = json.loads(bodies[_number(blocks[index])] or "{}")
+            body = {field: value for field, value in body.items() if field not in WRITE_ONLY}
         index += 1
         blocks.insert(index, HttpBlock(
             title=title,
@@ -1040,7 +1043,7 @@ def _add_requests(blocks: list[HttpBlock], filename: str, bodies: dict[str, str 
                 "Authorization: Bearer {{token}}",
                 "Content-Type: application/json",
                 "",
-                sent,
+                json.dumps(body),
                 "",
             ],
         ))

@@ -875,7 +875,9 @@ INTEGRATIONS int-8 regenerates the `.http` suite: `12`'s Twilio, Exotel and Lead
 against v2 and nothing in it waits. A route-map row that says "not served (PE-n)" has no REST copy
 (`# @not-served`, ERPNext's under PE-83), and `ADDED_AFTER` in the builder holds the four requests the old
 file has no counterpart for: a settings record is written and blanked by PATCH, since the API neither
-creates nor deletes it (PE-1).
+creates nor deletes it (PE-1). They write and blank `account_sid`, `api_key`, `twiml_sid` and `app_name`
+for Twilio, `account_sid`, `api_key`, `subdomain` and `webhook_verify_token` for Exotel, and turn both
+off; the three secrets are not sent, because the API keeps a stored one (PE-69).
 
 INTEGRATIONS int-9 serves a call's recording (PE-82): `GET /private/files/call-recordings/<call log>/`,
 outside `/api/v1/` because the player is an audio element, which carries the cookie kept for
