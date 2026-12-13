@@ -17,6 +17,8 @@ association the timeline reads; the `links` rows are the looser "also mentions" 
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from django.db import transaction
 
 from core.exceptions import DoesNotExistError, PermissionError as APIPermissionError, throw
@@ -25,9 +27,8 @@ from core.translate import _
 
 PARENTTYPE = "CRM Call Log"
 
-#: The old `recording_url_path` (`api/call_log.py:41-46`), unchanged (spec §8 row 10): a
-#: path `backend/` does not serve either; INTEGRATIONS decides the recording route.
-RECORDING_URL_PATH = "/api/method/crm.integrations.api.get_recording_url?call_log_name={0}"
+#: Where the player asks for a call's recording (`integrations/file_urls.py`, PE-82).
+RECORDING_URL_PATH = "/private/files/call-recordings/{0}/"
 
 #: The standard fields upstream's `meta.fields` leaves out (`call_log.py:115-121`): a
 #: caller cannot pick the new lead's name or stamps.
@@ -135,7 +136,7 @@ def get_call_log(call, *, user) -> dict:
     context = {"user": user}
     data = dict(CRMCallLogSerializer(call, context=context).data)
     if data.get("recording_url"):
-        data["recording_url_path"] = RECORDING_URL_PATH.format(call.pk)
+        data["recording_url_path"] = RECORDING_URL_PATH.format(quote(call.pk, safe=""))
     data = parse_call_log(data)
 
     notes: list[dict] = []

@@ -4,7 +4,7 @@ import json
 
 from django.conf import settings
 from django.db import transaction
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden
 from rest_framework.decorators import action
 from rest_framework.exceptions import ParseError
 from rest_framework.parsers import BaseParser, FormParser, MultiPartParser
@@ -12,9 +12,18 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from accounts.models import User
+from activities.file_views import FORBIDDEN, authenticated_user
+from activities.models import CRMCallLog
 from activities.permissions import CommunicationRules
+from activities.views import CRMCallLogViewSet
 from core.access import Access
-from core.exceptions import LinkValidationError, ValidationError, throw
+from core.exceptions import (
+    DoesNotExistError,
+    LinkValidationError,
+    PermissionError,
+    ValidationError,
+    throw,
+)
 from core.inputs import build_payload
 from core.mixins import (
     AssignedUsersMixin,
@@ -30,7 +39,7 @@ from core.translate import _
 from core.views import BaseAPIView, DocumentViewSet, SingletonViewSet
 from sales.serializers import CRMLeadSerializer
 
-from . import exotel, facebook, tasks, telephony, twilio, twilio_account, whatsapp
+from . import exotel, facebook, recordings, tasks, telephony, twilio, twilio_account, whatsapp
 from .serializers import (
     FACEBOOK_LEAD_FORM_FIELDS,
     TELEPHONY_AGENT_FIELDS,
@@ -459,3 +468,29 @@ class WhatsAppTemplateView(BaseAPIView):
                 template=required_input(inputs, "template"), to=required_input(inputs, "to"),
             )
         )
+
+
+class CallRecordingView(BaseAPIView):
+    """Upstream's `crm.integrations.api.get_recording_url` (PE-82), outside `/api/v1/`
+    (`integrations/file_urls.py`). The caller is found as a private file finds them, by header or
+    by cookie, then asked the call log's own read rule."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+
+    def perform_content_negotiation(self, request, force=False):
+        """A player accepts sound, not JSON; a refusal is JSON all the same."""
+        return super().perform_content_negotiation(request, force=True)
+
+    def get(self, request, name):
+        user = authenticated_user(request._request)
+        if user is None:
+            return HttpResponseForbidden(FORBIDDEN)
+        log = by_name(CRMCallLog, name).first()
+        if log is None:
+            raise DoesNotExistError(_("Call log not found"))
+        if CRMCallLogViewSet.has_object_rule(user, log, "read") is False:
+            raise PermissionError(
+                _("No permission for {0} {1}").format(log.DOCTYPE, name), title=_("Not Permitted")
+            )
+        return recordings.recording_response(log, range_header=request.headers.get("Range"))

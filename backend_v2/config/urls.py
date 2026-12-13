@@ -21,6 +21,8 @@ urlpatterns = [
     path("api/v1/", include("notifications.urls")),
     path("api/v1/", include("dashboard.urls")),
     # The stored file URLs, outside `api/v1/` (activities/file_urls.py; spec §8 row 6).
+    # The call recordings first: the private-file route would match their address too.
+    path("", include("integrations.file_urls")),
     path("", include("activities.file_urls")),
     re_path(r"^.*$", not_found),
 ]
