@@ -2,10 +2,8 @@
 
 import json
 
-from rest_framework import serializers
-
 from core.exceptions import ValidationError
-from core.serializers import DocumentSerializer
+from core.serializers import DocumentSerializer, WriteOnlySecretsMixin, check_secret_length
 
 from .layouts import validated_layout_text
 from .models import (
@@ -113,45 +111,16 @@ class FCRMSettingsSerializer(DocumentSerializer):
         fields = (*DOCUMENT_FIELDS, *FCRM_SETTINGS_FIELDS, "dropdown_items")
 
 
-class EmailAccountSerializer(DocumentSerializer):
-    """PE-30: a non-empty `password` or `api_secret` sent on create or PATCH is stored
-    (encrypted by the model); null or "" leaves the stored value. Both stay sensitive:
-    write-only here, never in a response, a filter or `fields`."""
+class EmailAccountSerializer(WriteOnlySecretsMixin, DocumentSerializer):
+    """PE-30: a non-empty `password` or `api_secret` sent on create or PATCH is stored."""
 
     #: The credentials the resource takes in but never shows, with upstream's labels.
     WRITE_ONLY_SECRETS = {"password": "Password", "api_secret": "API Secret"}
     #: Upstream's Password fieldtype is varchar 140.
     SECRET_MAX_LENGTH = 140
 
-    def get_fields(self):
-        fields = super().get_fields()
-        for name in self.WRITE_ONLY_SECRETS:
-            # Stored as sent: upstream does not trim a Password.
-            fields[name] = serializers.CharField(
-                write_only=True,
-                required=False,
-                allow_blank=True,
-                allow_null=True,
-                trim_whitespace=False,
-            )
-        return fields
-
-    def _secrets_checked(self, validated_data, name):
-        for fieldname in self.WRITE_ONLY_SECRETS:
-            if fieldname not in validated_data:
-                continue
-            if not validated_data[fieldname]:
-                validated_data.pop(fieldname)
-            else:
-                check_secret_length(name, fieldname, validated_data[fieldname])
-        return validated_data
-
-    def create(self, validated_data):
-        name = validated_data.get("email_account_name") or ""
-        return super().create(self._secrets_checked(validated_data, name))
-
-    def update(self, instance, validated_data):
-        return super().update(instance, self._secrets_checked(validated_data, instance.pk))
+    def secrets_owner_name(self, validated_data):
+        return validated_data.get("email_account_name") or ""
 
     class Meta:
         model = EmailAccount
@@ -195,18 +164,14 @@ class EmailAccountSerializer(DocumentSerializer):
         )
 
 
-def check_secret_length(account_name, fieldname, value) -> None:
-    """PE-30: a password or API secret over 140 characters is refused, upstream's "Value
-    too big" without the value it echoes; the value is never trimmed. The resource and
-    `email-accounts/setup/` both ask this (A-90 item 13, Codex R-12)."""
-    label = EmailAccountSerializer.WRITE_ONLY_SECRETS[fieldname]
-    limit = EmailAccountSerializer.SECRET_MAX_LENGTH
-    if value and len(value) > limit:
-        raise ValidationError(
-            f"Email Account {account_name}: '<strong>{label}</strong>' will get "
-            f"truncated, as max characters allowed is {limit}",
-            title="Value too big",
-        )
+def check_account_secret_length(account_name, fieldname, value) -> None:
+    """The resource's check, for `email-accounts/setup/` (A-90 item 13, Codex R-12)."""
+    check_secret_length(
+        f"Email Account {account_name}",
+        EmailAccountSerializer.WRITE_ONLY_SECRETS[fieldname],
+        value,
+        EmailAccountSerializer.SECRET_MAX_LENGTH,
+    )
 
 
 class CRMFieldsLayoutSerializer(DocumentSerializer):

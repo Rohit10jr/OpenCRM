@@ -24,6 +24,7 @@ from configuration.models import (
 from contacts.models import CRMIndustry, Gender, Salutation
 from dashboard.layout import DEFAULT_DASHBOARD_LAYOUT_JSON, MANAGER_DASHBOARD
 from dashboard.models import CRMDashboard
+from integrations.models import CRMExotelSettings, CRMTwilioSettings
 
 pytestmark = pytest.mark.django_db
 
@@ -41,6 +42,7 @@ KEYS = [
     "genders",
     "industries",
     "dashboard",
+    "telephony_settings",
 ]
 
 
@@ -97,6 +99,15 @@ def test_a_missing_system_settings_row_comes_back():
     counts, _ = run()
     assert counts["system_settings"] == 1
     assert SystemSettings.objects.filter(pk="System Settings").exists()
+
+
+def test_a_missing_telephony_settings_row_comes_back_and_the_other_is_left():
+    CRMExotelSettings.objects.all().delete()
+    CRMTwilioSettings.objects.update(account_sid="ACkept")
+    counts, _ = run("--force")
+    assert counts["telephony_settings"] == 1
+    assert CRMExotelSettings.objects.get().pk == "CRM Exotel Settings"
+    assert CRMTwilioSettings.objects.get().account_sid == "ACkept"
 
 
 def test_an_edited_default_stays_edited():

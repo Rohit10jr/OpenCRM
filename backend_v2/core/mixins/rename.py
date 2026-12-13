@@ -18,7 +18,7 @@ class RenameMixin:
     ``before_rename`` (normalises and refuses, right after the record is found),
     ``name_taken``, ``rename_rule`` and ``on_renamed`` (inside the rename's transaction).
     The defaults keep the old order and answers: merge, missing, unchanged, taken, the
-    write rule, then ``validate_name``.
+    write rule, then ``check_new_name``.
     """
 
     def before_rename(self, instance, old_name: str, new_name: str) -> str:
@@ -30,6 +30,10 @@ class RenameMixin:
 
     def rename_rule(self, user, instance) -> bool:
         return self.has_object_rule(user, instance, "write") is not False
+
+    def check_new_name(self, new_name: str) -> str:
+        """Answer the name as stored; may refuse. After the write rule."""
+        return validate_name(self.document_type, new_name)
 
     def on_renamed(self, old_name: str, new_name: str) -> None:
         """Called inside the rename's transaction, after the references are repointed
@@ -67,7 +71,7 @@ class RenameMixin:
                 )
             )
 
-        new_name = validate_name(self.document_type, new_name)
+        new_name = self.check_new_name(new_name)
         return Response(
             Envelope(
                 rename_document(

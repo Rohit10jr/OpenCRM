@@ -92,7 +92,7 @@ each provider the same way, each independent of the other (`B:integrations/api.p
 |---|---|---|
 | CRM Twilio Settings (`:305-351`), single | `enabled`, `record_calls`; `account_sid`, `api_key`, `api_secret`, `auth_token`, `twiml_sid`, `twilio_apps` (280 characters), `app_name` (140) | managers only, reads included (`B:permissions/__init__.py:111-120`, `platform_docs.py:239-257`); `api_secret`, `auth_token` sensitive and encrypted (`:332-339`); `api_key`, `twiml_sid` restricted (`:341-348`); `TRACKED_FIELDS` (`:330`) |
 | CRM Exotel Settings (`:354-380`), single | `enabled`, `record_call`; `account_sid`, `api_key`, `api_token`, `webhook_verify_token` (280), `subdomain` (140) | managers only; `api_token` sensitive and encrypted (`:364-368`); `webhook_verify_token`, `api_key`, `account_sid` restricted (`:370-377`); `webhook_verify_token` plaintext at rest (SECURITY_MODEL `:328-339`) |
-| CRM Telephony Agent (`:261-284`), named by `user` | `user` (one-to-one, CASCADE), `user_name` (fetched from the user's full name), `mobile_no`, `exotel_number`, `twilio_number`, `default_medium` ("", Twilio, Exotel), `call_receiving_device` (Computer, Phone; default Computer), child `phone_nos` | reviewed-open: every CRM role reads, writes, creates, deletes (REBUILD_PLAN S21; SECURITY_MODEL `:352`; upstream `crm_telephony_agent.json:103-139`) |
+| CRM Telephony Agent (`:261-284`), named by `user` | `user` (one-to-one, CASCADE), `user_name` (fetched from the user's full name), `mobile_no`, `exotel_number`, `twilio_number`, `default_medium` ("", Twilio, Exotel), `call_receiving_device` (Computer, Phone; default Computer), child `phone_nos` | no rule in `backend/`; v2, as upstream: every CRM role reads, writes, creates, deletes (PE-91; REBUILD_PLAN S21; SECURITY_MODEL `:352`; upstream `crm_telephony_agent.json:103-139`) |
 | CRM Telephony Phone (`:287-302`), child | `number` (required), `is_primary` (default false) | n/a |
 
 **Managers** are Administrator by name, or a user holding System Manager or Sales Manager;
@@ -125,7 +125,7 @@ one. v2 stores them: PE-69.
 | Path | Caller | Answer |
 |---|---|---|
 | `is_call_integration_enabled` (`B:integrations/api.py:28-76`) | any account | `{"integrations": {"twilio": bool, "exotel": bool}, "default_calling_medium": <the caller's agent's, or null>}` |
-| `set_default_calling_medium(medium)` (`:79-97`) | any account | creates or updates **the caller's own** agent row; answers the stored value or null; the value is not checked |
+| `set_default_calling_medium(medium)` (`:79-97`) | any account | creates or updates **the caller's own** agent row; answers the stored value or null; the value is not checked; without `medium`, PE-93 |
 | `twilio.api.is_enabled`, `exotel.handler.is_integration_enabled` | any account | a bool (§3.1) |
 | `generate_access_token` (`twilio/handler.py:263-285`, `client.py:102-136`) | any account | `{}` when off; `{"ok": false, "error": "caller_phone_identity_missing", "detail": "Phone number is not mapped to the caller"}` without a `twilio_number`; else `{"token": <JWT>}`, HS256 with `api_secret`, header `cty: twilio-fpa;v=1`, one hour |
 | `make_a_call(to_number, from_number=None, caller_id=None)` (`exotel/handler.py:225-278`, `client.py:106-151`) | any account | 417 in this order, with titles: "Please setup Exotel intergration" ("Integration Not Enabled", `:234-235`); "You do not have Exotel Number set in your Telephony Agent" ("Exotel Number Missing", `:245-249`); "Exotel Number {caller_id} is not valid" ("Invalid Exotel Number", `:251-252`); "You do not have mobile number set in your Telephony Agent" ("Mobile Number Missing", `:254-258`); "Could not reach Exotel" ("Exotel Unreachable", `client.py:131-135`); the provider's `RestException` message or "Exotel request failed" ("Exotel Exception", `:137-146`); success: an Outgoing call log when `Call.Sid` is present, and Exotel's `Call` dict plus `CallSid` |
@@ -364,6 +364,11 @@ nobody.
   sentence is a template under `_` (S27). The four flags go in `V2:config/settings/base.py`, off,
   and `.env.example` as `ENABLE_TWILIO`, `ENABLE_EXOTEL`, `ENABLE_FACEBOOK_LEAD_SYNC` and
   `ENABLE_WHATSAPP`; the test settings set them off and each test turns on its own.
+- **The two telephony settings rows** are written blank by a data migration, as Administrator, since
+  the settings resources create nothing (PE-1) and upstream's singles always exist;
+  `restore_defaults` adds a missing one and changes none.
+- **CRM Telephony Agent:** a CRM role on the list and the records (PE-91); its numbers kept in step
+  (PE-92); a rename only to a user (PE-31).
 - **`integrations.urls` is included before `sales.urls`** in `V2:config/urls.py`: the record routes
   take names with slashes, so `leads/<name>/whatsapp-messages/` must be matched first (as
   `sales.urls` stands before `contacts.urls` for `linked-deals/`).
@@ -607,8 +612,7 @@ Test data built once per module where a test needs many callers (A-189).
 `test_dynamic_link_declarations.py`; `test_write_stamps.py` wherever a service saves.
 
 Each milestone writes its own AS_BUILT paragraph. One review each for int-1 and int-2; int-3 with
-int-4, int-5 with int-6, int-7 with int-8 may share one (LESSONS 36). No default rows, so
-`restore_defaults` does not apply.
+int-4, int-5 with int-6, int-7 with int-8 may share one (LESSONS 36).
 
 ## 8. Parity exceptions
 
@@ -638,6 +642,9 @@ Each is written out in `V2:docs/PARITY_EXCEPTIONS.md` with the old answer, the n
 | PE-88 | WhatsApp conversations on leads and deals only | int-7 |
 | PE-89 | Facebook paging stays on Facebook's host | int-6 |
 | PE-90 | the proxy opt-in for Twilio's signature address | int-2 |
+| PE-91 | CRM Telephony Agent needs a CRM role | int-1 |
+| PE-92 | an agent's number and its phone table stay in step | int-1 |
+| PE-93 | `default-medium/` names a missing `medium` | int-1 |
 
 **Kept as `backend/` (recorded here, no PE):**
 

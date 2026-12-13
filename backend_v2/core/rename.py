@@ -26,15 +26,14 @@ def _copy_under(original, new_name: str):
 
 
 def _naming_field(model):
-    """PE-31: the plain field a `FieldValue` name is taken from, as upstream's
+    """PE-31: the field a `FieldValue` name is taken from, a link included, as upstream's
     `update_autoname_field` sets it (`frappe/model/rename_doc.py:323-328`, `field:`
-    autonames only). A link naming field keeps its value, unlike upstream; decided when
-    CRM Telephony Agent (`field:user`) is specified."""
+    autonames only). A resource whose naming field is a link checks first that the new name
+    is a record (`RenameMixin.check_new_name`)."""
     strategy = getattr(model, "NAME_STRATEGY", None)
     if not isinstance(strategy, FieldValue):
         return None
-    field = model._meta.get_field(strategy.fieldname)
-    return None if field.is_relation else field
+    return model._meta.get_field(strategy.fieldname)
 
 
 def _repoint_foreign_keys(model, old: str, new: str) -> None:
