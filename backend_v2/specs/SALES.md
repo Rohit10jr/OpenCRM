@@ -1,6 +1,6 @@
 # SALES — leads, deals, and everything that describes them
 
-**Status: Ready (30 Nov 2026; `temp` A-110 spec check, A-114 spec review, A-115).** Read from `backend/` at `django-rebuild` `959e8aa`. All paths under `backend/crm_app/` unless stated. SLA holds PE-48 and PE-49; SALES' own exceptions start at PE-50.
+**Status: Done (merged 2 Dec 2026, PRs #116 to #120 and #122 to #129; `temp` A-110 spec check, A-114 spec review, A-115); the body diff has not run (§7).** Read from `backend/` at `django-rebuild` `959e8aa`. All paths under `backend/crm_app/` unless stated. SLA holds PE-48 and PE-49; SALES' own exceptions start at PE-50.
 
 ## 1. Scope
 

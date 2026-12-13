@@ -1,6 +1,7 @@
 # SLA — service level agreements and response deadlines
 
-**Status: Ready (30 Nov 2026; `temp` A-109 spec check, A-111 spec review, A-112).** Written from `backend/` at
+**Status: Done (merged 2 Dec 2026, PRs #113 to #115; `temp` A-109 spec check, A-111 spec review, A-112).**
+Written from `backend/` at
 `django-rebuild` `959e8aa`; upstream read at the port's base (`CRM\crm`, tag `port-base`).
 Paths are from the repository root.
 
