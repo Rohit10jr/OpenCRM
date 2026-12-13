@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest'
+import {
+  COLLECTIONS,
+  DOCUMENTS,
+  RESOURCES,
+  ROUTES,
+  RouteError,
+  encodeName,
+  resolveRoute,
+  routeUrl,
+  type RoutePath,
+} from './routes'
+
+describe('resolveRoute', () => {
+  it('sends a plain entry to its route, inputs unchanged in the body', () => {
+    expect(resolveRoute('login', { usr: 'ada@example.com', pwd: 'x' })).toEqual({
+      method: 'POST',
+      url: '/api/v1/auth/login/',
+      data: { usr: 'ada@example.com', pwd: 'x' },
+    })
+  })
+
+  it('moves the named input into the route and out of the body', () => {
+    expect(
+      resolveRoute('crm.api.user.update_user_role', { user: 'ada@example.com', new_role: 'Sales User' }),
+    ).toEqual({
+      method: 'POST',
+      url: '/api/v1/users/ada%40example.com/update-role/',
+      data: { new_role: 'Sales User' },
+    })
+  })
+
+  it('turns the record type into its resource, and drops it from the inputs', () => {
+    expect(
+      resolveRoute('crm.api.doc.delete_bulk_docs', { doctype: 'CRM Lead', items: ['a', 'b'] }),
+    ).toEqual({ method: 'POST', url: '/api/v1/leads/bulk-delete/', data: { items: ['a', 'b'] } })
+  })
+
+  it('puts a GET route’s inputs in the query string, JSON-encoding what is not a scalar', () => {
+    const resolved = resolveRoute('crm.api.doc.get_data', {
+      doctype: 'CRM Deal',
+      filters: { status: 'Open' },
+      columns: [{ key: 'name' }],
+      page_length: 20,
+      order_by: 'modified desc',
+      kanban: false,
+      view: null,
+      group_by_field: undefined,
+    })
+    expect(resolved).toEqual({
+      method: 'GET',
+      url: '/api/v1/deals/list-view/',
+      params: {
+        filters: '{"status":"Open"}',
+        columns: '[{"key":"name"}]',
+        page_length: '20',
+        order_by: 'modified desc',
+        kanban: 'false',
+      },
+    })
+    expect(resolved).not.toHaveProperty('data')
+  })
+
+  it('keeps `doctype` as an input where the route does not take it', () => {
+    expect(resolveRoute('crm.api.doc.sort_options', { doctype: 'CRM Lead' })).toEqual({
+      method: 'GET',
+      url: '/api/v1/meta/sort-options/',
+      params: { doctype: 'CRM Lead' },
+    })
+  })
+
+  it('reshapes set_value into a PATCH of the one field', () => {
+    expect(
+      resolveRoute('frappe.client.set_value', {
+        doctype: 'CRM Deal',
+        name: 'CRM-DEAL-2026-00001',
+        fieldname: 'status',
+        value: 'Won',
+      }),
+    ).toEqual({
+      method: 'PATCH',
+      url: '/api/v1/deals/CRM-DEAL-2026-00001/',
+      data: { status: 'Won' },
+    })
+  })
+
+  it('accepts set_value with an object of fields, as Frappe does', () => {
+    expect(
+      resolveRoute('frappe.client.set_value', {
+        doctype: 'User',
+        name: 'ada@example.com',
+        fieldname: { first_name: 'Ada', last_name: 'L' },
+      }),
+    ).toEqual({
+      method: 'PATCH',
+      url: '/api/v1/users/ada%40example.com/',
+      data: { first_name: 'Ada', last_name: 'L' },
+    })
+  })
+
+  it('leaves the name out of a settings record’s route', () => {
+    expect(
+      resolveRoute('frappe.client.set_value', {
+        doctype: 'FCRM Settings',
+        name: 'FCRM Settings',
+        fieldname: 'currency',
+        value: 'EUR',
+      }),
+    ).toEqual({ method: 'PATCH', url: '/api/v1/crm-settings/', data: { currency: 'EUR' } })
+    expect(resolveRoute('frappe.client.get', { doctype: 'CRM Twilio Settings', name: 'x' })).toEqual(
+      { method: 'GET', url: '/api/v1/twilio-settings/' },
+    )
+  })
+
+  it('carries a name with a slash, a space, #, ? and % so the backend reads it back whole', () => {
+    const name = 'R/GA #1? 100%'
+    const { url } = resolveRoute('frappe.client.get', { doctype: 'CRM Organization', name })
+    expect(url).toBe('/api/v1/organizations/R/GA%20%231%3F%20100%25/')
+    // What the server does with the path: percent-decode it, and match the name lazily
+    // before the trailing slash (`core/routers.py`, lookup `.+?`).
+    const decoded = decodeURIComponent(url)
+    expect(/^\/api\/v1\/organizations\/(.+?)\/?$/.exec(decoded)?.[1]).toBe(name)
+    // And through the URL parser the browser uses, nothing is cut at `#` or `?`.
+    const parsed = new URL(url, 'http://127.0.0.1')
+    expect(parsed.search).toBe('')
+    expect(parsed.hash).toBe('')
+    expect(decodeURIComponent(parsed.pathname)).toBe(`/api/v1/organizations/${name}/`)
+  })
+
+  it('carries an integer name', () => {
+    expect(resolveRoute('frappe.client.delete', { doctype: 'CRM Task', name: 42 })).toEqual({
+      method: 'DELETE',
+      url: '/api/v1/tasks/42/',
+    })
+  })
+
+  it('uses the `doc` input as the body of an insert', () => {
+    expect(
+      resolveRoute('frappe.client.insert', { doctype: 'CRM Lead', doc: { first_name: 'Ada' } }),
+    ).toEqual({ method: 'POST', url: '/api/v1/leads/', data: { first_name: 'Ada' } })
+  })
+
+  it('takes the record type out of a multipart form and keeps the rest of the form', () => {
+    const form = new FormData()
+    form.append('doctype', 'CRM Deal')
+    form.append('docname', 'CRM-DEAL-2026-00001')
+    form.append('is_private', '1')
+    const resolved = resolveRoute('upload_file', form)
+    expect(resolved.url).toBe('/api/v1/deals/upload/')
+    const sent = resolved.data as FormData
+    expect(sent.get('doctype')).toBeNull()
+    expect(sent.get('docname')).toBe('CRM-DEAL-2026-00001')
+    // The caller's form is not changed.
+    expect(form.get('doctype')).toBe('CRM Deal')
+  })
+
+  it('does not change the caller’s inputs', () => {
+    const args = { doctype: 'CRM Lead', name: 'L-1', fieldname: 'status', value: 'Open' }
+    resolveRoute('frappe.client.set_value', args)
+    expect(args).toEqual({ doctype: 'CRM Lead', name: 'L-1', fieldname: 'status', value: 'Open' })
+  })
+
+  it('refuses an unserved entry, with its reason', () => {
+    expect(() =>
+      resolveRoute('crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.run_product_sync'),
+    ).toThrow(/not served: ERPNext is not built in backend_v2 \(PE-83\)/)
+  })
+
+  it('refuses a call it cannot carry', () => {
+    expect(() => resolveRoute('crm.api.doc.get_data', {})).toThrow(RouteError)
+    expect(() => resolveRoute('crm.api.doc.get_data', { doctype: 'No Such Type' })).toThrow(
+      /no route serves the record type No Such Type/,
+    )
+    expect(() => resolveRoute('crm.api.doc.get_data', { doctype: 'CRM Product' })).toThrow(
+      /not served for CRM Product/,
+    )
+    expect(() => resolveRoute('frappe.client.get', { doctype: 'ERPNext CRM Settings' })).toThrow(
+      /PE-83/,
+    )
+    expect(() => resolveRoute('crm.api.user.update_user_role', { new_role: 'x' })).toThrow(
+      /needs `user`/,
+    )
+    // A dynamic string that escaped the type still sends nothing.
+    expect(() => resolveRoute('no.such.path' as RoutePath)).toThrow(/not in the route table/)
+  })
+
+  it('does not compile with a path the table does not know', () => {
+    // @ts-expect-error: `npm run typecheck` fails if this ever compiles.
+    expect(() => resolveRoute('no.such.path')).toThrow(RouteError)
+  })
+
+  it('gives the refresh route', () => {
+    expect(routeUrl('token/refresh')).toBe('/api/v1/auth/token/refresh/')
+  })
+})
+
+describe('the table', () => {
+  it('names a resource for every record type a route is served on', () => {
+    for (const [path, entry] of Object.entries(ROUTES)) {
+      if ('unserved' in entry) continue
+      const route: string = entry.route
+      const usesResource = route.includes('<resource>')
+      expect(usesResource, path).toBe(Boolean('resourceFrom' in entry && entry.resourceFrom))
+      expect(usesResource, path).toBe(Boolean('on' in entry && entry.on?.length))
+      if ('nameFrom' in entry) expect(route, path).toContain('<name>')
+      expect(route, path).toMatch(/^\/api\/v1\/.*\/$/)
+    }
+  })
+
+  it('splits the record types into collections and singletons', () => {
+    expect(COLLECTIONS).toContain('CRM Lead')
+    expect(COLLECTIONS).not.toContain('FCRM Settings')
+    expect(DOCUMENTS).toContain('FCRM Settings')
+    expect(DOCUMENTS).not.toContain('ERPNext CRM Settings')
+    expect(DOCUMENTS).not.toContain('DocType')
+    expect(RESOURCES['CRM Lead']).toEqual({ segment: 'leads', kind: 'collection' })
+  })
+
+  it('encodes each part of a name and keeps its slashes', () => {
+    expect(encodeName('a/b c')).toBe('a/b%20c')
+    expect(encodeName('x#y?z%')).toBe('x%23y%3Fz%25')
+  })
+})
