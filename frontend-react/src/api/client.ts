@@ -124,4 +124,3 @@ export async function call<T = unknown>(path: RoutePath, args: Inputs = {}): Pro
 export function callGet<T = unknown>(path: RoutePath, params: Inputs = {}): Promise<T> {
   return call<T>(path, params)
 }
-export { encodeParams } from './routes'
