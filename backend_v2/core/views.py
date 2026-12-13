@@ -3,6 +3,7 @@
 import copy
 
 from django.core.exceptions import FieldDoesNotExist
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import JsonResponse
@@ -278,6 +279,15 @@ class DocumentViewSet(
             match = None
         return dict(match or {})
 
+    def _name_value(self, name: str):
+        """The filter value for a document's bare name: none matches when the resource is named
+        by an integer and `name` is not one."""
+        try:
+            self.document_model._meta.pk.to_python(name)
+        except DjangoValidationError:
+            return ["in", []]
+        return name
+
     @action(detail=False, methods=("get",), url_path="value")
     def value(self, request):
         fields = parse_json_param(request.query_params.get("fieldname"), None)
@@ -287,9 +297,12 @@ class DocumentViewSet(
             fields = list(fields)
         fields = [str(field) for field in fields]
 
-        filters = parse_json_param(request.query_params.get("filters"), None)
+        sent = request.query_params.get("filters")
+        filters = parse_json_param(sent, None)
+        if isinstance(filters, (int, float)) and not isinstance(filters, bool):
+            filters = sent  # a name that reads as a number (PE-99)
         if isinstance(filters, str):
-            filters = {"name": filters}
+            filters = {"name": self._name_value(filters)}
         if not filters:
             filters = None
 
