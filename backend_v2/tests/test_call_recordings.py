@@ -226,11 +226,15 @@ def test_only_sound_or_video_is_answered_as_itself(call, auth_api, web, sent, an
 @pytest.mark.parametrize(
     "answer", [(404, {}, b""), (500, {}, b""), requests.ConnectionError("refused"), requests.Timeout("slow")]
 )
-def test_a_provider_that_does_not_give_it(call, auth_api, web, caplog, answer):
+def test_a_provider_that_does_not_give_it(call, auth_api, web, providers, caplog, answer):
+    """Logged with the call's name and nothing of the credentials it was asked with (R-84c 2)."""
     log = call()
     web[TWILIO_URL.removeprefix("https://")] = answer
     assert message(auth_api.get(PATH)) == (404, "Recording URL not found")
+    assert web.sent[0]["auth"] == TWILIO
     assert log.pk in caplog.text
+    for secret in ("SK1", "twilio-secret", "EK1", "exotel-token", TWILIO.removeprefix("Basic "), "Authorization"):
+        assert secret not in caplog.text
 
 
 # --- which addresses -------------------------------------------------------------------------------
