@@ -136,9 +136,7 @@ def test_the_resources_are_the_managers(
     record = f"{path}{row}/"
 
     assert [r["name"] for r in client.get(path).json()["message"]] == ([row] if allowed else [])
-    # As JSON text: a log's name is ten hex digits, and one that reads as a number would be
-    # taken for one (`test_a_name_that_reads_as_a_number`).
-    query = {"fieldname": "name", "filters": json.dumps(row)}
+    query = {"fieldname": "name", "filters": row}
     value = client.get(f"{path}value/", query).json()["message"]
     assert value == ({"name": row} if allowed else {})
     for found in (client.get(f"{path}search/"), client.post(f"{path}search/", {}, format="json")):
@@ -170,22 +168,18 @@ def test_the_resources_are_the_managers(
     assert client.delete(record).status_code in ((200, 202) if allowed else (403,))
 
 
-@pytest.mark.parametrize("name,read_as", [("9104086683", "int"), ("12e4567890", "float")])
-def test_a_name_that_reads_as_a_number(client, administrator, name, read_as):
-    """`value/` reads `filters` as JSON, so such a name sent bare is a number and no filter, 400,
-    as the old `frappe.client.get_value` answers it (`backend/crm_app/api/client.py:237-243`,
-    `frappe_core/filters.py:109`). Sent as JSON text, or as a filter, it is the name."""
+@pytest.mark.parametrize("name", ["9104086683", "12e4567890"])
+def test_a_name_that_reads_as_a_number(client, administrator, name):
+    """A log's name is ten hex digits, so it can read as a number. `value/` finds it however it is
+    sent: bare (PE-99; the old backend answers 400), as JSON text, or as a filter."""
     FailedLeadSyncLog(name=name).save(user=administrator)
 
     def value(filters):
         return client.get(f"{LOGS}value/", {"fieldname": "name", "filters": filters})
 
-    for filters in (json.dumps(name), json.dumps({"name": name}), json.dumps([["name", "=", name]])):
+    as_filters = json.dumps({"name": name}), json.dumps([["name", "=", name]])
+    for filters in (name, json.dumps(name), *as_filters):
         assert value(filters).json() == {"message": {"name": name}}
-    bare = value(name)
-    assert (bare.status_code, bare.json()["message"]) == (
-        400, f"Unsupported filter shape: {read_as}",
-    )
     assert client.get(f"{LOGS}{name}/").json()["message"]["name"] == name
 
 
