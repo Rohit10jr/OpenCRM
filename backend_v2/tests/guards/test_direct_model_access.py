@@ -219,6 +219,10 @@ DIRECT_MANAGER_READS = {
         "The caller's own agent row, for the numbers they call with (old "
         "integrations/exotel/handler.py:237-243)."
     ),
+    ("integrations/whatsapp.py", "conversation", "WhatsAppMessage.objects"): (
+        "The messages on a lead or deal the caller was just found to read, and on the deal's "
+        "lead, asked for too (old integrations/whatsapp/api.py:117-162)."
+    ),
     ("integrations/facebook.py", "question_mapping", "FacebookLeadFormQuestion.objects"): (
         "Which lead field each answer on the synced form fills, for the job or for a manager's "
         "retry; a child table with no route (old integrations/facebook/sync.py:97-116)."

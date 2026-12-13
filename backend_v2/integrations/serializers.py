@@ -14,6 +14,7 @@ from .models import (
     FacebookPage,
     FailedLeadSyncLog,
     LeadSyncSource,
+    WhatsAppMessage,
 )
 
 DOCUMENT_FIELDS = (
@@ -169,3 +170,28 @@ class FailedLeadSyncLogSerializer(DocumentSerializer):
     class Meta:
         model = FailedLeadSyncLog
         fields = (*DOCUMENT_FIELDS, "type", "lead_data", "traceback", "source")
+
+
+class WhatsAppMessageSerializer(DocumentSerializer):
+    class Meta:
+        model = WhatsAppMessage
+        fields = (
+            *DOCUMENT_FIELDS,
+            "type",
+            "from",
+            "to",
+            "message",
+            "content_type",
+            "message_type",
+            "attach",
+            "status",
+            "message_id",
+            "is_reply",
+            "reply_to_message_id",
+            "template",
+            "use_template",
+            "template_parameters",
+            "template_header_parameters",
+            "reference_doctype",
+            "reference_name",
+        )

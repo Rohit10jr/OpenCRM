@@ -3,7 +3,7 @@
 The old `upload_file` took any doctype as data (`backend/crm_app/api/upload.py:59-189`); v2
 serves it on each document resource (`core.mixins.UploadMixin`, S24), asking that resource's own
 rule for write on the record `docname` names, or on a candidate when the name is not saved yet
-(`upload.py:66-77`). A-165's floor: every one of the 44 resources (34 in act-6b; Email Template joined in act-9, Assignment Rule in act-10, Tag in act-11, CRM Dashboard in DASHBOARD's dash-1, Data Import in DATA_IMPORT's di-2, CRM Telephony Agent in INTEGRATIONS' int-1, the four Facebook ones in int-5) (the route exists, a refused
+(`upload.py:66-77`). A-165's floor: every one of the 45 resources (34 in act-6b; Email Template joined in act-9, Assignment Rule in act-10, Tag in act-11, CRM Dashboard in DASHBOARD's dash-1, Data Import in DATA_IMPORT's di-2, CRM Telephony Agent in INTEGRATIONS' int-1, the four Facebook ones in int-5, WhatsApp Message in int-7) (the route exists, a refused
 caller, a permitted caller attaches and the File row names the record), and the eleven SALES
 callers on a lead, a deal, a contact, a lead source (PE-49 option B: a Sales User may not
 attach), a manager-only settings resource (CRM Service Level Agreement), a task, and a name not
@@ -22,7 +22,7 @@ from tests.test_file_protection import CALLERS, _caller, world  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
-#: The 44 resources that take an upload (every document resource but the four settings
+#: The 45 resources that take an upload (every document resource but the four settings
 #: records and `files/`, whose `upload/` attaches to nothing).
 EXPECTED = {
     "User", "CRM Invitation", "CRM Sales Hierarchy", "Country", "Language", "Currency",
@@ -34,14 +34,14 @@ EXPECTED = {
     "FCRM Note", "CRM Call Log", "Comment", "Communication", "Tag",
     "Email Template", "Assignment Rule", "CRM Dashboard", "Data Import",
     "CRM Telephony Agent", "Facebook Page", "Facebook Lead Form", "Lead Sync Source",
-    "Failed Lead Sync Log",
+    "Failed Lead Sync Log", "WhatsApp Message",
 }
 UNSAVED = "new-zz-record-1"
 #: Resources whose rule lets every signed-in caller write a record not saved yet: CRM Global
-#: Settings is open to every role by design (`Access.open`, upstream's role table), and a Comment
-#: or Communication naming no parent passes the deferring rule. Their refused caller is the
+#: Settings is open to every role by design (`Access.open`, upstream's role table), and a Comment,
+#: Communication or WhatsApp Message naming no parent passes the deferring rule. Their refused caller is the
 #: signed-out one (401).
-OPEN_TO_EVERY_ROLE = {"Comment", "Communication", "CRM Global Settings"}
+OPEN_TO_EVERY_ROLE = {"Comment", "Communication", "CRM Global Settings", "WhatsApp Message"}
 MANAGERS = {"manager_above", "sales_manager_outside_tree", "sysmgr", "administrator"}
 
 
@@ -81,7 +81,7 @@ def _post(client, url, docname=None, name="zz-any.txt"):
     return client.post(url, data, format="multipart")
 
 
-def test_exactly_the_44_resources_serve_upload():
+def test_exactly_the_45_resources_serve_upload():
     assert set(_upload_routes()) == EXPECTED
 
 

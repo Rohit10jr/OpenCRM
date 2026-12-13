@@ -9,6 +9,9 @@ urlpatterns = [
     path("api/v1/", include("core.urls")),
     path("api/v1/", include("accounts.urls")),
     path("api/v1/", include("configuration.urls")),
+    # Before sales: `leads/<name>/whatsapp-messages/` and its neighbours are INTEGRATIONS', and
+    # the lead and deal record routes take names with slashes.
+    path("api/v1/", include("integrations.urls")),
     # Before contacts: `contacts/<name>/linked-deals/` is SALES' (it reads deals, which
     # `contacts` cannot import), and the contacts record route takes names with slashes.
     path("api/v1/", include("sales.urls")),
@@ -17,7 +20,6 @@ urlpatterns = [
     path("api/v1/", include("activities.urls")),
     path("api/v1/", include("notifications.urls")),
     path("api/v1/", include("dashboard.urls")),
-    path("api/v1/", include("integrations.urls")),
     # The stored file URLs, outside `api/v1/` (activities/file_urls.py; spec §8 row 6).
     path("", include("activities.file_urls")),
     re_path(r"^.*$", not_found),
