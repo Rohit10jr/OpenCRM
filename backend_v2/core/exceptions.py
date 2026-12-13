@@ -65,6 +65,11 @@ class MandatoryError(APIError):
     http_status_code = 417
 
 
+class UniqueValidationError(ValidationError):
+    """Upstream's refusal of a second value in a unique field (version-15
+    `frappe/exceptions.py:184`)."""
+
+
 class InvalidEmailAddressError(ValidationError):
     pass
 

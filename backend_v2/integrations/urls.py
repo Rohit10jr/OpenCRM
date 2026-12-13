@@ -13,6 +13,10 @@ from .views import (
     ExotelCallsView,
     ExotelEnabledView,
     ExotelWebhookView,
+    FacebookLeadFormViewSet,
+    FacebookPageViewSet,
+    FailedLeadSyncLogViewSet,
+    LeadSyncSourceViewSet,
     TwilioAccessTokenView,
     TwilioCallStatusView,
     TwilioEnabledView,
@@ -43,4 +47,8 @@ urlpatterns += singleton_router.urls
 
 router = DocumentRouter()
 router.register("telephony-agents", CRMTelephonyAgentViewSet, basename="telephony-agent")
+router.register("facebook-pages", FacebookPageViewSet, basename="facebook-page")
+router.register("facebook-lead-forms", FacebookLeadFormViewSet, basename="facebook-lead-form")
+router.register("lead-sync-sources", LeadSyncSourceViewSet, basename="lead-sync-source")
+router.register("failed-lead-sync-logs", FailedLeadSyncLogViewSet, basename="failed-lead-sync-log")
 urlpatterns += router.urls

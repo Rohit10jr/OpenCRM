@@ -219,6 +219,14 @@ DIRECT_MANAGER_READS = {
         "The caller's own agent row, for the numbers they call with (old "
         "integrations/exotel/handler.py:237-243)."
     ),
+    ("integrations/facebook.py", "store_pages", "FacebookPage.objects"): (
+        "Whether a page Facebook names is stored already, in a source's create by a manager, who "
+        "reads every page (old integrations/facebook/sync.py:263-289)."
+    ),
+    ("integrations/facebook.py", "_store_form", "FacebookLeadForm.objects"): (
+        "Whether a form Facebook names is stored already, in a source's create by a manager, who "
+        "reads every form (old integrations/facebook/sync.py:292-325)."
+    ),
     ("integrations/calls.py", "record_call", "CRMCallLog.objects"): (
         "A provider's call, keyed on its call id: written by a checked webhook as Guest, or by "
         "the caller who placed it; no row is answered (old integrations/call_log.py:134-202)."

@@ -452,7 +452,8 @@ would make Twilio report the webhook as failed.
 - **Create** (`POST lead-sync-sources/`): the create rule, the serializer, then `validate` (PE-72),
   so a refused source sends nothing. With the flag on, type Facebook and a token: the fetch
   (PE-77), all requests first, then one transaction stores the new pages, forms, questions and the
-  source. With the flag off the source is stored and nothing is fetched. The account request's two
+  source; each list is read to its last page. With the flag off the source is stored and nothing is
+  fetched. The account request's two
   refusals are 417 with their sentences. A later request's failure is not translated, as upstream:
   500, the server's plain error page, nothing stored.
 - **The form is unique** (PE-72): first, for a source being saved **enabled** whose form another

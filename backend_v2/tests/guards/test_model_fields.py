@@ -239,6 +239,8 @@ def test_known_credentials_remain_covered():
         ("integrations.CRMExotelSettings", "webhook_verify_token"),
         ("integrations.CRMTwilioSettings", "api_secret"),
         ("integrations.CRMTwilioSettings", "auth_token"),
+        ("integrations.FacebookPage", "access_token"),
+        ("integrations.LeadSyncSource", "access_token"),
         ("tests_support.SecuredDocument", "secret"),
         ("tests_support.SecuredDocument", "encrypted_secret"),
     }

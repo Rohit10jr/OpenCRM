@@ -29,10 +29,15 @@ from core.views import BaseAPIView, DocumentViewSet, SingletonViewSet
 
 from . import exotel, telephony, twilio, twilio_account
 from .serializers import (
+    FACEBOOK_LEAD_FORM_FIELDS,
     TELEPHONY_AGENT_FIELDS,
     CRMExotelSettingsSerializer,
     CRMTelephonyAgentSerializer,
     CRMTwilioSettingsSerializer,
+    FacebookLeadFormSerializer,
+    FacebookPageSerializer,
+    FailedLeadSyncLogSerializer,
+    LeadSyncSourceSerializer,
 )
 
 
@@ -279,3 +284,80 @@ class ExotelWebhookView(BaseAPIView):
         elif isinstance(body, dict):
             event.update(body)
         return self.envelope(exotel.handle_event(event))
+
+
+class FacebookPageViewSet(
+    UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, LinkSearchMixin, DocumentViewSet
+):
+    """Managers only, as every Facebook resource (old `permissions/__init__.py:129-142`). No
+    rename, as upstream (PE-24). Its token is the fetch's to write (PE-77)."""
+
+    access = Access.ruled()
+    serializer_class = FacebookPageSerializer
+    readable_fields = filterable_fields = sortable_fields = FacebookPageSerializer.Meta.fields
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return manager_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return is_manager(user)
+
+
+class FacebookLeadFormViewSet(
+    UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, LinkSearchMixin, DocumentViewSet
+):
+    """Managers only. `questions` says which lead field each answer fills."""
+
+    access = Access.ruled()
+    serializer_class = FacebookLeadFormSerializer
+    readable_fields = filterable_fields = sortable_fields = FACEBOOK_LEAD_FORM_FIELDS
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return manager_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return is_manager(user)
+
+
+class LeadSyncSourceViewSet(
+    UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, LinkSearchMixin, DocumentViewSet
+):
+    """Managers only. One source per form (PE-72); a new one fetches its pages (PE-77)."""
+
+    access = Access.ruled()
+    serializer_class = LeadSyncSourceSerializer
+    readable_fields = filterable_fields = sortable_fields = LeadSyncSourceSerializer.Meta.fields
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return manager_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return is_manager(user)
+
+
+class FailedLeadSyncLogViewSet(
+    UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, RenameMixin, LinkSearchMixin, DocumentViewSet
+):
+    """Managers only: `lead_data` holds a person's details."""
+
+    access = Access.ruled()
+    serializer_class = FailedLeadSyncLogSerializer
+    readable_fields = filterable_fields = sortable_fields = FailedLeadSyncLogSerializer.Meta.fields
+    searchable_fields = ()
+
+    @staticmethod
+    def list_rule(user):
+        return manager_list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return is_manager(user)
