@@ -2,8 +2,15 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
 
-// The Vue app gets its `/api` proxy from frappe-ui's vite plugin. There is no React
-// equivalent, so the proxy is spelled out here — same target, same paths.
+// backend_v2's dev server. `CRM_BACKEND` points the proxy elsewhere (another port or host)
+// without editing this file.
+const backend = process.env.CRM_BACKEND ?? 'http://127.0.0.1:8001'
+
+// The paths backend_v2 serves (`backend_v2/config/urls.py`, `config/routing.py`): the API
+// under `/api/v1/`, stored files at `/files/` and `/private/files/` (call recordings
+// included), and the realtime socket at `/ws/realtime`. The Vue app's dev proxy
+// (`frontend/vite.config.js`) also forwards `/login`, `/desk`, `/app` and `/assets`;
+// `/login` is a React route here and backend_v2 serves none of the other three.
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -18,13 +25,11 @@ export default defineConfig({
     // sends the verification script at a stale build.
     strictPort: true,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
-      '/files': { target: 'http://127.0.0.1:8000', changeOrigin: true },
-      // `/ws`, not `/socket.io`. This port's realtime layer is Django Channels over a raw
-      // WebSocket at `/ws/realtime` (`socket.js`, phase 6); `/socket.io` is upstream
-      // Frappe's path and nothing here serves or requests it. Run 1 copied the wrong one,
-      // which went unnoticed because nothing had a socket yet.
-      '/ws': { target: 'http://127.0.0.1:8000', ws: true },
+      '/api': { target: backend, changeOrigin: true },
+      '/files': { target: backend, changeOrigin: true },
+      '/private': { target: backend, changeOrigin: true },
+      // A raw WebSocket at `/ws/realtime` (Django Channels), not Frappe's `/socket.io`.
+      '/ws': { target: backend, ws: true },
     },
   },
 })
