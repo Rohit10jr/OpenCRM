@@ -11,8 +11,8 @@
 # the checks run — only when frontend-react/ or this file changed — so a required check
 # never waits forever on a skipped workflow.
 #
-# Not here yet: `npm run check:api` (Unit 1 re-points it at backend_v2) and the browser
-# script `npm run verify`, which needs backend_v2 and the dev server running.
+# Not here: the browser script `npm run verify`, which needs backend_v2 and the dev server
+# running.
 
 name: Frontend React
 
@@ -81,3 +81,10 @@ jobs:
 
       - name: Unit tests (Vitest)
         run: npm test
+
+      # Every address the route table sends, against backend_v2's routes. This job installs
+      # no Python backend, so the check runs on the committed snapshot
+      # (scripts/backend-routes.json) and says so; a developer with backend_v2's venv runs it
+      # in full, which also fails when the snapshot is stale.
+      - name: Address check (snapshot)
+        run: npm run check:api

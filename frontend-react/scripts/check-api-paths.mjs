@@ -1,139 +1,247 @@
 /**
- * Every dotted path this client calls, checked against every path the backend serves.
+ * The address check: `npm run check:api`. Every address this client can send, checked
+ * against the routes backend_v2 serves, with no browser and no running server.
  *
- * **This catches a whole bug class in about a second, with no browser and no servers.**
- * Run 5 shipped `crm.api.is_call_integration_enabled` where the served path is
- * `crm.integrations.api.is_call_integration_enabled`. Typecheck passed — it is a string.
- * The 404 was swallowed by `retry: false` and a falsy check, so the Call button silently
- * hid itself on every record and nothing anywhere said why. This would have caught it the
- * moment it was written.
+ * **It catches a whole bug class in about a second.** Run 5 shipped a call to a path the
+ * backend did not serve; typecheck passed, because it was a string, and the 404 was
+ * swallowed, so a button silently hid itself on every record. The route table
+ * (`src/api/routes.ts`) now makes an unknown dotted path a compile error; this checks the
+ * other half, that what the table sends is served, and does not rely on tsc for either.
  *
- * `backend/tests/test_phase3_endpoints.py::test_every_frontend_dotted_path_resolves` does
- * exactly this for the *Vue* client, but its path is hardcoded to that worktree and
- * `backend/` is a fixed contract here — hence a second copy on this side rather than an
- * edit over there.
+ * 1. **The snapshot.** `scripts/backend-routes.json` is backend_v2's routes, dumped by
+ *    `scripts/dump-routes.py` from Django's URL resolver (no server, no database, no
+ *    `.env`). When backend_v2's Python is here, it is regenerated and the check fails if
+ *    the committed copy is stale. Without it (CI for this app installs no Python backend)
+ *    the committed snapshot is used alone, and the check says so. The interpreter:
+ *    `CRM_BACKEND_PYTHON`, else `../backend_v2/.venv/bin/python` (Linux, macOS) or
+ *    `..\backend_v2\.venv\Scripts\python.exe` (Windows).
+ * 2. **The table.** Every served entry, on every record type it lists, with a plain name and
+ *    a name containing a slash, must reach a route that answers its method and reads back
+ *    the name that was put in. A URL is matched the way Django matches it: the first route
+ *    in resolution order wins.
+ * 3. **The source.** No file under `src/` names `/api/method/` or `/api/resource/`; no code
+ *    outside `src/api/routes.ts` and `src/auth/tokens.ts` names an `/api/v1/` address (tests
+ *    excepted: they pin what the table sends); and every dotted path passed to `call`,
+ *    `callGet`, `useMethod` or `useCallMethod` is in the table.
  *
- *   npm run check:api
- *
- * A path that is *deliberately* unserved goes in `KNOWN_GAPS` below with a reason, so the
- * check stays green and the list of gaps stays honest. That list should match
- * `docs/react-spike/BACKEND_GAPS.md`; if it drifts, one of the two is wrong.
+ *   npm run check:api                  update the snapshot: npm run check:api -- --write
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { transformWithEsbuild } from 'vite'
 
-const SRC = 'src'
-const PYTHON = '../../frappe_django_crm/backend/.venv/Scripts/python.exe'
-const DUMP = 'scripts/dump-whitelist.py'
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const SRC = path.join(ROOT, 'src')
+const TABLE = path.join(SRC, 'api', 'routes.ts')
+const SNAPSHOT = path.join(ROOT, 'scripts', 'backend-routes.json')
+const DUMP = path.join(ROOT, 'scripts', 'dump-routes.py')
+const BACKEND = path.resolve(ROOT, '..', 'backend_v2')
+const WRITE = process.argv.includes('--write')
 
-/**
- * Paths the client calls on purpose that this backend does not serve.
- *
- * Each is a real gap with an entry in `BACKEND_GAPS.md`, wired to the real endpoint under
- * the run-5 policy: fail visibly rather than mock. They are listed rather than silenced so
- * that a *new* missing path still fails this check.
- */
-const KNOWN_GAPS = new Map([
-  ['frappe.core.doctype.communication.email.make', 'BACKEND_GAPS.md §1 — sending email'],
-  ['upload_file', 'BACKEND_GAPS.md §2 — no multipart route exists'],
-  ['crm.fcrm.doctype.crm_deal.api.get_deal_contacts', 'BACKEND_GAPS.md §3 — deal contacts'],
-  [
-    'crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal',
-    'BACKEND_GAPS.md §5 — implemented at conversion.py:263, never whitelisted',
-  ],
-])
+/** The sample names each `<name>` is tried with: a plain one, and one with a slash. */
+const SAMPLE_NAMES = ['sample-name', 'R/GA']
 
-/** Dotted paths in quotes. Deliberately loose — a false positive is cheaper than a miss. */
-const PATH_PATTERN = /['"`]((?:crm|frappe)\.[a-z_0-9.]+)['"`]/g
+const failures = []
+const fail = (message) => failures.push(message)
 
-/**
- * Strip comments before scanning.
- *
- * These files *document* the endpoints they do not call — `useViews.ts` explains why it
- * uses `/api/resource` instead of `create_or_update_default_view`, and `CreateModal.tsx`
- * names the unserved `crm_deal.create_deal` to say it deliberately avoids it. Counting
- * those as calls reported three permanent failures, and a check that is always red is a
- * check nobody reads.
- *
- * Only comment *lines* are dropped, not trailing `//` after code: a URL in a string
- * contains `//` and cutting there would swallow a real call further along the line.
- */
-function withoutComments(text) {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .filter((line) => !/^\s*(\/\/|\*)/.test(line))
-    .join('\n')
+// --- 1. The snapshot ---------------------------------------------------------------------
+
+function backendPython() {
+  if (process.env.CRM_BACKEND_PYTHON) return process.env.CRM_BACKEND_PYTHON
+  const candidates = [
+    path.join(BACKEND, '.venv', 'bin', 'python'),
+    path.join(BACKEND, '.venv', 'Scripts', 'python.exe'),
+  ]
+  return candidates.find((candidate) => existsSync(candidate)) ?? null
 }
+
+const committed = existsSync(SNAPSHOT) ? readFileSync(SNAPSHOT, 'utf8') : null
+const python = backendPython()
+let snapshotText = committed
+if (python) {
+  let fresh
+  try {
+    fresh = execFileSync(python, [DUMP], { encoding: 'utf8', cwd: ROOT })
+  } catch (error) {
+    console.error(`Could not dump backend_v2's routes with ${python}:\n${error.message}`)
+    process.exit(2)
+  }
+  if (WRITE) {
+    writeFileSync(SNAPSHOT, fresh)
+    console.log(`wrote ${path.relative(ROOT, SNAPSHOT)}`)
+  } else if (fresh !== committed) {
+    fail(
+      `${path.relative(ROOT, SNAPSHOT)} is stale: backend_v2 serves different routes. ` +
+        'Run `npm run check:api -- --write` and commit the result.',
+    )
+  }
+  snapshotText = fresh
+  console.log(`backend_v2's routes dumped with ${python}.`)
+} else {
+  console.log(
+    "backend_v2's Python is not here (set CRM_BACKEND_PYTHON to name it): " +
+      'checking against the committed snapshot alone.',
+  )
+}
+if (!snapshotText) {
+  console.error(`No snapshot at ${SNAPSHOT} and no backend_v2 Python to make one.`)
+  process.exit(2)
+}
+
+const served = JSON.parse(snapshotText).routes.map((route) => ({
+  // Django's named groups, `(?P<name>…)`, are `(?<name>…)` in JavaScript.
+  regex: new RegExp(route.pattern.replace(/\(\?P</g, '(?<')),
+  pattern: route.pattern,
+  methods: route.methods,
+}))
+
+// --- 2. The table ------------------------------------------------------------------------
+
+/** `routes.ts` imports nothing, so its types stripped it runs as plain JavaScript. */
+async function loadTable() {
+  const { code } = await transformWithEsbuild(readFileSync(TABLE, 'utf8'), TABLE, {
+    loader: 'ts',
+    format: 'esm',
+  })
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
+}
+
+const { ROUTES, RESOURCES } = await loadTable()
+
+/** The URLs one entry can produce: per record type it lists, per sample name. */
+function sampleUrls(entry) {
+  let templates = [entry.route]
+  if (entry.route.includes('<resource>')) {
+    templates = (entry.on ?? []).map((doctype) => {
+      const info = RESOURCES[doctype]
+      if (!info || 'unserved' in info) return { doctype, error: 'has no resource' }
+      const route = entry.route.replace('<resource>', info.segment)
+      return { doctype, route: info.kind === 'singleton' ? route.replace('<name>/', '') : route }
+    })
+  } else {
+    templates = [{ route: entry.route }]
+  }
+  const urls = []
+  for (const template of templates) {
+    if (template.error) {
+      urls.push(template)
+      continue
+    }
+    if (!template.route.includes('<name>')) urls.push({ ...template, url: template.route })
+    else {
+      for (const name of SAMPLE_NAMES) {
+        urls.push({ ...template, name, url: template.route.replace('<name>', name) })
+      }
+    }
+  }
+  return urls
+}
+
+let checkedUrls = 0
+let unservedEntries = 0
+for (const [dottedPath, entry] of Object.entries(ROUTES)) {
+  if ('unserved' in entry) {
+    unservedEntries++
+    continue
+  }
+  if (entry.route.includes('<resource>') && !entry.on?.length) {
+    fail(`${dottedPath}: the route takes a <resource> but lists no record types`)
+  }
+  for (const sample of sampleUrls(entry)) {
+    const where = `${dottedPath}${sample.doctype ? ` on ${sample.doctype}` : ''}`
+    if (sample.error) {
+      fail(`${where}: the record type ${sample.error}`)
+      continue
+    }
+    checkedUrls++
+    const route = served.find(({ regex }) => regex.test(sample.url))
+    // The name the route read out of the URL must be the one put in. A document route's
+    // name matches any text, so a mistyped action (`users/signatur/`) would otherwise pass
+    // as a read of a user named `signatur`.
+    const captured = route ? Object.values(route.regex.exec(sample.url).groups ?? {}) : []
+    const expected = sample.name ? [sample.name] : []
+    if (!route) fail(`${where}: ${entry.method} ${sample.url} matches no route backend_v2 serves`)
+    else if (JSON.stringify(captured) !== JSON.stringify(expected)) {
+      fail(
+        `${where}: ${entry.method} ${sample.url} reaches ${route.pattern} ` +
+          `as the document ${JSON.stringify(captured.join('/'))}, not the route meant`,
+      )
+    } else if (!route.methods) {
+      fail(`${where}: ${sample.url} reaches ${route.pattern}, a view whose methods are unknown`)
+    } else if (!route.methods.includes(entry.method)) {
+      fail(
+        `${where}: ${entry.method} ${sample.url} reaches ${route.pattern}, ` +
+          `which answers ${route.methods.join(', ') || 'nothing'}`,
+      )
+    }
+  }
+}
+
+// --- 3. The source -----------------------------------------------------------------------
 
 function sourceFiles(dir) {
   const found = []
   for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry)
+    const full = path.join(dir, entry)
     if (statSync(full).isDirectory()) found.push(...sourceFiles(full))
-    else if (/\.tsx?$/.test(full) && !/\.test\.tsx?$/.test(full)) found.push(full)
+    else if (/\.(ts|tsx|js|jsx|mjs)$/.test(full)) found.push(full)
   }
   return found
 }
 
-const called = new Map()
+/** Comment lines dropped, so an address named in prose is not read as one in code. */
+function codeLines(text) {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ''))
+    .split('\n')
+    .map((line) => (/^\s*\/\//.test(line) ? '' : line))
+}
+
+const V1_ALLOWED = new Set([TABLE, path.join(SRC, 'auth', 'tokens.ts')])
+// The dotted path in the first argument of a call, across a line break and a type argument.
+const CALL = /\b(?:call|callGet|useMethod|useCallMethod)\b\s*(?:<[^(]*?>)?\s*\(\s*(['"`])([^'"`]+)\1/g
+
+const known = new Set(Object.keys(ROUTES))
+let callSites = 0
 for (const file of sourceFiles(SRC)) {
-  const text = withoutComments(readFileSync(file, 'utf8'))
-  for (const [, path] of text.matchAll(PATH_PATTERN)) {
-    // A path only counts if it is being *called*, not named in a comment or a banner.
-    // `MissingEndpoint` takes the path as a prop precisely so the gap is on screen.
-    if (!called.has(path)) called.set(path, new Set())
-    called.get(path).add(relative(SRC, file))
+  const name = path.relative(ROOT, file)
+  const text = readFileSync(file, 'utf8')
+  text.split('\n').forEach((line, i) => {
+    if (/\/api\/(method|resource)\//.test(line)) {
+      fail(`${name}:${i + 1}: names an old backend address: ${line.trim()}`)
+    }
+  })
+  const isTest = /\.test\.[jt]sx?$/.test(file)
+  if (!isTest && !V1_ALLOWED.has(file)) {
+    codeLines(text).forEach((line, i) => {
+      if (line.includes('/api/v1/')) {
+        fail(`${name}:${i + 1}: an /api/v1/ address outside the route table: ${line.trim()}`)
+      }
+    })
+  }
+  const code = codeLines(text).join('\n')
+  for (const match of code.matchAll(CALL)) {
+    callSites++
+    if (!known.has(match[2])) {
+      const lineNo = code.slice(0, match.index).split('\n').length
+      fail(`${name}:${lineNo}: calls ${match[2]}, which is not in the route table`)
+    }
   }
 }
 
-let served
-try {
-  served = new Set(
-    execFileSync(PYTHON, [DUMP], { encoding: 'utf8' })
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean),
-  )
-} catch (error) {
-  console.error('Could not read the backend whitelist. Is the venv where it was?')
-  console.error(`  tried: ${PYTHON} ${DUMP}`)
-  console.error(error.message)
-  process.exit(2)
-}
+// --- Report ------------------------------------------------------------------------------
 
-const missing = []
-for (const [path, files] of called) {
-  if (served.has(path)) continue
-  if (KNOWN_GAPS.has(path)) continue
-  missing.push({ path, files: [...files] })
-}
-
-console.log(`${called.size} dotted paths called, ${served.size} served.`)
-
-if (KNOWN_GAPS.size) {
-  console.log('\nknown gaps (called on purpose, not served):')
-  for (const [path, why] of KNOWN_GAPS) {
-    // A gap that is no longer a gap should be deleted from the list, not left to rot.
-    const note = served.has(path) ? '  ← NOW SERVED, remove from KNOWN_GAPS' : ''
-    console.log(`  ${path}${note}`)
-    console.log(`      ${why}`)
-  }
-}
-
-if (!missing.length) {
-  console.log('\nno unexpected missing paths.')
+const entries = Object.keys(ROUTES).length
+console.log(
+  `${entries} table entries (${unservedEntries} unserved), ${checkedUrls} addresses checked ` +
+    `against ${served.length} served routes; ${callSites} call sites in src/.`,
+)
+if (!failures.length) {
+  console.log('every address is served.')
   process.exit(0)
 }
-
-console.log('\nUNEXPECTED missing paths:')
-for (const { path, files } of missing) {
-  console.log(`  ${path}`)
-  console.log(`      called from: ${files.join(', ')}`)
-}
-console.log(
-  '\nEach is either a typo in the client or a real new gap. If it is a gap, add it to' +
-    '\nBACKEND_GAPS.md and to KNOWN_GAPS in this file — in that order.',
-)
+console.log(`\n${failures.length} problem${failures.length === 1 ? '' : 's'}:`)
+for (const failure of failures) console.log(`  ${failure}`)
 process.exit(1)
