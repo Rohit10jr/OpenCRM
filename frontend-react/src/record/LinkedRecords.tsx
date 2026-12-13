@@ -21,7 +21,7 @@ import { CreateModal } from './CreateModal'
  *
  * Until now these were read-only lists of what `get_activities` happened to return, which
  * is half a feature: a task you cannot tick off is a reminder that you are using the wrong
- * app. Both doctypes are ordinary documents on the generic `/api/resource` surface, and
+ * app. Both doctypes are ordinary documents with their own record routes, and
  * both carry `reference_doctype` / `reference_docname` — which is how a task belongs to a
  * deal. Those two fields are seeded as `defaults` rather than put on the form, because they
  * are context and not a decision.

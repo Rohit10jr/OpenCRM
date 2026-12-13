@@ -21,7 +21,7 @@ import type { PanelField, PanelSection } from './types'
  * `crm.fcrm.doctype.crm_deal.crm_deal.create_deal`, which **this backend does not serve** —
  * it is in `test_phase3_endpoints.py`'s out-of-scope list, and `conversion.py`'s
  * `create_deal` is the lead-conversion helper, a different thing. So this posts to
- * `/api/resource/<doctype>`, the generic surface, which does serve it. What is lost is
+ * the record type's own collection route (`createDoc`), which does serve it. What is lost is
  * whatever that controller method did beyond an insert; nothing in the port depends on it
  * today, and it is in the run report.
  */

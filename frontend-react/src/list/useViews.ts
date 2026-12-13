@@ -101,7 +101,7 @@ function parseJson(value: unknown): unknown {
 /**
  * Create, rename and delete a saved view.
  *
- * Plain `/api/resource` CRUD rather than a dedicated endpoint: upstream has
+ * Plain record CRUD (`resource.ts`) rather than a dedicated endpoint: upstream has
  * `crm.api.views.create_or_update_default_view` for the *standard* per-user view, but a
  * named view is an ordinary document and the generic surface already serves it.
  */

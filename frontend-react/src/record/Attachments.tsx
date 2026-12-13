@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, client, errorMessage } from '@/api/client'
+import { call, errorMessage } from '@/api/client'
 import { MissingEndpoint } from '@/components/MissingEndpoint'
 import { Button } from '@/components/ui/button'
 import { timeAgo } from '@/lib/format'
@@ -11,10 +11,10 @@ import { cn } from '@/lib/utils'
 /**
  * Files on a record.
  *
- * Listing and deleting work — `get_activities` returns the attachments and
- * `crm.api.delete_attachment` is served. **Adding does not:** `upload_file` is not
- * whitelisted and there is no multipart route at all (`BACKEND_GAPS.md` §2), so the drop
- * zone posts to the path the Vue client uses and 404s.
+ * Listing comes from `get_activities`. Adding and deleting have routes in backend_v2
+ * (`<resource>/upload/`, `<resource>/<name>/delete-attachment/`), which need the record
+ * type in the address; neither call here names it yet, so both are refused before a
+ * request is sent until Unit 4 moves them.
  *
  * Kept as a real multipart POST rather than a disabled button, on this run's instruction:
  * the failure is the information. When an upload route lands, this component should work
@@ -40,10 +40,10 @@ export function Attachments({
       form.append('file', file)
       form.append('is_private', '1')
       form.append('attached_to_name', name)
-      // The axios instance carries the bearer token; the browser sets the multipart
-      // boundary itself, so no Content-Type here.
-      const response = await client.post('/api/method/upload_file', form)
-      return response.data
+      // `POST <resource>/upload/` takes the record type from the form's `doctype`, which
+      // this form does not carry yet, so the route table refuses it without a request
+      // (Unit 4). The browser sets the multipart boundary itself, so no Content-Type here.
+      return call('upload_file', form)
     },
     onSuccess: () => {
       toast.success('File attached')

@@ -65,8 +65,8 @@ export function useUsers() {
  *
  * `statusDoctype` is optional because not every list has one — a Task's status is a
  * Select field on the model, not rows in a doctype. Passing nothing must not fetch:
- * without the `enabled` guard this requested `/api/resource/` with an empty name and
- * 404'd once per screen.
+ * without the `enabled` guard this requested a list with an empty record type and
+ * failed once per screen.
  */
 export function useStatuses(statusDoctype?: string) {
   const query = useQuery({
