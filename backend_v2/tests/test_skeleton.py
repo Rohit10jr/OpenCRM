@@ -41,9 +41,13 @@ def test_each_app_urlconf_is_explicitly_included_under_api_v1():
     ]
     # The app order, except that `sales` comes before `contacts`: its explicit path
     # `contacts/<name>/linked-deals/` must be tried before the contacts record route, which
-    # takes names with slashes (SALES milestone 9; AS_BUILT, S25 (8)).
-    include_order = [name for name in APP_NAMES if name != "sales"]
+    # takes names with slashes (SALES milestone 9; AS_BUILT, S25 (8)). `integrations` comes
+    # before `sales` for the same reason: its `whatsapp-messages/` and `whatsapp-template/` under
+    # `leads/<name>/` and `deals/<name>/` must be tried before the lead and deal record routes
+    # (INTEGRATIONS int-7).
+    include_order = [name for name in APP_NAMES if name not in ("sales", "integrations")]
     include_order.insert(include_order.index("contacts"), "sales")
+    include_order.insert(include_order.index("sales"), "integrations")
     assert [("api/v1/", f"{name}.urls") for name in include_order] == [
         item for item in includes if item[0] == "api/v1/"
     ]
