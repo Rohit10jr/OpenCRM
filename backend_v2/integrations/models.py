@@ -37,7 +37,8 @@ class CRMTwilioSettings(SingletonDocument):
     auth_token = EncryptedCharField(max_length=SECRET_COLUMN_LENGTH, blank=True, default="")
     twiml_sid = models.CharField(max_length=280, blank=True, default="")
     app_name = models.CharField(max_length=140, blank=True, default="")
-    twilio_apps = models.CharField(max_length=280, blank=True, default="")
+    #: Every application's name, comma-separated: text, since an account may hold a thousand.
+    twilio_apps = models.TextField(blank=True, default="")
     record_calls = models.BooleanField(default=False)
 
     class Meta(SingletonDocument.Meta):

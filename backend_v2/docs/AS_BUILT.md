@@ -834,6 +834,14 @@ it as `[REDACTED]` (`integrations/request_log.py`). An event is published as `ex
 logged as `Guest`; one that cannot be logged answers `{"ok": false, "reason": "error"}`, not an error.
 `telephony/exotel/calls/` places a call from the caller's own agent numbers and logs it as theirs.
 
+INTEGRATIONS int-4 sets the Twilio account up when its settings are saved (PE-78;
+`integrations/twilio_account.py`, called by `CRMTwilioSettingsSerializer.update`): with `ENABLE_TWILIO`
+on and an `account_sid`, the account is checked before anything is stored; then, in the save's
+transaction, an API key is made when the row has none or the account changed, the TwiML application
+is found or made, and the applications' names are stored in `twilio_apps` (text: the old column was
+280 characters). A failure undoes the row, not what Twilio made. `twilio-settings/fetch-applications/`
+does the last step alone.
+
 DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
 the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the
 Manager Dashboard's stored tiles in order, each with `data` from its builder or null (the spacer, an

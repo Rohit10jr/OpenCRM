@@ -421,6 +421,11 @@ PATCH, saving the settings does what upstream's save does
 5. `fetch_applications`: check the account again as in step 1, then store the names of the
    account's apps in `twilio_apps`, comma-separated.
 
+The application is asked for by name, as upstream, the settings' one first and then "Frappe CRM", and
+its `friendly_name` is compared here too, because Twilio's page does not say how its filter matches.
+The names are then listed in one page of 1,000, as many as an account may hold, so `twilio_apps` is a
+text column. What the setup stores is a second history row.
+
 **A failure rolls the row back, not Twilio:** an API key or an app already created there stays, and
 the next save makes a new key if the row still has none. Only steps 1, 3 and 5's account check carry
 those two sentences; a failed request for the apps is not translated, as upstream, and answers 500.
@@ -430,8 +435,8 @@ new URL by hand (§9). **With the flag off, or the SID blank, the PATCH only sto
 answer; upstream refuses a blank SID at step 1, and §3.2.1 keeps blanks accepted).
 `POST twilio-settings/fetch-applications/` is step 5; with the flag off it answers 417 "Twilio
 configuration is missing", the sentence the old client uses. The REST paths (`Keys.json`,
-`Applications.json`, `Accounts/{sid}.json`) are the ones behind the SDK calls upstream makes; the
-builder confirms them in Twilio's documentation before int-4.
+`Applications.json`, `Accounts/{sid}.json`) are the ones behind the SDK calls upstream makes
+(twilio.com/docs/iam/api-keys/key-resource-v2010, usage/api/applications, iam/api/account).
 
 **The call status on the call screen (PE-79).** `update_call_status_info`, after the log is
 written and `twilio_call_status` published, sends the same six fields to Twilio as a
