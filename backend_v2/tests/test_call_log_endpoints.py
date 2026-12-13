@@ -73,9 +73,8 @@ def test_get_call_log_parses_the_call_and_collects_its_notes_tasks_and_record(au
     assert data["_lead"] == lead.name and "_deal" not in data
     assert [n["title"] for n in data["_notes"]] == ["ZZ Own", "ZZ Linked"]
     assert [t["title"] for t in data["_tasks"]] == ["ZZ Follow up"]
-    assert data["recording_url_path"] == (
-        f"/api/method/crm.integrations.api.get_recording_url?call_log_name={log.pk}"
-    )
+    # PE-82: the old path, which nothing served, is now the recording route's.
+    assert data["recording_url_path"] == f"/private/files/call-recordings/{log.pk}/"
 
 
 def test_get_call_log_takes_the_deal_from_a_link(auth_api, alice, log):

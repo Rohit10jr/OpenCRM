@@ -47,7 +47,7 @@ commit its reference was read at.
 | `/api/method/crm.api.no_such_thing` → `/api/v1/no-such-thing/` — negative 404 case; neither route is served | config | FOUNDATION | built |
 | `ws/realtime?token=<access>` — WebSocket | notifications | NOTIFICATIONS | — |
 | `/files/<path>`, `/private/files/<path>` — the stored file URLs, unchanged and outside `/api/v1/` (stored in `File.file_url` and in note and comment HTML); `fid` an unchanged query input of the private route | activities | ACTIVITIES | built |
-| `GET /private/files/call-recordings/<call log>/` — a call's recording, outside `/api/v1/`; a caller who may read the call log. Not in the old backend; upstream's `crm.integrations.api.get_recording_url` (PE-82; int-9) | integrations | INTEGRATIONS | — |
+| `GET /private/files/call-recordings/<call log>/` — a call's recording, outside `/api/v1/`; a caller who may read the call log. Not in the old backend; upstream's `crm.integrations.api.get_recording_url` (PE-82; int-9) | integrations | INTEGRATIONS | built |
 | `/admin/` — Django admin, not part of the contract | config | FOUNDATION | — |
 
 ## Models that are not doctypes

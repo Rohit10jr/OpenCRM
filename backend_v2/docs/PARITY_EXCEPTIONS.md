@@ -1801,7 +1801,12 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   (`crm/integrations/api.py:168-299`)
 - **backend_v2:** as upstream, for a caller who may read the call log, with upstream's checks on the
   recording's address at every hop (`backend_v2/specs/INTEGRATIONS.md` §5);
-  `recording_url_path` names this route
+  `recording_url_path` names this route. Four things are v2's (`temp` A-211, DECISIONS 118): the
+  provider's credentials are sent to the provider's own host only, over HTTPS, and any other public
+  address is fetched without them; the answer is `audio/...` or `video/...` as sent, else
+  `audio/mpeg`, with `X-Content-Type-Options: nosniff`; a provider that refuses or cannot be
+  reached is 404 "Recording URL not found", logged with the call's name (upstream: an error); and
+  the sound is passed on as it arrives, not read to its end first
 - **Why:** the two players are audio elements, which carry the cookie the frontend keeps for
   `/private/files` and no header (`frontend/src/auth/tokens.js:46-62`), so the route stands under
   that path and the screens do not change

@@ -1,6 +1,7 @@
 # INTEGRATIONS — telephony (Twilio, Exotel), Facebook lead sync, the WhatsApp tab
 
-**Status: Ready** — checked and reviewed 6 to 12 Dec 2026 (`temp` A-196, A-204, A-205). The owner's
+**Status: Built** — int-0 to int-9, 12 and 13 Dec 2026; the spec checked and reviewed 6 to 12 Dec 2026
+(`temp` A-196, A-204, A-205). The owner's
 decisions: DECISIONS 102-105 (telephony), 110 (Facebook follows upstream), 111 (**ERPNext is not
 built**), 113, and the WhatsApp tab on stored messages (no real sending). Read from `backend/` at
 `django-rebuild` `25dd711` (its `backend/` last changed at `cdd9cba`). Paths under `backend/` unless
@@ -550,9 +551,13 @@ rule, `CRMCallLogViewSet.has_object_rule` (403 "No permission for CRM Call Log <
 Permitted", for an account with no CRM role); then upstream's fetch (`U:integrations/api.py:168-299`):
 only `http` and `https`; every hop's host resolved, refused unless each address is public, and the
 connection pinned to the checked address; at most five fetches, so four redirects followed and a
-fifth refused; the provider's credentials sent on the first fetch only; 30 seconds; the browser's
+fifth refused; the provider's credentials sent on the first fetch only, and only to the provider's own
+host over HTTPS (Twilio `api.twilio.com`; Exotel the settings' `subdomain` or a host under
+`exotel.com` or `exotel.in`); the machine's proxy and `.netrc` settings left out; 30 seconds; the browser's
 `Range` passed on and the body streamed with `Accept-Ranges`, `Content-Length` and
-`Content-Range`. 404 "Recording URL not found"; 417 "Invalid recording URL", "Recording URL is not
+`Content-Range`. The type is the provider's when it is `audio/...` or `video/...`, else `audio/mpeg`,
+with `X-Content-Type-Options: nosniff`. 404 "Recording URL not found", for a call with none and for a
+provider that refuses or cannot be reached (logged with the call's name); 417 "Invalid recording URL", "Recording URL is not
 allowed", "Too many redirects while fetching recording". `recording_url_path` becomes this path.
 **Why outside `/api/v1/`:** both players are `<audio :src>` elements (`AudioPlayer.vue:72-75`),
 which send no bearer header, and the cookie the frontend keeps for such elements is scoped to
