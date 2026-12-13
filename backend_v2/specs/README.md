@@ -35,7 +35,7 @@ status is wrong is worse than no status at all.
 | DASHBOARD | [`DASHBOARD.md`](DASHBOARD.md) | `dashboard` | SALES | **Ready** — spec checked and reviewed 3 Dec 2026 (`temp` A-156, A-158); seven milestones, dash-0 to dash-6 (§7); PE-60 and PE-61 |
 | SLA | [`SLA.md`](SLA.md) | `sla` (and CRM Communication Status, moved from SALES, DECISIONS 81) | FOUNDATION, SHARED_ACTIONS, CONFIGURATION | **Ready** — spec checked and reviewed 30 Nov 2026 (`temp` A-109, A-111, A-112); milestone 1, the models and the three resources (PR #114), and milestone 2, the engine and the SLA fields mixin, built 30 Nov 2026. What waits for SALES and ACTIVITIES is the spec's "Deferred seams" |
 | INTEGRATIONS | [`INTEGRATIONS.md`](INTEGRATIONS.md) | `integrations` | SALES, ACTIVITIES | Provisional |
-| DATA_IMPORT | [`DATA_IMPORT.md`](DATA_IMPORT.md) | `core` (`core/data_import/`) | SALES, CONTACTS, ACTIVITIES | Provisional |
+| DATA_IMPORT | [`DATA_IMPORT.md`](DATA_IMPORT.md) | `core` (`core/data_import/`) | SALES, CONTACTS, ACTIVITIES | **Ready** — spec checked and reviewed 6 Dec 2026 (`temp` A-198, A-199); five milestones, di-0 to di-4 (§7); no new parity exception |
 
 **Units and apps are a starting point, not final** (REBUILD_PLAN section 4). Work may be
 merged, split or moved with a proper reason — raised in the spec check before the code,

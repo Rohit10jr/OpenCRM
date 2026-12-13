@@ -407,21 +407,25 @@ Added 2026-11-12: the CSV import built on `main` after this map was seeded (PR 6
 It writes rows of every importable doctype through their normal create path, so it
 comes after the units that build those doctypes.
 
+**Who may call it** (`specs/DATA_IMPORT.md` §3.1, §3.5, §5): System Manager, or Administrator
+by name, on the resource and every route; everyone else is refused. Each imported row is
+written through its doctype's own create rule, serializer and save, as the importing user.
+
 ### Doctypes (2)
 
-| DocType | Kind | Naming | Old protection | Declared fields | Old model | New app | Status |
-|---|---|---|---|---|---|---|---|
-| Data Import | main | `DataImportTimestamp()` | ruled: list rule, object rule | S: `job_claimed_at`; RO: `status`, `template_warnings`, `payload_count` | `frappe_platform.DataImport` | core | — |
-| Data Import Log | withheld | `Hash(10)` | withheld — `specs/UNROUTED_DOCTYPES.md` |  | `frappe_platform.DataImportLog` | core | — |
+| DocType | Kind | Naming | Old protection | Declared fields | Old model | New route | New app | Status |
+|---|---|---|---|---|---|---|---|---|
+| Data Import | main | `DataImportTimestamp()` | ruled: list rule, object rule | S: `job_claimed_at`; RO: `status`, `template_warnings`, `payload_count` | `frappe_platform.DataImport` | `GET`, `POST /api/v1/data-imports/`; `GET`, `PATCH`, `DELETE /api/v1/data-imports/<name>/`; `value/`, `search/`, `permissions/`; `upload/`, `<name>/delete-attachment/`, `<name>/assigned-users/`; no `rename/` (version-15 has no `allow_rename`); the read-only fields ignored on create and PATCH, `job_claimed_at` in no answer or field-naming input (di-2) | core | — |
+| Data Import Log | withheld | `Hash(10)` | withheld — `specs/UNROUTED_DOCTYPES.md` |  | `frappe_platform.DataImportLog` | no route (withheld; read through `data-imports/<name>/logs/` and `preview/`) | core | — |
 
 ### Method paths (4)
 
-| Dotted path | Verbs | Access | Old source | New app | Status |
-|---|---|---|---|---|---|
-| `frappe.core.doctype.data_import.data_import.download_template` | GET/POST | auth | `crm_app/api/data_import.py:download_template` | core | — |
-| `frappe.core.doctype.data_import.data_import.form_start_import` | POST | auth | `crm_app/api/data_import.py:form_start_import` | core | — |
-| `frappe.core.doctype.data_import.data_import.get_import_logs` | GET/POST | auth | `crm_app/api/data_import.py:get_import_logs` | core | — |
-| `frappe.core.doctype.data_import.data_import.get_preview_from_template` | GET/POST | auth | `crm_app/api/data_import.py:get_preview_from_template` | core | — |
+| Dotted path | Verbs | Access | Old source | New route | New app | Status |
+|---|---|---|---|---|---|---|
+| `frappe.core.doctype.data_import.data_import.download_template` | GET/POST | auth | `crm_app/api/data_import.py:download_template` | `GET /api/v1/data-imports/template/` (`doctype`, `export_fields`, `export_records`, `export_filters`, `file_type` as query, JSON-decoded; other inputs ignored; answers the file, not JSON; POST 405; di-4) | core | — |
+| `frappe.core.doctype.data_import.data_import.form_start_import` | POST | auth | `crm_app/api/data_import.py:form_start_import` | `POST /api/v1/data-imports/<name>/start/` (`data_import` in the URL; GET 405; di-3) | core | — |
+| `frappe.core.doctype.data_import.data_import.get_import_logs` | GET/POST | auth | `crm_app/api/data_import.py:get_import_logs` | `GET /api/v1/data-imports/<name>/logs/` (`data_import` in the URL; POST 405; di-3) | core | — |
+| `frappe.core.doctype.data_import.data_import.get_preview_from_template` | GET/POST | auth | `crm_app/api/data_import.py:get_preview_from_template` | `GET /api/v1/data-imports/<name>/preview/` (`data_import` in the URL; `import_file`, `google_sheets_url` accepted and ignored; POST 405; di-2) | core | — |
 
 ## DASHBOARD
 
