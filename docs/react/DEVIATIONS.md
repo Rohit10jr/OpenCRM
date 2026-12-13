@@ -43,3 +43,15 @@ the owner).
 - **Why:** each unit re-enables its own area's group; a group has to hold together to be
   re-enabled at once.
 - **Status:** Done.
+
+## 3. The address check does not pass in Unit 0
+
+- **Date, milestone:** 13 Dec 2026, `react/setup-1`.
+- **Plan said:** every milestone is done only when the address check (`npm run check:api`)
+  passes (section 3), and Unit 1 is where the check is re-pointed at `backend_v2`.
+- **Done:** `react/setup-1` leaves `check:api` as it was. It still looks for the old
+  backend's Windows environment and fails here; the CI workflow does not run it yet.
+  `react/transport-1` rewrites it and adds it to CI.
+- **Why:** the check cannot pass before the client's addresses move, which is Unit 1's
+  work; making it pass earlier would mean a check that checks nothing.
+- **Status:** Done.
