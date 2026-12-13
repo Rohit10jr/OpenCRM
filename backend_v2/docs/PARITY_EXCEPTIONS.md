@@ -1977,6 +1977,36 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 - **Why:** the timeline shows who called
 - **Recorded by:** INTEGRATIONS int-2, 13 Dec 2026
 
+### PE-95. `telephony/exotel/calls/` names a missing `to_number`
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-208, DECISIONS 116);
+  INTEGRATIONS int-3
+- **Where:** `POST /api/v1/telephony/exotel/calls/` (old `crm.integrations.exotel.handler.make_a_call`)
+- **Old backend:** `to_number` is a required argument, so a request without it fails when its inputs are
+  bound, a 500 (`backend/crm_app/integrations/exotel/handler.py:225-278`,
+  `backend/frappe_core/method_views.py:57-64`)
+- **backend_v2:** 417 "to_number is required", before anything else is asked. Only a key that is
+  absent: one sent empty goes on as before
+- **Why:** a crash is not an answer (the kind of PE-57 to PE-59); the screen always sends it
+- **Recorded by:** INTEGRATIONS int-3, 13 Dec 2026
+
+### PE-98. An Exotel event's values stay as they were sent
+
+- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-209);
+  INTEGRATIONS int-3
+- **Where:** `GET` and `POST /api/v1/webhooks/exotel/`, for values in the query string or a JSON body
+  (old `crm.integrations.exotel.handler.handle_request`): the live event `exotel_call` and the call log
+- **Old backend:** reads each query value as JSON (`backend/frappe_core/method_views.py:_build_payload`),
+  so a number with no plus sign, `9876543210`, becomes an integer in the event, and the lookup of who
+  is calling, which reads text, does not find it
+- **Upstream:** text, as sent
+- **backend_v2:** text, as sent; the call is linked to the contact, lead or deal the number belongs to.
+  In a JSON body too: a number as it was written, `true` and `false` as those words, null as empty.
+  The key is checked before a POST's body is read, so a body that cannot be read is a 400 only with
+  the right key; the old dispatcher read the body first
+- **Why:** a phone number is not a number to count with, and a call from a known contact should say so
+- **Recorded by:** INTEGRATIONS int-3, 13 Dec 2026
+
 ---
 
 ## Candidates — not exceptions yet

@@ -1,7 +1,10 @@
 """The integrations' resources and actions (specs/INTEGRATIONS.md §5)."""
 
+import json
+
 from django.http import HttpResponse
-from rest_framework.parsers import FormParser
+from rest_framework.exceptions import ParseError
+from rest_framework.parsers import BaseParser, FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 
 from accounts.models import User
@@ -19,7 +22,7 @@ from core.roles import crm_role_list_rule, has_crm_role, is_manager, manager_lis
 from core.translate import _
 from core.views import BaseAPIView, DocumentViewSet, SingletonViewSet
 
-from . import telephony, twilio
+from . import exotel, telephony, twilio
 from .serializers import (
     TELEPHONY_AGENT_FIELDS,
     CRMExotelSettingsSerializer,
@@ -191,3 +194,71 @@ class TwilioCallStatusView(_TwilioWebhookView):
 
     def answer(self, params, row):
         return self.envelope(twilio.call_status_changed(params, row))
+
+
+class ExotelCallsView(BaseAPIView):
+    """`crm.integrations.exotel.handler.make_a_call`, for any signed-in account."""
+
+    def post(self, request):
+        inputs = self.get_inputs(request)
+        return self.envelope(
+            exotel.make_a_call(
+                required_input(inputs, "to_number"),
+                inputs.get("from_number"),
+                inputs.get("caller_id"),
+                user=request.user,
+            )
+        )
+
+
+def _as_text(value):
+    """A JSON value as a form would carry it: numbers came as text, `true` and `false` are those
+    words, null is empty."""
+    if isinstance(value, dict):
+        return {name: _as_text(item) for name, item in value.items()}
+    if isinstance(value, list):
+        return [_as_text(item) for item in value]
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return value
+
+
+class TextJSONParser(BaseParser):
+    """JSON with every value as text, a number as it was written (PE-98)."""
+
+    media_type = "application/json"
+
+    def parse(self, stream, media_type=None, parser_context=None):
+        try:
+            text = stream.read().decode("utf-8")
+            return _as_text(json.loads(text, parse_int=str, parse_float=str, parse_constant=str))
+        except ValueError as error:
+            raise ParseError(f"JSON parse error - {error}") from None
+
+
+class ExotelWebhookView(BaseAPIView):
+    """`crm.integrations.exotel.handler.handle_request`, guest. Exotel reports an incoming call
+    by GET, the event in the query string (its Passthru applet and its popup), and a placed
+    call's progress by POST, in the body: multipart, or JSON. The key is read from the query
+    string only, and checked before anything else is read. Every value stays text, as it was
+    sent (PE-98)."""
+
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
+    parser_classes = (TextJSONParser, FormParser, MultiPartParser)
+
+    def get(self, request):
+        exotel.check_key(request.query_params.get("key"))
+        return self.envelope(exotel.handle_event(request.query_params.dict()))
+
+    def post(self, request):
+        exotel.check_key(request.query_params.get("key"))
+        event, body = request.query_params.dict(), request.data
+        # A JSON body that is no object adds nothing, as the old dispatcher.
+        if hasattr(body, "dict"):
+            event.update(body.dict())
+        elif isinstance(body, dict):
+            event.update(body)
+        return self.envelope(exotel.handle_event(event))

@@ -211,6 +211,14 @@ DIRECT_MANAGER_READS = {
         "Writes the caller's own agent row by update(), keyed on the caller, so any signed-in "
         "account sets its own preference and no other row (integrations/api.py:79-97)."
     ),
+    ("integrations/exotel.py", "exotel_settings", "CRMExotelSettings.objects"): (
+        "The account's credentials, used to check an event's key and to call Exotel; none of "
+        "it is answered (old integrations/exotel/client.py:36-53)."
+    ),
+    ("integrations/exotel.py", "make_a_call", "CRMTelephonyAgent.objects"): (
+        "The caller's own agent row, for the numbers they call with (old "
+        "integrations/exotel/handler.py:237-243)."
+    ),
     ("integrations/calls.py", "record_call", "CRMCallLog.objects"): (
         "A provider's call, keyed on its call id: written by a checked webhook as Guest, or by "
         "the caller who placed it; no row is answered (old integrations/call_log.py:134-202)."

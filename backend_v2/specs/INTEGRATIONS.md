@@ -391,9 +391,12 @@ authentication classes (v2 has JWT only, `V2:config/settings/base.py:109-115`, s
 CSRF); another body is 415 (`temp` A-207). The signature is computed over the absolute URL as Twilio called it (the
 `/api/v1/webhooks/.../` path with its trailing slash and any query string) followed by the POST
 form fields sorted by key (not query fields, not JSON), with the header read from the request, the
-decrypted `auth_token` and `hmac.compare_digest`. Exotel's is POST with `key` in the query string
-(Exotel's status callback is a POST: developer.exotel.com, "call details", as Codex cites it in
-A3-6; not read by the builder). Each webhook service saves as Guest, passed explicitly to the save
+decrypted `auth_token` and `hmac.compare_digest`. Exotel's takes GET and POST, `key` in the query string
+only (`temp` A-207): an incoming call is reported by GET with the event in the query string, by the
+Passthru applet and by the Connect applet's popup (support.exotel.com, articles 48283 and 48284), a
+placed call's progress by POST, multipart by default or JSON (developer.exotel.com, status-callback).
+The event is the query string, with the body over it on POST, each value as it was sent (PE-98); the key is checked before a body is read. The server's request
+lines are written with that `key` as `[REDACTED]` (`integrations/request_log.py`). Each webhook service saves as Guest, passed explicitly to the save
 and to `resolve_and_link`; the authenticated routes save as the caller.
 
 **Behind a proxy** (PE-90). int-2 documents that Twilio's
@@ -526,7 +529,7 @@ Exotel's callback) and the Exotel status callback URL `make_a_call` builds:
 | `twilio.api.is_enabled`, `generate_access_token` | `GET /api/v1/telephony/twilio/enabled/`, `POST /api/v1/telephony/twilio/access-token/` |
 | `exotel.handler.is_integration_enabled`, `make_a_call` | `GET /api/v1/telephony/exotel/enabled/`; `POST /api/v1/telephony/exotel/calls/` (`to_number`, `from_number`, `caller_id` in the body; the last two optional) |
 | `voice`, `twilio_incoming_call_handler`, `update_recording_info`, `update_call_status_info` | `POST /api/v1/webhooks/twilio/voice/`, `.../incoming-call/`, `.../recording/`, `.../call-status/` (form-encoded; `X-Twilio-Signature`); GET 405 |
-| `exotel.handler.handle_request` | `POST /api/v1/webhooks/exotel/?key=<token>` (the event in the form body); GET 405, and a `key` in the body is not read (§8) |
+| `exotel.handler.handle_request` | `GET`, `POST /api/v1/webhooks/exotel/?key=<token>` (the event in the query string, or in the body); a `key` in the body is not read |
 | `is_whatsapp_enabled`, `is_whatsapp_installed` | `GET /api/v1/whatsapp/enabled/`, `installed/` |
 | `get_whatsapp_messages`, `create_whatsapp_message` | `GET`, `POST /api/v1/leads/<name>/whatsapp-messages/` and `deals/<name>/whatsapp-messages/` (body: `message`, `to`, `attach`, `reply_to`, `content_type`). The old paths took any doctype (PE-88) |
 | `send_whatsapp_template` | `POST /api/v1/leads/<name>/whatsapp-template/`, `deals/<name>/whatsapp-template/` (body: `template`, `to`) |
@@ -650,6 +653,8 @@ Each is written out in `V2:docs/PARITY_EXCEPTIONS.md` with the old answer, the n
 | PE-92 | an agent's number and its phone table stay in step | int-1 |
 | PE-93 | `default-medium/` names a missing `medium` | int-1 |
 | PE-94 | a provider's call by Administrator keeps its caller | int-2, int-3 |
+| PE-95 | `telephony/exotel/calls/` names a missing `to_number` | int-3 |
+| PE-98 | an Exotel event's values stay as they were sent | int-3 |
 
 **Kept as `backend/` (recorded here, no PE):**
 
@@ -667,9 +672,9 @@ Each is written out in `V2:docs/PARITY_EXCEPTIONS.md` with the old answer, the n
   UPSTREAM_BUGS #26); Exotel's own failure sentences; no Integration Request log; Twilio
   ringing the agent's `mobile_no`, and no logged-in check (PROGRESS_PHASE_7 `:95-100`); the
   fields of §3.2.1.
-- The Exotel webhook: the old dispatcher also took GET and a `key` in the body
-  (`frappe_core/method_views.py:31-35`, `:77-88`); v2 takes POST with `key` in the query only,
-  the verb and place Exotel uses. An input change, recorded in the route map.
+- The Exotel webhook: the old dispatcher also took a `key` in the body
+  (`frappe_core/method_views.py:31-35`, `:77-88`); v2 reads it from the query string only, where
+  Exotel puts it. An input change, recorded in the route map.
 - Facebook: the flag; the token in a header; every page of leads read; blanks accepted where
   upstream marks a field required (`type`, `access_token`, the form's `page`, a question's `key`);
   `last_synced_at` and the log's fields writable by a manager; sources and forms ordered by name
@@ -685,5 +690,8 @@ Each is written out in `V2:docs/PARITY_EXCEPTIONS.md` with the old answer, the n
 - **The provider consoles:** whoever runs each account points the TwiML App, the Twilio number URLs
   and Exotel's callback at the new routes when they move. An app the old backend made keeps its old
   voice URL until then.
+- **Access logs outside the application:** a reverse proxy's, and daphne's own when it is started on its
+  command line (`--access-log`, or its console output), write the whole address. Each needs the same
+  redaction of `key` on `/api/v1/webhooks/exotel/`.
 - **The frontend** keeps calling the old URLs until it moves to v2 (REBUILD_PLAN S4).
 - **Sending WhatsApp messages** would be its own unit: a provider, its accounts and its templates.
