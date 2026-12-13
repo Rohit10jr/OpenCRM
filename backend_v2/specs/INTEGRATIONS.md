@@ -492,8 +492,8 @@ would make Twilio report the webhook as failed.
 **WhatsApp.**
 
 - **The create hooks run from `WhatsAppMessage.save`** (a direct call, rule 13), so the routes and
-  the resource share them: resolve a blank reference, then, on commit, broadcast `whatsapp_message`
-  and notify (PE-70).
+  the resource share them: resolve a blank reference, save, notify (PE-70), and, on commit, broadcast
+  `whatsapp_message`.
 - **PE-68, the rows.** The nineteen stored fields, plus upstream's nine where they apply
   (`U:api/whatsapp.py:186-252`); the old-only `reply_to_message` goes.
 
@@ -578,7 +578,7 @@ internals; they are written again against v2's services with their expected valu
 | `test_exotel.py` | 32 | no | int-3 |
 | `test_facebook_lead_sync.py` | 28 (`:114` to `:555`); **`:555` (a disabled source may share a form) inverted under PE-72**; the failure log of a database duplicate under PE-73 | no | int-5 (`:486-555`), int-6 |
 | `test_phase5_async.py` | Facebook `:94`, `:216`, `:225` | no | int-6 |
-| `test_whatsapp.py` | 33 (`:82` to `:449`); `:223` (a reply's preview) with PE-68's keys; `:424` (the notification's fields) under PE-70 | no | int-7 |
+| `test_whatsapp.py` | 33 (`:82` to `:449`), less `:91`, `:101`, `:106`, which test a provider stand-in v2 does not have; `:223` (a reply's preview) with PE-68's keys; `:424` (the notification's fields) under PE-70 | no | int-7 |
 | `test_delete_link_check.py` | `:97`, `:104` | yes | int-7 |
 | `test_phase7_review_fixes.py` | telephony `:50`, `:84`, `:94`, `:104`, `:133`, `:150`, `:165`; WhatsApp `:201`, `:213`, `:222`, `:238`; the lead's unique constraint `:341`, `:367`, `:387` (no v2 test has them yet) | no | int-1, int-2, int-7, int-6 |
 | `test_client_get_value.py` | the Twilio singleton row-rule case `:81-93` | yes | int-1 |
