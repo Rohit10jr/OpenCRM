@@ -219,6 +219,25 @@ DIRECT_MANAGER_READS = {
         "The caller's own agent row, for the numbers they call with (old "
         "integrations/exotel/handler.py:237-243)."
     ),
+    ("integrations/facebook.py", "question_mapping", "FacebookLeadFormQuestion.objects"): (
+        "Which lead field each answer on the synced form fills, for the job or for a manager's "
+        "retry; a child table with no route (old integrations/facebook/sync.py:97-116)."
+    ),
+    ("integrations/facebook.py", "_in_crm", "CRMLead.objects"): (
+        "Whether this form's lead is in the CRM already, whoever may see it; only yes or no is "
+        "used (old integrations/facebook/sync.py:147-168)."
+    ),
+    ("integrations/facebook.py", "sync_source", "LeadSyncSource.objects"): (
+        "Stamps the source being synced with update(), so modified stays (old "
+        "integrations/facebook/sync.py:215-228)."
+    ),
+    ("integrations/facebook.py", "sync_due_sources", "User.objects"): (
+        "The scheduled sync runs as Administrator, as Frappe's scheduler (PE-87)."
+    ),
+    ("integrations/facebook.py", "sync_due_sources", "LeadSyncSource.objects"): (
+        "The enabled sources on one schedule, for the scheduled job; no request reaches it (old "
+        "integrations/facebook/sync.py:344-362)."
+    ),
     ("integrations/facebook.py", "store_pages", "FacebookPage.objects"): (
         "Whether a page Facebook names is stored already, in a source's create by a manager, who "
         "reads every page (old integrations/facebook/sync.py:263-289)."

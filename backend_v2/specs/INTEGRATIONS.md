@@ -469,8 +469,8 @@ would make Twilio report the webhook as failed.
   source's `enabled`, as upstream. The job re-resolves its user (PE-6) and stops when they are gone,
   disabled or no longer a manager, when the source is gone, or when the flag is off; otherwise it is
   §3.4's "One source".
-- **`retry/`** (PE-76): managers, the flag, the two refusals (417), the form missing (the sentence
-  above), then the one-lead step in one transaction with the log set to "Synced"; the answer is the
+- **`retry/`** (PE-76): managers, the flag, the two refusals (417), then, without asking for the form
+  (upstream does not), the one-lead step in one transaction with the log set to "Synced"; the answer is the
   CRM Lead, through its serializer. On a failure everything rolls back and the log is unchanged:
   the lead's own refusal as the lead resource answers it, or, for a duplicate, 417 with `exc_type`
   `DuplicateLeadError` and no sentence of its own (upstream raises it without one, and the error
@@ -482,6 +482,8 @@ would make Twilio report the webhook as failed.
   lead's Failure. `source` is always "Facebook", as upstream (`US:facebook.py:41-58`). A mapped
   `lead_owner` wins over the Administrator default (upstream sets none, so the mapped one stands).
   The lead's own save hooks run as before.
+- **No lead is passed over:** a later page that fails fails the source, with nothing of that run
+  written (PE-96), and `last_synced_at` becomes the time just before the request (PE-97).
 - **The insert's unique failure is "Duplicate"** (PE-73): the database's unique violation, not every
   integrity error.
 - **The Graph client** sends a source's token to `graph.facebook.com` only (PE-89): a `paging.next`
@@ -660,6 +662,8 @@ Each is written out in `V2:docs/PARITY_EXCEPTIONS.md` with the old answer, the n
 | PE-93 | `default-medium/` names a missing `medium` | int-1 |
 | PE-94 | a provider's call by Administrator keeps its caller | int-2, int-3 |
 | PE-95 | `telephony/exotel/calls/` names a missing `to_number` | int-3 |
+| PE-96 | a later page that fails fails the Facebook sync | int-6 |
+| PE-97 | the next Facebook sync starts where this one asked | int-6 |
 | PE-98 | an Exotel event's values stay as they were sent | int-3 |
 
 **Kept as `backend/` (recorded here, no PE):**
