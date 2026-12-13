@@ -483,8 +483,8 @@ Link table (`POLYMORPHIC_CHILD_TABLES`), so a record a call's link row names is 
 delete "at Row: <idx>", and the call's linked-document title is "Call from {from} to {to}".
 `activities/call_logs.py` holds the links path (`link_with_reference_doc`, idempotent;
 `set_reference` by `update()`; `resolve_and_link`, which INTEGRATIONS' `record_call` will
-call) and the four actions: `details/` (the old `get_call_log`; `recording_url_path` keeps
-the old string, spec §8 row 10), `create-lead/`, `add-note/`, `add-task/`. A missing call is
+call) and the four actions: `details/` (the old `get_call_log`; `recording_url_path` names the
+recording route, PE-82), `create-lead/`, `add-note/`, `add-task/`. A missing call is
 404 before any permission question; a caller with no CRM role then gets the record route's
 403 "No permission for CRM Call Log {name}", before each action's old write check and its
 old sentence. `activities/phone.py` holds the number lookups (`phonenumbers`, region `IN`; a
@@ -876,6 +876,15 @@ against v2 and nothing in it waits. A route-map row that says "not served (PE-n)
 (`# @not-served`, ERPNext's under PE-83), and `ADDED_AFTER` in the builder holds the four requests the old
 file has no counterpart for: a settings record is written and blanked by PATCH, since the API neither
 creates nor deletes it (PE-1).
+
+INTEGRATIONS int-9 serves a call's recording (PE-82): `GET /private/files/call-recordings/<call log>/`,
+outside `/api/v1/` because the player is an audio element, which carries the cookie kept for
+`/private/files` and no header (`integrations/file_urls.py`, included before `activities.file_urls`).
+`CallRecordingView` finds the caller as a private file does, then asks the call log's read rule;
+`integrations/recordings.py` fetches: every address public and pinned, at each of at most five
+requests; the provider's credentials to its own host only, over HTTPS; the machine's proxy and
+`.netrc` left out; sound or video answered as itself and anything else as `audio/mpeg`; the bytes
+passed on through an async iterator, because daphne reads a plain one to its end first.
 
 DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
 the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the
