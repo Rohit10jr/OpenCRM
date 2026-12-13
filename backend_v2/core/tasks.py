@@ -82,6 +82,16 @@ def delete_bulk_docs(
     return perform_bulk_delete(viewset_class, [str(item) for item in items], user, delete_linked, urlconf)
 
 
+@shared_task(name="core.data_import.start", soft_time_limit=10000)
+def start_data_import(data_import, user_name, claimed_at):
+    """Run a Data Import as its requesting user, under the claim `start/` took
+    (specs/DATA_IMPORT.md §5: the six states, `core.data_import.services.run_task`). Defined here
+    because Celery discovers `core.tasks` only (A-201)."""
+    from core.data_import.services import run_task
+
+    run_task(data_import, user_name, claimed_at)
+
+
 BEAT_SCHEDULE = {
     "clear-old-view-setting-versions": {
         "task": "core.clear_old_versions",

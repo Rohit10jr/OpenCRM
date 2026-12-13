@@ -623,6 +623,36 @@ DIRECT_MANAGER_READS = {
         "The withheld log of an import the caller was already authorized to read: its "
         "first ten row indexes and outcomes for the preview (old documents.py:68-80)."
     ),
+    ("core/data_import/services.py", "get_logs", "DataImportLog._default_manager"): (
+        "The withheld log of an import the caller was already authorized to read through "
+        "get_data_import (old get_import_logs, run.py:33-38)."
+    ),
+    ("core/data_import/services.py", "claim", "DataImport._default_manager"): (
+        "The one conditional UPDATE that claims an import, after start/ checked the "
+        "importer's write (old run.py:41-51); it returns no row."
+    ),
+    ("core/data_import/services.py", "release", "DataImport._default_manager"): (
+        "Clears the job's own claim on the import it claimed (old run.py:54-58)."
+    ),
+    ("core/data_import/services.py", "run_task", "DataImport._default_manager"): (
+        "The worker loads the import it was queued for, before its claim and user checks "
+        "(specs/DATA_IMPORT.md §5 states 2-3); a job has no request user."
+    ),
+    ("core/data_import/services.py", "run_task", "get_user_model()._default_manager"): (
+        "The worker re-resolves its requester by name and refuses a gone or disabled one "
+        "(PE-6), as core.tasks does for every queued job."
+    ),
+    ("core/data_import/services.py", "_reload", "DataImport._default_manager"): (
+        "The worker re-reads the import it owns to record Timed Out or Error after a failed run."
+    ),
+    ("core/data_import/services.py", "_set_status_unstamped", "DataImport._default_manager"): (
+        "The worker records Error on the import it owns when its requester is gone or "
+        "disabled, with no user to stamp (specs/DATA_IMPORT.md §5 state 4)."
+    ),
+    ("core/data_import/services.py", "run_import", "DataImportLog._default_manager"): (
+        "The job reads and prunes its own import's log to skip imported rows and set the "
+        "final status (old run.py:112-128, :174-189)."
+    ),
     ("core/data_import/validation.py", "validate_data_import", "type(instance)._default_manager"): (
         "The stored import_file of the import being saved, to clear the template options "
         "when the file changes (old validation.py:28-37); the save itself was authorized."
