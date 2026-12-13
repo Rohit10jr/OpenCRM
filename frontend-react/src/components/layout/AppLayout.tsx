@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
+import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import {
   Bell,
   Briefcase,
@@ -51,7 +51,6 @@ const NAV = [
 
 export function AppLayout() {
   const { user, logout } = useSession()
-  const navigate = useNavigate()
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   // Navigating is what closes the drawer — a tap on a link should not also need a tap on
@@ -59,9 +58,9 @@ export function AppLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   useEffect(() => setDrawerOpen(false), [pathname])
 
-  async function signOut() {
-    await logout()
-    navigate({ to: '/login' })
+  // `logout` ends with a page load to the login screen.
+  function signOut() {
+    void logout()
   }
 
   return (

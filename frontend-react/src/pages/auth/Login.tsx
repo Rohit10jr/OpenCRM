@@ -1,9 +1,13 @@
 import { useState } from 'react'
+import axios from 'axios'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage, FormControl } from '@/components/ui/input'
+import { errorMessage } from '@/api/client'
 import { useSession } from '@/auth/session'
 import { AuthLayout } from './AuthLayout'
+
+const LOGIN_FAILED = 'Invalid Email or Password'
 
 export function LoginPage() {
   const { login } = useSession()
@@ -24,10 +28,17 @@ export function LoginPage() {
       // The route's `validateSearch` has already rejected anything that is not a
       // same-site path, so this cannot be an open redirect.
       navigate({ to: redirect ?? '/deals/view' })
-    } catch {
-      // Deliberately generic: the server does not say whether it was the address or the
-      // password that was wrong, and neither should this.
-      setError('Invalid Email or Password')
+    } catch (e) {
+      // The backend's own sentence, verbatim: `Invalid login credentials` (it does not say
+      // whether the address or the password was wrong), `User disabled or missing`, the
+      // lockout, or the missing-input 417 (API_CONTRACT §2). The Vue page shows one fixed
+      // sentence for all of them (VUE_DIVERGENCES.md 12); this keeps that sentence for a
+      // failure the backend did not answer.
+      setError(
+        axios.isAxiosError(e) && e.response
+          ? errorMessage(e, LOGIN_FAILED)
+          : LOGIN_FAILED,
+      )
     } finally {
       setLoading(false)
     }

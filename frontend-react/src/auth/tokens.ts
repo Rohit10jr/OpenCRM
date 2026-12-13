@@ -11,11 +11,41 @@
  * `fetch` rather than the axios instance, deliberately: the instance's response
  * interceptor is what calls this, and routing the refresh back through it would let a
  * 401 on the refresh endpoint recurse.
+ *
+ * Of the two cookies `tokens.js` writes, only the private-file one is ported. The Vue file's
+ * `user_id` cookie exists for frappe-ui's own session helper (`docs/FINDINGS.md` 38); this
+ * app has no frappe-ui and nothing in it reads that cookie, and backend_v2 ignores it.
  */
+import { routeUrl } from '@/api/routes'
 
 const ACCESS_KEY = 'crm:access_token'
 const REFRESH_KEY = 'crm:refresh_token'
-const REFRESH_URL = '/api/method/token/refresh'
+/** `POST /api/v1/auth/token/refresh/`: the refresh token rotates (API_CONTRACT §2). */
+const REFRESH_URL = routeUrl('token/refresh')
+
+/**
+ * The one request the interceptor cannot reach: a private file. A note's `<img>` and an
+ * attachment's link are plain browser fetches of `/private/files/<name>`, with no way to
+ * carry a header, so the access token also travels as a cookie scoped to that path alone
+ * (`docs/FINDINGS.md` 49). backend_v2 reads it only there and only on a GET
+ * (`backend_v2/activities/file_views.py`, `ACCESS_COOKIE`), so it grants nothing on
+ * `/api/`, and `SameSite=Lax` keeps it off a request another site makes for the URL. It is
+ * rewritten on every refresh, with the token it copies. Written exactly as `tokens.js` does.
+ */
+const FILE_COOKIE = 'access_token'
+const FILE_COOKIE_PATH = '/private/files'
+
+// Cleared with a past `expires` as well as `Max-Age=0`, as `tokens.js` does: browsers drop
+// the cookie on either, and some test DOMs keep a `Max-Age=0` cookie for a read in the same
+// millisecond.
+const EXPIRED = 'expires=Thu, 01 Jan 1970 00:00:00 GMT'
+
+function writeFileCookie(access: string | null) {
+  const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+  document.cookie = access
+    ? `${FILE_COOKIE}=${access}; path=${FILE_COOKIE_PATH}; SameSite=Lax${secure}`
+    : `${FILE_COOKIE}=; path=${FILE_COOKIE_PATH}; Max-Age=0; ${EXPIRED}; SameSite=Lax`
+}
 
 export type TokenPair = { access?: string; refresh?: string }
 
@@ -30,11 +60,13 @@ export function getRefreshToken(): string | null {
 export function setTokens({ access, refresh }: TokenPair) {
   if (access) localStorage.setItem(ACCESS_KEY, access)
   if (refresh) localStorage.setItem(REFRESH_KEY, refresh)
+  if (access) writeFileCookie(access)
 }
 
 export function clearTokens() {
   localStorage.removeItem(ACCESS_KEY)
   localStorage.removeItem(REFRESH_KEY)
+  writeFileCookie(null)
 }
 
 let refreshInFlight: Promise<boolean> | null = null
