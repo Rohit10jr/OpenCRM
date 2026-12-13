@@ -2060,13 +2060,16 @@ sent kanban columns again, as the old backend and upstream. The number is not re
   `frappe.client.get_value`): a hash such as `9104086683`, or any CRM Task, which is named by a number
 - **Old backend:** reads `filters` as JSON, so the name becomes a number: 400 "Unsupported filter
   shape: int", or `float`; `0` is no filter, so the first row the caller may read is answered
-  (`backend/crm_app/api/client.py:237-243`, `frappe_core/query.py:47-59`, `filters.py:109`). A text
-  that is no number, asked of a doctype named by one, is an unhandled error (`filters.py:393-401`)
+  (`backend/crm_app/api/client.py:237-243`, `frappe_core/query.py:47-59`, `filters.py:109`). `abc`
+  asked of CRM Task is an unhandled `ValueError`: the key is a `BigAutoField`, which the list of types
+  read as a number does not hold (`filters.py:348-357`, `:393-397`), so the text reaches the integer key
 - **Upstream:** keeps the text when its JSON is a number and looks the document up by it
   (version-15 `frappe/utils/__init__.py:944-954`, `frappe/client.py:145-147`)
 - **backend_v2:** as upstream, among the rows the caller may read; a name nothing has is `{}`, or
-  null with `as_dict` false. On a resource named by a number, a text that is not a whole number is a
-  name nothing has. A name sent as JSON text, a filter, a boolean and null are read as before, and so
+  null with `as_dict` false. On a resource named by a number, a text that is not
+  that number as it is written (`1.5`, `012`, `abc`) is a name nothing has. An empty `filters` stays
+  no filter, the first row the caller may read, as the old backend; upstream looks for an empty name
+  and finds none. A name sent as JSON text, a filter, a boolean and null are read as before, and so
   are the `filters` of the list, `search/`, `export/` and `doctypes/search/`, as upstream's
 - **Why:** it is the document's name, and the same request works for a name with a letter in it
 - **Recorded by:** `rebuild/numeric-name-filter`, 14 Dec 2026

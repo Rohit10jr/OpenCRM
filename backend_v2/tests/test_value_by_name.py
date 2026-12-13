@@ -10,6 +10,7 @@ import json
 import pytest
 
 from activities.models import CRMTask, Tag
+from integrations.models import FailedLeadSyncLog
 from sales.models import CRMLead
 
 pytestmark = pytest.mark.django_db
@@ -17,6 +18,7 @@ pytestmark = pytest.mark.django_db
 TASKS = "/api/v1/tasks/value/"
 TAGS = "/api/v1/tags/value/"
 LEADS = "/api/v1/leads/value/"
+LOGS = "/api/v1/failed-lead-sync-logs/value/"
 
 
 @pytest.fixture
@@ -51,6 +53,27 @@ def test_a_bare_name_that_reads_as_a_number(client, administrator, name):
 def test_a_task_by_its_number(client, task):
     assert value(client, TASKS, str(task.pk)) == {"name": task.pk}
     assert value(client, TASKS, json.dumps(str(task.pk))) == {"name": task.pk}
+
+
+@pytest.mark.parametrize("written", [" {} ", "0{}", "+{}", "{}.0", "{}e0", "{}e3"])
+def test_another_spelling_of_a_number_is_another_name(client, administrator, task, written):
+    """R-85: only the number as it is written names the task; a tag may have any of them."""
+    name = written.format(task.pk)
+    assert value(client, TASKS, name) == value(client, TASKS, json.dumps(name)) == {}
+    Tag.objects.bulk_create([Tag(name=name)])
+    assert value(client, TAGS, name) == {"name": name}
+
+
+def test_a_name_with_no_number_in_it(client, administrator, task):
+    Tag(name="abc").save(user=administrator)
+    for path, found in ((TASKS, {}), (TAGS, {"name": "abc"})):
+        assert value(client, path, "abc") == value(client, path, '"abc"') == found
+
+
+def test_a_filter_of_no_names(client, administrator, task):
+    Tag(name="abc").save(user=administrator)
+    for path in (TASKS, TAGS):
+        assert value(client, path, json.dumps({"name": ["in", []]})) == {}
 
 
 @pytest.mark.parametrize("name", ["0", "0.0", "1.5", "1e1", "NaN", "Infinity", "ZZ none", "9" * 30, '""'])
@@ -90,3 +113,13 @@ def test_a_name_the_caller_may_not_read(api_as, make_user, alice, administrator,
     CRMLead(name="9104086683", first_name="ZZ Hidden", lead_owner=stranger).save(user=stranger)
     assert value(api_as(administrator), LEADS, "9104086683") == {"name": "9104086683"}
     assert value(api_as(alice), LEADS, "9104086683") == {}
+
+
+@pytest.mark.parametrize("roles,seen", [
+    ([], False), (["Sales User"], False), (["Sales Manager"], True), (["System Manager"], True),
+    (None, True),
+])
+def test_a_failure_log_named_by_digits_is_the_managers(api_as, make_user, administrator, roles, seen):
+    FailedLeadSyncLog(name="9104086683").save(user=administrator)
+    user = administrator if roles is None else make_user("caller@example.com", roles=roles)
+    assert value(api_as(user), LOGS, "9104086683") == ({"name": "9104086683"} if seen else {})

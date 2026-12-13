@@ -281,12 +281,12 @@ class DocumentViewSet(
 
     def _name_value(self, name: str):
         """The filter value for a document's bare name: none matches when the resource is named
-        by an integer and `name` is not one."""
+        by an integer and `name` is not that integer as it is written (`012`, `+12`, ` 12 `)."""
         try:
-            self.document_model._meta.pk.to_python(name)
+            key = self.document_model._meta.pk.to_python(name)
         except DjangoValidationError:
             return ["in", []]
-        return name
+        return name if str(key) == name else ["in", []]
 
     @action(detail=False, methods=("get",), url_path="value")
     def value(self, request):
