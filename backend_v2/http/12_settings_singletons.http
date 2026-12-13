@@ -59,43 +59,37 @@ Content-Type: application/json
 # ---- cleanup first: rows an earlier run may have left -------------------------------------------
 
 ### 0.4 -> 200
-# @waiting INTEGRATIONS
 # @cleanup
 # @name old_tw
-GET {{twilio}}?fields=["name"]
-Authorization: Bearer {{token}}
+# @retired PE-11: a settings record has no list route; no other block covers it
 
-### 0.5 -> 200|404
-# @waiting INTEGRATIONS
+### 0.5 -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
 # @cleanup
-DELETE {{twilio}}/{{old_tw.response.body.$.data[0].name}}
+DELETE {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{token}}
 
 ### 0.6 -> 200
-# @waiting INTEGRATIONS
 # @cleanup
 # @name old_ex
-GET {{exotel}}?fields=["name"]
-Authorization: Bearer {{token}}
+# @retired PE-11: a settings record has no list route; no other block covers it
 
-### 0.7 -> 200|404
-# @waiting INTEGRATIONS
+### 0.7 -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
 # @cleanup
-DELETE {{exotel}}/{{old_ex.response.body.$.data[0].name}}
+DELETE {{host}}/api/v1/exotel-settings/
 Authorization: Bearer {{token}}
 
 ### 0.8 -> 200
-# @waiting INTEGRATIONS
 # @cleanup
 # @name old_erp
-GET {{erp}}?fields=["name"]
-Authorization: Bearer {{token}}
+# @not-served PE-83: ERPNext CRM Settings is not built
 
 ### 0.9 -> 200|404
-# @waiting INTEGRATIONS
 # @cleanup
-DELETE {{erp}}/{{old_erp.response.body.$.data[0].name}}
-Authorization: Bearer {{token}}
+# @not-served PE-83: ERPNext CRM Settings is not built
 
 ### 0.10 FCRM access_key cleared -> 200
 # @resource-envelope {"data"}/201 -> {"message"}/200
@@ -214,23 +208,31 @@ Content-Type: application/json
 
 # ---- CRM Twilio Settings: managers only, secrets never on the wire ---------------------------------
 
-### 2.1 a Sales User may not create it -> 403
-# @waiting INTEGRATIONS
-# @expect $.exc_type == PermissionError
-POST {{twilio}}
+### 2.1 a Sales User may not create it -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+POST {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
 {"enabled": 0, "account_sid": "ZZ-sid"}
 
-### 2.2 Administrator creates it -> 201; the two secrets are absent from the response
-# @waiting INTEGRATIONS
+### 2.2 Administrator creates it -> 405; the two secrets are absent from the response
+# @negative
+# @expect $.exc_type == MethodNotAllowed
 # @name tw_req
-# @expect $.data.account_sid == ZZ-sid
-# @expect $.data.api_key == ZZ-key
-# @expect $.data.api_secret absent
-# @expect $.data.auth_token absent
-POST {{twilio}}
+POST {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"enabled": 0, "account_sid": "ZZ-sid", "api_key": "ZZ-key", "api_secret": "ZZ-secret", "auth_token": "ZZ-token", "twiml_sid": "ZZ-twiml", "app_name": "ZZ app"}
+
+### 2.2a its one row exists already: a PATCH writes the values -> 200
+# @expect $.message.account_sid == ZZ-sid
+# @expect $.message.api_key == ZZ-key
+# @expect $.message.api_secret absent
+# @expect $.message.auth_token absent
+PATCH {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -240,97 +242,76 @@ Content-Type: application/json
 @tw = {{tw_req.response.body.$.data.name}}
 
 ### 2.3 a Sales User's list is empty, not merely filtered -> 0 rows
-# @waiting INTEGRATIONS
 # @expect $.data count 0
-GET {{twilio}}?fields=["name"]
-Authorization: Bearer {{stoken}}
+# @retired PE-11: a settings record has no list route; no other block covers it
 
 ### 2.4 reading it directly -> 403
-# @waiting INTEGRATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-GET {{twilio}}/{{tw}}
+GET {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{stoken}}
 
 ### 2.5 a Sales Manager reads it, restricted fields included, secrets excluded
-# @waiting INTEGRATIONS
-# @expect $.data.api_key == ZZ-key
-# @expect $.data.twiml_sid == ZZ-twiml
-# @expect $.data.api_secret absent
-# @expect $.data.auth_token absent
-GET {{twilio}}/{{tw}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.api_key == ZZ-key
+# @expect $.message.twiml_sid == ZZ-twiml
+# @expect $.message.api_secret absent
+# @expect $.message.auth_token absent
+GET {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{mtoken}}
 
 ### 2.6 even Administrator never gets a secret back -> absent
-# @waiting INTEGRATIONS
-# @expect $.data.api_secret absent
-# @expect $.data.auth_token absent
-GET {{twilio}}/{{tw}}?fields=["*"]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.api_secret absent
+# @expect $.message.auth_token absent
+GET {{host}}/api/v1/twilio-settings/?fields=["*"]
 Authorization: Bearer {{token}}
 
 ### 2.7 naming a secret in fields= -> 417, for anyone
-# @waiting INTEGRATIONS
 # @expect $.message contains not readable
-GET {{twilio}}?fields=["api_secret"]
-Authorization: Bearer {{token}}
+# @retired PE-11: a settings record has no list route; no other block covers it
 
 ### 2.8 filtering on a secret -> 400, for anyone (this is how a real SMTP password was once recovered)
-# @waiting INTEGRATIONS
 # @expect $.message contains Cannot filter
-GET {{twilio}}?fields=["name"]&filters=[["auth_token","like","ZZ%25"]]
-Authorization: Bearer {{token}}
+# @retired PE-11: a settings record has no list route; no other block covers it
 
 ### 2.9 ordering by a secret -> 417
-# @waiting INTEGRATIONS
 # @expect $.message contains Cannot order by
-GET {{twilio}}?fields=["name"]&order_by=api_secret asc
-Authorization: Bearer {{token}}
+# @retired PE-11: a settings record has no list route; no other block covers it
 
 ### 2.10 get_single_value for a Sales User -> 403 before it even looks at the field
-# @waiting INTEGRATIONS
 # @expect $.exc_type == PermissionError
-POST {{gsv}}
+GET {{host}}/api/v1/twilio-settings/value/?field=account_sid
 Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"doctype": "CRM Twilio Settings", "field": "account_sid"}
 
 ### 2.11 get_single_value on a secret, as Administrator -> 403 "not readable"
-# @waiting INTEGRATIONS
 # @expect $.message contains not readable
-POST {{gsv}}
+GET {{host}}/api/v1/twilio-settings/value/?field=api_secret
 Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"doctype": "CRM Twilio Settings", "field": "api_secret"}
 
 ### 2.12 get_single_value on a restricted field, as a manager -> the value
-# @waiting INTEGRATIONS
 # @expect $.message == ZZ-key
-POST {{gsv}}
+GET {{host}}/api/v1/twilio-settings/value/?field=api_key
 Authorization: Bearer {{mtoken}}
-Content-Type: application/json
-
-{"doctype": "CRM Twilio Settings", "field": "api_key"}
 
 ### 2.13 a Sales User may not rewrite it -> 403 (set_value shares _get_checked)
-# @waiting INTEGRATIONS
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/method/frappe.client.set_value
+PATCH {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
-{"doctype": "CRM Twilio Settings", "name": "{{tw}}", "fieldname": "account_sid", "value": "stolen"}
+{"account_sid": "stolen"}
 
-### 2.14 nor delete it -> 403
-# @waiting INTEGRATIONS
-# @expect $.exc_type == PermissionError
-DELETE {{twilio}}/{{tw}}
+### 2.14 nor delete it -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+DELETE {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{stoken}}
 
 ### 2.15 a manager may edit it -> 200
-# @waiting INTEGRATIONS
-# @expect $.data.app_name == ZZ app 2
-PUT {{twilio}}/{{tw}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.app_name == ZZ app 2
+PATCH {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{mtoken}}
 Content-Type: application/json
 
@@ -338,12 +319,20 @@ Content-Type: application/json
 
 # ---- CRM Exotel Settings and ERPNext CRM Settings: the same shape -------------------------------------
 
-### 3.1 Exotel: Administrator creates it -> 201, api_token absent
-# @waiting INTEGRATIONS
+### 3.1 Exotel: Administrator creates it -> 405, api_token absent
+# @negative
+# @expect $.exc_type == MethodNotAllowed
 # @name ex_req
-# @expect $.data.api_token absent
-# @expect $.data.webhook_verify_token == ZZ-verify
-POST {{exotel}}
+POST {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"enabled": 0, "account_sid": "ZZ-ex-sid", "api_key": "ZZ-ex-key", "api_token": "ZZ-ex-token", "subdomain": "zz", "webhook_verify_token": "ZZ-verify"}
+
+### 3.1a its one row exists already: a PATCH writes the values -> 200
+# @expect $.message.api_token absent
+# @expect $.message.webhook_verify_token == ZZ-verify
+PATCH {{host}}/api/v1/exotel-settings/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -353,90 +342,88 @@ Content-Type: application/json
 @ex = {{ex_req.response.body.$.data.name}}
 
 ### 3.2 a Sales User cannot read the webhook secret through get_single_value -> 403
-# @waiting INTEGRATIONS
 # (open before the phase-7 review: this token is the entire authentication on a public webhook)
 # @expect $.exc_type == PermissionError
-POST {{gsv}}
+GET {{host}}/api/v1/exotel-settings/value/?field=webhook_verify_token
 Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"doctype": "CRM Exotel Settings", "field": "webhook_verify_token"}
 
 ### 3.3 nor read the row -> 403
-# @waiting INTEGRATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-GET {{exotel}}/{{ex}}
+GET {{host}}/api/v1/exotel-settings/
 Authorization: Bearer {{stoken}}
 
 ### 3.4 the api_token is never served, even to Administrator
-# @waiting INTEGRATIONS
-# @expect $.data.api_token absent
-GET {{exotel}}/{{ex}}
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.api_token absent
+GET {{host}}/api/v1/exotel-settings/
 Authorization: Bearer {{token}}
 
 ### 3.5 ERPNext: Administrator creates it -> 201, api_secret absent
-# @waiting INTEGRATIONS
 # @name erp_req
 # @expect $.data.api_secret absent
 # @expect $.data.api_key == ZZ-erp-key
-POST {{erp}}
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{"enabled": 0, "api_key": "ZZ-erp-key", "api_secret": "ZZ-erp-secret", "erpnext_site_url": "https://erp.example"}
+# @not-served PE-83: ERPNext CRM Settings is not built
 
 ###
 @erp_name = {{erp_req.response.body.$.data.name}}
 
 ### 3.6 a Sales User's list of ERPNext settings is empty -> 0
-# @waiting INTEGRATIONS
 # @expect $.data count 0
-GET {{erp}}?fields=["name"]
-Authorization: Bearer {{stoken}}
+# @not-served PE-83: ERPNext CRM Settings is not built
 
 ### 3.7 nor may she read the site URL through get_single_value -> 403
-# @waiting INTEGRATIONS
 # @expect $.exc_type == PermissionError
-POST {{gsv}}
-Authorization: Bearer {{stoken}}
-Content-Type: application/json
-
-{"doctype": "ERPNext CRM Settings", "field": "erpnext_site_url"}
+# @not-served PE-83: ERPNext CRM Settings is not built
 
 ### 3.8 Lead Sync Source (Meta page tokens) is manager-only too: a Sales User may not create one -> 403
-# @waiting INTEGRATIONS
+# @resource-envelope {"data"}/201 -> {"message"}/200
 # @expect $.exc_type == PermissionError
-POST {{host}}/api/resource/Lead%20Sync%20Source
+POST {{host}}/api/v1/lead-sync-sources/
 Authorization: Bearer {{stoken}}
 Content-Type: application/json
 
 {"source_name": "ZZ fb", "access_token": "ZZ-page-token"}
 
 ### 3.9 ...and lists nothing -> 0
-# @waiting INTEGRATIONS
-# @expect $.data count 0
-GET {{host}}/api/resource/Lead%20Sync%20Source?fields=["name"]
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 0
+GET {{host}}/api/v1/lead-sync-sources/?fields=["name"]
 Authorization: Bearer {{stoken}}
 
 # ---- teardown ------------------------------------------------------------------------------------------
 
-### 4.1 delete the Twilio row -> 200
-# @waiting INTEGRATIONS
-DELETE {{twilio}}/{{tw}}
+### 4.1 delete the Twilio row -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+DELETE {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{token}}
 
-### 4.2 delete the Exotel row -> 200
-# @waiting INTEGRATIONS
-DELETE {{exotel}}/{{ex}}
+### 4.1a the Twilio values are blanked instead -> 200
+# @expect $.message.account_sid excludes ZZ
+PATCH {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"account_sid": "", "api_key": "", "twiml_sid": "", "app_name": ""}
+
+### 4.2 delete the Exotel row -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+DELETE {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{token}}
+
+### 4.2a the Exotel values are blanked instead -> 200
+# @expect $.message.webhook_verify_token excludes ZZ
+PATCH {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"account_sid": "", "api_key": "", "subdomain": "", "webhook_verify_token": ""}
 
 ### 4.3 delete the ERPNext row -> 200
-# @waiting INTEGRATIONS
-DELETE {{erp}}/{{erp_name}}
-Authorization: Bearer {{token}}
+# @not-served PE-83: ERPNext CRM Settings is not built
 
 ### 4.4 nothing left behind -> 200, empty
-# @waiting INTEGRATIONS
 # @expect $.data count 0
-GET {{twilio}}?fields=["name"]
-Authorization: Bearer {{token}}
+# @retired PE-11: a settings record has no list route; no other block covers it

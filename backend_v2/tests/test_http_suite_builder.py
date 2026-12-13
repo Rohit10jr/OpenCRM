@@ -1007,6 +1007,30 @@ def test_get_single_value_of_a_non_settings_doctype_is_not_served():
     assert not any(line.startswith(("GET ", "POST ")) for line in block)
 
 
+def test_a_row_that_is_not_served_leaves_its_blocks_out():
+    """PE-83: the route map says ERPNext is not served, so its blocks have no REST copy; a row
+    that is only not built yet still waits."""
+    blocks = _generated_blocks("12_settings_singletons.http")
+    for number in ("0.8", "0.9", "3.5", "3.6", "3.7", "4.3"):
+        assert any(
+            line == "# @not-served PE-83: ERPNext CRM Settings is not built" for line in blocks[number]
+        ), number
+        assert not any(line.startswith(("GET ", "POST ", "DELETE ")) for line in blocks[number])
+    generated = Path(__file__).resolve().parents[1] / "http" / "12_settings_singletons.http"
+    assert "@waiting" not in generated.read_text(encoding="utf-8")
+
+
+def test_what_the_old_file_created_and_deleted_is_written_by_patch():
+    """INTEGRATIONS int-8: the two telephony settings records have one row each."""
+    blocks = _generated_blocks("12_settings_singletons.http")
+    for number, route in (
+        ("2.2a", "twilio"), ("3.1a", "exotel"), ("4.1a", "twilio"), ("4.2a", "exotel"),
+    ):
+        assert f"PATCH {{{{host}}}}/api/v1/{route}-settings/" in blocks[number]
+    assert "# @expect $.message.api_secret absent" in blocks["2.2a"]
+    assert any('"auth_token": "ZZ-token"' in line for line in blocks["2.2a"])
+
+
 def test_a_teardown_delete_purges_the_records_notifications_first():
     """A-183: a DELETE of a record as `{{token}}` taking only 200 or 404 gets the runner's
     purge marker; a delete that expects a refusal, or runs as another caller, does not."""

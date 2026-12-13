@@ -615,7 +615,7 @@ Test data built once per module where a test needs many callers (A-189).
 | int-5 | Facebook: the four resources and their migration, the defaults, the checks, the token, the fetch on create (PE-69, PE-71, PE-72, PE-77) | `test_facebook_lead_sync.py:486-555`, the matrix |
 | int-6 | Facebook: the six beat entries, the job, `sync/`, `retry/` (PE-73, PE-76, PE-84, PE-87, PE-89) | the rest of `test_facebook_lead_sync.py`, `test_phase5_async.py` |
 | int-7 | WhatsApp: the resource and its migration, `integrations.urls` moved before `sales.urls`, the six paths, the hooks, the delete-link cases (PE-68, PE-70, PE-74, PE-85, PE-86, PE-88) | `test_whatsapp.py`, `test_delete_link_check.py:97`, `:104` |
-| int-8 | `.http` `12` 0.4-0.7, 2.1-3.4, 3.8-4.2 against v2: the singleton create and delete blocks (2.2, 2.14, 3.1, 4.1, 4.2) expect 405, as CONFIGURATION did (PE-1; `V2:specs/CONFIGURATION.md:841-847`); the ERPNext blocks (0.8, 0.9, 3.5-3.7, 4.3) left out under PE-83 | the runner |
+| int-8 | `.http` `12` 0.4-0.7, 2.1-3.4, 3.8-4.2 against v2: the singleton create and delete blocks (2.2, 2.14, 3.1, 4.1, 4.2) expect 405, as CONFIGURATION did (PE-1; `V2:specs/CONFIGURATION.md:841-847`), and 2.2a, 3.1a, 4.1a and 4.2a, added, write by PATCH what they created and blank what they deleted; the ERPNext blocks (0.8, 0.9, 3.5-3.7, 4.3) left out under PE-83 | the runner |
 | int-9 | the recording route and `recording_url_path` (PE-82) | upstream's pinning and redirect cases; AS_BUILT and README closed |
 
 **The guards a milestone updates** (`V2:tests/guards/`): every milestone with a route,
