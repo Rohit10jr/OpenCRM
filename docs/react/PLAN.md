@@ -6,8 +6,9 @@ file holds what is built and in what order.
 **This plan is not final.** It was written from reading the code, before the React app was
 run on `backend_v2`. When the work finds something the plan did not know, the better solution
 wins: a small difference is recorded and the work goes on; one that changes a decision, the
-order or the scope is put to the owner first (`CLAUDE.md`, "Deviations from the plan"). The
-plan's text is then updated, with the change noted in `docs/react/DEVIATIONS.md`.
+order or the scope is recorded for the owner's decision and not acted on until they decide,
+while work it does not affect goes on (`CLAUDE.md`, rules 16a and 45). The plan's text is
+then updated, with the change noted in `docs/react/DEVIATIONS.md`.
 
 ## 1. Goal
 
@@ -44,8 +45,9 @@ unit:
    waiting for the merge (stacked pull requests).
 
 The scope of units 1 to 9 below is agreed: the session goes from one to the next without
-asking. It stops for the owner only for a major deviation, a missing or wrong backend route,
-or a large missing feature (section 5).
+asking. A major deviation or a missing or wrong backend route does not stop it: the session
+records it for the owner, leaves that piece unbuilt, and goes on with what is unaffected
+(`CLAUDE.md`, rule 16a). The large missing features (section 5) wait for the owner.
 
 A unit is split into milestones by the session, each small enough for one builder and one
 pull request. When all of a unit's milestones are built, the unit is reviewed.

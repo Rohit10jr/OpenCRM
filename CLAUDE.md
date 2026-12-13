@@ -71,9 +71,11 @@ say so instead of working around it.
    force-push, no rebase, no amend of a pushed commit. A problem found later is a new
    commit.
 5. **The pull request opens only when the milestone is complete and verified.** Its
-   appearance is the signal that it is ready. The owner reviews every pull request and
-   **only the owner merges**, with "Create a merge commit". No squash and no rebase merge
-   unless the owner agrees first.
+   appearance is the signal that it is ready. The owner reviews every pull request.
+   **Merge only when the owner asks for that merge**, naming the pull request or the set
+   of them: the owner may merge it themselves or ask the session to. A request to merge
+   one pull request does not cover the next, and "looks good" is not a request. Merges use
+   "Create a merge commit". No squash and no rebase merge unless the owner agrees first.
 6. **Stacked pull requests.** Work continues while a pull request waits: the next
    milestone's branch starts from the previous one and its pull request targets that
    branch. When an earlier one merges, GitHub retargets the next; nothing is rebased.
@@ -126,17 +128,27 @@ say so instead of working around it.
     misunderstanding. It reports findings with file and line, most serious first, says
     plainly what it found right, and says what it did not check. Its fixes are built and
     verified before the unit's last pull request opens.
-16. **Stop after two failed attempts** at the same problem, and report to the owner. One
-    exception: when the cause is confirmed from evidence (the error, the code, a
+16. **Stop work on a problem after two failed attempts** at it, and report to the owner.
+    One exception: when the cause is confirmed from evidence (the error, the code, a
     reproduction) and the fix is small and plainly right, make a third attempt, then tell
-    the owner. Stop when the cause is a guess, the fix is large, or it would change a
-    decision.
+    the owner. Do not try again when the cause is a guess, the fix is large, or it would
+    change a decision.
+16a. **A blocked piece does not stop the session.** When something needs the owner (a
+    major deviation, a missing or wrong backend route, a problem that failed twice, a real
+    key or account), record it where the owner will read it first: the deviation or task
+    entry, and the top of `docs/react/STATUS.md` under "Needs your decision", with what
+    was found, the options and a recommendation. Leave that piece unbuilt, **do not build
+    around it or guess the owner's answer**, and go on to the next milestone or unit that
+    does not depend on it. Say in each later pull request what it leaves out because of
+    the open item. Stop only when nothing is left that the open items do not touch.
 
 ## Building the React app
 
 17. **`backend_v2` is not changed to suit React.** If a route is missing or answers
-    wrongly, stop, write down the request and both backends' answers, and raise it with the
-    owner. A backend fix is its own pull request (rule 8, "Backend changes").
+    wrongly, do not work around it: write down the request and both backends' answers,
+    raise it with the owner, and carry on with what does not need that route (rule 16a). A
+    backend fix is its own pull request, made when the owner agrees to it (rule 8,
+    "Backend changes").
 18. **`frontend/` and `backend/` are never edited.** They are the reference until the end.
 19. **Every deliberate difference from the Vue app is recorded** in
     `docs/react-spike/VUE_DIVERGENCES.md`, one numbered list: what a user would notice and
@@ -247,7 +259,8 @@ almost right.
     **minor** difference (a file name, a helper, a detail that changes no decision):
     proceed, then record it in `docs/react/DEVIATIONS.md`. A **major** one (changes a
     decision of the owner's, a phase's scope or order, adds a dependency or a service, or
-    weakens security): stop and get the owner's decision first. Each entry: date,
+    weakens security): do not act on it without the owner's decision. Record it as
+    "Needs decision" and carry on with work it does not affect (rule 16a). Each entry: date,
     milestone, what the plan said, what was done or proposed, why, and its status. The
     plan is not rewritten to hide the original.
 46. **Owner tasks.** Anything only the owner can do or that could not be verified (real
