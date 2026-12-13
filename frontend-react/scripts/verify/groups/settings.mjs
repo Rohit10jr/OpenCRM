@@ -1,4 +1,8 @@
 /** The settings screens. */
+export const name = 'settings'
+export const pending = 'unit-6'
+export const signedIn = true
+
 export async function run(ctx) {
   const { page, BASE, step, shot, text } = ctx
 
@@ -14,7 +18,7 @@ export async function run(ctx) {
     // The whole point of the `get_users` tuple fix: a full name, not a raw email id.
     const body = await text()
     if (!/Administrator/.test(body)) throw new Error('the signed-in user is not listed')
-    await shot(page, '14-settings-users')
+    await shot(page, 'settings-users')
   })
 
   await step('the invite dialog opens and validates', async () => {

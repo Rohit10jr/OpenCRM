@@ -1,4 +1,8 @@
 /** The record screens: deal, lead, contact and organization. */
+export const name = 'records'
+export const pending = 'unit-3'
+export const signedIn = true
+
 export async function run(ctx) {
   const { page, BASE, step, shot, text } = ctx
 
@@ -18,7 +22,7 @@ export async function run(ctx) {
     const labels = await page.$$eval('aside label', (ls) => ls.map((l) => l.innerText))
     console.log(`        panel fields: ${labels.join(', ')}`)
     if (!labels.includes('Website')) throw new Error('side panel did not render its fields')
-    await shot(page, '09-deal-record')
+    await shot(page, 'deal-record')
   })
 
   await step('a Link field searches the server and saves', async () => {
@@ -49,7 +53,7 @@ export async function run(ctx) {
       throw new Error(`"${chosen}" did not survive a reload`)
     }
     console.log(`        picked ${chosen} by search, survived a reload`)
-    await shot(page, '19-link-combobox')
+    await shot(page, 'deal-link-field')
   })
 
   await step('the activity timeline renders', async () => {
@@ -117,7 +121,7 @@ export async function run(ctx) {
         els.some((el) => el.value.includes(expected)), stamp))
     if (!anyMatch) throw new Error(`"${stamp}" did not survive a reload`)
     console.log(`        "${stamp}" persisted`)
-    await shot(page, '10-deal-edited')
+    await shot(page, 'deal-edited')
   })
 
   await step('a status change persists', async () => {
@@ -151,7 +155,7 @@ export async function run(ctx) {
     if (!tabs.some((t) => t.startsWith('Activity'))) {
       throw new Error('a lead should have an activity feed')
     }
-    await shot(page, '15-lead-record')
+    await shot(page, 'lead-record')
   })
 
   await step('assigning a user persists, and unassigning removes them', async () => {
@@ -265,7 +269,7 @@ export async function run(ctx) {
       throw new Error('unassigning did not survive a reload')
     }
     console.log('        unassigned, back to "Assign"')
-    await shot(page, '17-assign')
+    await shot(page, 'lead-assign')
   })
 
   await step('a comment posts and appears in the timeline', async () => {
@@ -305,7 +309,7 @@ export async function run(ctx) {
       stamp,
     )
     console.log(`        "${stamp}" survived a reload`)
-    await shot(page, '16-comment')
+    await shot(page, 'deal-comment')
   })
 
   console.log('the other two record screens')
@@ -331,7 +335,7 @@ export async function run(ctx) {
       if (!labels.includes(panelField)) {
         throw new Error(`${label} panel is missing ${panelField}`)
       }
-      await shot(page, `13-${label.toLowerCase()}-record`)
+      await shot(page, `${label.toLowerCase()}-record`)
     })
   }
 

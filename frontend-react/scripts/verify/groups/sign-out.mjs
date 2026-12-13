@@ -1,4 +1,8 @@
 /** Signing out, last. */
+export const name = 'sign-out'
+export const pending = 'unit-1'
+export const signedIn = true
+
 export async function run(ctx) {
   const { page, BASE, step } = ctx
 
@@ -9,5 +13,6 @@ export async function run(ctx) {
     const [signOut] = await page.$$('xpath/.//button[@title="Sign out"]')
     await signOut.click()
     await page.waitForFunction(() => location.pathname === '/login', { timeout: 10000 })
+    ctx.signedIn = false
   })
 }

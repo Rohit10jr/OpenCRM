@@ -1,4 +1,8 @@
 /** The app shell: the sidebar on a narrow viewport. */
+export const name = 'shell'
+export const pending = 'unit-1'
+export const signedIn = true
+
 export async function run(ctx) {
   const { page, BASE, step, shot } = ctx
 
@@ -23,7 +27,7 @@ export async function run(ctx) {
       },
       { timeout: 5000 },
     )
-    await shot(page, '33-mobile-drawer')
+    await shot(page, 'mobile-drawer')
     await page.setViewport({ width: 1440, height: 900 })
   })
 }

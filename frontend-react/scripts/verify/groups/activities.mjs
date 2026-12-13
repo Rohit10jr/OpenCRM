@@ -1,4 +1,8 @@
 /** The activity tabs on a deal: emails, calls, tasks, notes. */
+export const name = 'activities'
+export const pending = 'unit-4'
+export const signedIn = true
+
 export async function run(ctx) {
   const { page, BASE, step, shot } = ctx
 
@@ -36,7 +40,7 @@ export async function run(ctx) {
       () => /Sending email|No emails on this record/.test(document.body.innerText),
       { timeout: 15000 },
     )
-    await shot(page, '31-emails-tab')
+    await shot(page, 'deal-emails-tab')
   })
 
   await step('the Calls tab renders', async () => {
@@ -129,7 +133,7 @@ export async function run(ctx) {
       title,
     )
     console.log(`        "${title}" survived a reload on the deal`)
-    await shot(page, '32-task-created')
+    await shot(page, 'deal-task-created')
   })
 
   await step('the Notes tab renders its own controls', async () => {

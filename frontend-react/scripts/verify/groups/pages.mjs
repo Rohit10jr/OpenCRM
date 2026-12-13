@@ -1,4 +1,8 @@
 /** The other pages: dashboard, notifications, call logs, data import, welcome. */
+export const name = 'pages'
+export const pending = 'unit-5'
+export const signedIn = true
+
 export async function run(ctx) {
   const { page, BASE, step, shot, text } = ctx
 
@@ -16,7 +20,7 @@ export async function run(ctx) {
     // successfully, renders nothing, and reports success.
     const main = await page.$eval('main', (el) => el.innerText.trim()).catch(() => '')
     console.log(`        ${main.split('\n').filter(Boolean).length} lines in <main>`)
-    await shot(page, '30-dashboard')
+    await shot(page, 'dashboard')
     if (!main) throw new Error('the dashboard fetched without error and rendered nothing')
     void body
   })

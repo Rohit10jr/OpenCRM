@@ -7,35 +7,110 @@
  * engine: real DOM, real fetches, real React, against the real Django API. It found the
  * stale-route-guard bug on its first run, which every typecheck had passed.
  *
- * Needs both servers up:
- *   backend   ../frappe_django_crm/backend/.venv/Scripts/python.exe backend/manage.py runserver 8000
- *   frontend  npm run dev
+ * Needs both servers up, backend_v2 on 8001 and the dev server on 5174:
  *
- * Screenshots land in `scratch/shots/`. Exits non-zero if any step fails or the console
- * logs an error, so it can be a CI step.
+ *   Linux     cd backend_v2 && .venv/bin/python manage.py runserver 127.0.0.1:8001
+ *   Windows   cd backend_v2 && .venv\Scripts\python.exe manage.py runserver 127.0.0.1:8001
+ *   both      cd frontend-react && npm run dev
+ *
+ * Usage: `npm run verify -- [--only <group>] [--user <key> | --all-users] [--shots <dir>]
+ * [--include-pending]` (`--help` for the list). Each area's steps are a group under
+ * `verify/groups/`; a group marked `pending: 'unit-N'` still calls the old backend's
+ * addresses, so a run skips it and lists it as skipped until that unit migrates the area.
+ *
+ * Environment:
+ *   BASE                       the dev server (default http://127.0.0.1:5174)
+ *   CRM_VERIFY_USER            the user key when no --user is given (default administrator)
+ *   CRM_ENV_FILE               where the passwords are (default ../backend_v2/.env); the
+ *                              process environment wins over the file. Never printed.
+ *   PUPPETEER_EXECUTABLE_PATH  the browser to launch, or CHROME_PATH; puppeteer's own
+ *                              download when neither is set
+ *
+ * Screenshots are `<screen>--<user-key>.png` in `--shots` (default `scratch/shots/`, which
+ * is ignored). Exits non-zero if any step fails, the console logs an error, an API request
+ * fails that no step declared it expects, or no step ran at all.
  */
-import { createHarness } from './verify/harness.mjs'
-import * as login from './verify/groups/login.mjs'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  USAGE,
+  VERIFY_USERS,
+  credentialsFor,
+  parseArgs,
+  parseEnvFile,
+  selectGroups,
+} from './verify/config.mjs'
+import { createSession, launchBrowser, report } from './verify/harness.mjs'
+import * as setup from './verify/groups/setup.mjs'
+import * as auth from './verify/groups/auth.mjs'
 import * as lists from './verify/groups/lists.mjs'
 import * as records from './verify/groups/records.mjs'
 import * as realtime from './verify/groups/realtime.mjs'
-import * as settings from './verify/groups/settings.mjs'
-import * as pages from './verify/groups/pages.mjs'
 import * as activities from './verify/groups/activities.mjs'
+import * as pages from './verify/groups/pages.mjs'
+import * as settings from './verify/groups/settings.mjs'
 import * as shell from './verify/groups/shell.mjs'
 import * as signOut from './verify/groups/sign-out.mjs'
 
+// The order a run follows. `realtime` must come after `records`, whose screens open the socket.
+const GROUPS = [setup, auth, lists, records, realtime, activities, pages, settings, shell, signOut]
+
+let options
+let selection
+try {
+  options = parseArgs(process.argv.slice(2), process.env)
+  if (options.help) {
+    console.log(`${USAGE}\n\ngroups: ${GROUPS.map((g) => g.name).join(', ')}`)
+    process.exit(0)
+  }
+  selection = selectGroups(GROUPS, options.only, options.includePending)
+} catch (error) {
+  console.error(`${error.message}\n\n${USAGE}`)
+  process.exit(2)
+}
+const { run, skipped } = selection
+
 const BASE = process.env.BASE ?? 'http://127.0.0.1:5174'
-// A local dev seed, not a secret. Override for any database that has real accounts in it.
-const USER = process.env.CRM_USER ?? 'Administrator'
-const PASSWORD = process.env.CRM_PASSWORD ?? 'Admin!2345'
-const SHOTS = 'scratch/shots'
+const here = path.dirname(fileURLToPath(import.meta.url))
+const envFile = process.env.CRM_ENV_FILE ?? path.resolve(here, '../../backend_v2/.env')
+const needsPasswords = run.some((group) => group.signedIn || group.name === 'auth')
 
-const ctx = await createHarness({ BASE, USER, PASSWORD, SHOTS })
-
-// Each area's steps live in their own module under `verify/groups/`, in this order.
-for (const group of [login, lists, records, realtime, settings, pages, activities, shell, signOut]) {
-  await group.run(ctx)
+/** The user's credentials, read only when a selected group signs in. Never printed. */
+function loadUser(key) {
+  const { username } = VERIFY_USERS[key]
+  if (!needsPasswords) return { key, username }
+  const values = {
+    ...(existsSync(envFile) ? parseEnvFile(readFileSync(envFile, 'utf8')) : {}),
+    ...process.env,
+  }
+  try {
+    return credentialsFor(key, values)
+  } catch (error) {
+    return { key, username, passwordError: error.message }
+  }
 }
 
-await ctx.finish()
+const browser = await launchBrowser()
+const sessions = []
+try {
+  for (const key of options.users) {
+    const user = loadUser(key)
+    console.log(`\n=== ${key} (${user.username})`)
+    const session = await createSession({ browser, base: BASE, user, shotsDir: options.shots })
+    sessions.push(session)
+    for (const group of run) {
+      console.log(`[${group.name}]`)
+      if (group.signedIn && !session.signedIn && !(await session.signIn())) {
+        console.log('  not run: signing in failed')
+        continue
+      }
+      await group.run(session)
+    }
+    await session.close()
+  }
+} finally {
+  await browser.close()
+}
+
+process.exit(report(sessions, skipped) ? 0 : 1)

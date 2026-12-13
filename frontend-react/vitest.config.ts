@@ -23,6 +23,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    // `scripts/`: the browser script's pure parts (arguments, users, env file, names).
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
   },
 })

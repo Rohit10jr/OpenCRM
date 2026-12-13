@@ -1,20 +1,39 @@
 /**
- * The shared harness: the browser, the page, `step`, `shot`, and the WebSocket, API-failure
- * and console watches every group reports into.
+ * The shared harness: the browser, one session per user (its own page, `step`, `shot`, sign
+ * in), and the WebSocket, API-failure and console watches every group reports into.
  */
 import puppeteer from 'puppeteer'
 import { mkdirSync } from 'node:fs'
+import path from 'node:path'
+import { matchesExpectation, shotFileName } from './config.mjs'
 
-export async function createHarness({ BASE, USER, PASSWORD, SHOTS }) {
-  mkdirSync(SHOTS, { recursive: true })
+/**
+ * The system Chromium when `PUPPETEER_EXECUTABLE_PATH` or `CHROME_PATH` names one, otherwise
+ * the browser puppeteer downloaded at install. (Puppeteer reads the first variable itself
+ * too; passing it here keeps `CHROME_PATH` as a second way in.)
+ */
+export function launchBrowser() {
+  const executablePath =
+    process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROME_PATH || undefined
+  return puppeteer.launch({ headless: true, executablePath, args: ['--no-sandbox'] })
+}
+
+/**
+ * One user's run: a fresh browser context, so no token or storage carries over from the
+ * previous user.
+ */
+export async function createSession({ browser, base, user, shotsDir }) {
+  mkdirSync(shotsDir, { recursive: true })
+
+  const context = await browser.createBrowserContext()
+  const page = await context.newPage()
+  await page.setViewport({ width: 1440, height: 900 })
 
   const problems = []
-  const shot = async (page, name) =>
-    page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false })
+  const results = { passed: 0, failed: 0 }
 
-  const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox'] })
-  const page = await browser.newPage()
-  await page.setViewport({ width: 1440, height: 900 })
+  const shot = async (target, screen) =>
+    target.screenshot({ path: path.join(shotsDir, shotFileName(screen, user.key)), fullPage: false })
 
   /**
    * WebSocket handshakes, watched through CDP.
@@ -27,7 +46,7 @@ export async function createHarness({ BASE, USER, PASSWORD, SHOTS }) {
   // which is close enough to ours to have passed this assertion for the wrong reason once.
   const REALTIME_PATH = '/ws/realtime'
   const sockets = { created: [], accepted: [], byId: new Map() }
-  const cdp = await page.target().createCDPSession()
+  const cdp = await page.createCDPSession()
   await cdp.send('Network.enable')
   cdp.on('Network.webSocketCreated', ({ requestId, url }) => {
     sockets.byId.set(requestId, url)
@@ -39,13 +58,17 @@ export async function createHarness({ BASE, USER, PASSWORD, SHOTS }) {
     }
   })
 
+  /** Which step is running, and the failures it declared, so a response can be charged to it. */
+  let currentStep = 'startup'
+  let currentExpect = []
+
   /**
    * Every non-2xx API response, with its path and status.
    *
    * The console handler below only ever said "Failed to load resource: 404", which names
    * neither the endpoint nor the screen that asked for it — a run with twelve of those told
    * you something was wrong and nothing else. This records the actual request, so a failure
-   * is a dotted path you can look up in `BACKEND_GAPS.md`.
+   * is an address you can look up in `backend_v2/docs/PORT_MAP.md`.
    */
   const apiFailures = []
   page.on('response', async (response) => {
@@ -53,22 +76,31 @@ export async function createHarness({ BASE, USER, PASSWORD, SHOTS }) {
     if (!url.includes('/api/')) return
     const status = response.status()
     if (status < 400) return
-    // The dotted path is the useful half; the host and query string are noise.
-    const path = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0]
+    // The path is the useful half; the host and query string are noise.
+    const requestPath = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0]
+    // Taken now, before the body is awaited: by then the next step may have started.
+    const failure = {
+      path: requestPath,
+      status,
+      step: currentStep,
+      expected: matchesExpectation({ path: requestPath, status }, currentExpect),
+      reason: '',
+    }
+    apiFailures.push(failure)
 
-    // The body, because a bare "400" says a request was refused and not why. Frappe puts the
-    // reason in `exception` or `message`, and that sentence is usually the whole diagnosis.
-    let reason = ''
+    // The body, because a bare "400" says a request was refused and not why. The error body
+    // puts the reason in `exception` or `message`, and that sentence is usually the whole
+    // diagnosis.
     try {
       const body = await response.text()
       const parsed = JSON.parse(body)
-      reason = parsed.exception || parsed.message || parsed._error_message || ''
+      let reason = parsed.exception || parsed.message || parsed._error_message || ''
       if (typeof reason !== 'string') reason = JSON.stringify(reason)
       if (!reason) reason = body.slice(0, 160)
+      failure.reason = reason.slice(0, 200)
     } catch {
       // A redirect or an already-consumed body. The status and path still stand.
     }
-    apiFailures.push({ path, status, step: currentStep, reason: reason.slice(0, 200) })
   })
 
   page.on('console', (message) => {
@@ -79,15 +111,19 @@ export async function createHarness({ BASE, USER, PASSWORD, SHOTS }) {
   })
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
 
-  /** Which step is running, so a failed request can name the screen that made it. */
-  let currentStep = 'startup'
-
-  const step = async (label, fn) => {
+  /**
+   * Run one step. `expect` lists API failures the step causes on purpose
+   * (`[{ status, path }]`); those do not fail the run. Any other failed request still does.
+   */
+  const step = async (label, fn, { expect = [] } = {}) => {
     currentStep = label
+    currentExpect = expect
     try {
       await fn()
+      results.passed++
       console.log(`  ok    ${label}`)
     } catch (error) {
+      results.failed++
       console.log(`  FAIL  ${label} — ${error.message}`)
       problems.push(`${label}: ${error.message}`)
     }
@@ -110,34 +146,96 @@ export async function createHarness({ BASE, USER, PASSWORD, SHOTS }) {
       return span ? Number(span.innerText.trim().split(' ')[0]) : NaN
     })
 
-  async function finish() {
-    await browser.close()
+  const session = {
+    page,
+    BASE: base,
+    user,
+    step,
+    shot,
+    text,
+    totalRows,
+    sockets,
+    signedIn: false,
+    problems,
+    apiFailures,
+    results,
+  }
 
-    console.log('\nfailed API calls:')
-    if (apiFailures.length === 0) console.log('  none')
+  /** Sign in through the login form, as a step. Groups marked `signedIn` get this first. */
+  session.signIn = async () => {
+    if (!user.password) {
+      results.failed++
+      problems.push(`sign in as ${user.key}: ${user.passwordError}`)
+      console.log(`  FAIL  sign in as ${user.key} — ${user.passwordError}`)
+      return false
+    }
+    await step(`sign in as ${user.username}`, async () => {
+      await page.goto(`${base}/login`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('input[name="username"]', { timeout: 10000 })
+      await page.type('input[name="username"]', user.username)
+      await page.type('input[name="password"]', user.password)
+      await Promise.all([
+        page.click('button[type="submit"]'),
+        page.waitForFunction(() => location.pathname.startsWith('/deals'), { timeout: 30000 }),
+      ])
+      session.signedIn = true
+    })
+    return session.signedIn
+  }
+
+  session.close = () => context.close()
+
+  return session
+}
+
+/** The end-of-run report. Returns true when nothing failed. */
+export function report(sessions, skipped) {
+  console.log('\nskipped (pending):')
+  if (skipped.length === 0) console.log('  none')
+  for (const group of skipped) console.log(`  ${group.name} — pending ${group.pending}`)
+
+  let ok = true
+  let ran = 0
+  for (const session of sessions) {
+    const { user, results, apiFailures, problems } = session
+    ran += results.passed + results.failed
+    console.log(`\n${user.key} (${user.username}): ${results.passed} passed, ${results.failed} failed`)
+
+    const unexpected = apiFailures.filter((f) => !f.expected)
+    const expected = apiFailures.filter((f) => f.expected)
+    console.log('  failed API calls:')
+    if (unexpected.length === 0) console.log('    none')
     else {
       // One line per distinct path+status, with the steps that triggered it. The same missing
       // endpoint called from four screens is one gap, not four.
       const grouped = new Map()
-      for (const failure of apiFailures) {
+      for (const failure of unexpected) {
         const key = `${failure.status} ${failure.path}`
         if (!grouped.has(key)) grouped.set(key, { steps: new Set(), reasons: new Set() })
         grouped.get(key).steps.add(failure.step)
         if (failure.reason) grouped.get(key).reasons.add(failure.reason)
       }
       for (const [key, { steps, reasons }] of grouped) {
-        console.log(`  ${key}`)
-        for (const reason of reasons) console.log(`      why: ${reason}`)
-        console.log(`      during: ${[...steps].join('; ')}`)
+        console.log(`    ${key}`)
+        for (const reason of reasons) console.log(`        why: ${reason}`)
+        console.log(`        during: ${[...steps].join('; ')}`)
       }
     }
+    for (const failure of expected) {
+      console.log(`  expected: ${failure.status} ${failure.path} (${failure.step})`)
+    }
 
-    console.log('\nproblems:')
-    if (problems.length === 0) console.log('  none')
-    else problems.forEach((p) => console.log(`  - ${p}`))
+    console.log('  problems:')
+    if (problems.length === 0) console.log('    none')
+    else problems.forEach((p) => console.log(`    - ${p}`))
 
-    process.exit(problems.length || apiFailures.length ? 1 : 0)
+    if (results.failed || problems.length || unexpected.length) ok = false
   }
 
-  return { page, BASE, USER, PASSWORD, step, shot, text, totalRows, sockets, finish }
+  // A run that checked nothing proves nothing: `--only` on a pending group, say.
+  if (ran === 0) {
+    console.log('\nno steps ran')
+    ok = false
+  }
+  return ok
 }

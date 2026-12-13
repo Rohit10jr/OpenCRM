@@ -1,4 +1,8 @@
 /** The list engine: deals, leads and the other list screens, views, toolbar. */
+export const name = 'lists'
+export const pending = 'unit-2'
+export const signedIn = true
+
 export async function run(ctx) {
   const { page, BASE, step, shot, totalRows } = ctx
 
@@ -8,14 +12,14 @@ export async function run(ctx) {
     const rows = await page.$$eval('table tbody tr', (trs) => trs.length)
     if (rows === 0) throw new Error('table rendered with no rows')
     console.log(`        ${rows} rows`)
-    await shot(page, '02-deals-list')
+    await shot(page, 'deals-list')
   })
 
   await step('columns menu lists server columns', async () => {
     const [columnsButton] = await page.$$('xpath/.//button[contains(., "Columns")]')
     await columnsButton.click()
     await page.waitForSelector('[role="menuitemcheckbox"]', { timeout: 5000 })
-    await shot(page, '03-columns')
+    await shot(page, 'deals-columns')
     await page.keyboard.press('Escape')
   })
 
@@ -29,7 +33,7 @@ export async function run(ctx) {
     await new Promise((r) => setTimeout(r, 1500))
     const after = await page.$eval('table tbody tr', (tr) => tr.innerText)
     console.log(`        first row ${before === after ? 'unchanged' : 'changed'}`)
-    await shot(page, '04-sorted')
+    await shot(page, 'deals-sorted')
   })
 
   /**
@@ -78,7 +82,7 @@ export async function run(ctx) {
     if (!(after >= 1 && after < before)) {
       throw new Error(`expected the filter to narrow ${before} rows, got ${after}`)
     }
-    await shot(page, '05-filtered')
+    await shot(page, 'deals-filtered')
   })
 
   await step('group_by view renders sections', async () => {
@@ -87,7 +91,7 @@ export async function run(ctx) {
     const sections = await page.$$eval('section h2', (hs) => hs.map((h) => h.innerText))
     console.log(`        groups: ${sections.join(' | ')}`)
     if (sections.length === 0) throw new Error('no groups rendered')
-    await shot(page, '06a-group-by')
+    await shot(page, 'deals-group-by')
   })
 
   await step('kanban board renders columns', async () => {
@@ -97,7 +101,7 @@ export async function run(ctx) {
     await page.waitForFunction(() => /Qualification/.test(document.body.innerText), {
       timeout: 20000,
     })
-    await shot(page, '06-kanban')
+    await shot(page, 'deals-kanban')
   })
 
   await step('dragging a kanban card changes its status', async () => {
@@ -153,7 +157,7 @@ export async function run(ctx) {
     )
     console.log(`        ${plan.cardText}: ${plan.fromColumn} -> ${plan.toColumn}`)
     if (!landed) throw new Error(`the card is not in ${plan.toColumn} after a reload`)
-    await shot(page, '20-kanban-drag')
+    await shot(page, 'deals-kanban-drag')
   })
 
   console.log('leads')
@@ -163,7 +167,7 @@ export async function run(ctx) {
     const rows = await page.$$eval('table tbody tr', (trs) => trs.length)
     if (rows === 0) throw new Error('table rendered with no rows')
     console.log(`        ${rows} rows`)
-    await shot(page, '07-leads-list')
+    await shot(page, 'leads-list')
   })
 
   console.log('the other five list screens')
@@ -187,7 +191,7 @@ export async function run(ctx) {
       )
       const rows = await page.$$eval('table tbody tr', (trs) => trs.length).catch(() => 0)
       console.log(`        ${rows} rows`)
-      await shot(page, `08-${label.toLowerCase().replace(/\s/g, '-')}`)
+      await shot(page, `${label.toLowerCase().replace(/\s/g, '-')}-list`)
     })
   }
 
@@ -242,7 +246,7 @@ export async function run(ctx) {
     const after = await totalRows()
     console.log(`        ${before} deals before, ${after} after`)
     if (after !== before + 1) throw new Error(`expected ${before + 1} deals, got ${after}`)
-    await shot(page, '12-created')
+    await shot(page, 'deal-created')
   })
 
   await step('bulk delete removes the selected rows', async () => {
@@ -324,7 +328,7 @@ export async function run(ctx) {
     if (after !== before - selected) {
       throw new Error(`expected ${before - selected} left, got ${after}`)
     }
-    await shot(page, '18-bulk-delete')
+    await shot(page, 'deals-bulk-delete')
   })
 
   console.log('saved views')
@@ -361,7 +365,7 @@ export async function run(ctx) {
     if (rows !== narrowed) {
       throw new Error(`saved view returned ${rows} rows, expected the filtered ${narrowed}`)
     }
-    await shot(page, '11-saved-view')
+    await shot(page, 'deals-saved-view')
   })
 
   await step('delete the saved view', async () => {

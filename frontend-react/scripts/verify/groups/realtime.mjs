@@ -1,4 +1,11 @@
-/** The realtime socket. Runs after a record screen has subscribed. */
+/**
+ * The realtime socket. It asserts on sockets the `records` group's screens opened earlier in
+ * the same session, so on its own (`--only realtime`) it has nothing to see.
+ */
+export const name = 'realtime'
+export const pending = 'unit-7'
+export const signedIn = true
+
 export async function run(ctx) {
   const { step, sockets } = ctx
 
