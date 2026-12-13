@@ -1546,7 +1546,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-67. Twilio's call webhooks answer TwiML as XML
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-196); INTEGRATIONS int-2
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-196);
+  INTEGRATIONS int-2
 - **Where:** `POST /api/v1/webhooks/twilio/voice/`, `POST /api/v1/webhooks/twilio/incoming-call/`
   (old `crm.integrations.twilio.api.voice`, `twilio_incoming_call_handler`)
 - **Old backend:** 200 with JSON, `{"message": "<the TwiML as text>"}`
@@ -1558,7 +1559,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-68. The WhatsApp rows carry the keys the screen reads
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-204); INTEGRATIONS int-7
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-204);
+  INTEGRATIONS int-7
 - **Where:** `GET /api/v1/leads/<name>/whatsapp-messages/`, `GET
   /api/v1/deals/<name>/whatsapp-messages/` (old `crm.api.whatsapp.get_whatsapp_messages`)
 - **Old backend:** nineteen stored fields, and `reply_to_message` and `reply_to_from` on a reply
@@ -1592,7 +1594,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-70. WhatsApp notifications go through the notification service
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-204); INTEGRATIONS int-7
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-204);
+  INTEGRATIONS int-7
 - **Where:** the notifications an Incoming WhatsApp Message creates
 - **Old backend:** writes a row for every assignee directly, with the message in `reference_*` and the
   record in `notification_type_*` (`backend/crm_app/integrations/whatsapp/signals.py:75-123`)
@@ -1649,7 +1652,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-74. Administrator by name passes WhatsApp's role check
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-204); INTEGRATIONS int-7
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-204);
+  INTEGRATIONS int-7
 - **Where:** the WhatsApp conversation routes (old `crm.api.whatsapp.get_whatsapp_messages`,
   `create_whatsapp_message`, `send_whatsapp_template`, `react_on_whatsapp_message`)
 - **Old backend:** refuses the literal Administrator only when the account has none of System Manager,
@@ -1662,7 +1666,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-75. Twilio's call times are converted
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-196); INTEGRATIONS int-2
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-196);
+  INTEGRATIONS int-2
 - **Where:** `POST /api/v1/webhooks/twilio/recording/`, `POST /api/v1/webhooks/twilio/call-status/`
   (old `crm.integrations.twilio.api.update_recording_info`, `update_call_status_info`)
 - **Old backend:** Twilio's `start_time` and `end_time` ("Tue, 31 Aug 2010 20:36:29 +0000") go to the
@@ -1753,8 +1758,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-80. An imported Link to DocType names a doctype the rebuild declares
 
-- **Status:** decided on the owner's behalf, flagged for the owner (6 Dec 2026; `temp` A-201,
-  DECISIONS 108; Codex R-77b finding 1); built in DATA_IMPORT di-1, recorded in di-2
+- **Status:** approved by the owner (14 Dec 2026); first decided on the owner's behalf (6 Dec 2026;
+  `temp` A-201, DECISIONS 108; Codex R-77b finding 1); built in DATA_IMPORT di-1, recorded in di-2
 - **Where:** the Data Import parser (`core/data_import/importer.py:_link_exists`), behind
   `POST`/`PATCH /api/v1/data-imports/` (`payload_count`) and `GET
   /api/v1/data-imports/<name>/preview/`; a column whose field is a Link to DocType (CRM Task's
@@ -1773,8 +1778,9 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-81. The import template refuses a missing or unusable `doctype`
 
-- **Status:** decided on the owner's behalf (12 Dec 2026; `temp` A-202, DECISIONS 109; Codex
-  R-78b1 finding 1): a crash replaced by a proper answer; built in DATA_IMPORT di-4
+- **Status:** approved by the owner (13 Dec 2026); first decided on the owner's behalf (12 Dec
+  2026; `temp` A-202, DECISIONS 109; Codex R-78b1 finding 1): a crash replaced by a proper answer;
+  built in DATA_IMPORT di-4
 - **Where:** `GET /api/v1/data-imports/template/` (old
   `frappe.core.doctype.data_import.data_import.download_template`)
 - **Old backend:** `doctype` is a required argument (`backend/crm_app/api/data_import.py:27-33`),
@@ -1792,7 +1798,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 ### PE-82. Call recordings have a route
 
 - **Status:** approved — decided by the owner (`temp` A-197); its path by the supervisor on the owner's
-  behalf (`temp` A-205, DECISIONS 113); INTEGRATIONS int-9
+  behalf (`temp` A-205, DECISIONS 113); its limits (DECISIONS 118) confirmed by the owner (14 Dec
+  2026); INTEGRATIONS int-9
 - **Where:** `GET /private/files/call-recordings/<call log>/`, outside `/api/v1/` (upstream
   `crm.integrations.api.get_recording_url`); a call log's `recording_url_path`
 - **Old backend:** answers a `recording_url_path` naming a path it does not serve
@@ -1828,8 +1835,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-84. A synced lead resolves its Link answers
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
-  INTEGRATIONS int-6
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-205,
+  DECISIONS 113); INTEGRATIONS int-6
 - **Where:** the Facebook lead sync and `retry/`, for a form question mapped to `lead_owner`, `source`,
   `status`, `industry`, `territory` or `lost_reason`
 - **Old backend:** gives the model the answer as text, which a foreign key refuses, so the lead is
@@ -1845,8 +1852,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-85. WhatsApp replies and reactions link without a provider id
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
-  INTEGRATIONS int-7
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-205,
+  DECISIONS 113); INTEGRATIONS int-7
 - **Where:** `POST /api/v1/leads/<name>/whatsapp-messages/`, `POST
   /api/v1/deals/<name>/whatsapp-messages/` with `reply_to`, `POST
   /api/v1/whatsapp-messages/<name>/react/`, and the two lists that show them
@@ -1862,8 +1869,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-86. A missing WhatsApp input is named
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
-  INTEGRATIONS int-7
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-205,
+  DECISIONS 113); INTEGRATIONS int-7
 - **Where:** `POST /api/v1/leads/<name>/whatsapp-template/`, `POST
   /api/v1/deals/<name>/whatsapp-template/` (`template`, `to`), `POST
   /api/v1/whatsapp-messages/<name>/react/` (`emoji`)
@@ -1877,8 +1884,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-87. The scheduled lead sync writes as Administrator
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
-  INTEGRATIONS int-6
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-205,
+  DECISIONS 113); INTEGRATIONS int-6
 - **Where:** `owner` and `modified_by` on what the six scheduled Facebook jobs write: the leads, their
   related rows, the Failed Lead Sync Logs
 - **Old backend:** the jobs run with no user, so the rows are stamped Guest
@@ -1890,8 +1897,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-88. WhatsApp conversations are on leads and deals only
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
-  INTEGRATIONS int-7
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-205,
+  DECISIONS 113); INTEGRATIONS int-7
 - **Where:** `GET` and `POST .../whatsapp-messages/`, `POST .../whatsapp-template/` under `leads/<name>/`
   and `deals/<name>/` (old `crm.api.whatsapp.get_whatsapp_messages`, `create_whatsapp_message`,
   `send_whatsapp_template`)
@@ -1903,8 +1910,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-89. Facebook paging stays on Facebook's host
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-205, DECISIONS 113);
-  INTEGRATIONS int-6
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-205,
+  DECISIONS 113); INTEGRATIONS int-6
 - **Where:** the Facebook lead sync's and the fetch's next-page requests
 - **Old backend:** requests the next-page address the answer names
   (`backend/crm_app/integrations/facebook/graph.py:95-102`)
@@ -1916,8 +1923,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-90. An opt-in for Twilio's signature behind a proxy
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-204, A-205; flagged
-  for the owner); INTEGRATIONS int-2
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-204,
+  A-205); INTEGRATIONS int-2
 - **Where:** the four `POST /api/v1/webhooks/twilio/...` routes
 - **Old backend:** checks the signature over the address the server sees
   (`backend/crm_app/integrations/twilio/handler.py:46-102`)
@@ -1929,8 +1936,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-91. CRM Telephony Agent needs a CRM role
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-206, DECISIONS 114;
-  flagged for the owner); INTEGRATIONS int-1
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-206,
+  DECISIONS 114); INTEGRATIONS int-1
 - **Where:** `/api/v1/telephony-agents/...`, every route (old `/api/resource/CRM Telephony Agent`,
   `frappe.client.*`)
 - **Old backend:** registers no rule (`backend/crm_app/permissions/__init__.py`): every signed-in user
@@ -1946,8 +1953,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-92. An agent's number and its phone table stay in step
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-206, DECISIONS 114);
-  INTEGRATIONS int-1
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-206,
+  DECISIONS 114); INTEGRATIONS int-1
 - **Where:** `POST /api/v1/telephony-agents/`, `PATCH /api/v1/telephony-agents/<name>/`
 - **Old backend:** stores `mobile_no` and `phone_nos` as sent, each on its own
   (`backend/crm_app/models/telephony.py:261-284`)
@@ -1961,8 +1968,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-93. `telephony/default-medium/` names a missing `medium`
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-206, DECISIONS 114);
-  INTEGRATIONS int-1
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-206,
+  DECISIONS 114); INTEGRATIONS int-1
 - **Where:** `POST /api/v1/telephony/default-medium/` (old
   `crm.integrations.api.set_default_calling_medium`)
 - **Old backend:** `medium` is a required argument, so a request without it fails when its inputs are
@@ -1974,8 +1981,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-94. A provider's call by Administrator keeps its caller
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-207, DECISIONS 115);
-  INTEGRATIONS int-2
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-207,
+  DECISIONS 115); INTEGRATIONS int-2
 - **Where:** the `caller` and `receiver` of a call log written by a Twilio or Exotel webhook, or by
   `POST /api/v1/telephony/exotel/calls/`
 - **Old backend:** looks the user up in lower case only
@@ -1988,8 +1995,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-95. `telephony/exotel/calls/` names a missing `to_number`
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-208, DECISIONS 116);
-  INTEGRATIONS int-3
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-208,
+  DECISIONS 116); INTEGRATIONS int-3
 - **Where:** `POST /api/v1/telephony/exotel/calls/` (old `crm.integrations.exotel.handler.make_a_call`)
 - **Old backend:** `to_number` is a required argument, so a request without it fails when its inputs are
   bound, a 500 (`backend/crm_app/integrations/exotel/handler.py:225-278`,
@@ -2001,7 +2008,7 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-98. An Exotel event's values stay as they were sent
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-209);
+- **Status:** approved by the owner (13 Dec 2026); first decided by the supervisor (`temp` A-209);
   INTEGRATIONS int-3
 - **Where:** `GET` and `POST /api/v1/webhooks/exotel/`, for values in the query string or a JSON body
   (old `crm.integrations.exotel.handler.handle_request`): the live event `exotel_call` and the call log
@@ -2018,8 +2025,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-96. A later page that fails fails the Facebook sync
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-208, DECISIONS 116);
-  INTEGRATIONS int-6
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-208,
+  DECISIONS 116); INTEGRATIONS int-6
 - **Where:** the Facebook lead sync, when a form's leads take more than one page
 - **Old backend:** a later page that is refused or cannot be read ends the list; the leads before it are
   written and `last_synced_at` moves, so the rest are not asked for again
@@ -2034,8 +2041,8 @@ sent kanban columns again, as the old backend and upstream. The number is not re
 
 ### PE-97. The next Facebook sync starts where this one asked
 
-- **Status:** approved — decided by the supervisor on the owner's behalf (`temp` A-208, DECISIONS 116);
-  INTEGRATIONS int-6
+- **Status:** approved by the owner (14 Dec 2026); first decided by the supervisor (`temp` A-208,
+  DECISIONS 116); INTEGRATIONS int-6
 - **Where:** a Lead Sync Source's `last_synced_at` after a sync
 - **Old backend:** the time the batch ended (`backend/crm_app/integrations/facebook/sync.py:215-228`),
   as upstream (`crm/lead_syncing/doctype/lead_sync_source/facebook.py:120-126`): a lead sent between
