@@ -48,7 +48,12 @@ npm test          # vitest: src/**/*.test.ts and scripts/**/*.test.mjs
 npm run check:api # every address the client calls, against the backend's routes
 ```
 
-`check:api` still reads the old backend; Unit 1 points it at `backend_v2`.
+`check:api` checks every entry of the route table (`src/api/routes.ts`) against the
+snapshot of backend_v2's routes, `scripts/backend-routes.json`, and scans `src/` for old
+addresses and unknown dotted paths. With backend_v2's venv beside this folder (or
+`CRM_BACKEND_PYTHON` naming its Python) it first regenerates the snapshot with
+`scripts/dump-routes.py` and fails if the committed one is stale; `npm run check:api --
+--write` updates it. Without that Python (CI) it uses the committed snapshot and says so.
 
 ## The browser script
 

@@ -19,10 +19,10 @@
  *    a name containing a slash, must reach a route that answers its method and reads back
  *    the name that was put in. A URL is matched the way Django matches it: the first route
  *    in resolution order wins.
- * 3. **The source.** No file under `src/` names `/api/method/` or `/api/resource/`; no code
- *    outside `src/api/routes.ts` and `src/auth/tokens.ts` names an `/api/v1/` address (tests
- *    excepted: they pin what the table sends); and every dotted path passed to `call`,
- *    `callGet`, `useMethod` or `useCallMethod` is in the table.
+ * 3. **The source.** No file under `src/` names an old `/api/method` or `/api/resource`
+ *    address; no code outside `src/api/routes.ts` and `src/auth/tokens.ts` names an
+ *    `/api/v1/` address (tests excepted: they pin what the table sends); and every dotted
+ *    path passed to `call`, `callGet`, `useMethod` or `useCallMethod` is in the table.
  *
  *   npm run check:api                  update the snapshot: npm run check:api -- --write
  */

@@ -193,3 +193,21 @@ shape, and it is why editing arrived on all of them in one change rather than si
   that the message arrives as a toast after the round trip rather than beside the field.
 * **`name` is read-only once a row exists.** Renaming a document is a separate operation in
   Frappe and this form does not do it.
+
+## 12. A refused sign-in shows the backend's own sentence
+
+**Where:** `frontend-react/src/pages/auth/Login.tsx`; Vue: `frontend/src/stores/session.js`
+(the `login` resource's `onError`) and `frontend/src/pages/auth/Login.vue`.
+
+The Vue store's `onError` throws `Invalid Email or Password` whatever the backend said, so
+`Login.vue` shows that one sentence for a wrong password, a disabled account, a lockout and a
+missing field alike. React shows backend_v2's sentence for each, verbatim
+(`API_CONTRACT.md` §2): `Invalid login credentials`, `User disabled or missing`, `Your account
+has been locked and will resume after 60 seconds`, `Both usr and pwd are required`. It keeps
+Vue's sentence only when no answer came back (the server unreachable). Same place on the
+page, same red line under the fields.
+
+**Us:** *Diverge, on the milestone brief's instruction* (`react/transport-1`): a disabled or
+locked-out user is told why, instead of being told the password was wrong. Nothing is given
+away that the backend does not already send: `Invalid login credentials` still does not say
+whether the address or the password was wrong.
