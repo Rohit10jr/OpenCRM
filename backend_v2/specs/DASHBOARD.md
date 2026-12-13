@@ -1,6 +1,6 @@
 # DASHBOARD — the dashboard layout and its charts
 
-**Status: Ready (3 Dec 2026; `temp` A-153 item 3, A-156 spec check, Codex SC-DASH, A-158 spec review).** Read from `backend/` at
+**Status: Done (merged 5 Dec 2026, PRs #147 to #154; `temp` A-153 item 3, A-156 spec check, Codex SC-DASH, A-158 spec review).** Read from `backend/` at
 `django-rebuild` `258a620`. Paths under `backend/` unless stated; `V2:` is `backend_v2/`.
 Committed in dash-0 on `rebuild/dashboard-0`, from `django-rebuild` `4b3e1b8` (ACTIVITIES
 merged). Its exceptions are PE-60 and PE-61.

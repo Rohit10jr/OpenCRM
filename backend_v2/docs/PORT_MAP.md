@@ -42,13 +42,13 @@ commit its reference was read at.
 
 | Route | New app | Unit | Status |
 |---|---|---|---|
-| `/api/resource/<DocType>` — list, create. Not served by `backend_v2`: replaced by each resource's collection route | each resource's app | each resource's unit | — |
-| `/api/resource/<DocType>/<name>` — read, update, delete. Not served by `backend_v2`: replaced by each resource's document route | each resource's app | each resource's unit | — |
+| `/api/resource/<DocType>` — list, create. Not served by `backend_v2`: replaced by each resource's collection route | each resource's app | each resource's unit | built |
+| `/api/resource/<DocType>/<name>` — read, update, delete. Not served by `backend_v2`: replaced by each resource's document route | each resource's app | each resource's unit | built |
 | `/api/method/crm.api.no_such_thing` → `/api/v1/no-such-thing/` — negative 404 case; neither route is served | config | FOUNDATION | built |
-| `ws/realtime?token=<access>` — WebSocket | notifications | NOTIFICATIONS | — |
+| `ws/realtime?token=<access>` — WebSocket, the same address (`config/routing.py`) | notifications | NOTIFICATIONS | built |
 | `/files/<path>`, `/private/files/<path>` — the stored file URLs, unchanged and outside `/api/v1/` (stored in `File.file_url` and in note and comment HTML); `fid` an unchanged query input of the private route | activities | ACTIVITIES | built |
 | `GET /private/files/call-recordings/<call log>/` — a call's recording, outside `/api/v1/`; a caller who may read the call log. Not in the old backend; upstream's `crm.integrations.api.get_recording_url` (PE-82; int-9) | integrations | INTEGRATIONS | built |
-| `/admin/` — Django admin, not part of the contract | config | FOUNDATION | — |
+| `/admin/` — Django admin, not part of the contract | config | FOUNDATION | built |
 
 ## Models that are not doctypes
 
@@ -190,7 +190,7 @@ per-view calls that require it.
 
 | Dotted path | Verbs | Access | Old source | New route | New app | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| `crm.api.doc.get_data` | GET/POST | auth | `frappe_core/api/doc.py:get_data` | `GET /api/v1/<resource>/list-view/`, `POST /api/v1/<resource>/list-view/` (a mixin each resource opts in to, S24; `doctype` leaves the input; stays — while the route is a resource pattern: Contact and CRM Organization list theirs on their own rows) | configuration | — |
+| `crm.api.doc.get_data` | GET/POST | auth | `frappe_core/api/doc.py:get_data` | `GET /api/v1/<resource>/list-view/`, `POST /api/v1/<resource>/list-view/` (a mixin each resource opts in to, S24; `doctype` leaves the input; PE-22) on leads, deals, contacts, organizations, tasks, call logs, notes, email templates; each lists its own on its row | configuration | built |
 | `crm.api.doc.get_fields` | GET/POST | auth | `crm_app/api/doc.py:get_fields` | `GET /api/v1/meta/fields/` (`doctype` kept as input) | configuration | built |
 | `crm.api.doc.get_filterable_fields` | GET/POST | auth | `crm_app/api/doc.py:get_filterable_fields` | `GET /api/v1/meta/filterable-fields/` (`doctype` kept as input) | configuration | built |
 | `crm.api.doc.get_group_by_fields` | GET/POST | auth | `crm_app/api/doc.py:get_group_by_fields` | `GET /api/v1/meta/group-by-fields/` (`doctype` kept as input) | configuration | built |
@@ -231,19 +231,17 @@ The mixins live in `core` (REBUILD_PLAN S24); each resource opts in.
 
 | Dotted path | Verbs | Access | Old source | New route | New app | Status |
 |---|---|---|---|---|---|---|
-| `crm.api.doc.delete_bulk_docs` | GET/POST | auth | `crm_app/api/doc.py:delete_bulk_docs` |  | core | — |
-| `crm.api.doc.get_linked_docs_of_document` | GET/POST | auth | `crm_app/api/doc.py:get_linked_docs_of_document` |  | core | — |
-| `crm.api.doc.remove_linked_doc_reference` | GET/POST | auth | `crm_app/api/doc.py:remove_linked_doc_reference` |  | core | — |
-| `frappe.client.rename_doc` | POST | auth | `crm_app/api/client.py:client_rename_doc` |  | core | — |
-| `frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs` | POST | auth | `crm_app/api/bulk_update.py:submit_cancel_or_update_docs` |  | core | — |
-| `frappe.desk.reportview.export_query` | GET/POST | auth | `crm_app/api/reportview.py:export_query` |  | core | — |
+| `crm.api.doc.delete_bulk_docs` | GET/POST | auth | `crm_app/api/doc.py:delete_bulk_docs` | `POST /api/v1/<resource>/bulk-delete/` on leads, deals, contacts, organizations, tasks, call logs (`doctype` in the URL; `items`, `delete_linked` in the body; each item on its own, PE-40; GET 405) | core | built |
+| `crm.api.doc.get_linked_docs_of_document` | GET/POST | auth | `crm_app/api/doc.py:get_linked_docs_of_document` | `GET /api/v1/<resource>/<name>/linked-documents/` on leads, deals, contacts, organizations, tasks, call logs (`doctype`, `docname` in the URL) | core | built |
+| `crm.api.doc.remove_linked_doc_reference` | GET/POST | auth | `crm_app/api/doc.py:remove_linked_doc_reference` | `POST /api/v1/<resource>/<name>/linked-documents/` on leads, deals, contacts, organizations, tasks, call logs (`doctype`, `docname` in the URL; `items`, `remove_contact`, `delete` in the body; PE-26; built, see the note below) | core | — |
+| `frappe.client.rename_doc` | POST | auth | `crm_app/api/client.py:client_rename_doc` | `POST /api/v1/<resource>/<name>/rename/` on each resource whose own row lists it (`doctype`, `old_name` in the URL; `new_name`, `merge` in the body; PE-5) | core | built |
+| `frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs` | POST | auth | `crm_app/api/bulk_update.py:submit_cancel_or_update_docs` | `POST /api/v1/<resource>/bulk-update/` on leads, deals, contacts, organizations, tasks (`doctype` in the URL; `docnames`, `action`, `data` in the body; `task_id` is not read; PE-6) | core | built |
+| `frappe.desk.reportview.export_query` | GET/POST | auth | `crm_app/api/reportview.py:export_query` | `GET /api/v1/<resource>/export/`, `POST /api/v1/<resource>/export/` on leads, deals, contacts, organizations, tasks, call logs, notes (`doctype` in the URL; every other input unchanged) | core | built |
 | `frappe.desk.search.search_link` | GET/POST | auth | `crm_app/api/client.py:search_link` | `GET /api/v1/doctypes/search/`, `POST /api/v1/doctypes/search/` (the `DocType` case; resource routes opt in separately) | core | built |
 
-SA2 builds the linked-document scan and both opt-in actions. Its two rows: Stays `—` while the route is a `<resource>` pattern; each resource lists its concrete routes on its own row (Contact at 6a and 7, CRM Organization at 6b and 7).
+The `<resource>` rows above are patterns: each resource that opts in lists its concrete routes on its own row, and `tests/guards/test_route_map.py` checks those against the URLs served. CONFIGURATION owns the field labels and fieldtypes used by export headers.
 
-SA5 builds the rename service and opt-in action. Its row: Stays `—` while the route is a `<resource>` pattern; each resource lists its concrete routes on its own row (Contact at 6a and 7, CRM Organization at 6b and 7).
-
-SA7 builds the list-export mixin. Its row: Stays `—` while the route is a `<resource>` pattern; each resource lists its concrete routes on its own row (Contact at 6a and 7, CRM Organization at 6b and 7). CONFIGURATION still owns the field labels and fieldtypes used by export headers.
+`remove_linked_doc_reference` is built, and its Status stays `—` for `scripts/build_http_suite.py`: the old call names no source record, which the route needs (DECISIONS 73), so its blocks in `06_tasks_notes_calls.http` have no REST copy and stay marked as waiting.
 
 ## CONTACTS
 
@@ -260,7 +258,7 @@ SA7 builds the list-export mixin. Its row: Stays `—` while the route is a `<re
 | Salutation | main | `FieldValue('salutation')` | ruled: list rule, object rule |  | `frappe_platform.Salutation` | `GET /api/v1/salutations/`, `POST /api/v1/salutations/`, `GET /api/v1/salutations/value/`, `GET /api/v1/salutations/search/`, `POST /api/v1/salutations/search/`, `GET /api/v1/salutations/<name>/`, `PATCH /api/v1/salutations/<name>/`, `DELETE /api/v1/salutations/<name>/`, `GET /api/v1/salutations/<name>/permissions/`, `POST /api/v1/salutations/<name>/rename/`, `POST /api/v1/salutations/upload/` (act-6b), `POST /api/v1/salutations/<name>/delete-attachment/` (act-7), `GET /api/v1/salutations/<name>/assigned-users/` (act-10) | contacts | built |
 | Contact Email | child | `Hash(10)` | n/a |  | `frappe_platform.ContactEmail` | `PATCH /api/v1/contacts/<name>/email-ids/<row>/`, `DELETE /api/v1/contacts/<name>/email-ids/<row>/` (old `frappe.client.set_value` and `delete` on the row; the value moves into the body as `{"<fieldname>": <value>}`) | contacts | built |
 | Contact Phone | child | `Hash(10)` | n/a |  | `frappe_platform.ContactPhone` | `PATCH /api/v1/contacts/<name>/phone-nos/<row>/`, `DELETE /api/v1/contacts/<name>/phone-nos/<row>/` (as Contact Email) | contacts | built |
-| Dynamic Link | child | `Hash(10)` | n/a |  | `frappe_platform.DynamicLink` | none (rows of their parent) | contacts | — |
+| Dynamic Link | child | `Hash(10)` | n/a |  | `frappe_platform.DynamicLink` | none (rows of their parent) | contacts | built |
 
 ### Method paths (4)
 

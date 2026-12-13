@@ -1,9 +1,10 @@
 # Upstream bugs — Frappe CRM / Frappe framework
 
-Defects found in **upstream** while porting. Not our bugs. One sequence, **1 to 88**, in
+Defects found in **upstream** while porting. Not our bugs. One sequence, **1 to 91**, in
 the order they were found: 1–9 in phases 0–2, 10–35 in phases 3–8, 36–38 appended during
 the phase-4 review, 39–49 in the browser testing of the follow-up, 50–83 later in the
-port, and 84–88 while rebuilding `backend_v2` (19–26 Nov 2026). (Until 7 Oct 2026 this
+port, 84–88 while rebuilding `backend_v2` (19–26 Nov 2026), and 89–91 in the owner's
+review of its last units (14 Dec 2026). (Until 7 Oct 2026 this
 was two files, `UPSTREAM_BUGS_PHASE_0-2.md` and `UPSTREAM_BUGS_PHASE_3-6.md`; `git log
 --follow` crosses the merge.)
 
@@ -96,6 +97,9 @@ the pairing CRM's own CI uses).
 | 81 | A row-level exception handler swallows the import job timeout | **Diverge** — timeout re-raised |
 | 82 | Template download exposes every readable doctype to every reader | **Diverge** — restricted |
 | 83 | An unknown template file type downloads an empty response | **Diverge** — refused |
+| 89 | A WhatsApp reply can show the wrong original message | **Diverge** — linked by name |
+| 90 | A recording is requested with the provider's credentials at any address | **Diverge** — provider's own host only; fixed upstream since |
+| 91 | A recording the provider refuses is a server error | **Diverge** — 404 |
 
 ## 1. A hidden column causes the *next* column to be skipped
 
@@ -2062,6 +2066,55 @@ When an organization is renamed, its contacts keep the old name in `company_name
 organization's Contacts tab is empty afterwards.
 
 **Us:** *Reproduce*. The old backend and `backend_v2` behave the same; a test pins it.
+
+---
+
+## 89. A WhatsApp reply can show the wrong original message
+
+**Where:** `crm/api/whatsapp.py:281`, `:216-219` (reactions) and `:233-236` (replies).
+
+A reply stores the original's `message_id`, the provider's id, in `reply_to_message_id`. To
+show the original, the WhatsApp tab takes the first message in the list whose `message_id`
+equals that value. When the original has no provider id the stored value is empty, so the
+first message that also has none is taken. The reply then quotes a different message, or a
+reaction appears on one. It needs at least one message without a provider id.
+
+Upstream's `develop` has replaced this code since (read at `f100ac2c2`, 20 Nov 2026): the
+lookup is no longer in `crm/api/whatsapp.py`.
+
+**Us:** *Diverge* (`backend_v2`, PE-85). The reply keeps the original's name when there is no
+provider id, and the original is found by either. The old backend shows no original.
+
+---
+
+## 90. A recording is requested with the provider's credentials at any address
+
+**Where:** `crm/integrations/api.py:267` and `:229-245`.
+
+At `port-base` the first request for a call's recording carries the provider's key and
+secret, chosen by the call's `telephony_medium`; the address is checked to be a public one,
+not to be the provider's. A redirect is followed without them.
+
+**Fixed upstream since:** `_is_provider_url` (`:39-44`, used at `:399`; commit `8cd96cea4`,
+16 Nov 2026, read at `develop` `f100ac2c2`) sends them only to an HTTPS address on
+`twilio.com`, `exotel.com` or `exotel.in`, or under one of them.
+
+**Us:** *Diverge* from `port-base` (`backend_v2`, PE-82): HTTPS only, and to
+`api.twilio.com`, the two Exotel domains and the Exotel host in the settings. Any other
+public address is fetched without credentials. The old backend does not serve the route.
+
+---
+
+## 91. A recording the provider refuses is a server error
+
+**Where:** `crm/integrations/api.py:278-279`; the same on `develop` (`:411-412`, read at
+`f100ac2c2`, 20 Nov 2026).
+
+`raise_for_status()` is not handled, nor is a request that cannot connect. A recording the
+provider has deleted, or a provider that is down, answers the player with a server error.
+
+**Us:** *Diverge* (`backend_v2`, PE-82). 404 "Recording URL not found", logged with the
+call's name. The old backend does not serve the route.
 
 ---
 
