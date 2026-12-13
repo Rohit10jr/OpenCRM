@@ -12,8 +12,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from accounts.models import User
+from activities.permissions import CommunicationRules
 from core.access import Access
 from core.exceptions import LinkValidationError, ValidationError, throw
+from core.inputs import build_payload
 from core.mixins import (
     AssignedUsersMixin,
     DeleteAttachmentMixin,
@@ -28,7 +30,7 @@ from core.translate import _
 from core.views import BaseAPIView, DocumentViewSet, SingletonViewSet
 from sales.serializers import CRMLeadSerializer
 
-from . import exotel, facebook, tasks, telephony, twilio, twilio_account
+from . import exotel, facebook, tasks, telephony, twilio, twilio_account, whatsapp
 from .serializers import (
     FACEBOOK_LEAD_FORM_FIELDS,
     TELEPHONY_AGENT_FIELDS,
@@ -39,6 +41,7 @@ from .serializers import (
     FacebookPageSerializer,
     FailedLeadSyncLogSerializer,
     LeadSyncSourceSerializer,
+    WhatsAppMessageSerializer,
 )
 
 
@@ -381,3 +384,78 @@ class FailedLeadSyncLogViewSet(
         lead = facebook.retry_lead(log, user=request.user)
         serializer = CRMLeadSerializer(lead, context={"user": request.user})
         return Response(Envelope(serializer.data, "message"))
+
+
+WHATSAPP_MESSAGE_FIELDS = WhatsAppMessageSerializer.Meta.fields
+
+
+class WhatsAppMessageViewSet(
+    UploadMixin, DeleteAttachmentMixin, AssignedUsersMixin, LinkSearchMixin, DocumentViewSet
+):
+    """A message follows its record (`CommunicationRules`; old `permissions/attachments.py`):
+    read with the record's read; written, created and deleted with its write. No CRM role is
+    asked first, and one that names no record is open, as `backend/`. A PATCH that moves it is
+    checked again at the destination. No rename, as upstream (PE-24)."""
+
+    access = Access.ruled()
+    serializer_class = WhatsAppMessageSerializer
+    readable_fields = filterable_fields = sortable_fields = WHATSAPP_MESSAGE_FIELDS
+    searchable_fields = ()
+    reference_fields = ("reference_doctype", "reference_name")
+
+    @staticmethod
+    def list_rule(user):
+        return CommunicationRules.list_rule(user)
+
+    @staticmethod
+    def has_object_rule(user, document, ptype):
+        return CommunicationRules.has_object_rule(user, document, ptype)
+
+    @action(detail=True, methods=("post",), url_path="react")
+    def react(self, request, *args, **kwargs):
+        """`crm.api.whatsapp.react_on_whatsapp_message`: answers the reaction's name."""
+        emoji = required_input(build_payload(request), "emoji")
+        name = self.kwargs[self.lookup_url_kwarg or self.lookup_field]
+        return Response(Envelope(whatsapp.react(name, user=request.user, emoji=emoji), "message"))
+
+
+class WhatsAppEnabledView(BaseAPIView):
+    """`crm.api.whatsapp.is_whatsapp_enabled` and `is_whatsapp_installed`, for any signed-in
+    account: the switch, for both."""
+
+    def get(self, request):
+        return self.envelope(settings.ENABLE_WHATSAPP)
+
+
+class WhatsAppConversationView(BaseAPIView):
+    """`crm.api.whatsapp.get_whatsapp_messages` and `create_whatsapp_message` on a lead or a deal
+    (PE-88)."""
+
+    doctype = None
+
+    def get(self, request, name):
+        return self.envelope(whatsapp.conversation(self.doctype, name, user=request.user))
+
+    def post(self, request, name):
+        inputs = self.get_inputs(request)
+        sent = {
+            field: inputs[field]
+            for field in ("message", "to", "attach", "reply_to", "content_type")
+            if field in inputs
+        }
+        return self.envelope(whatsapp.create_message(self.doctype, name, user=request.user, **sent))
+
+
+class WhatsAppTemplateView(BaseAPIView):
+    """`crm.api.whatsapp.send_whatsapp_template` on a lead or a deal (PE-88)."""
+
+    doctype = None
+
+    def post(self, request, name):
+        inputs = self.get_inputs(request)
+        return self.envelope(
+            whatsapp.create_template_message(
+                self.doctype, name, user=request.user,
+                template=required_input(inputs, "template"), to=required_input(inputs, "to"),
+            )
+        )

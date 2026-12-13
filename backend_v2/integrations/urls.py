@@ -23,6 +23,10 @@ from .views import (
     TwilioIncomingCallView,
     TwilioRecordingView,
     TwilioVoiceView,
+    WhatsAppConversationView,
+    WhatsAppEnabledView,
+    WhatsAppMessageViewSet,
+    WhatsAppTemplateView,
 )
 
 urlpatterns = [
@@ -38,7 +42,25 @@ urlpatterns = [
     re_path(r"^webhooks/twilio/incoming-call/?$", TwilioIncomingCallView.as_view(), name="webhook-twilio-incoming-call"),
     re_path(r"^webhooks/twilio/recording/?$", TwilioRecordingView.as_view(), name="webhook-twilio-recording"),
     re_path(r"^webhooks/twilio/call-status/?$", TwilioCallStatusView.as_view(), name="webhook-twilio-call-status"),
+    re_path(r"^whatsapp/enabled/?$", WhatsAppEnabledView.as_view(), name="whatsapp-enabled"),
+    re_path(r"^whatsapp/installed/?$", WhatsAppEnabledView.as_view(), name="whatsapp-installed"),
 ]
+
+# Under a lead or a deal, whose names may hold slashes: `config/urls.py` includes this module
+# before `sales.urls`.
+for base, doctype in (("leads", "CRM Lead"), ("deals", "CRM Deal")):
+    urlpatterns += [
+        re_path(
+            rf"^{base}/(?P<name>.+)/whatsapp-messages/?$",
+            WhatsAppConversationView.as_view(doctype=doctype),
+            name=f"{base}-whatsapp-messages",
+        ),
+        re_path(
+            rf"^{base}/(?P<name>.+)/whatsapp-template/?$",
+            WhatsAppTemplateView.as_view(doctype=doctype),
+            name=f"{base}-whatsapp-template",
+        ),
+    ]
 
 singleton_router = SingletonRouter()
 singleton_router.register("twilio-settings", CRMTwilioSettingsViewSet, basename="twilio-settings")
@@ -51,4 +73,5 @@ router.register("facebook-pages", FacebookPageViewSet, basename="facebook-page")
 router.register("facebook-lead-forms", FacebookLeadFormViewSet, basename="facebook-lead-form")
 router.register("lead-sync-sources", LeadSyncSourceViewSet, basename="lead-sync-source")
 router.register("failed-lead-sync-logs", FailedLeadSyncLogViewSet, basename="failed-lead-sync-log")
+router.register("whatsapp-messages", WhatsAppMessageViewSet, basename="whatsapp-message")
 urlpatterns += router.urls

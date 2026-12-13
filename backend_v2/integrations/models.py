@@ -1,6 +1,6 @@
 """INTEGRATIONS' documents (specs/INTEGRATIONS.md §3): the phone providers' settings, the
-telephony agents (old `backend/crm_app/models/telephony.py:261-380`) and the Facebook lead
-sync."""
+telephony agents (old `backend/crm_app/models/telephony.py:261-380`), the Facebook lead sync
+and WhatsApp messages."""
 
 from django.db import models, transaction
 
@@ -297,3 +297,68 @@ class FailedLeadSyncLog(BaseDocument):
 
     class Meta(BaseDocument.Meta):
         ordering = ["-creation"]
+
+
+# -- WhatsApp (int-7; old `backend/crm_app/models/whatsapp.py`) --------------------------------
+
+
+class WhatsAppMessage(BaseDocument):
+    """One message of a conversation, on the lead or deal it belongs to. It follows that record:
+    its readers read it, its writers write it (`activities.permissions`, the deferring rule).
+    Nothing sends one: there is no provider, so a message written here is stored and shown, and
+    `message_id` and `status`, which a provider fills, stay empty. `from` and `to` are Python
+    keywords, installed below."""
+
+    DOCTYPE = "WhatsApp Message"
+    NAME_STRATEGY = Hash(10)
+    DYNAMIC_LINK_FIELDS = (("reference_doctype", "reference_name"),)
+
+    type = models.CharField(
+        max_length=20, choices=_choices(("Outgoing", "Incoming")), default="Outgoing"
+    )
+    message = models.TextField(blank=True, default="")
+    #: `text`, `image`, `document`, `reaction`, ...; a reaction shows on the message it is to.
+    content_type = models.CharField(max_length=40, blank=True, default="text")
+    message_type = models.CharField(
+        max_length=20, choices=_choices(("Manual", "Template", "Automated")), blank=True,
+        default="Manual",
+    )
+    attach = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=20, choices=_choices(("Queued", "Sent", "Delivered", "Read", "Failed")),
+        blank=True, default="",
+    )
+    message_id = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    is_reply = models.BooleanField(default=False)
+    #: The original's `message_id`, or its name when it has none (PE-85).
+    reply_to_message_id = models.CharField(max_length=140, blank=True, default="")
+    template = models.CharField(max_length=140, blank=True, default="")
+    use_template = models.BooleanField(default=False)
+    template_parameters = models.TextField(blank=True, default="")
+    template_header_parameters = models.TextField(blank=True, default="")
+    reference_doctype = models.CharField(max_length=140, blank=True, default="", db_index=True)
+    reference_name = models.CharField(max_length=140, blank=True, default="", db_index=True)
+
+    class Meta(BaseDocument.Meta):
+        ordering = ["creation"]
+        indexes = [
+            models.Index(fields=["reference_doctype", "reference_name"], name="whatsapp_reference_idx"),
+        ]
+
+    def save(self, *args, user, **kwargs):
+        """A new message finds its record, then tells the open screens and, when somebody wrote
+        in, the record's assignees; a change to one does neither."""
+        from .whatsapp import announce, notify_assignees, resolve_reference
+
+        if not self._state.adding:
+            return super().save(*args, user=user, **kwargs)
+        resolve_reference(self)
+        with transaction.atomic():
+            result = super().save(*args, user=user, **kwargs)
+            notify_assignees(self, user=user)
+            transaction.on_commit(lambda: announce(self))
+        return result
+
+
+WhatsAppMessage.add_to_class("from", models.CharField("From", max_length=140, blank=True, default=""))
+WhatsAppMessage.add_to_class("to", models.CharField("To", max_length=140, blank=True, default=""))

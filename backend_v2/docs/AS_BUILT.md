@@ -860,6 +860,17 @@ that is refused is a Failed Lead Sync Log, "Duplicate" or "Failure", and the bat
 `failed-lead-sync-logs/<name>/retry/` runs the same step for one log, in one transaction, and
 answers the lead.
 
+INTEGRATIONS int-7 adds WhatsApp on stored messages. **Nothing is sent:** there is no provider, so a
+message written here is stored and shown, and reaches nobody. **WhatsApp Message** (`whatsapp-messages/`)
+follows its record, as Communication does: read with its read, written with its write. The
+conversation routes (`integrations/whatsapp.py`) ask a CRM role, or Administrator by name (PE-74), and
+only read on the record: `GET` and `POST leads|deals/<name>/whatsapp-messages/`,
+`.../whatsapp-template/` and `whatsapp-messages/<name>/react/`. The three that write need
+`ENABLE_WHATSAPP`; reading does not. `conversation` answers the keys the screen reads (PE-68) and finds
+an original among its own rows, by the provider's id or by name (PE-85). `WhatsAppMessage.save` on a
+new message finds its record from the number, notifies the assignees of an incoming one (PE-70) and
+broadcasts `whatsapp_message` on commit. `integrations.urls` stands before `sales.urls`.
+
 DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
 the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the
 Manager Dashboard's stored tiles in order, each with `data` from its builder or null (the spacer, an
