@@ -623,6 +623,11 @@ DIRECT_MANAGER_READS = {
         "The withheld log of an import the caller was already authorized to read: its "
         "first ten row indexes and outcomes for the preview (old documents.py:68-80)."
     ),
+    ("core/data_import/exporter.py", "rule_queryset", "model._default_manager"): (
+        "The template's rows: the importable doctype's manager, narrowed at once by its "
+        "routed resource's own list_rule for the requesting importer, then read through "
+        "fetch_rows with that resource's field lists, as its list route reads them."
+    ),
     ("core/data_import/services.py", "get_logs", "DataImportLog._default_manager"): (
         "The withheld log of an import the caller was already authorized to read through "
         "get_data_import (old get_import_logs, run.py:33-38)."

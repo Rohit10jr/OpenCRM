@@ -770,6 +770,39 @@ the time to close, the sales trend, the status counts and the whole funnel; the 
 territory, lost-reason and forecast charts are checked per caller only through the shared
 `lead_queryset` / `deal_queryset` they start from, and on their own in `test_dashboard_charts.py`.
 
+DATA_IMPORT (di-0 to di-4) adds the CSV import in `core`: **Data Import** and the withheld **Data
+Import Log** in `core/models.py` (migration `core/0005`; the model guard keeps models in the app's
+models module), and the rest in `core/data_import/`. Both doctypes are System Manager or
+Administrator by name only (`permissions.is_importer`; the log's `ROW_RULES` names the same rule).
+`data-imports/` is a document resource (no rename); `DataImport.save` runs the old save validation
+(the six importable doctypes, no Google Sheets, insert only, the stored file parsed for
+`payload_count`) unless `update_fields` lies within the job's fields. The parser (`importer.py`)
+and the template (`exporter.py`) are the old modules with their seams moved to v2's: field
+metadata from `configuration.field_meta`, doctypes from `core.doctypes` (an imported Link to
+DocType checks `declared_doctypes()`, PE-80), the template's rows through the routed resource's
+own `list_rule` and field lists (`exporter.rule_queryset`). The stored file is read only through
+`activities.file_views.find_file_by_url(url, user)` and the folder confinement of
+`activities.files.path_for_url`. `<name>/preview/`, `<name>/logs/` and `<name>/start/` use the
+old routes' own lookup (`services.get_data_import`: 404, then 403 "Not permitted to read|write
+Data Import {name}"); `template/` answers the file, its query inputs decoded by `build_payload`
+and bound to the old function's signature, the caller positional only (a missing `doctype` is
+PE-81). **The row writer** (`services.write_row`)
+resolves the doctype's routed ViewSet through `core.resources.routed_rule_map()`, asks its create
+rule on `_candidate_instance(values)` (refusing only on `False`), and saves through
+`get_serializer_class()(data=..., context={"user": user})` with `save(user=user)`, never
+`get_serializer()` outside a request; `run_import` owns the row transaction (the document, its
+success log and the first Partial Success together; a refused row logged after its rollback).
+**The job** is `core.tasks.start_data_import(data_import, user_name, claimed_at)` (in
+`core/tasks.py`, where Celery finds it): `start/` claims with one conditional update (a
+three-hour lease) and queues the claim it took; the task takes a Postgres advisory lock and runs
+only under that claim (`v2 only`: the old task ran under any claim; no client sees it). The lock
+is held through `services._import_lock`, which gives it back however the delivery ends and closes
+a session that cannot run the unlock (`v2 only`, no client sees it). The task refuses a
+gone or disabled requester (PE-6) or one who may no longer write as "Error", and otherwise runs
+the import as the importing user; every owned run releases its own claim and broadcasts
+`data_import_refresh` (the one task event without a user, §2 "Background work"). The old `.http`
+suite has no Data Import block, so nothing is generated for it.
+
 DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
 the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the
 Manager Dashboard's stored tiles in order, each with `data` from its builder or null (the spacer, an
@@ -1508,7 +1541,10 @@ document open and subscribed. From a coroutine use `apublish` / `apublish_to_doc
   `django_capture_on_commit_callbacks(execute=True)`. Bulk delete's `progress` and
   `msgprint` are sent before each item's commit, as upstream sends them.
 - **From a Celery task:** call `publish` directly; it uses the synchronous entry point.
-  Pass the user who enqueued the job, never a global.
+  Pass the user who enqueued the job, never a global. **The one exception is
+  `data_import_refresh`** (`core.data_import.services._publish_refresh`): a broadcast with no
+  user, as the old backend and version-15 send it (`data_import.py:160-176`), so every System
+  Manager watching an import refreshes; its payload is the import's name only.
 
 **The socket.** `ws/realtime?token=<access token>` (`notifications/consumers.py`), routed in
 `config/routing.py` and served by `config/asgi.py` only with `ENABLE_REALTIME` on. It
