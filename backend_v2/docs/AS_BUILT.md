@@ -875,7 +875,9 @@ INTEGRATIONS int-8 regenerates the `.http` suite: `12`'s Twilio, Exotel and Lead
 against v2 and nothing in it waits. A route-map row that says "not served (PE-n)" has no REST copy
 (`# @not-served`, ERPNext's under PE-83), and `ADDED_AFTER` in the builder holds the four requests the old
 file has no counterpart for: a settings record is written and blanked by PATCH, since the API neither
-creates nor deletes it (PE-1).
+creates nor deletes it (PE-1). They write and blank `account_sid`, `api_key`, `twiml_sid` and `app_name`
+for Twilio, `account_sid`, `api_key`, `subdomain` and `webhook_verify_token` for Exotel, and turn both
+off; the three secrets are not sent, because the API keeps a stored one (PE-69).
 
 DASHBOARD milestone 6 adds `GET dashboard/` (`dashboard.views.DashboardView`, `charts.get_dashboard`,
 the old `get_dashboard`; GET only): the same role, date and scope steps as `charts/<name>/`, then the

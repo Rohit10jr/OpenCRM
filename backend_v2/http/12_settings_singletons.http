@@ -236,7 +236,7 @@ PATCH {{host}}/api/v1/twilio-settings/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"enabled": 0, "account_sid": "ZZ-sid", "api_key": "ZZ-key", "api_secret": "ZZ-secret", "auth_token": "ZZ-token", "twiml_sid": "ZZ-twiml", "app_name": "ZZ app"}
+{"enabled": 0, "account_sid": "ZZ-sid", "api_key": "ZZ-key", "twiml_sid": "ZZ-twiml", "app_name": "ZZ app"}
 
 ###
 @tw = {{tw_req.response.body.$.data.name}}
@@ -336,7 +336,7 @@ PATCH {{host}}/api/v1/exotel-settings/
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"enabled": 0, "account_sid": "ZZ-ex-sid", "api_key": "ZZ-ex-key", "api_token": "ZZ-ex-token", "subdomain": "zz", "webhook_verify_token": "ZZ-verify"}
+{"enabled": 0, "account_sid": "ZZ-ex-sid", "api_key": "ZZ-ex-key", "subdomain": "zz", "webhook_verify_token": "ZZ-verify"}
 
 ###
 @ex = {{ex_req.response.body.$.data.name}}
