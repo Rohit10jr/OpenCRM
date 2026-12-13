@@ -1,3 +1,4 @@
+import json
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -1005,6 +1006,36 @@ def test_get_single_value_of_a_non_settings_doctype_is_not_served():
     block = _generated_blocks("12_settings_singletons.http")["1.13"]
     assert any(line.startswith("# @not-served PE-54: get_single_value") for line in block)
     assert not any(line.startswith(("GET ", "POST ")) for line in block)
+
+
+def test_a_row_that_is_not_served_leaves_its_blocks_out():
+    """PE-83: the route map says ERPNext is not served, so its blocks have no REST copy; a row
+    that is only not built yet still waits."""
+    blocks = _generated_blocks("12_settings_singletons.http")
+    for number in ("0.8", "0.9", "3.5", "3.6", "3.7", "4.3"):
+        assert any(
+            line == "# @not-served PE-83: ERPNext CRM Settings is not built" for line in blocks[number]
+        ), number
+        assert not any(line.startswith(("GET ", "POST ", "DELETE ")) for line in blocks[number])
+    generated = Path(__file__).resolve().parents[1] / "http" / "12_settings_singletons.http"
+    assert "@waiting" not in generated.read_text(encoding="utf-8")
+
+
+def test_what_the_old_file_created_and_deleted_is_written_by_patch():
+    """INTEGRATIONS int-8: the two telephony settings records have one row each."""
+    blocks = _generated_blocks("12_settings_singletons.http")
+    for number, route in (
+        ("2.2a", "twilio"), ("3.1a", "exotel"), ("4.1a", "twilio"), ("4.2a", "exotel"),
+    ):
+        assert f"PATCH {{{{host}}}}/api/v1/{route}-settings/" in blocks[number]
+    assert "# @expect $.message.api_secret absent" in blocks["2.2a"]
+    # R-84c 1: the API cannot clear a secret, so none is written; every other value is blanked.
+    written = {}
+    for number in ("2.2a", "3.1a", "4.1a", "4.2a"):
+        body = json.loads(next(line for line in blocks[number] if line.startswith("{")))
+        assert not {"api_secret", "auth_token", "api_token"} & set(body), number
+        written[number] = {field for field, value in body.items() if field != "enabled"}
+    assert (written["2.2a"], written["3.1a"]) == (written["4.1a"], written["4.2a"])
 
 
 def test_a_teardown_delete_purges_the_records_notifications_first():

@@ -234,6 +234,18 @@ def _doctype_from_generic(path: str, payload: dict) -> str | None:
     return value if isinstance(value, str) and "{{" not in value else None
 
 
+NOT_SERVED_RE = re.compile(r"^not served \((PE-\d+)\)")
+
+
+def _left_out(block: HttpBlock, entry: RouteEntry) -> bool:
+    """A row the route map says is not served, under an approved exception (PE-83, ERPNext):
+    its blocks have no REST copy, rather than waiting for one."""
+    match = NOT_SERVED_RE.match(entry.new_route)
+    if match:
+        _comment_not_served(block, f"{match.group(1)}: {entry.key} is not built")
+    return bool(match)
+
+
 def _is_singleton(entry: RouteEntry) -> bool:
     """A settings record served at its resource root (S25 (3)), with no name segment."""
     return "(singleton" in entry.new_route
@@ -361,6 +373,8 @@ def _rewrite_generic(
     if path == "frappe.client.get" and "filters" in payload and "name" not in payload:
         _comment_not_served(block)
         return True
+    if doctype and _left_out(block, resource):
+        return True
     if not resource.built or not resource.new_route or not doctype:
         _annotate(block, f"# @waiting {resource.unit or entry.unit}")
         return True
@@ -453,6 +467,8 @@ def _rewrite_resource(
         slug = re.sub(r"[^a-z0-9]+", "-", doctype.lower()).strip("-")
         _replace_request(block, method, f"{{{{host}}}}/api/v1/{slug}/")
         _annotate(block, "# @negative")
+        return None
+    if _left_out(block, entry):
         return None
     if not entry.built:
         _annotate(block, f"# @waiting {entry.unit}")
@@ -975,6 +991,64 @@ def _rewrite_expectations(blocks: list[HttpBlock], filename: str) -> None:
         block.lines.insert(first, f"# {label}: {source}")
 
 
+#: A request the old file does not have, added after the block it names: (file, block) ->
+#: (title, method, route, body, expectations). A settings record has one row, which the API
+#: neither creates nor deletes (PE-1), so what 12 2.2 and 3.1 created is written by PATCH, and
+#: what 4.1 and 4.2 deleted is blanked. A body of None is the named block's own, less
+#: `WRITE_ONLY`: a secret sent empty is kept (PE-69), so one written here could not be put back.
+WRITE_ONLY = ("api_secret", "auth_token", "api_token")
+ADDED_AFTER: dict[tuple[str, str], tuple] = {
+    ("12_settings_singletons.http", "2.2"): (
+        "2.2a its one row exists already: a PATCH writes the values -> 200", "PATCH",
+        "/api/v1/twilio-settings/", None,
+        ["$.message.account_sid == ZZ-sid", "$.message.api_key == ZZ-key",
+         "$.message.api_secret absent", "$.message.auth_token absent"],
+    ),
+    ("12_settings_singletons.http", "3.1"): (
+        "3.1a its one row exists already: a PATCH writes the values -> 200", "PATCH",
+        "/api/v1/exotel-settings/", None,
+        ["$.message.api_token absent", "$.message.webhook_verify_token == ZZ-verify"],
+    ),
+    ("12_settings_singletons.http", "4.1"): (
+        "4.1a the Twilio values are blanked instead -> 200", "PATCH", "/api/v1/twilio-settings/",
+        {"account_sid": "", "api_key": "", "twiml_sid": "", "app_name": ""},
+        ["$.message.account_sid excludes ZZ"],
+    ),
+    ("12_settings_singletons.http", "4.2"): (
+        "4.2a the Exotel values are blanked instead -> 200", "PATCH", "/api/v1/exotel-settings/",
+        {"account_sid": "", "api_key": "", "subdomain": "", "webhook_verify_token": ""},
+        ["$.message.webhook_verify_token excludes ZZ"],
+    ),
+}
+
+
+def _add_requests(blocks: list[HttpBlock], filename: str, bodies: dict[str, str | None]) -> None:
+    index = -1
+    while index + 1 < len(blocks):
+        index += 1
+        added = ADDED_AFTER.get((filename, _number(blocks[index])))
+        if added is None:
+            continue
+        title, method, route, body, expects = added
+        if body is None:
+            body = json.loads(bodies[_number(blocks[index])] or "{}")
+            body = {field: value for field, value in body.items() if field not in WRITE_ONLY}
+        index += 1
+        blocks.insert(index, HttpBlock(
+            title=title,
+            separator="### " + title,
+            lines=[
+                *(f"# @expect {item}" for item in expects),
+                f"{method} {{{{host}}}}{route}",
+                "Authorization: Bearer {{token}}",
+                "Content-Type: application/json",
+                "",
+                json.dumps(body),
+                "",
+            ],
+        ))
+
+
 #: The shared actions the old backend served as generic calls naming a doctype; each
 #: resource that opts in serves them at its own route (S24): (route suffix, the input that
 #: becomes `<name>`, or None for a collection action). `remove_linked_doc_reference` is
@@ -1077,6 +1151,7 @@ def _purge_before_teardown(blocks: list[HttpBlock], route_map: RouteMap) -> None
 def rewrite_http(text: str, route_map: RouteMap, filename: str = "fixture.http") -> str:
     document = parse_http(text)
     _mark_cleanup_blocks(document.blocks)
+    bodies = {_number(block): block.headers_and_body()[1] for block in document.blocks if block.request}
     variables: dict[str, str] = {}
     resource_names: set[str] = set()
     for block in document.blocks:
@@ -1118,12 +1193,13 @@ def rewrite_http(text: str, route_map: RouteMap, filename: str = "fixture.http")
                     _rewrite_generic(block, path, resolved_url, entry, route_map)
             elif entry.built and entry.routes:
                 _rewrite_method(block, method, resolved_url, entry, route_map)
-            else:
+            elif not _left_out(block, entry):
                 _annotate(block, f"# @waiting {entry.unit}")
         elif "/api/resource/" in resolved_url:
             if name := _rewrite_resource(block, method, resolved_url, route_map, filename):
                 resource_names.add(name)
 
+    _add_requests(document.blocks, filename, bodies)
     _split_expects(document.blocks, filename)
     _rewrite_expectations(document.blocks, filename)
     _wait_for_unit(document.blocks, filename)
