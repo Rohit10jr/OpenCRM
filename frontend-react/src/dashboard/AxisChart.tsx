@@ -155,8 +155,12 @@ function Plot({ config, width, height }: { config: AxisChartConfig; width: numbe
   const xLabels: ReactNode[] = []
   if (time && extent) {
     for (const tick of timeTicks(extent, plotW, config.xAxis.timeGrain ?? 'day')) {
+      const at = leftPad + scaleTime(tick.time, extent, plotW)
+      // A label at either end is kept inside the chart (ECharts moves it in the same way).
+      const half = textWidth(tick.label) / 2
+      const anchor = at + half > width ? 'end' : at - half < 0 ? 'start' : 'middle'
       xLabels.push(
-        <text key={tick.time} x={leftPad + scaleTime(tick.time, extent, plotW)} y={top + plotH + 20} textAnchor="middle" {...FONT} fontWeight={tick.strong ? 600 : 400}>
+        <text key={tick.time} x={at} y={top + plotH + 20} textAnchor={anchor} {...FONT} fontWeight={tick.strong ? 600 : 400}>
           {tick.label}
         </text>,
       )
