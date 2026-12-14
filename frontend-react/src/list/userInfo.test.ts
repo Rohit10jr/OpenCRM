@@ -28,7 +28,7 @@ describe('the per-name user lookup', () => {
   })
 
   it('sends at most 200 names a call', async () => {
-    const fetchBatch = vi.fn(async (): Promise<UserInfo[]> => [])
+    const fetchBatch = vi.fn(async (_names: string[]): Promise<UserInfo[]> => [])
     const resolver = createUserInfoResolver(fetchBatch)
     for (let i = 0; i < 450; i++) resolver.request(`u${i}@example.com`)
     await tick()
