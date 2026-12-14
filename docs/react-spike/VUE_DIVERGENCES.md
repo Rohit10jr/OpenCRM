@@ -1080,6 +1080,11 @@ formats, legend texts and ECharts' default colours. What a user notices:
 * **Category labels that do not fit** are thinned to every n-th; ECharts hides the ones that
   overlap.
 * **The number card's prefix (the currency symbol) is text**; Vue draws it as HTML.
+* **A number card's value shrinks to fit its card** (Vue's 24 px while it fits); Vue keeps 20
+  columns down to a 480 px grid and cuts a value too wide with an ellipsis ("0 da" at 600 px). The
+  prefix sits right against the number, without Vue's small gap.
+* **A chart takes its card's width at any size.** Vue's chart keeps ECharts.vue's minimum of 300 px
+  (400 px from the md breakpoint) and runs past a narrower card.
 * **An item whose data cannot be drawn says why** ("Error: Invalid chart name"), number cards
   included; Vue's number card throws there.
 * **Edit offers only Reset to Default and Cancel.** Vue's Edit mode is a layout editor (Chart to add
