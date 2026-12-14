@@ -4,9 +4,10 @@ import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
 import { uploadFile, type UploadedFile } from '@/api/upload'
 import { Button } from '@/components/ui/button'
-import { isRichTextEmpty, RichTextEditor } from '@/components/RichText'
+import { RichTextEditor } from '@/components/RichText'
 import { mentionableUsers } from '@/components/mentions'
 import { useUsers } from '@/list/useLookups'
+import { isContentEmpty } from './emailReply'
 
 
 /**
@@ -38,7 +39,8 @@ export function CommentBox({
   const [uploading, setUploading] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const { users } = useUsers()
-  const empty = isRichTextEmpty(content) && !content.includes('data-type="mention"')
+  // `commentEmpty`: `isContentEmpty`, so a pasted picture alone is a comment.
+  const empty = isContentEmpty(content)
 
   async function upload(file: File) {
     setUploading(true)
@@ -103,6 +105,8 @@ export function CommentBox({
           placeholder="@John, can you please check this?"
           onChange={setContent}
           mentions={mentionableUsers(users)}
+          // `uploadFile(file, doctype, docname)`: private, on the record.
+          uploadImage={(file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)}
         />
       </div>
       {attachments.length ? (

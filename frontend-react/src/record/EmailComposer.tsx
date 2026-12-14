@@ -286,6 +286,8 @@ export const EmailComposer = forwardRef<
           keepParagraphClass
           focusKey={focusKey}
           contentClassName="max-h-[35vh] overflow-y-auto [&_blockquote]:border-l-2 [&_blockquote]:border-outline-gray-2 [&_blockquote]:pl-3 [&_p.reply-to-content]:hidden"
+          // `uploadFile(file, doctype, docname)`: private, on the record.
+          uploadImage={(file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)}
         />
       </div>
       {attachments.length ? (

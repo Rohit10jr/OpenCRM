@@ -43,6 +43,8 @@ export function RichTextEditor(props: {
   focusKey?: number
   /** Classes on the editable area. */
   contentClassName?: string
+  /** Uploads a pasted or dropped picture and answers its address (`upload-function`). */
+  uploadImage?: (file: File) => Promise<string>
 }) {
   return (
     <Suspense
