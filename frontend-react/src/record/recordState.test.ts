@@ -184,6 +184,8 @@ describe('imageFileError', () => {
     expect(imageFileError('a.b.webp')).toBe('')
     expect(imageFileError('notes.pdf')).toBe('Only image files are allowed')
     expect(imageFileError('noextension')).toBe('Only image files are allowed')
+    // `isImage` has no ico: a favicon is refused on every record's image, the lead's too.
+    expect(imageFileError('favicon.ico')).toBe('Only image files are allowed')
   })
 })
 

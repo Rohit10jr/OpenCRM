@@ -16,7 +16,8 @@
  * be in Vue on this backend. And a row whose Discount % was never touched is sent with `''`,
  * which backend_v2 answers with a 500: each row here gets a discount, 0 included.
  *
- * Steps: the lead's like button is named Like and Unlike; the lead's image is uploaded private;
+ * Steps: the lead's like button is named Like and Unlike; an .ico is refused as the lead's image
+ * and nothing is uploaded; the lead's image is uploaded private;
  * on the lead, two rows with product, quantity, rate and discount: each row's amounts and the
  * totals on screen equal the built-in arithmetic before the save, and after a save and a
  * reload equal the API's stored numbers, which equal the arithmetic to the cent; a quantity
@@ -398,6 +399,29 @@ export async function run(ctx) {
       await page.click('button[aria-label="Unlike"]')
       await unliked
       await page.waitForSelector('button[aria-label="Like"][aria-pressed="false"]', { timeout: 10000 })
+    })
+
+    await step('the lead’s image refuses what Vue’s validateIsImageFile refuses (an .ico): nothing is uploaded', async () => {
+      const icoFile = imageFile.replace(/\.png$/, '.ico')
+      writeFileSync(icoFile, PNG)
+      let uploads = 0
+      const onRequest = (request) => {
+        if (request.url().includes('/api/v1/files/upload/')) uploads++
+      }
+      page.on('request', onRequest)
+      try {
+        await dismissToasts()
+        const input = await page.$('[data-testid="image-file"]')
+        await input.uploadFile(icoFile)
+        await waitForToast('Only image files are allowed')
+        await sleep(500)
+        if (uploads) throw new Error('the .ico was uploaded')
+        if ((await asUser('GET', leadRoute())).message.image) throw new Error('the lead has an image')
+        await dismissToasts()
+      } finally {
+        page.off('request', onRequest)
+        rmSync(icoFile, { force: true })
+      }
     })
 
     await step('the lead’s image is uploaded private, as Lead.vue’s FileUploader sends it', async () => {

@@ -55,7 +55,7 @@ import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
 import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
 import { LinkedRecords, NoteRow, TaskRow } from './LinkedRecords'
-import { anyCallIntegration, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
+import { anyCallIntegration, imageFileError, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
 import { SidePanel, type LinkActions } from './SidePanel'
 import { SlaSection } from './SlaSection'
 import { StatusChange } from './StatusChange'
@@ -744,11 +744,8 @@ function RecordProfile({
   }
 
   async function uploadImage(file: File) {
-    const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-    if (!['png', 'jpg', 'jpeg', 'gif', 'svg', 'bmp', 'webp', 'ico'].includes(extension)) {
-      toast.error('Only image files are allowed')
-      return
-    }
+    const problem = imageFileError(file.name)
+    if (problem) return void toast.error(problem)
     setUploading(true)
     try {
       // `Lead.vue`'s `FileUploader` changes nothing: private, folder Home, as on a contact.
