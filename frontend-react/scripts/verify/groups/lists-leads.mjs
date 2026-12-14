@@ -83,7 +83,7 @@ export async function run(ctx) {
   const shownNames = () =>
     page.$$eval('table tbody tr td:nth-child(2)', (tds) => tds.map((td) => td.innerText.trim().split('\n').pop().trim()))
   const headers = () =>
-    page.$$eval('table thead th', (ths) => ths.slice(1).map((th) => th.innerText.trim()))
+    page.$$eval('table thead th:not([data-filler])', (ths) => ths.slice(1).map((th) => th.innerText.trim()))
   const open = async (path) => {
     await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' })
     await settled()
