@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
-import type { Filters, ListColumn, SavedView, ViewType } from '@/api/types'
+import type { Filters, KanbanColumn, ListColumn, SavedView, ViewType } from '@/api/types'
 
 /**
  * Persist a list's settings on a view, as `ViewControls.vue` does.
@@ -26,8 +26,23 @@ export type ColumnChange = {
   isDefault?: boolean
 }
 
+/**
+ * A board's own settings (`updateKanbanSettings`): its column field, title field and card
+ * fields from Kanban Settings; its columns, with their colours, order of cards and deleted
+ * flags, from the board. `kanban_columns: ''` stores none, so the server builds them again from
+ * the column field, as Vue does when the column field changes.
+ */
+export type KanbanChange = {
+  column_field?: string
+  title_field?: string
+  kanban_fields?: string[]
+  kanban_columns?: KanbanColumn[] | ''
+}
+
+const KANBAN_KEYS = ['column_field', 'title_field', 'kanban_fields', 'kanban_columns'] as const
+
 /** What a write sets; the rest of the view is carried over. */
-export type ViewChange = Partial<ColumnChange> & {
+export type ViewChange = Partial<ColumnChange> & KanbanChange & {
   filters?: Filters
   order_by?: string
   group_by_field?: string
@@ -72,6 +87,9 @@ export function viewPayload(
   if (change.order_by !== undefined) set.order_by = change.order_by
   if (change.group_by_field !== undefined) set.group_by_field = change.group_by_field
   if (change.route_name !== undefined) set.route_name = change.route_name
+  for (const key of KANBAN_KEYS) {
+    if (change[key] !== undefined) set[key] = change[key]
+  }
   if (change.columns !== undefined || change.isDefault) {
     set.columns = change.isDefault ? '' : change.columns
     set.rows = change.isDefault ? '' : change.rows
@@ -107,6 +125,12 @@ function storedChange(change: ViewChange): Partial<SavedView> {
   // A blank sort is stored as `modified desc` (`create_or_update_standard_view`).
   if (change.order_by !== undefined) out.order_by = change.order_by || 'modified desc'
   if (change.group_by_field !== undefined) out.group_by_field = change.group_by_field
+  if (change.column_field !== undefined) out.column_field = change.column_field
+  if (change.title_field !== undefined) out.title_field = change.title_field
+  if (change.kanban_fields !== undefined) out.kanban_fields = JSON.stringify(change.kanban_fields)
+  if (change.kanban_columns !== undefined) {
+    out.kanban_columns = change.kanban_columns === '' ? '' : JSON.stringify(change.kanban_columns)
+  }
   return out
 }
 

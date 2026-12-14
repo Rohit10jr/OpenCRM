@@ -1,139 +1,478 @@
-import type { DocField, DocRow, KanbanGroup } from '@/api/types'
-import { Tooltip } from '@/components/ui/primitives'
-import { formatDate, timeAgo } from '@/lib/format'
+import { useRef, useState } from 'react'
+import { MoreHorizontal, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import type { DocRow, KanbanColumn, KanbanGroup } from '@/api/types'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives'
+import { cn } from '@/lib/utils'
+import { FieldPicker } from './FieldPicker'
+import {
+  KANBAN_COLORS,
+  addColumn,
+  columnsToSave,
+  deleteColumn,
+  insertionIndex,
+  moveCard,
+  moveColumn,
+  setColumnColor,
+  withDefaultColors,
+} from './kanban'
 import { statusDotClass } from './statusColor'
 
+/** How a page draws a card's title, its fields and its footer (`KanbanView.vue`'s slots). */
+export type KanbanCardSlots = {
+  title: (row: DocRow, titleField: string) => React.ReactNode
+  field: (row: DocRow, fieldname: string) => React.ReactNode
+  actions?: (row: DocRow) => React.ReactNode
+}
+
+type Dragging = { kind: 'card'; name: string } | { kind: 'column'; name: string }
+
 /**
- * The kanban board.
+ * What a drag carries, by kind. The drop reads the name from the drag itself rather than from
+ * the board's memory of what it started: `dragend` can come before the drop (a drag the
+ * browser hands to automation does that), and the drop must still land.
+ */
+const CARD = 'application/x-kanban-card'
+const COLUMN = 'application/x-kanban-column'
+const carries = (event: React.DragEvent, type: string) => event.dataTransfer.types.includes(type)
+
+/**
+ * The kanban board, `KanbanView.vue`.
  *
- * The payload shape changes with `view_type`: in kanban mode `data` is a list of
- * `{ column, fields, data }` rather than a list of rows (`doc.py:526`). That is the
- * single most surprising thing about `get_data`, so the board takes `KanbanGroup[]`
- * explicitly instead of pretending both modes look alike.
+ * In kanban mode `get_data` answers a list of `{ column, fields, data }`, one per column of
+ * the column field, deleted columns included (they come back empty and are not drawn). A
+ * column's header has its colour (a popover of colours and Apply), its name, a menu with
+ * Delete and a "+" that creates a record in that column; its cards follow, then Load More
+ * while it has more than it shows. After the columns, Add Column offers the deleted ones back,
+ * with Reload Columns below them.
  *
- * **Dragging a card to another column changes the record's `column_field`** — the field
- * the board groups on, `status` for deals and leads. That is one `set_value`, and it is
- * what a user means by moving a card.
- *
- * *Re*ordering within a column is not built: it persists a card order into
- * `CRM View Settings` and the server only honours it through `get_records_based_on_order`
- * (`doc.py:531`). Cross-column is the useful half and it stands alone.
- *
- * Native HTML5 drag-and-drop rather than a library: a board with columns and cards is what
- * the API was designed for, and dnd-kit would be a dependency for two event handlers.
+ * Dragging, as Vue's two `Draggable`s do it, with the browser's own drag and drop: a card
+ * dropped in another column changes the record's column field (`onCardMove`, one
+ * `set_value`); a card dropped in its own column at a new place, or a column dragged to a new
+ * place, writes the columns with each one's order of cards (`onColumnsChange`), which is how
+ * the server orders them next time (`get_records_based_on_order`). The board shows the move at
+ * once and puts it back if the write is refused.
  */
 export function KanbanBoard({
-  groups,
-  fields,
+  groups: answered,
   titleField,
-  columnField,
+  card,
   onCardClick,
   onCardMove,
-  getStatusColor,
+  onColumnsChange,
+  onLoadMore,
+  onReloadColumns,
+  onNewClick,
 }: {
   groups: KanbanGroup[]
-  /** Field metadata, for card labels. */
-  fields: DocField[]
   titleField: string
-  /** The field the board groups on — what a drop writes to. */
-  columnField?: string
+  card: KanbanCardSlots
   onCardClick?: (row: DocRow) => void
-  onCardMove?: (name: string, toColumn: string) => void
-  getStatusColor?: (value: string) => string | undefined
+  /** A card dropped in another column; a refusal rejects, and the card goes back. */
+  onCardMove?: (name: string, toColumn: string) => Promise<unknown>
+  /** The columns changed on the board: order, colour, deleted or added back. */
+  onColumnsChange: (columns: KanbanColumn[]) => Promise<unknown> | void
+  onLoadMore: (column: string) => void
+  onReloadColumns: () => void
+  /** The column header's "+" (`options.onNewClick`). */
+  onNewClick?: (column: string) => void
 }) {
-  const labelOf = (fieldname: string) =>
-    fields.find((f) => f.fieldname === fieldname)?.label ?? fieldname
+  /** The board as changed on screen, until the list answers again. */
+  const [local, setLocal] = useState<{ source: KanbanGroup[]; groups: KanbanGroup[] } | null>(null)
+  const groups = withDefaultColors(local && local.source === answered ? local.groups : answered)
+  const dragging = useRef<Dragging | null>(null)
+  const [target, setTarget] = useState<{ column: string; index: number } | null>(null)
+  const boardRef = useRef<HTMLDivElement>(null)
 
-  const canDrag = Boolean(onCardMove && columnField)
+  const show = (next: KanbanGroup[]) => setLocal({ source: answered, groups: next })
+  const goBack = () => setLocal(null)
+
+  /** Write the board's columns as `updateColumn` does, and show them meanwhile. */
+  const saveColumns = (next: KanbanGroup[]) => {
+    show(next)
+    const done = onColumnsChange(columnsToSave(next))
+    if (done) done.catch(goBack)
+  }
+
+  const endDrag = () => {
+    dragging.current = null
+    setTarget(null)
+  }
+
+  /** Where a card dragged over a column would land among its other cards. */
+  const cardIndex = (columnElement: HTMLElement, clientY: number, name: string) => {
+    const cards = [...columnElement.querySelectorAll<HTMLElement>('[data-kanban-card]')].filter(
+      (element) => element.dataset.kanbanCard !== name,
+    )
+    return insertionIndex(
+      cards.map((element) => {
+        const rect = element.getBoundingClientRect()
+        return rect.top + rect.height / 2
+      }),
+      clientY,
+    )
+  }
+
+  /** Where a dragged column would land among the other drawn columns. */
+  const columnIndex = (clientX: number, name: string) => {
+    const columns = [...(boardRef.current?.querySelectorAll<HTMLElement>('[data-kanban-column]') ?? [])].filter(
+      (element) => element.dataset.kanbanColumn !== name,
+    )
+    return insertionIndex(
+      columns.map((element) => {
+        const rect = element.getBoundingClientRect()
+        return rect.left + rect.width / 2
+      }),
+      clientX,
+    )
+  }
+
+  const dropCard = (name: string, column: string, index: number) => {
+    const from = groups.find((g) => g.data.some((row) => row.name === name))?.column.name
+    if (!from) return
+    const next = moveCard(groups, name, column, index)
+    if (from !== column) {
+      // Vue sends only the record's new value for a move to another column.
+      show(next)
+      onCardMove?.(name, column).catch(goBack)
+      return
+    }
+    const before = groups.find((g) => g.column.name === column)?.data.map((row) => row.name)
+    const after = next.find((g) => g.column.name === column)?.data.map((row) => row.name)
+    if (before?.join('\u0000') !== after?.join('\u0000')) saveColumns(next)
+  }
+
+  const dropColumn = (name: string, visibleIndex: number) => {
+    const from = groups.findIndex((g) => g.column.name === name)
+    if (from === -1) return
+    const others = groups.filter((g) => g.column.name !== name)
+    const shownOthers = others.filter((g) => !g.column.delete)
+    // Before the drawn column now at that place, or after the last drawn one.
+    const before = shownOthers[visibleIndex]
+    const to = before ? others.indexOf(before) : others.length
+    const next = moveColumn(groups, from, to)
+    if (next !== groups && next.some((g, i) => g !== groups[i])) saveColumns(next)
+  }
+
+  const deleted = groups.filter((g) => g.column.delete).map((g) => g.column.name)
 
   return (
-    <div className="flex h-full gap-3 overflow-x-auto p-4">
-      {groups.map(({ column, fields: cardFields, data }) => (
-        <div
-          key={column.name}
-          data-kanban-column={column.name}
-          // `preventDefault` on dragover is what makes an element a drop target at all —
-          // the one piece of the HTML5 API that reads as backwards.
-          onDragOver={canDrag ? (event) => event.preventDefault() : undefined}
-          onDrop={
-            canDrag
-              ? (event) => {
-                  event.preventDefault()
-                  const name = event.dataTransfer.getData('text/plain')
-                  // Dropping a card back where it started is not a change; writing it
-                  // anyway would bump `modified` and reorder the list for nothing.
-                  if (name && !data.some((row) => row.name === name)) {
-                    onCardMove?.(name, column.name)
-                  }
+    <div className="flex h-full overflow-x-auto" data-testid="kanban-board">
+      <div
+        ref={boardRef}
+        className="mx-2 flex pb-3.5 sm:mx-2.5"
+        // Both `dragenter` and `dragover` must be cancelled for an element to take a drop.
+        onDragEnter={(event) => {
+          if (carries(event, COLUMN)) event.preventDefault()
+        }}
+        onDragOver={(event) => {
+          if (!carries(event, COLUMN)) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+        }}
+        onDrop={(event) => {
+          if (!carries(event, COLUMN)) return
+          event.preventDefault()
+          const name = event.dataTransfer.getData(COLUMN)
+          dropColumn(name, columnIndex(event.clientX, name))
+          endDrag()
+        }}
+      >
+        {groups
+          .filter((group) => !group.column.delete)
+          .map((group) => (
+            <Column
+              key={group.column.name}
+              group={group}
+              titleField={titleField}
+              card={card}
+              cardDropIndex={
+                target?.column === group.column.name ? target.index : null
+              }
+              draggingCard={dragging.current?.kind === 'card' ? dragging.current.name : undefined}
+              onCardClick={onCardClick}
+              onColor={(color) => show(setColumnColor(groups, group.column.name, color))}
+              onApplyColor={() => saveColumns(groups)}
+              onDelete={() => saveColumns(deleteColumn(groups, group.column.name))}
+              onNewClick={onNewClick}
+              onLoadMore={onLoadMore}
+              onColumnDragStart={(event) => {
+                if (event.target !== event.currentTarget) return
+                dragging.current = { kind: 'column', name: group.column.name }
+                event.dataTransfer.effectAllowed = 'move'
+                event.dataTransfer.setData(COLUMN, group.column.name)
+                event.dataTransfer.setData('text/plain', group.column.name)
+              }}
+              onCardDragStart={(event, row) => {
+                event.stopPropagation()
+                dragging.current = { kind: 'card', name: row.name }
+                event.dataTransfer.effectAllowed = 'move'
+                event.dataTransfer.setData(CARD, row.name)
+                event.dataTransfer.setData('text/plain', row.name)
+              }}
+              onCardDragOver={(event) => {
+                if (!carries(event, CARD)) return
+                event.preventDefault()
+                event.stopPropagation()
+                event.dataTransfer.dropEffect = 'move'
+                const drag = dragging.current
+                const index = cardIndex(event.currentTarget, event.clientY, drag?.name ?? '')
+                if (target?.column !== group.column.name || target.index !== index) {
+                  setTarget({ column: group.column.name, index })
                 }
-              : undefined
+              }}
+              onCardDrop={(event) => {
+                if (!carries(event, CARD)) return
+                event.preventDefault()
+                event.stopPropagation()
+                const name = event.dataTransfer.getData(CARD)
+                dropCard(name, group.column.name, cardIndex(event.currentTarget, event.clientY, name))
+                endDrag()
+              }}
+              onDragEnd={endDrag}
+            />
+          ))}
+      </div>
+      <div className="min-w-64 shrink-0">
+        <FieldPicker
+          options={deleted.map((name) => ({ label: name, value: name }))}
+          onSelect={(option) => saveColumns(addColumn(groups, option.value))}
+          trigger={
+            <Button variant="subtle" className="mb-1 mr-5 mt-2.5 w-full" data-testid="kanban-add-column">
+              <Plus className="h-4 w-4" />
+              Add Column
+            </Button>
           }
-          className="flex w-72 shrink-0 flex-col rounded-lg bg-surface-gray-1 p-2"
-        >
-          <div className="mb-2 flex items-center gap-2 px-1">
-            <span className={statusDotClass(getStatusColor?.(column.name))} />
-            <span className="truncate text-base font-medium text-ink-gray-8">
-              {column.name}
-            </span>
-            <span className="ml-auto text-sm text-ink-gray-4">
-              {column.all_count ?? data.length}
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-2 overflow-y-auto">
-            {data.map((row) => (
-              <button
-                key={row.name}
-                type="button"
-                draggable={canDrag}
-                onDragStart={
-                  canDrag
-                    ? (event) => event.dataTransfer.setData('text/plain', row.name)
-                    : undefined
-                }
-                onClick={() => onCardClick?.(row)}
-                className="cursor-pointer rounded-lg border border-outline-gray-1 bg-surface-white p-3 text-left shadow-sm hover:border-outline-gray-2"
-              >
-                <div className="truncate text-base font-medium text-ink-gray-8">
-                  {String(row[titleField] ?? row.name)}
-                </div>
-                <dl className="mt-2 flex flex-col gap-1">
-                  {cardFields
-                    .filter((fieldname) => fieldname !== titleField && row[fieldname])
-                    .map((fieldname) => (
-                      <div key={fieldname} className="flex gap-2 text-sm">
-                        <dt className="shrink-0 text-ink-gray-4">
-                          {labelOf(fieldname)}
-                        </dt>
-                        <dd className="truncate text-ink-gray-6">
-                          {renderCardValue(fieldname, row[fieldname])}
-                        </dd>
-                      </div>
-                    ))}
-                </dl>
-              </button>
-            ))}
-
-            {data.length === 0 ? (
-              <p className="px-1 py-4 text-sm text-ink-gray-4">Nothing here yet.</p>
-            ) : null}
-          </div>
-        </div>
-      ))}
+          footer={(close) => (
+            <Button
+              variant="subtle"
+              className="w-full"
+              onClick={() => {
+                close()
+                onReloadColumns()
+              }}
+            >
+              <RefreshCw className="h-4 w-4" />
+              Reload Columns
+            </Button>
+          )}
+        />
+      </div>
     </div>
   )
 }
 
-/**
- * Card fields come back as raw values with no column descriptor, so there is no fieldtype
- * to switch on the way `Cell` does — only the two timestamps are worth special-casing.
- */
-function renderCardValue(fieldname: string, value: unknown) {
-  if (value == null) return ''
-  if (fieldname === 'modified' || fieldname === 'creation') {
-    return <Tooltip text={formatDate(value, true)}>
-      <span>{timeAgo(value)}</span>
-    </Tooltip>
-  }
-  return String(value)
+/** Where a dragged card would land. */
+function DropLine() {
+  return <div aria-hidden data-kanban-drop-line="" className="h-0.5 shrink-0 rounded bg-ink-gray-4" />
+}
+
+function Column({
+  group,
+  titleField,
+  card,
+  cardDropIndex,
+  draggingCard,
+  onCardClick,
+  onColor,
+  onApplyColor,
+  onDelete,
+  onNewClick,
+  onLoadMore,
+  onColumnDragStart,
+  onCardDragStart,
+  onCardDragOver,
+  onCardDrop,
+  onDragEnd,
+}: {
+  group: KanbanGroup
+  titleField: string
+  card: KanbanCardSlots
+  /** Where a dragged card would land, among the column's other cards. */
+  cardDropIndex: number | null
+  draggingCard?: string
+  onCardClick?: (row: DocRow) => void
+  onColor: (color: string) => void
+  onApplyColor: () => void
+  onDelete: () => void
+  onNewClick?: (column: string) => void
+  onLoadMore: (column: string) => void
+  onColumnDragStart: (event: React.DragEvent<HTMLDivElement>) => void
+  onCardDragStart: (event: React.DragEvent<HTMLDivElement>, row: DocRow) => void
+  onCardDragOver: (event: React.DragEvent<HTMLDivElement>) => void
+  onCardDrop: (event: React.DragEvent<HTMLDivElement>) => void
+  onDragEnd: () => void
+}) {
+  const { column, data } = group
+  const [colorOpen, setColorOpen] = useState(false)
+  const all = column.all_count ?? 0
+  const shown = column.count ?? data.length
+
+  // The drop line's place counts the cards other than the one dragged.
+  let position = -1
+  return (
+    <>
+      <div
+        data-kanban-column={column.name}
+        draggable
+        onDragStart={onColumnDragStart}
+        onDragEnd={onDragEnd}
+        onDragEnter={(event) => {
+          if (carries(event, CARD)) event.preventDefault()
+        }}
+        onDragOver={onCardDragOver}
+        onDrop={onCardDrop}
+        className="group/column flex w-72 min-w-72 flex-col gap-2.5 rounded-lg p-2.5 hover:bg-surface-gray-2"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center text-base">
+            <Popover open={colorOpen} onOpenChange={setColorOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${column.name} colour`}
+                  data-kanban-color={String(column.color ?? '')}
+                  className="hover:!bg-surface-gray-2"
+                >
+                  <span className={statusDotClass(column.color as string | undefined)} />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="flex min-w-40 flex-col gap-3 px-3 py-2.5">
+                <div className="flex gap-1">
+                  {KANBAN_COLORS.map((color) => (
+                    <Button
+                      key={color}
+                      variant="ghost"
+                      size="icon"
+                      aria-label={color}
+                      onClick={() => onColor(color)}
+                    >
+                      <span className={statusDotClass(color)} />
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex flex-row-reverse">
+                  <Button
+                    variant="solid"
+                    onClick={() => {
+                      setColorOpen(false)
+                      onApplyColor()
+                    }}
+                  >
+                    Apply
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+            <div className="text-ink-gray-9" data-kanban-column-name="">
+              {column.name}
+            </div>
+          </div>
+          <div className="flex">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`${column.name} options`}
+                  className="pointer-events-none opacity-0 transition-opacity group-hover/column:pointer-events-auto group-hover/column:opacity-100 data-[state=open]:pointer-events-auto data-[state=open]:opacity-100"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={onDelete}>
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`New in ${column.name}`}
+              onClick={() => onNewClick?.(column.name)}
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+        <div className="flex h-full flex-col gap-2 overflow-y-auto">
+          <div className="flex flex-1 flex-col gap-3.5" data-column={column.name}>
+            {data.map((row) => {
+              if (row.name !== draggingCard) position += 1
+              const lineHere = row.name !== draggingCard && cardDropIndex === position
+              return (
+              <div key={row.name} className="contents">
+                {lineHere ? <DropLine /> : null}
+                <div
+                  role="link"
+                  tabIndex={0}
+                  draggable
+                  data-kanban-card={row.name}
+                  onDragStart={(event) => onCardDragStart(event, row)}
+                  onDragEnd={onDragEnd}
+                  onClick={() => onCardClick?.(row)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') onCardClick?.(row)
+                  }}
+                  className={cn(
+                    'flex flex-col rounded-lg border border-outline-gray-2 bg-surface-white px-3.5 pb-2.5 pt-3 text-base text-ink-gray-9',
+                    onCardClick && 'cursor-pointer',
+                  )}
+                >
+                  <div className="flex h-5 items-center" data-kanban-title="">
+                    {card.title(row, titleField)}
+                  </div>
+                  <div className="my-2.5 h-px border-b border-outline-gray-1" />
+                  <div className="flex flex-col gap-3.5">
+                    {group.fields.map((fieldname) => (
+                      <div key={fieldname} data-kanban-field={fieldname} className="contents">
+                        {card.field(row, fieldname)}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mb-2 mt-2.5 h-px border-b border-outline-gray-1" />
+                  {card.actions ? (
+                    card.actions(row)
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <div />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Actions"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          event.preventDefault()
+                        }}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+              )
+            })}
+            {cardDropIndex !== null && cardDropIndex > position ? <DropLine /> : null}
+          </div>
+          {shown < all ? (
+            <div className="flex items-center justify-center">
+              <Button variant="subtle" onClick={() => onLoadMore(column.name)}>
+                Load More
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </>
+  )
 }

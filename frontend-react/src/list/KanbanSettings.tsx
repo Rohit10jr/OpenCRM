@@ -1,141 +1,182 @@
-import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LayoutGrid } from 'lucide-react'
-import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
-import type { DocField, SavedView } from '@/api/types'
+import { useRef, useState } from 'react'
+import { GripVertical, LayoutGrid, Plus, X } from 'lucide-react'
+import type { DocField } from '@/api/types'
 import { Button } from '@/components/ui/button'
-import { Checkbox, Dialog, DialogContent } from '@/components/ui/primitives'
-import { useGroupByFields } from './useFieldOptions'
+import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { FieldPicker } from './FieldPicker'
+import { insertionIndex } from './kanban'
+import { STANDARD_FIELDS, useDoctypeFields } from './useFieldOptions'
+import type { KanbanChange } from './useViewSettings'
 
 /**
- * What the kanban board groups on, and what a card shows — `KanbanSettings.vue`.
- *
- * Both live on the *view*, as `column_field` and `kanban_fields` on `CRM View Settings`, so
- * this can only save when a saved view is selected. On the unsaved "All" view there is
- * nothing to write to, and the dialog says so rather than pretending: upstream quietly
- * creates a default view behind your back at that point, which is a surprise the first time
- * you notice a view you did not make.
- *
- * The write goes through `crm_view_settings.update` rather than `set_value` on the row,
- * because that endpoint merges default rows and re-syncs the column set (`view_settings.py:170`).
+ * Kanban Settings, `KanbanSettings.vue`: the board's Column Field (a Link or Select field),
+ * its Title Field, and the fields a card shows, in an order the user drags (Fields Order, with
+ * Add Field and a remove on each). Apply hands them to the list, which writes them where Vue
+ * does (`updateKanbanSettings`): to the user's standard kanban view, or, on a saved view,
+ * into the request until Save Changes. The candidates are the doctype's fields with the
+ * standard ones (`getFields({ withStandardFields: true })`).
  */
 export function KanbanSettings({
   doctype,
-  view,
-  fields,
   columnField,
+  titleField,
   cardFields,
+  onApply,
 }: {
   doctype: string
-  /** The saved view being edited, or undefined on the unsaved default. */
-  view?: SavedView
-  /** Field metadata from the list payload — the candidates for a card. */
-  fields: DocField[]
+  /** The board as the list answered it. */
   columnField?: string
+  titleField?: string
   cardFields: string[]
+  onApply: (change: Required<Pick<KanbanChange, 'column_field' | 'title_field' | 'kanban_fields'>>) => void
 }) {
-  const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const [column, setColumn] = useState(columnField ?? '')
-  const [selected, setSelected] = useState<string[]>(cardFields)
+  const [column, setColumn] = useState('')
+  const [title, setTitle] = useState('')
+  const [chosen, setChosen] = useState<string[]>([])
+  const dragged = useRef<string | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
 
-  const groupable = useGroupByFields(doctype)
+  const all = [...useDoctypeFields(doctype, { enabled: open }), ...STANDARD_FIELDS]
+  const fieldOf = (fieldname: string) => all.find((field) => field.fieldname === fieldname)
+  const columnFields = all.filter((field) => ['Link', 'Select'].includes(field.fieldtype))
+  const option = (field: DocField) => ({ label: field.label, value: field.fieldname, fieldtype: field.fieldtype })
+  const shown = chosen.filter((fieldname) => fieldOf(fieldname)?.label)
 
-  const save = useMutation({
-    mutationFn: () =>
-      call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.update', {
-        view: {
-          name: view?.name,
-          doctype,
-          column_field: column,
-          kanban_fields: JSON.stringify(selected),
-        },
-      }),
-    onSuccess: () => {
-      toast.success('Board updated')
-      void queryClient.invalidateQueries({ queryKey: ['views', doctype] })
-      void queryClient.invalidateQueries({ queryKey: ['list'] })
-      setOpen(false)
-    },
-    onError: (error) => toast.error(errorMessage(error, 'Could not update the board')),
-  })
-
-  function toggle(fieldname: string) {
-    setSelected((current) =>
-      current.includes(fieldname)
-        ? current.filter((item) => item !== fieldname)
-        : [...current, fieldname],
+  const reorder = (clientY: number) => {
+    const name = dragged.current
+    if (!name || !listRef.current) return
+    const rows = [...listRef.current.querySelectorAll<HTMLElement>('[data-card-field]')].filter(
+      (row) => row.dataset.cardField !== name,
     )
+    const index = insertionIndex(
+      rows.map((row) => {
+        const rect = row.getBoundingClientRect()
+        return rect.top + rect.height / 2
+      }),
+      clientY,
+    )
+    const rest = shown.filter((fieldname) => fieldname !== name)
+    rest.splice(index, 0, name)
+    setChosen(rest)
   }
 
   return (
     <>
       <Button
-        variant="ghost"
-        size="sm"
+        variant="subtle"
         onClick={() => {
-          // Re-read from the payload each time: another client may have changed the board.
+          // From the board as it is now: a cancelled dialog leaves nothing behind.
           setColumn(columnField ?? '')
-          setSelected(cardFields)
+          setTitle(titleField ?? '')
+          setChosen(cardFields)
           setOpen(true)
         }}
       >
         <LayoutGrid className="h-4 w-4" />
-        Board
+        Kanban settings
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent title="Board settings">
-          {!view ? (
-            <p className="text-base text-ink-gray-5">
-              These settings belong to a view. Save the current one first — “Save current
-              view” in the view menu — and then come back.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-sm text-ink-gray-5">Columns come from</span>
-                <select
-                  className="h-8 rounded border border-outline-gray-2 bg-surface-white px-2 text-base"
-                  value={column}
-                  onChange={(event) => setColumn(event.target.value)}
+        <DialogContent title="Kanban Settings">
+          <div data-testid="kanban-settings">
+            <div className="mb-2 text-base text-ink-gray-8">Column Field</div>
+            <FieldPicker
+              options={columnFields.map(option)}
+              onSelect={(picked) => setColumn(picked.value)}
+              trigger={
+                <Button variant="subtle" className="w-full !justify-start" data-testid="kanban-column-field">
+                  {fieldOf(column)?.label ?? ''}
+                </Button>
+              }
+            />
+            <div className="mb-2 mt-4 text-base text-ink-gray-8">Title Field</div>
+            <FieldPicker
+              options={all.filter((field) => !chosen.includes(field.fieldname)).map(option)}
+              onSelect={(picked) => setTitle(picked.value)}
+              trigger={
+                <Button variant="subtle" className="w-full !justify-start" data-testid="kanban-title-field">
+                  {fieldOf(title)?.label ?? ''}
+                </Button>
+              }
+            />
+          </div>
+          <div className="mt-4">
+            <div className="mb-2 text-base text-ink-gray-8">Fields Order</div>
+            <div
+              ref={listRef}
+              className="flex flex-col gap-1"
+              data-testid="kanban-card-fields"
+              onDragEnter={(event) => {
+                if (dragged.current) event.preventDefault()
+              }}
+              onDragOver={(event) => {
+                if (!dragged.current) return
+                event.preventDefault()
+                reorder(event.clientY)
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                dragged.current = null
+              }}
+            >
+              {shown.map((fieldname) => (
+                <div
+                  key={fieldname}
+                  draggable
+                  data-card-field={fieldname}
+                  onDragStart={(event) => {
+                    dragged.current = fieldname
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('text/plain', fieldname)
+                  }}
+                  onDragEnd={() => {
+                    dragged.current = null
+                  }}
+                  className="flex items-center justify-between gap-2 rounded border border-outline-gray-2 px-1 py-0.5 text-base text-ink-gray-8"
                 >
-                  {groupable.map((field) => (
-                    <option key={field.fieldname} value={field.fieldname}>
-                      {field.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm text-ink-gray-5">Show on each card</span>
-                <ul className="max-h-56 overflow-auto rounded border border-outline-gray-1">
-                  {fields.map((field) => (
-                    <li key={field.fieldname}>
-                      <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 hover:bg-surface-gray-1">
-                        <Checkbox
-                          checked={selected.includes(field.fieldname)}
-                          onCheckedChange={() => toggle(field.fieldname)}
-                        />
-                        <span className="text-base text-ink-gray-8">{field.label}</span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <Button
-                variant="solid"
-                className="self-end"
-                loading={save.isPending}
-                onClick={() => save.mutate()}
-              >
-                Save
-              </Button>
+                  <div className="flex items-center gap-2">
+                    <GripVertical className="h-3.5 cursor-grab" />
+                    <div>{fieldOf(fieldname)?.label}</div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${fieldOf(fieldname)?.label}`}
+                    onClick={() => setChosen(shown.filter((name) => name !== fieldname))}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
             </div>
-          )}
+            <FieldPicker
+              options={all.filter((field) => !chosen.includes(field.fieldname)).map(option)}
+              onSelect={(picked) => setChosen([...shown, picked.value])}
+              renderOption={(picked) => (
+                <div className="flex flex-col gap-1 text-ink-gray-9">
+                  <div>{picked.label}</div>
+                  <div className="text-sm text-ink-gray-4">{`${picked.value} - ${picked.fieldtype}`}</div>
+                </div>
+              )}
+              trigger={
+                <Button variant="subtle" className="mt-2 w-full" data-testid="kanban-add-field">
+                  <Plus className="h-4 w-4" />
+                  Add Field
+                </Button>
+              }
+            />
+          </div>
+          <Button
+            variant="solid"
+            className="mt-4 w-full"
+            onClick={() => {
+              setOpen(false)
+              onApply({ column_field: column, title_field: title, kanban_fields: shown })
+            }}
+          >
+            Apply
+          </Button>
         </DialogContent>
       </Dialog>
     </>
