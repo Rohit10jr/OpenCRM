@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Camera, Globe, Link as LinkIcon, Loader2, Phone, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
+import { uploadFile } from '@/api/upload'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/input'
 import {
@@ -27,11 +28,7 @@ import { anyCallIntegration, imageFileError, safeWebsiteUrl } from './recordStat
  * address.
  */
 export async function uploadImage(file: File): Promise<string> {
-  const form = new FormData()
-  form.append('file', file, file.name)
-  form.append('is_private', '1')
-  form.append('folder', 'Home')
-  const uploaded = await call<{ file_url?: string }>('upload_file/unattached', form)
+  const uploaded = await uploadFile(file, { isPrivate: true })
   return uploaded?.file_url ?? ''
 }
 

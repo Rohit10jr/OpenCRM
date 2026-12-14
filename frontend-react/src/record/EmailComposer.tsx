@@ -8,6 +8,7 @@ import { useDoc } from '@/api/hooks'
 import { useSession } from '@/auth/session'
 import { sanitizeEmailHtml } from '@/components/emailHtml'
 import { RichTextEditor } from '@/components/RichText'
+import { uploadFile, type UploadedFile } from '@/api/upload'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
@@ -17,7 +18,6 @@ import { EmailRecipients, type EmailRecipientsHandle } from './EmailRecipients'
 import { EmailTemplatePicker, type EmailTemplate } from './EmailTemplatePicker'
 import { defaultSubject, isContentEmpty, replyDraft, withSignature, type EmailData } from './emailReply'
 
-type Uploaded = { name: string; file_name: string; file_url: string }
 
 export type EmailComposerHandle = {
   /** `EmailArea.vue`'s `reply`: the composer opened with the reply filled in. */
@@ -74,7 +74,7 @@ export const EmailComposer = forwardRef<
   const [showBcc, setShowBcc] = useState(false)
   const [subject, setSubject] = useState(() => defaultSubject(doc, name))
   const [content, setContent] = useState('')
-  const [attachments, setAttachments] = useState<Uploaded[]>([])
+  const [attachments, setAttachments] = useState<UploadedFile[]>([])
   const [uploading, setUploading] = useState(false)
   const [signatureAdded, setSignatureAdded] = useState(false)
   const [focusKey, setFocusKey] = useState(0)
@@ -122,14 +122,10 @@ export const EmailComposer = forwardRef<
   const empty = isContentEmpty(content) || !to.length
 
   async function upload(file: File) {
-    const form = new FormData()
-    form.append('file', file, file.name)
-    form.append('doctype', doctype)
-    form.append('docname', name)
-    form.append('is_private', '1')
     setUploading(true)
     try {
-      const uploaded = await call<Uploaded>('upload_file', form)
+      // frappe-ui's `FileUploader` with `private`, on the record.
+      const uploaded = await uploadFile(file, { doctype, docname: name, isPrivate: true })
       if (uploaded) setAttachments((current) => [...current, uploaded])
     } catch (error) {
       toast.error(errorMessage(error))
