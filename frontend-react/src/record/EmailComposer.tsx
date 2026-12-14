@@ -1,191 +1,357 @@
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Paperclip, Send } from 'lucide-react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import DOMPurify from 'dompurify'
+import { LayoutTemplate, Paperclip, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
-import { useDocList } from '@/api/hooks'
-import { MissingEndpoint } from '@/components/MissingEndpoint'
-import { EmailRecipients } from './EmailRecipients'
-import { isRichTextEmpty, RichTextEditor } from '@/components/RichText'
+import { call, callGet, errorMessage, errorMessages } from '@/api/client'
+import { useDoc } from '@/api/hooks'
+import { useSession } from '@/auth/session'
+import { sanitizeEmailHtml } from '@/components/emailHtml'
+import { RichTextEditor } from '@/components/RichText'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { Tooltip } from '@/components/ui/primitives'
+import { cn } from '@/lib/utils'
+import { useUsers } from '@/list/useLookups'
+import { AttachmentItem } from './AttachmentItem'
+import { EmailRecipients, type EmailRecipientsHandle } from './EmailRecipients'
+import { EmailTemplatePicker, type EmailTemplate } from './EmailTemplatePicker'
+import { defaultSubject, isContentEmpty, replyDraft, withSignature, type EmailData } from './emailReply'
+
+type Uploaded = { name: string; file_name: string; file_url: string }
+
+export type EmailComposerHandle = {
+  /** `EmailArea.vue`'s `reply`: the composer opened with the reply filled in. */
+  reply: (email: EmailData, replyAll: boolean) => void
+}
+
+const isMac =
+  typeof navigator !== 'undefined' &&
+  /Mac|iPod|iPhone|iPad/i.test(
+    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || '',
+  )
+const SHORTCUT = isMac ? '⌘⏎' : 'Ctrl+⏎'
 
 /**
- * Compose an email against a record.
+ * Writing an email: the email half of `CommunicationArea.vue` with `EmailEditor.vue`.
  *
- * **The Send button will fail.** `frappe.core.doctype.communication.email.make` is not
- * whitelisted by this backend (`BACKEND_GAPS.md` §1). Runs 1–4 refused to build this for
- * exactly that reason; run 5 builds it on instruction, wires it to the real path, and puts
- * a banner above it so the gap is visible before the click rather than after.
+ * From (the user's own email accounts, when they have any), To, CC and BCC with the contact
+ * search (`EmailRecipients`), the subject (the record's name by default), the body, files
+ * attached at once as private files of the record, and a saved template rendered for the record
+ * (`email-templates/<name>/render/`). The user's signature goes before the text when the box
+ * opens on a fresh email. Discard deletes the attached files and puts the fields back; Send
+ * (or Ctrl+Enter) closes the box and sends through `<resource>/<name>/send-email/`, with a toast
+ * for each stage; a refusal shows the backend's sentence and leaves what was written.
  *
- * Everything *around* the send is served and works: `crm.api.contact.search_emails` for
- * recipients, `crm.api.get_user_signature` for the signature, and `Email Template` rows for
- * the template picker.
- *
- * The body is TipTap and the content sent is HTML, matching the Vue composer. The signature
- * is appended as text, which is a small inconsistency: `get_user_signature` returns whatever
- * the user saved, and this run has no way to know whether that is HTML or plain.
+ * The screen keeps this mounted while the box is closed, as Vue's `v-show` does, so what was
+ * written stays while the record is open; nothing is kept past a reload (VUE_DIVERGENCES 48).
  */
-export function EmailComposer({
-  doctype,
-  name,
-  onSent,
-}: {
-  doctype: string
-  name: string
-  onSent?: () => void
-}) {
-  const queryClient = useQueryClient()
-  const [to, setTo] = useState('')
-  const [cc, setCc] = useState('')
-  const [subject, setSubject] = useState('')
-  const [body, setBody] = useState('')
-  const [showCc, setShowCc] = useState(false)
-
+export const EmailComposer = forwardRef<
+  EmailComposerHandle,
+  {
+    doctype: string
+    name: string
+    doc: Record<string, unknown>
+    open: boolean
+    onOpenChange: (open: boolean) => void
+    onSent: () => void
+  }
+>(function EmailComposer({ doctype, name, doc, open, onOpenChange, onSent }, ref) {
+  const { user: sessionUser } = useSession()
+  const { getUser } = useUsers()
+  const userDoc = useDoc<{ user_emails?: { email_account?: string; email_id?: string }[] }>('User', sessionUser ?? undefined)
   const signature = useQuery({
     queryKey: ['user-signature'],
-    queryFn: () => callGet<string>('crm.api.get_user_signature'),
+    queryFn: () => callGet<string | null>('crm.api.get_user_signature'),
     staleTime: Infinity,
   })
 
-  const templates = useDocList<Record<string, unknown>>('Email Template', {
-    fields: ['name', 'subject', 'response'],
-    limit_page_length: 50,
-  })
+  const recordEmail = doc.email ? [String(doc.email)] : []
+  const [fromEmail, setFromEmail] = useState('')
+  const [to, setTo] = useState<string[]>(recordEmail)
+  const [cc, setCc] = useState<string[]>([])
+  const [bcc, setBcc] = useState<string[]>([])
+  const [showCc, setShowCc] = useState(false)
+  const [showBcc, setShowBcc] = useState(false)
+  const [subject, setSubject] = useState(() => defaultSubject(doc, name))
+  const [content, setContent] = useState('')
+  const [attachments, setAttachments] = useState<Uploaded[]>([])
+  const [uploading, setUploading] = useState(false)
+  const [signatureAdded, setSignatureAdded] = useState(false)
+  const [focusKey, setFocusKey] = useState(0)
+  const [picking, setPicking] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const ccInput = useRef<EmailRecipientsHandle>(null)
+  const bccInput = useRef<EmailRecipientsHandle>(null)
 
-  const send = useMutation({
-    mutationFn: () =>
-      call('frappe.core.doctype.communication.email.make', {
-        doctype,
-        name,
-        recipients: to,
-        cc,
-        subject,
-        content: signature.data ? `${body}\n\n${signature.data}` : body,
-        send_email: 1,
-      }),
-    onSuccess: () => {
-      toast.success('Email sent')
-      setTo('')
-      setCc('')
-      setSubject('')
-      setBody('')
-      queryClient.invalidateQueries({ queryKey: ['activities', name] })
-      onSent?.()
+  const from = (userDoc.data?.user_emails ?? []).map((row) => ({
+    label: `${row.email_account} <${row.email_id}>`,
+    value: String(row.email_id ?? ''),
+  }))
+  const fromKey = from.map((option) => option.value).join(',')
+  useEffect(() => {
+    const values = fromKey ? fromKey.split(',') : []
+    setFromEmail((current) => (values.includes(current) ? current : values[0] ?? ''))
+  }, [fromKey])
+
+  // `setSignature`, when the box opens: once per fresh email.
+  useEffect(() => {
+    if (!open) return
+    if (signature.data && !signatureAdded) {
+      setContent((current) => withSignature(DOMPurify.sanitize(String(signature.data)), current))
+      setSignatureAdded(true)
+    }
+    setFocusKey((key) => key + 1)
+    // Only on opening, as Vue's watcher on `showEmailBox`.
+  }, [open])
+
+  useImperativeHandle(ref, () => ({
+    reply: (email, replyAll) => {
+      const draft = replyDraft(email, replyAll, sanitizeEmailHtml(email.content))
+      setTo(draft.to)
+      setCc(draft.cc)
+      setBcc(draft.bcc)
+      setShowCc(draft.showCc)
+      setShowBcc(draft.showBcc)
+      setSubject(draft.subject)
+      setContent(draft.content)
+      setFocusKey((key) => key + 1)
+      onOpenChange(true)
     },
-    onError: (error) => toast.error(errorMessage(error, 'Could not send the email')),
-  })
+  }))
+
+  const empty = isContentEmpty(content) || !to.length
+
+  async function upload(file: File) {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('doctype', doctype)
+    form.append('docname', name)
+    form.append('is_private', '1')
+    setUploading(true)
+    try {
+      const uploaded = await call<Uploaded>('upload_file', form)
+      if (uploaded) setAttachments((current) => [...current, uploaded])
+    } catch (error) {
+      toast.error(errorMessage(error))
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function discard() {
+    await Promise.all(
+      attachments.map((file) => call('frappe.client.delete', { doctype: 'File', name: file.name }).catch(() => {})),
+    )
+    setAttachments([])
+    onOpenChange(false)
+    setSubject(defaultSubject(doc, name))
+    setTo(recordEmail)
+    setCc([])
+    setBcc([])
+    setShowCc(false)
+    setShowBcc(false)
+    setContent('')
+    setSignatureAdded(false)
+  }
+
+  async function submit() {
+    if (empty) return
+    onOpenChange(false)
+    const me = getUser(sessionUser)
+    const sending = call('frappe.core.doctype.communication.email.make', {
+      doctype,
+      name,
+      recipients: to.join(', '),
+      attachments: attachments.map((file) => file.name),
+      cc: cc.join(', '),
+      bcc: bcc.join(', '),
+      subject,
+      content,
+      send_email: 1,
+      sender: fromEmail || me.email || sessionUser,
+      sender_full_name: me.full_name || undefined,
+    })
+    toast.promise(sending, {
+      loading: 'Sending email...',
+      success: 'Email sent',
+      error: (error: unknown) => errorMessages(error)[0] || 'Failed to send email!',
+    })
+    try {
+      await sending
+    } catch {
+      return
+    }
+    setContent('')
+    setAttachments([])
+    setSignatureAdded(false)
+    onSent()
+  }
+
+  async function applyTemplate(template: EmailTemplate) {
+    try {
+      const data = await call<{ subject?: string; message?: string }>(
+        'frappe.email.doctype.email_template.email_template.get_email_template',
+        { template_name: template.name, doc },
+      )
+      if (template.subject) setSubject(String(data?.subject ?? ''))
+      if (template.response) setContent(DOMPurify.sanitize(String(data?.message ?? '')))
+      setPicking(false)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }
 
   return (
-    <div className="border-t border-outline-gray-1 bg-surface-white p-3">
-      <MissingEndpoint
-        className="mb-3"
-        what="Sending email"
-        path="frappe.core.doctype.communication.email.make"
-      />
-
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(event) => {
+    <div
+      data-testid="email-box"
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
           event.preventDefault()
-          send.mutate()
-        }}
-      >
-        <div className="flex items-center gap-2">
-          <EmailRecipients id="email-to" label="To" value={to} onChange={setTo} />
-          {!showCc ? (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setShowCc(true)}>
-              Cc
-            </Button>
-          ) : null}
-        </div>
-
-        {showCc ? (
-          <div className="flex items-center gap-2">
-            <EmailRecipients id="email-cc" label="Cc" value={cc} onChange={setCc} />
+          event.stopPropagation()
+          void submit()
+        }
+      }}
+    >
+      <div className="flex flex-col gap-3">
+        {from.length ? (
+          <div className="mx-4 flex h-10 items-center gap-2 border-t pt-2.5">
+            <span className="text-xs text-ink-gray-4">FROM:</span>
+            <select
+              aria-label="From"
+              className="h-7 w-full rounded border-none bg-surface-white text-base text-ink-gray-8 focus:outline-none"
+              value={fromEmail}
+              onChange={(event) => setFromEmail(event.target.value)}
+            >
+              {from.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </div>
         ) : null}
-
-        <div className="flex items-center gap-2">
-          <label className="w-10 shrink-0 text-sm text-ink-gray-5" htmlFor="email-subject">
-            Subject
+        <div className={cn('mx-4 flex items-start gap-2', !from.length && 'border-t pt-2.5')}>
+          <span className="mr-2 mt-1.5 text-xs text-ink-gray-4">TO:</span>
+          <EmailRecipients id="email-to" values={to} onChange={setTo} />
+          <div className="flex gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(showCc ? 'bg-surface-gray-4' : 'text-ink-gray-4')}
+              onClick={() => {
+                setShowCc(!showCc)
+                if (!showCc) window.setTimeout(() => ccInput.current?.focus())
+              }}
+            >
+              CC
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(showBcc ? 'bg-surface-gray-4' : 'text-ink-gray-4')}
+              onClick={() => {
+                setShowBcc(!showBcc)
+                if (!showBcc) window.setTimeout(() => bccInput.current?.focus())
+              }}
+            >
+              BCC
+            </Button>
+          </div>
+        </div>
+        {showCc ? (
+          <div className="mx-4 flex items-start gap-2">
+            <span className="mt-1.5 text-xs text-ink-gray-4">CC:</span>
+            <EmailRecipients ref={ccInput} id="email-cc" values={cc} onChange={setCc} />
+          </div>
+        ) : null}
+        {showBcc ? (
+          <div className="mx-4 flex items-start gap-2">
+            <span className="mt-1.5 text-xs text-ink-gray-4">BCC:</span>
+            <EmailRecipients ref={bccInput} id="email-bcc" values={bcc} onChange={setBcc} />
+          </div>
+        ) : null}
+        <div className="mx-4 flex items-center gap-2 pb-2.5">
+          <label htmlFor="email-subject" className="text-xs text-ink-gray-4">
+            SUBJECT:
           </label>
-          <Input
+          <input
             id="email-subject"
-            name="subject"
-            type="text"
-            required
+            className="h-7 flex-1 border-none bg-surface-white text-base text-ink-gray-9 focus:outline-none"
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
           />
         </div>
-
-        <RichTextEditor value={body} placeholder="Write your message…" onChange={setBody} />
-
-        {signature.data ? (
-          <p className="whitespace-pre-wrap border-l-2 border-outline-gray-2 pl-2 text-sm text-ink-gray-4">
-            {signature.data}
-          </p>
-        ) : null}
-
-        <div className="flex items-center gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="sm">
-                Template
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-72 w-64 overflow-y-auto">
-              <DropdownMenuLabel>Insert a template</DropdownMenuLabel>
-              {(templates.data ?? []).map((template) => (
-                <DropdownMenuItem
-                  key={String(template.name)}
-                  onSelect={() => {
-                    // Fills both fields, because a template is a subject *and* a body and
-                    // filling one silently would look like it half-worked.
-                    setSubject(String(template.subject ?? ''))
-                    setBody(String(template.response ?? ''))
+      </div>
+      <div className="mx-4 border-t py-3" data-testid="email-editor">
+        <RichTextEditor
+          value={content}
+          onChange={setContent}
+          placeholder={'Hi John, \n\nCan you please provide more details on this...'}
+          keepParagraphClass
+          focusKey={focusKey}
+          contentClassName="max-h-[35vh] overflow-y-auto [&_blockquote]:border-l-2 [&_blockquote]:border-outline-gray-2 [&_blockquote]:pl-3 [&_p.reply-to-content]:hidden"
+        />
+      </div>
+      {attachments.length ? (
+        <div className="flex flex-wrap gap-2 px-4">
+          {attachments.map((file) => (
+            <AttachmentItem
+              key={file.file_url}
+              label={file.file_name}
+              suffix={
+                <X
+                  className="h-3.5 w-3.5 cursor-pointer"
+                  aria-label={`Remove ${file.file_name}`}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setAttachments((current) => current.filter((item) => item !== file))
                   }}
-                >
-                  {String(template.name)}
-                </DropdownMenuItem>
-              ))}
-              {(templates.data ?? []).length === 0 ? (
-                <p className="px-2 py-1.5 text-sm text-ink-gray-4">No templates yet.</p>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            title="Attaching needs upload_file, which this backend does not serve"
-            disabled
-          >
-            <Paperclip className="h-4 w-4" />
-            Attach
+                />
+              }
+            />
+          ))}
+        </div>
+      ) : null}
+      <div className="flex justify-between gap-2 overflow-hidden border-t px-4 py-2.5">
+        <div className="flex items-center gap-1 overflow-x-auto">
+          <Tooltip text="Insert Email Template">
+            <Button variant="ghost" size="icon" aria-label="Insert Email Template" onClick={() => setPicking(true)}>
+              <LayoutTemplate className="h-4 w-4" />
+            </Button>
+          </Tooltip>
+          <input
+            ref={fileInput}
+            type="file"
+            className="hidden"
+            data-testid="email-file"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void upload(file)
+            }}
+          />
+          <Tooltip text="Attach a File">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Attach a File"
+              loading={uploading}
+              onClick={() => fileInput.current?.click()}
+            >
+              {uploading ? null : <Paperclip className="h-4 w-4" />}
+            </Button>
+          </Tooltip>
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="subtle" onClick={() => void discard()}>
+            Discard
           </Button>
-
-          <Button
-            type="submit"
-            variant="solid"
-            className="ml-auto"
-            loading={send.isPending}
-            disabled={isRichTextEmpty(body)}
-          >
-            <Send className="h-4 w-4" />
-            Send
+          <Button variant="solid" disabled={empty} onClick={() => void submit()} data-testid="email-send">
+            {`Send (${SHORTCUT})`}
           </Button>
         </div>
-      </form>
+      </div>
+      <EmailTemplatePicker open={picking} doctype={doctype} onOpenChange={setPicking} onApply={(template) => void applyTemplate(template)} />
     </div>
   )
-}
+})
