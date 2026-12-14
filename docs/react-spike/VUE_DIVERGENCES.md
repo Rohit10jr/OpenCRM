@@ -1011,6 +1011,11 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   `DoctypeModal` says the sentence in a toast and, having no document, turns into Create Task with
   an empty form, whose Create would make a new task. Every edit dialog (`CreateModal`) now offers
   Update only once its document has been read.
+* **An `open` that cannot be a record name opens nothing and is dropped from the address**: one
+  with an empty, `.` or `..` part between its slashes (`../leads/CRM-LEAD-1`). A record name is
+  always carried as route segments of its own record type, and the browser would resolve such parts
+  before the request left (`isRouteName`, `src/api/routes.ts`; `react/pages-5`). Vue sends the
+  name in the request's body, so its dialog opens on the old backend's "not found".
 
 **Us:** *Diverge, small* (`react/pages-1`). The telemetry Vue records on a task or note made or
 changed on these pages is not built (entry 34); the onboarding steps are ticked since `react/pages-4`.
