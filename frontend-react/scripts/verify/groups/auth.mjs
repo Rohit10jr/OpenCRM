@@ -30,6 +30,7 @@ const EXPIRED_TOKEN_REFUSED = [
   '/api/v1/meta/quick-filters/',
   '/api/v1/meta/sort-options/',
   '/api/v1/meta/group-by-fields/',
+  '/api/v1/meta/doctype/',
 ]
 
 /** The refusals run once per run, not per user: each wrong attempt counts toward the lockout. */

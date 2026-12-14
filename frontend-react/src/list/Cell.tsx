@@ -1,13 +1,15 @@
+import { Heart, Phone } from 'lucide-react'
 import type { DocRow, ListColumn } from '@/api/types'
-import { Avatar, Badge, Tooltip } from '@/components/ui/primitives'
+import { useCrmSettings } from '@/components/layout/useShellData'
+import { Avatar, Badge, Checkbox, Tooltip } from '@/components/ui/primitives'
 import {
   formatCurrency,
   formatDate,
   formatFloat,
   formatPercent,
   parseAssignees,
-  timeAgo,
 } from '@/lib/format'
+import { RESPONSE_COLUMNS, responseCell, slaBadge, timestampCell, website } from './cellValues'
 import { useUsers, type CrmUser } from './useLookups'
 import { statusDotClass } from './statusColor'
 
@@ -20,42 +22,87 @@ import { statusDotClass } from './statusColor'
  * difference between screen two costing 600 lines and costing 2,000.
  *
  * Anything genuinely per-doctype goes through `overrides` rather than into this switch.
+ *
+ * `onValueClick` is `ListRowItem`'s `applyFilter`: clicking a value (not the empty part of
+ * the cell) filters the list on it instead of opening the record. The list decides whether
+ * a click on this column filters (`cellFilter`); `_assign` passes the clicked user.
  */
 
-export type CellOverride = (row: DocRow, column: ListColumn) => React.ReactNode | undefined
+export type CellOverride = (
+  row: DocRow,
+  column: ListColumn,
+  onValueClick?: (event: React.MouseEvent, value: unknown) => void,
+) => React.ReactNode | undefined
 
 export function Cell({
   row,
   column,
   getStatusColor,
   overrides,
+  onValueClick,
+  onToggleLike,
+  sessionUser,
 }: {
   row: DocRow
   column: ListColumn
   /** Status colours live per doctype (`CRM Deal Status` vs `CRM Lead Status`). */
   getStatusColor?: (value: string) => string | undefined
   overrides?: Record<string, CellOverride>
+  onValueClick?: (event: React.MouseEvent, value: unknown) => void
+  /** The Like column's heart (`likeDoc`): `liked` is whether the user likes it now. */
+  onToggleLike?: (row: DocRow, liked: boolean) => void
+  sessionUser?: string
 }) {
   const { getUser } = useUsers()
+  const settings = useCrmSettings()
 
-  const override = overrides?.[column.key]?.(row, column)
+  const override = overrides?.[column.key]?.(row, column, onValueClick)
   if (override !== undefined) return <>{override}</>
 
   const value = row[column.key]
+  const clickable = (content: React.ReactNode, filterValue: unknown = value) => (
+    <span
+      className="truncate"
+      onClick={onValueClick ? (event) => onValueClick(event, filterValue) : undefined}
+    >
+      {content}
+    </span>
+  )
 
   // `_assign` before the fieldtype switch: the server types it as Text, but it is a JSON
   // array of user ids and rendering it as text shows the user a JSON literal.
   if (column.key === '_assign') {
     const assignees = parseAssignees(value)
     if (!assignees.length) return null
+    // `MultipleAvatar.vue`: one assignee is the avatar and the name; several are the
+    // avatars alone, overlapping. The tooltip is the user id either way.
+    if (assignees.length === 1) {
+      const user = getUser(assignees[0])
+      return (
+        <Tooltip text={assignees[0]}>
+          <span
+            className="flex cursor-pointer items-center gap-2 truncate"
+            onClick={onValueClick ? (event) => onValueClick(event, assignees[0]) : undefined}
+          >
+            <Avatar image={user.user_image} label={user.full_name} size="sm" />
+            <span className="truncate">{user.full_name}</span>
+          </span>
+        </Tooltip>
+      )
+    }
     return (
-      <div className="flex -space-x-1">
-        {assignees.slice(0, 3).map((id) => {
+      <div className="flex cursor-pointer -space-x-1.5">
+        {assignees.map((id) => {
           const user = getUser(id)
           return (
-            <Tooltip key={id} text={user.full_name}>
-              <span>
-                <Avatar image={user.user_image} label={user.full_name} size="sm" />
+            <Tooltip key={id} text={id}>
+              <span onClick={onValueClick ? (event) => onValueClick(event, id) : undefined}>
+                <Avatar
+                  image={user.user_image}
+                  label={user.full_name}
+                  size="sm"
+                  className="ring-2 ring-white"
+                />
               </span>
             </Tooltip>
           )
@@ -64,61 +111,111 @@ export function Cell({
     )
   }
 
+  // `_liked_by` is a JSON list of the users who like the record: a heart, filled when the
+  // signed-in user is one of them, that likes or unlikes it (`LeadsListView.vue`).
+  if (column.key === '_liked_by') {
+    const liked = Boolean(sessionUser) && parseAssignees(value).includes(sessionUser as string)
+    return (
+      <button
+        type="button"
+        aria-label={liked ? 'Unlike' : 'Like'}
+        aria-pressed={liked}
+        className="rounded p-1 hover:bg-surface-gray-2"
+        onClick={(event) => {
+          event.stopPropagation()
+          event.preventDefault()
+          onToggleLike?.(row, liked)
+        }}
+      >
+        <Heart className={liked ? 'h-4 w-4 fill-red-500 text-red-500' : 'h-4 w-4 text-ink-gray-6'} />
+      </button>
+    )
+  }
+
   if (column.key === 'status') {
     if (!value) return null
     return (
       <span className="flex items-center gap-2 truncate">
-        <span className={statusDotClass(getStatusColor?.(String(value)))} />
-        <span className="truncate">{String(value)}</span>
+        <span
+          data-status-color={getStatusColor?.(String(value)) ?? 'gray'}
+          className={statusDotClass(getStatusColor?.(String(value)))}
+        />
+        {clickable(String(value))}
       </span>
     )
   }
 
   if (column.key === 'sla_status') {
-    if (!value) return null
-    const theme =
-      value === 'Failed' ? 'red' : value === 'Fulfilled' ? 'green' : 'orange'
-    return <Badge label={String(value)} theme={theme} />
-  }
-
-  // `modified` and `creation` read as "3 days ago" with the exact timestamp on hover.
-  // Every other Datetime shows the date, matching `parseRows`'s carve-out.
-  if (column.key === 'modified' || column.key === 'creation') {
-    if (!value) return null
+    const badge = slaBadge(row)
+    if (!badge) return null
     return (
-      <Tooltip text={formatDate(value, true)}>
-        <span className="truncate">{timeAgo(value)}</span>
+      <Tooltip text={badge.tooltip}>
+        {clickable(<Badge label={badge.value} theme={badge.theme} />)}
       </Tooltip>
     )
   }
 
+  // `modified` and `creation` read as "3 days ago" with the exact timestamp on hover
+  // (`timestampCell`). They are Datetime columns, which never filter on a click.
+  if (column.key === 'modified' || column.key === 'creation') {
+    const cell = timestampCell(value, settings.data?.crm_timeline_timestamp_format)
+    if (!cell.shown) return null
+    return (
+      <Tooltip text={cell.tooltip}>
+        <span className="truncate">{cell.shown}</span>
+      </Tooltip>
+    )
+  }
+
+  if (RESPONSE_COLUMNS.includes(column.key)) {
+    const cell = responseCell(row, column.key)
+    if (!cell.shown) return null
+    return (
+      <Tooltip text={cell.tooltip}>
+        {clickable(cell.shown)}
+      </Tooltip>
+    )
+  }
+
+  if (column.key === 'website') {
+    if (!value) return null
+    return clickable(website(value))
+  }
+
   switch (column.type) {
     case 'Datetime':
-      return <span className="truncate">{formatDate(value, true)}</span>
+      return value ? <span className="truncate">{formatDate(value, true)}</span> : null
     case 'Date':
-      return <span className="truncate">{formatDate(value)}</span>
+      return value ? clickable(formatDate(value)) : null
     case 'Currency':
       // The row carries its own `currency` — a deal in EUR next to one in USD is normal
       // in this CRM, so formatting every amount as the site default would misreport it.
-      return (
-        <span className="truncate tabular-nums">
-          {formatCurrency(value, (row.currency as string) || undefined)}
-        </span>
-      )
+      return value == null || value === ''
+        ? null
+        : clickable(
+            <span className="tabular-nums">
+              {formatCurrency(value, (row.currency as string) || undefined)}
+            </span>,
+          )
     case 'Float':
-      return <span className="truncate tabular-nums">{formatFloat(value)}</span>
+      return value == null || value === ''
+        ? null
+        : clickable(<span className="tabular-nums">{formatFloat(value)}</span>)
     case 'Percent':
-      return <span className="truncate tabular-nums">{formatPercent(value)}</span>
+      return value == null || value === ''
+        ? null
+        : clickable(<span className="tabular-nums">{formatPercent(value)}</span>)
     case 'Check':
-      return <span className="truncate">{value ? 'Yes' : 'No'}</span>
+      // A disabled checkbox, as `ListRowItem` draws a Check column; it filters on nothing.
+      return <Checkbox checked={Boolean(value)} disabled aria-label={column.label} />
     case 'Link':
-      return <LinkCell value={value} options={column.options} getUser={getUser} />
+      return <LinkCell value={value} options={column.options} getUser={getUser} clickable={clickable} />
     case 'Text Editor':
       // A row is one line, so a rich-text column is its text with the markup taken out.
       // Rendering the HTML would be both wrong for a table cell and an XSS decision.
-      return <span className="truncate">{stripTags(value)}</span>
+      return value ? clickable(stripTags(value)) : null
     default:
-      return <span className="truncate">{plain(value)}</span>
+      return value == null || value === '' ? null : clickable(plain(value))
   }
 }
 
@@ -153,14 +250,19 @@ function plain(value: unknown): string {
  * generic Link-to-User branch below does not always fire.
  */
 export function userCell(getUser: (name?: string | null) => CrmUser): CellOverride {
-  return (row, column) => {
+  return (row, column, onValueClick) => {
     const value = row[column.key]
     if (!value) return null
     const user = getUser(String(value))
     return (
       <span className="flex items-center gap-2 truncate">
         <Avatar image={user.user_image} label={user.full_name} size="sm" />
-        <span className="truncate">{user.full_name}</span>
+        <span
+          className="truncate"
+          onClick={onValueClick ? (event) => onValueClick(event, value) : undefined}
+        >
+          {user.full_name}
+        </span>
       </span>
     )
   }
@@ -175,19 +277,59 @@ function LinkCell({
   value,
   options,
   getUser,
+  clickable,
 }: {
   value: unknown
   options?: string
   getUser: (name?: string | null) => CrmUser
+  clickable: (content: React.ReactNode, filterValue?: unknown) => React.ReactNode
 }) {
   if (!value) return null
-  if (options !== 'User') return <span className="truncate">{String(value)}</span>
+  if (options !== 'User') return <>{clickable(String(value))}</>
 
   const user = getUser(String(value))
   return (
     <span className="flex items-center gap-2 truncate">
       <Avatar image={user.user_image} label={user.full_name} size="sm" />
-      <span className="truncate">{user.full_name}</span>
+      {clickable(user.full_name)}
+    </span>
+  )
+}
+
+/** `mobile_no` on Leads and Deals: a phone icon before the number. */
+export const mobileCell: CellOverride = (row, column, onValueClick) => {
+  const value = row[column.key]
+  if (!value) return null
+  return (
+    <span className="flex items-center gap-2 truncate">
+      <Phone className="h-4 w-4 shrink-0 text-ink-gray-6" />
+      <span
+        className="truncate"
+        onClick={onValueClick ? (event) => onValueClick(event, value) : undefined}
+      >
+        {String(value)}
+      </span>
+    </span>
+  )
+}
+
+/** `lead_name`: the lead's image, or its first name's initial, before the name. */
+export const leadNameCell: CellOverride = (row, column, onValueClick) => {
+  const value = row[column.key]
+  if (!value) return null
+  return (
+    <span className="flex items-center gap-2 truncate">
+      <Avatar
+        image={(row.image as string) || undefined}
+        label={(row.first_name as string) || String(value)}
+        size="sm"
+      />
+      <span
+        className="truncate"
+        onClick={onValueClick ? (event) => onValueClick(event, value) : undefined}
+      >
+        {String(value)}
+      </span>
     </span>
   )
 }

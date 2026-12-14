@@ -403,3 +403,63 @@ given.
 stored data. A row an administrator saves with a web address behaves as in Vue.
 
 ## 26. (removed: React now decides "signed in" as Vue's session store does — from the token at load, then on sign-in and sign-out only — so an access token that expires in an open tab is refreshed, not sent to login; `src/auth/tokens.ts` `getSessionUser`)
+
+## 27. Dates offer no Timespan filter
+
+**Where:** `frontend-react/src/list/filterGrammar.ts` (`operatorsFor`); Vue: `components/Filter.vue`
+(`getOperators`, `timespanOptions`).
+
+Vue offers Timespan (Last Week, This Month, …) as an operator on Date and Datetime fields. React
+does not. backend_v2 has no `timespan` operator (`core/filters.py`, `_OPERATORS`): a filter
+`{"creation": ["timespan", "this year"]}` is read as an equality with a list value and answers
+500 `TypeError` (`GET /api/v1/leads/list-view/`); `backend/frappe_core/filters.py` reads it the
+same way.
+
+**Us:** *Gap, a backend one.* Vue on backend_v2 fails the same way. React offers the operator
+once backend_v2 serves it (reported in the `react/lists-1` report).
+
+## 28. A list's filters and sort live in the URL, not in the user's standard view
+
+**Where:** `frontend-react/src/list/ListView.tsx`, `viewSearch.ts`, `useColumnSettings.ts`; Vue:
+`components/ViewControls.vue` (`updateFilter`, `updateSort`, `createOrUpdateStandardView`).
+
+With no saved view selected, Vue writes every filter and sort change into the user's standard
+view of that list (`create_or_update_standard_view`) and reads them back from it, so the list
+reopens as it was left, on any device. React keeps them in the address (`?filters=`,
+`&order_by=`): a filtered list can be linked and survives a reload and the Back button, but
+`/leads/view` without them opens unfiltered and in the default order. Columns are still saved on
+the standard view, as in Vue; React sends the view's stored filters, sort, kanban settings and
+default flag back with them, where Vue sends the ones on screen and drops the default flag.
+Clearing the sort leaves the default `modified desc`; Vue sends an empty `order_by`, which
+backend_v2 answers unordered until the next load.
+
+**Us:** *Diverge, deliberately* (an existing React decision, kept in `react/lists-1`).
+
+## 29. What the leads list does not have yet
+
+**Where:** `frontend-react/src/list/`, `src/pages/Leads.tsx`; Vue: `ViewControls.vue`,
+`pages/Leads.vue`, `LeadsListView.vue`, `Modals/LeadModal.vue`.
+
+* **More Options** holds only Customize Quick Filters (for managers). Vue also offers Export
+  (everyone, not on kanban; `react/lists-5`) and Import (System Managers; data import is a large
+  missing feature, PLAN.md section 5). A Sales User therefore sees no More Options button.
+* **Create Lead** has no Edit Fields Layout button (layout editors, PLAN.md section 5), its
+  status Select shows no colour dot, and creating a lead does not mark the onboarding step
+  `create_first_lead` (Unit 5).
+* **Rows** open on a click, not as links: a middle-click does not open the lead in a new tab,
+  and the list does not return to its scroll position.
+* The view switch is a row of tabs beside the title; Vue's is the breadcrumbs' dropdown
+  (`react/lists-3`).
+
+**Us:** *Gap.* Sizes are in the `react/lists-1` report.
+
+## 30. Clicking an SLA badge filters on the SLA status
+
+**Where:** `frontend-react/src/list/Cell.tsx`, `cellValues.ts` (`cellFilter`); Vue:
+`LeadsListView.vue` (`applyFilter` with the badge's `item`), `ViewControls.vue` (`applyFilter`).
+
+Clicking a value in a list filters on it. For the SLA badge Vue filters on the badge's `label`,
+which while a response is due is its tooltip, the due date (`Dec 15, 2026 …`), so the filter
+matches no lead. React filters on the stored status (`First Response Due`).
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/lists-1`). Nothing else reads the filter.

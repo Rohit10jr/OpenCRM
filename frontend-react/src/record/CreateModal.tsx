@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { callGet, errorMessage } from '@/api/client'
 import { useDocMutations } from '@/api/hooks'
 import { Button } from '@/components/ui/button'
+import { ErrorMessage } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
 import { FieldInput } from './FieldInput'
 import type { PanelField, PanelSection } from './types'
@@ -28,6 +29,25 @@ import type { PanelField, PanelSection } from './types'
 
 type LayoutTab = { name: string; sections: PanelSection[] }
 
+/**
+ * What one record type's Vue modal does around the shared form (`LeadModal.vue` for leads).
+ * Without it the form behaves as before: no checks, errors as a toast, Cancel and Create.
+ */
+export type CreateBehaviour = {
+  /** The dialog's title, e.g. `Create Lead`. */
+  heading?: string
+  /** The draft a new record starts with, computed when the dialog opens. */
+  initial?: () => Record<string, unknown>
+  /** The first problem with the draft, shown before anything is sent; `null` sends it. */
+  validate?: (doc: Record<string, unknown>) => string | null
+  /** The record as sent. */
+  prepare?: (doc: Record<string, unknown>) => Record<string, unknown>
+  /** A field as the form draws it (the lead's status becomes a Select of the statuses). */
+  mapField?: (field: PanelField) => PanelField
+  /** Errors under the form, as Vue's `ErrorMessage`, rather than as a toast; no Cancel. */
+  inlineErrors?: boolean
+}
+
 export function CreateModal({
   doctype,
   title,
@@ -36,6 +56,7 @@ export function CreateModal({
   onCreated,
   defaults,
   editName,
+  behaviour,
 }: {
   doctype: string
   title: string
@@ -50,8 +71,10 @@ export function CreateModal({
   defaults?: Record<string, unknown>
   /** When set, the form edits that document instead of creating one. */
   editName?: string
+  behaviour?: CreateBehaviour
 }) {
   const [draft, setDraft] = useState<Record<string, unknown>>(defaults ?? {})
+  const [error, setError] = useState<string | null>(null)
   const { create, update } = useDocMutations(doctype)
   const editing = Boolean(editName)
 
@@ -61,7 +84,8 @@ export function CreateModal({
   const [seeded, setSeeded] = useState(false)
   if (open && !seeded) {
     setSeeded(true)
-    setDraft(defaults ?? {})
+    setDraft(behaviour?.initial ? behaviour.initial() : (defaults ?? {}))
+    setError(null)
   }
   if (!open && seeded) setSeeded(false)
 
@@ -101,21 +125,33 @@ export function CreateModal({
       return
     }
 
-    create.mutate(draft, {
+    setError(null)
+    const problem = behaviour?.validate?.(draft) ?? null
+    if (problem) {
+      setError(problem)
+      return
+    }
+    create.mutate(behaviour?.prepare ? behaviour.prepare(draft) : draft, {
       onSuccess: (created) => {
         const name = String((created as { name?: string })?.name ?? '')
-        toast.success(`${title} created`)
+        if (!behaviour?.inlineErrors) toast.success(`${title} created`)
         setDraft({})
         onOpenChange(false)
         if (name) onCreated?.(name)
       },
-      onError: (error) => toast.error(errorMessage(error, `Could not create the ${title}`)),
+      onError: (failure) =>
+        behaviour?.inlineErrors
+          ? setError(errorMessage(failure))
+          : toast.error(errorMessage(failure, `Could not create the ${title}`)),
     })
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={editing ? `Edit ${title}` : `New ${title}`} className="max-w-2xl">
+      <DialogContent
+        title={editing ? `Edit ${title}` : (behaviour?.heading ?? `New ${title}`)}
+        className="max-w-3xl"
+      >
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <div className="max-h-[60vh] overflow-y-auto pr-1">
             {layout.isPending ? (
@@ -128,38 +164,57 @@ export function CreateModal({
                       {section.label}
                     </legend>
                   ) : null}
-                  <div className="flex flex-col gap-2">
-                    {(section.columns ?? []).flatMap((column) =>
-                      column.fields.map((field: PanelField) => (
-                        <div key={field.fieldname} className="flex items-center gap-2">
-                          <label className="w-32 shrink-0 truncate text-sm text-ink-gray-5">
-                            {field.label}
-                          </label>
-                          <div className="min-w-0 flex-1">
-                            <FieldInput
-                              field={field}
-                              value={draft[field.fieldname]}
-                              onCommit={(value) =>
-                                setDraft((current) => ({
-                                  ...current,
-                                  [field.fieldname]: value,
-                                }))
-                              }
-                            />
-                          </div>
-                        </div>
-                      )),
-                    )}
+                  {/* `FieldLayout.vue`: a section's columns side by side, each field's
+                      label above its input. */}
+                  <div
+                    className="grid gap-4"
+                    style={{
+                      gridTemplateColumns: `repeat(${Math.max(1, section.columns?.length ?? 1)}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {(section.columns ?? []).map((column) => (
+                      <div key={column.name} className="flex flex-col gap-4">
+                        {column.fields
+                          .map((field: PanelField) => behaviour?.mapField?.(field) ?? field)
+                          .map((field: PanelField) => (
+                            <div key={field.fieldname} className="flex flex-col gap-1.5" data-field={field.fieldname}>
+                              <label className="truncate text-sm text-ink-gray-5">
+                                {field.label}
+                                {/* `FieldLayout`'s mark on a mandatory field. */}
+                                {(field as PanelField & { reqd?: number }).reqd ? (
+                                  <span className="text-red-500"> *</span>
+                                ) : null}
+                              </label>
+                              <div className="min-w-0 rounded border border-outline-gray-2">
+                                <FieldInput
+                                  field={field}
+                                  value={draft[field.fieldname]}
+                                  onCommit={(value) =>
+                                    setDraft((current) => ({
+                                      ...current,
+                                      [field.fieldname]: value,
+                                    }))
+                                  }
+                                />
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    ))}
                   </div>
                 </fieldset>
               ))
             )}
           </div>
 
+          <ErrorMessage message={error} />
+
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="subtle" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
+            {behaviour?.inlineErrors ? null : (
+              <Button type="button" variant="subtle" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+            )}
             <Button
               type="submit"
               variant="solid"

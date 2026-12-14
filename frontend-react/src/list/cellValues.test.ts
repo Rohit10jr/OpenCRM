@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import { cellFilter, formatTime, slaBadge, timestampCell, website } from './cellValues'
+
+/** The cells `LeadsListView.vue` draws specially (`Leads.vue`, `parseRows`). */
+describe('slaBadge', () => {
+  const now = new Date('2026-12-14T12:00:00Z')
+
+  it('is red when failed, green when fulfilled, amber otherwise', () => {
+    expect(slaBadge({ sla_status: 'Failed' }, now)?.theme).toBe('red')
+    expect(slaBadge({ sla_status: 'Fulfilled' }, now)?.theme).toBe('green')
+    expect(slaBadge({ sla_status: 'Paused' }, now)?.theme).toBe('amber')
+    expect(slaBadge({ sla_status: '' }, now)).toBeNull()
+  })
+
+  it('shows the time to the response while one is due, red once it has passed', () => {
+    const due = slaBadge(
+      { sla_status: 'First Response Due', response_by: '2026-12-15T12:00:00Z' },
+      now,
+    )
+    expect(due?.value).not.toBe('First Response Due')
+    expect(due?.theme).toBe('amber')
+    const late = slaBadge(
+      { sla_status: 'Rolling Response Due', response_by: '2026-12-13T12:00:00Z' },
+      now,
+    )
+    expect(late?.theme).toBe('red')
+  })
+})
+
+describe('timestampCell', () => {
+  it('shows the relative time with the date as the tooltip, swapped for `Exact`', () => {
+    const relative = timestampCell('2026-12-01T10:00:00Z')
+    const exact = timestampCell('2026-12-01T10:00:00Z', 'Exact')
+    expect(exact.shown).toBe(relative.tooltip)
+    expect(exact.tooltip).toBe(relative.shown)
+    expect(timestampCell(null)).toEqual({ shown: '', tooltip: '' })
+  })
+})
+
+describe('formatTime and website', () => {
+  it('writes seconds as days, hours, minutes and seconds, the larger units only when set', () => {
+    expect(formatTime(45)).toBe('45s')
+    expect(formatTime(3725)).toBe('1h 2m 5s')
+    expect(formatTime(90061)).toBe('1d 1h 1m 1s')
+  })
+
+  it('drops the scheme and www. from a website', () => {
+    expect(website('https://www.example.com/a')).toBe('example.com/a')
+    expect(website('example.com')).toBe('example.com')
+    expect(website(null)).toBe('')
+  })
+})
+
+/** `ViewControls.vue`'s `applyFilter`: clicking a value filters on it. */
+describe('cellFilter', () => {
+  const status = { key: 'status', type: 'Link' }
+
+  it('filters on the value as an equality', () => {
+    expect(cellFilter(status, 'New', 2)).toEqual({ fieldname: 'status', operator: '=', value: 'New' })
+  })
+
+  it('leaves the first column, dates and empty cells to open the row', () => {
+    expect(cellFilter(status, 'New', 0)).toBeUndefined()
+    expect(cellFilter({ key: 'modified', type: 'Datetime' }, '2026-12-01', 3)).toBeUndefined()
+    expect(cellFilter(status, '', 2)).toBeUndefined()
+  })
+
+  it('filters `_assign` on the clicked user with like', () => {
+    expect(cellFilter({ key: '_assign', type: 'Text' }, 'ada@example.com', 4)).toEqual({
+      fieldname: '_assign',
+      operator: 'like',
+      value: 'ada@example.com',
+    })
+  })
+})
