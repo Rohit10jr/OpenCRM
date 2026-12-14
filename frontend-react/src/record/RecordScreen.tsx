@@ -49,6 +49,7 @@ import { ConvertToDealModal } from './ConvertToDealModal'
 import { DataTab } from './DataTab'
 import { EmailComposer } from './EmailComposer'
 import { ErrorPage } from './ErrorPage'
+import { withStatusProbability } from './forecasting'
 import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
@@ -187,6 +188,22 @@ export function RecordScreen({
   }
 
   /**
+   * `triggerStatusChange`: on a deal the new status's probability is read and saved with it
+   * (`forecasting.ts`); a failed read saves nothing, as the script's error stops Vue's save.
+   */
+  function changeStatus(patch: Record<string, unknown>) {
+    void withStatusProbability(doctype, patch, (value) =>
+      callGet<{ probability?: unknown }>('frappe.client.get_value', {
+        doctype: 'CRM Deal Status',
+        fieldname: 'probability',
+        filters: { name: value },
+      }).then((row) => row?.probability),
+    )
+      .then((changes) => saveFields(changes))
+      .catch((error) => toast.error(errorMessage(error)))
+  }
+
+  /**
    * `Organization.vue`'s `beforeFieldChange`: a new Organization Name renames the organization
    * (its name is that field) and opens it under the new name; any other field is saved.
    */
@@ -265,7 +282,7 @@ export function RecordScreen({
                 colour={getStatus(status)?.color}
                 lostReason={doc.lost_reason as string | null}
                 lostNotes={doc.lost_notes as string | null}
-                onChange={saveFields}
+                onChange={changeStatus}
               />
             ) : null}
             {convertToDeal ? (
