@@ -1,12 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/lists-4`.
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/lists-5` (Unit 2 complete and reviewed).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
-invitations and the shell work on `backend_v2`. Unit 2 is under way: the Leads list (pull
-request 5) and the other six lists with creating from each (`react/lists-2`) are built and
-checked. One backend question is open (below). Nothing is merged.
+invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
+pull requests (5 to 9). Unit 3 (records) is next. One backend question is open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -66,7 +65,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 5 | #181 `react/lists-1` | `react/transport-3` | Unit 2: the Leads list (rows, cells, filter, sort, quick filters, columns, paging, Create Lead) | open |
 | 6 | #182 `react/lists-2` | `react/lists-1` | Unit 2: Deals, Contacts, Organizations, Tasks, Notes (cards) and Call Logs, and creating from each; columns sized as frappe-ui's | open |
 | 7 | #183 `react/lists-3` | `react/lists-2` | Unit 2: saved views in Vue's breadcrumb dropdown (create, edit, duplicate, pin, public, default, delete), Group By, a list's settings kept per user | open |
-| 8 | `react/lists-4` | `react/lists-3` | Unit 2: kanban on Leads, Deals and Tasks (board, drag between columns, reorder, column colour, delete and add back, settings) | open |
+| 8 | #184 `react/lists-4` | `react/lists-3` | Unit 2: kanban on Leads, Deals and Tasks (board, drag between columns, reorder, column colour, delete and add back, settings) | open |
+| 9 | `react/lists-5` | `react/lists-4` | Unit 2: row selection and bulk actions (edit, delete with linked documents, assign, clear assignment, convert), export, and the unit review's fixes | open |
 
 ## What is verified, and as which user
 
@@ -100,6 +100,10 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `lists-4` | Kanban on Leads and Deals: the columns with the cards the user may see (a Sales User only their own); a card dragged to another column changes the record's status and stays after a reload; cards and columns reordered and kept; Kanban Settings (title field, card fields) kept; a card opens its record | verified | verified | verified |
 | `lists-4` | A deal dragged to Lost is refused for want of a lost reason: the backend's sentence shows and the card goes back | verified | verified | verified |
 | `lists-4` | Column colour, delete a column and add it back, a column's "+" opening Create with that status (tester's own steps) | verified | verified | verified |
+| `lists-5` | Leads: select rows, the banner and its actions; Bulk Edit (and the records the server did not update are named); Assign To; Clear Assignment; Convert to Deal; export of selected rows as CSV and of all rows as Excel | verified | verified | verified |
+| `lists-5` | Delete: one lead through its linked notification; three together; twelve queued to the worker with the outcome arriving and the list refreshed; three deals | verified | verified | verified |
+| `lists-5` | Refusals shown item by item: a task its assignment notification names; a contact someone else created | verified (task) | verified | verified |
+| `lists-5` | All of Unit 2 in one run at the last commit (120 / 118 / 118 steps), served by itself | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -145,7 +149,8 @@ For `setup-1` the three runs are the same signed-out page: nobody signs in until
 - The Vue app was not run for comparison: likeness to Vue comes from reading its source.
 - Two screenshots (`invitation-accepted`, `update-password-signed-in`) catch the page between
   sign-in and the landing list, so their main pane is blank; the steps themselves passed.
-- Seven browser-script groups are still pending and skipped.
+- Five browser-script groups are still pending and skipped (records, activities, pages,
+  settings, realtime).
 
 ## The Unit 1 review
 
@@ -163,7 +168,33 @@ the login page, which Vue does not do.
 It did not check: visual likeness to Vue, the input names of the Units 2 to 7 routes in
 depth, the WebSocket client, or the pull request texts.
 
+## The Unit 2 review
+
+A fresh reviewer read the unit's whole diff against the Vue source and the backend and ran the
+four checks. No must-fix finding. Fixed and re-tested: Bulk Edit sent a Check's "No" as
+nothing, which the backend refuses for every record without a word to the user (Vue does the
+same; React now sends 0: VUE_DIVERGENCES 39); Bulk Edit dropped the list of records the
+server did not update; three small notes. It confirmed, with the code on both sides: the
+filter operators and values, the list request, every view route and that one user's standard
+view cannot be written from another's screen, kanban's colours by position (Vue does this
+when a view stores none), the bulk and export requests, the create modals, that `depends_on`
+is never executed, and that error messages are sanitised.
+
+Two backend behaviours it traced in both backends and found already recorded and decided, so
+nothing was built around them: a Sales Manager's bulk delete is refused for a lead whose
+notification is another user's (`docs/UPSTREAM_BUGS.md` 62 and 65); clearing an assignment
+also clears the lead owner (`docs/FINDINGS.md` 18), so a Sales User who unassigns her own
+lead no longer sees it.
+
+It did not check: the cells and the Notes grid in detail, Kanban Settings, most browser
+steps beyond their pattern, or upstream's own source.
+
 ## Notes on this run
+
+- The supervisor let the first Unit 3 builder start while the last Unit 2 browser run was
+  going. The two runs share users and test data and spoiled each other; that run was thrown
+  away and repeated with the `lists-5` code served by itself. Milestones are not overlapped
+  any more.
 
 - A builder's probe printed the local test Administrator password into its own tool output.
   It reached no file, commit or pull request. The password was a generated local value; it
@@ -198,7 +229,13 @@ depth, the WebSocket client, or the pull request texts.
   real links, the breadcrumb's view dropdown (`lists-3`), ticking the welcome step for a
   first lead (Unit 5), Lead Owner shown as a person in Create Lead. Large: the import entry
   and the Edit Fields Layout button (PLAN section 5).
-- For Unit 8: on a public kanban view a Sales User can still reorder, recolour and change
+- Bulk actions: nobody sees a success toast after Bulk Edit, Assign To or a delete, and a
+  refused single delete leaves its dialog open, both as in Vue. The bulk delete dialog shows
+  its second confirmation inside the same box. Assign To adds to the existing assignees. The
+  exported "Assigned To" cell holds the stored list text (`["Administrator"]`), as the
+  backend writes it.
+- For Unit 8: the bulk menu's Edit, Delete, Assign To and Clear Assignment show for every
+  user and the server decides record by record; on a public kanban view a Sales User can still reorder, recolour and change
   settings for that visit (nothing is saved); any user can drag any card they see and the
   server decides. Make Public is offered to whoever Vue counts as a manager, which includes a
   System Manager who is not Administrator; the backend allows only Administrator and a Sales
