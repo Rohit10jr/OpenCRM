@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellFilter, formatTime, slaBadge, timestampCell, website } from './cellValues'
+import { callStatus, cellFilter, formatDuration, formatTime, slaBadge, taskDueDate, timestampCell, website } from './cellValues'
 
 /** The cells `LeadsListView.vue` draws specially (`Leads.vue`, `parseRows`). */
 describe('slaBadge', () => {
@@ -71,5 +71,39 @@ describe('cellFilter', () => {
       operator: 'like',
       value: 'ada@example.com',
     })
+  })
+})
+
+describe('formatDuration', () => {
+  it('reads as Vue short form', () => {
+    expect(formatDuration(3723)).toBe('1h 2m 3s')
+    expect(formatDuration(75)).toBe('1m 15s')
+    expect(formatDuration(3600)).toBe('1h')
+    expect(formatDuration(0)).toBe('0s')
+    expect(formatDuration('')).toBe('')
+    expect(formatDuration(null)).toBe('')
+    expect(formatDuration('x')).toBe('')
+  })
+})
+
+describe('callStatus', () => {
+  it('labels and colours as utils/callLog.js', () => {
+    expect(callStatus('Completed', 'Incoming')).toEqual({ label: 'Completed', theme: 'green' })
+    expect(callStatus('Busy', 'Outgoing')).toEqual({ label: 'Declined', theme: 'amber' })
+    expect(callStatus('No Answer', 'Incoming')).toEqual({ label: 'Missed Call', theme: 'red' })
+    expect(callStatus('No Answer', 'Outgoing')).toEqual({ label: 'No Answer', theme: 'red' })
+    expect(callStatus('', 'Outgoing')).toEqual({ label: '', theme: undefined })
+  })
+})
+
+describe('taskDueDate', () => {
+  it('formats as TasksListView, in local time', () => {
+    const due = new Date(2027, 0, 10, 14, 5)
+    expect(taskDueDate(due.toISOString())).toEqual({
+      shown: '10 Jan, 02:05 pm',
+      tooltip: 'Sun, Jan 10, 2027 | 02:05 pm',
+    })
+    expect(taskDueDate(new Date(2027, 0, 3, 0, 30).toISOString()).shown).toBe('3 Jan, 12:30 am')
+    expect(taskDueDate(null)).toEqual({ shown: '', tooltip: '' })
   })
 })

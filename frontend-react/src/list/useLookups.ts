@@ -153,3 +153,19 @@ export function useStatuses(statusDoctype?: string) {
 
   return { statuses: query.data ?? [], getStatus }
 }
+
+export type CrmOrganization = { name: string; organization_logo?: string | null }
+
+/**
+ * Every organization, for its logo (`stores/organizations.js`, `crm.api.session.get_organizations`):
+ * a deal's organization and a contact's company show it beside the name.
+ */
+export function useOrganizations() {
+  const query = useQuery({
+    queryKey: ['organizations', 'directory'],
+    queryFn: () => callGet<CrmOrganization[]>('crm.api.session.get_organizations'),
+    staleTime: Infinity,
+  })
+  const byName = new Map((query.data ?? []).map((organization) => [organization.name, organization]))
+  return { getOrganization: (name?: string | null) => (name ? byName.get(name) : undefined) }
+}
