@@ -78,19 +78,39 @@ Login on the next navigation. React redirects to `/login` from the interceptor.
 equivalent always-mounted guard here. Recorded because the *mechanism* differs, and anyone
 tracing "why did I end up at Login" should find this rather than reverse-engineer it.
 
-## 5. Kanban cards move between columns but cannot be reordered within one
+## 5. Where the kanban board differs from Vue's
 
-**Where:** `frontend-react/src/list/KanbanBoard.tsx` vs `frontend/src/components/Kanban/KanbanView.vue`
+**Where:** `frontend-react/src/list/KanbanBoard.tsx`, `KanbanSettings.tsx`, `ListView.tsx`,
+`kanbanCards.tsx`; Vue: `components/Kanban/KanbanView.vue`, `KanbanSettings.vue`, the kanban
+parts of `ViewControls.vue`, `pages/Leads.vue`, `Deals.vue`, `Tasks.vue`.
 
-Run 3 added cross-column drag: dropping a card writes the board's `column_field` on that
-record, which is what a user means by moving a card.
+Since `react/lists-4` the board does what Vue's does: columns with colours, Delete and Add
+Column, Reload Columns, Load More per column, a card moved to another column, cards reordered in
+a column and columns reordered (stored as Vue stores them), Kanban Settings, a column's "+".
+What a user still notices:
 
-**Still a gap:** the Vue board also *reorders* cards inside a column and persists that order
-into `CRM View Settings`, which the server honours through `get_records_based_on_order`
-(`doc.py:531`). React does not.
+* **A card moved to another column** lands where the server puts it, because the board reloads
+  after the move; Vue leaves it where it was dropped until the list next loads.
+* **While dragging**, a line shows where a card will land; Vue's board moves the card itself out
+  of the way. A column being dragged shows no marker.
+* **Touch screens:** the browser's drag and drop does not start from a touch in most mobile
+  browsers, so cards and columns cannot be dragged there; Vue's board can (after a 200 ms hold).
+  A library would fix this, and the milestone adds none.
+* **A card's values** are drawn by the list's own cells, as the list draws the same column (a
+  user's avatar the list's size; a lead's organization as text, where Vue's card puts an
+  initial before it).
+* **Create after a column's "+"** starts empty; Vue keeps the column's value in the page's
+  shared defaults, so the next Create on that page starts in that column too (a Vue bug, not
+  reproduced; nothing reads it).
+* **Reload Columns with no stored view** (a standard board never changed) asks the board again;
+  Vue sends the refresh with no view name and then asks the board again.
+* **The columns stored** leave out the counts the list answered; Vue stores them in the view
+  too. Nothing reads them: the server counts on every read.
+* **Make a Call** on a card places an Exotel call, as the record screen's call button does;
+  Twilio's browser phone is not built (PLAN.md section 6). A task's card does not open the task
+  (entry 34).
 
-**Us:** *Partial.* The useful half is done and stands alone; the ordering half is cosmetic
-until someone asks for it.
+**Us:** *Gap* (touch), *Diverge, deliberately* (the rest, each small).
 
 ## 6. Currency is formatted client-side from the row's own currency field
 
@@ -529,7 +549,7 @@ priority's name; nothing reads it.
   its text, not the rendered rich text.
 * **Custom list actions** (`CustomActions`, from a form script's `listActions`) are not shown:
   React runs no stored form scripts (PLAN.md section 6).
-* Kanban and bulk actions on these lists are `react/lists-4` and `-5`.
+* Bulk actions on these lists are `react/lists-5`; kanban (Tasks) is entry 5.
 
 **Us:** *Gap.* Sizes are in the `react/lists-2` report.
 
@@ -567,3 +587,18 @@ Vue titles the browser tab after the view ("Leads - List", or a saved view's lab
 view's emoji as the tab's icon. React sets no page title on any screen.
 
 **Us:** *Gap*, app-wide (Unit 9).
+
+## 38. A refused kanban move is shown and the card goes back
+
+**Where:** `frontend-react/src/list/ListView.tsx` (`moveCard`), `KanbanBoard.tsx`; Vue:
+`components/ViewControls.vue` (`updateKanbanSettings`), `components/Kanban/KanbanView.vue`.
+
+Dropping a card in another column sends one `set_value`. When the server refuses it — a deal
+or lead dropped in a lost status has no lost reason ("Please specify a reason for losing the
+deal."), or a value the user may not set — Vue's call has no error handler: nothing is shown,
+and the card stays in the column it was dropped in until the list next loads, so the board says
+the record moved when it did not. Vue's board does not open the record screen's Lost Reason
+dialog either. React shows the server's message and puts the card back in its column.
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/lists-4`). Nothing reads the misplaced card.
+
