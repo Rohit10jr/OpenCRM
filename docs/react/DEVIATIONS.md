@@ -430,3 +430,24 @@ the owner).
 - **Why:** Vue on backend_v2 is the reference; the brief's column list is upstream's form, and the
   three backend answers above are reported to the owner (records-4 report).
 - **Status:** Done.
+
+## 21. The Emails tab: the received emails, the sanitiser's tests and the `activities-emails` group
+
+- **Date, milestone:** 14 Dec 2026, `react/activities-1`.
+- **Plan said:** UNIT4: show a received email by creating the `Communication` "through the API if
+  a route allows it, or through the backend shell helper in test set-up only"; "unit-test the
+  sanitiser with hostile samples"; reuse the browser script's mail catcher and its temporary
+  outgoing Email Account.
+- **Done:** the received emails are made through the API (`POST communications/`, as
+  Administrator, `sent_or_received: Received`); no shell is used. The sanitiser and the fold need
+  a DOM, which the node unit tests do not have and no installed package provides (no new
+  dependency), so `npm test` covers the frame's sandbox flags, its Content-Security-Policy and
+  the composer's pure rules, and the browser script runs the sanitiser itself on 20 hostile
+  samples in Chromium (`EMAIL_HOSTILE_SAMPLES`, imported through Vite) besides a hostile email in
+  the thread. The group starts its own catcher and account (`Verify mail catcher mail …`, with a
+  signature, so the user's signature is exercised without changing a seed user) instead of
+  sharing the `passwords` group's, and the catcher now writes each message's envelope
+  recipients (`X-Verify-Envelope-To`) so a Bcc can be checked; `mail.mjs` reads a message as MIME.
+- **Why:** a route serves the received email; the unit tests cannot sanitise without a DOM; the
+  `passwords` group's account lives only inside that group.
+- **Status:** Done.

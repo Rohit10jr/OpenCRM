@@ -123,35 +123,21 @@ Frappe formats currency server-side with per-user precision settings. React read
 for any user whose precision settings differ from the default. Fix it when a real user has
 non-default precision, not before.
 
-## 7. There is no email composer, because the backend does not serve the send
+## 7. ~~There is no email composer, because the backend does not serve the send~~ — CLOSED in `react/activities-1`
 
-**Where:** `frontend/src/components/CommunicationArea.vue:216` — `call('frappe.core.doctype.communication.email.make', …)`
-
-That dotted path is **not in this backend's whitelist**. Checked against
-`frappe_core.whitelist.all_methods()` in run 3, not inferred: the registry has
-`crm.api.settings.create_email_account` and `crm.api.contact.search_emails`, and nothing that
-sends a message.
-
-**Us:** *Blocked, not deferred.* A composer could be built and would 404 on the Send button,
-which is worse than its absence. Run 2's report made "build the email composer" the condition
-on run 3; that condition **cannot be met without a backend change**, and `backend/` is fixed
-in this worktree.
-
-**To unblock:** whitelist a send endpoint. Everything else the composer needs — the record
-context, the recipient list, the activity feed it writes into — already exists.
+backend_v2 serves the send (`POST leads/<name>/send-email/`, `POST deals/<name>/send-email/`;
+PORT_MAP, act-9). The composer sends through it as Vue's `CommunicationArea.vue` does; what still
+differs is entry 48, what is not built is entry 49.
 
 ## 8. Attachments can be listed and deleted, but not uploaded
 
 **Where:** `frontend/src/components/Activities/AttachmentArea.vue`, `composables/useAttachments.js`
 
-`crm.api.delete_attachment` and `crm.api.get_file_uploader_defaults` are whitelisted.
-**Frappe's `upload_file` is not**, and the old backend's `config/urls.py` routes only its
-resource and method paths — there is no upload route at all.
-
-**Us:** *Blocked, same shape as entry 7.* The Attachments tab lists what
-`get_activities` returns and offers no way to add one.
-
-**To unblock:** a multipart upload route plus a `File` doctype write path.
+backend_v2 serves the upload (`POST <resource>/upload/`, multipart) and the delete
+(`POST <resource>/<name>/delete-attachment/`). The comment box and the email composer upload
+through it (`react/records-5`, `react/activities-1`). **Still true:** the Attachments tab's own
+upload and delete name no record type, so the route table refuses them before a request is sent;
+`react/activities-3` moves them.
 
 ## 9. ~~Sort and filter options come from `fields`~~ — CLOSED in run 3
 
@@ -829,3 +815,50 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 
 **Us:** *Gap.* Sizes are in the `react/records-4` report.
 
+
+## 48. The Emails tab: what React does that Vue does not
+
+**Where:** `frontend-react/src/record/EmailEntry.tsx`, `EmailContent.tsx`, `EmailComposer.tsx`,
+`EmailRecipients.tsx`, `EmailTemplatePicker.tsx`, `AttachmentItem.tsx`, `emailReply.ts`,
+`components/emailHtml.ts`; Vue: `Activities/EmailArea.vue`, `EmailContent.vue`,
+`CommunicationArea.vue`, `EmailEditor.vue`, `Controls/MultiSelectEmailInput.vue`,
+`Modals/EmailTemplateSelectorModal.vue`, `AttachmentItem.vue`.
+
+* **An email's body is sanitised and framed so nothing in it runs.** Vue writes the body as it is
+  into a frame with no sandbox. React removes scripts, event handlers, `javascript:` addresses,
+  forms and their fields, frames, objects, `base`, `link` and `meta`; frames the rest in a
+  sandbox that allows no script and no form; and gives the frame a policy that allows no script
+  and no remote stylesheet. Images still load, as in Vue. A form in an email shows only its text.
+* **A link in an email opens in a new tab.** In Vue it opens inside the email's frame.
+* **The frame's text uses a small stylesheet of its own** (font, links, quotes, images); Vue frames
+  the app's whole stylesheet.
+* **A reply is sent from the user's own address** (or the From chosen). Vue's Reply sets the From
+  to the address of the email being answered.
+* **Reply All leaves out empty addresses.** Vue added an empty CC chip, and opened BCC, when the
+  email had none.
+* **An email whose quote marker has nothing after it** shows as it is. Vue's fold never finishes
+  on it and the thread stops drawing.
+* **The recipient search offers what was typed until the results for it arrive**, so Enter right
+  after typing an address takes that address; Vue may take a contact found for the earlier text.
+* **No stored draft.** Vue keeps the unsent email, its signature flag and its attached files in the
+  browser's storage (`useStorage('emailBoxContent-…')`), so they come back after a reload and stay
+  after sign-out. React keeps them while the record is open (closing the box keeps them, as a
+  refused send does); a reload or leaving the record drops them. Keeping user-written text in the
+  browser past sign-out is for the owner to decide, as for comments (41).
+* **Template Create opens the email templates settings page**; Vue opens its new-template form.
+* **The formatting toolbar is above the text**, and smaller (bold, italic, strike, lists); Vue's
+  is in the footer.
+
+**Us:** *Diverge, small* (`react/activities-1`).
+
+## 49. What the Emails tab does not have yet
+
+**Where:** `frontend-react/src/record/`; Vue: the files of 48.
+
+* The emoji picker, and the fuller toolbar (headings, links, tables, images pasted into the
+  text and uploaded).
+* Pasting or dropping an image into the email's text (Vue uploads it to the record).
+* An image or text attachment opens in a dialog in both; React decides by the file's extension
+  (no `mime` package), so a file named without one opens in a new tab.
+
+**Us:** *Gap.* Sizes are in the `react/activities-1` report.
