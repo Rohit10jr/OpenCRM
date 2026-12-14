@@ -54,6 +54,8 @@ export function ListView({
   onRowClick,
   headerActions,
   emptyIcon: EmptyIcon = FileText,
+  renderRows,
+  hideColumnsButton = false,
 }: {
   doctype: string
   title: string
@@ -71,6 +73,13 @@ export function ListView({
   headerActions?: React.ReactNode
   /** The empty state's icon (`EmptyState.vue`'s `icon`). */
   emptyIcon?: LucideIcon
+  /**
+   * Draws the list view's rows instead of the table: the Notes page's card grid
+   * (`Notes.vue`). It gets the rows as the server sent them; the toolbar and the footer stay.
+   */
+  renderRows?: (rows: DocRow[], reload: () => void) => React.ReactNode
+  /** `ViewControls.vue`'s `hideColumnsButton` (the Notes page). */
+  hideColumnsButton?: boolean
 }) {
   const navigate = useNavigate()
   const search = useSearch({ strict: false }) as ListSearch
@@ -224,6 +233,7 @@ export function ListView({
         isFetching={list.isFetching}
         onRefresh={() => void list.refetch()}
         canCustomizeQuickFilters={isManager(user.role ?? null)}
+        hideColumnsButton={hideColumnsButton}
       />
 
       {selectedCount > 0 ? (
@@ -265,6 +275,8 @@ export function ListView({
           />
         ) : list.rows.length === 0 ? (
           <EmptyState name={title} icon={EmptyIcon} />
+        ) : renderRows && list.viewType === 'list' ? (
+          renderRows(list.rows, () => void list.refetch())
         ) : list.viewType === 'group_by' ? (
           <>
             {/* One shared header, then a headerless table per group. */}
