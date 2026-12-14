@@ -99,10 +99,7 @@ export function WhatsAppTab({ doctype, name, doc }: { doctype: string; name: str
         ) : rows.length ? (
           <WhatsAppArea
             messages={rows}
-            onReply={(message) => {
-              setReply(message)
-              box.current?.show()
-            }}
+            onReply={setReply}
             onReact={react}
           />
         ) : (

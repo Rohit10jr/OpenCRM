@@ -109,7 +109,8 @@ export function WhatsAppArea({
                           <ChevronDown className="h-4 w-4 text-ink-gray-5" />
                         </button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
+                      {/* The box takes the focus for the reply; the menu must not hand it back to the chevron. */}
+                      <DropdownMenuContent align="end" onCloseAutoFocus={(event) => event.preventDefault()}>
                         <DropdownMenuItem onSelect={() => onReply(row)} data-testid="whatsapp-reply">
                           Reply
                         </DropdownMenuItem>

@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { File as FileIcon, Image, Plus, Video, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { uploadErrorMessage, uploadFile } from '@/api/upload'
@@ -38,6 +38,10 @@ export const WhatsAppBox = forwardRef<
   const [upload, setUpload] = useState<(typeof UPLOAD_OPTIONS)[number] | null>(null)
 
   useImperativeHandle(ref, () => ({ show: () => textarea.current?.focus() }), [])
+  // `watch(reply, …)`: a message chosen to answer puts the cursor in the box.
+  useEffect(() => {
+    if (reply) textarea.current?.focus()
+  }, [reply])
 
   const quote = reply ? replyPreview(reply) : null
 
