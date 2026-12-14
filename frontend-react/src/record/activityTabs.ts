@@ -113,3 +113,11 @@ export function linkedName(list: unknown): string | null {
   const first = firstOf(list)
   return first?.name != null ? String(first.name) : null
 }
+
+/**
+ * `CallLogDetailModal.vue` offers Create Lead under the details of a call that belongs to no
+ * lead and no deal. Only once the call is read: Vue's button also shows while it loads.
+ */
+export function offersCreateLead(data: Row | undefined): boolean {
+  return Boolean(data) && !data?._lead && !data?._deal
+}
