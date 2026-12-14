@@ -30,6 +30,7 @@ import path from 'node:path'
 import { startMailCatcher } from '../mail-catcher.mjs'
 import { newestEmailedLink, onBase } from '../mail.mjs'
 import { signOutThroughMenu } from '../shell-ui.mjs'
+import { PREFIX, addCleanup } from '../cleanup.mjs'
 
 export const name = 'passwords'
 export const signedIn = false
@@ -86,7 +87,7 @@ async function adminSession(ctx) {
 // ---------------------------------------------------------------------------------------------
 // Where the emails come from
 
-const CATCHER_PREFIX = 'Verify mail catcher'
+const CATCHER_PREFIX = PREFIX.catcherAccount
 
 /** Leftover catcher accounts from an interrupted run, removed before a new one is added. */
 async function removeCatcherAccounts(base, token) {
@@ -110,7 +111,7 @@ async function openMailSource(ctx, admin) {
 
   const { BASE } = ctx
   await removeCatcherAccounts(BASE, admin.access)
-  const logFile = path.join(os.tmpdir(), `verify-mail-${randomBytes(4).toString('hex')}.log`)
+  const logFile = path.join(os.tmpdir(), `${PREFIX.mailLog}${randomBytes(4).toString('hex')}.log`)
   const catcher = await startMailCatcher(logFile)
   const account = `${CATCHER_PREFIX} ${randomBytes(4).toString('hex')}`
   try {
@@ -131,15 +132,60 @@ async function openMailSource(ctx, admin) {
     throw error
   }
   console.log(`        the emails go to the script's mail catcher (port ${catcher.port})`)
+  const stop = async (token) => {
+    await api(BASE, token, 'DELETE', `/api/v1/email-accounts/${encodeURIComponent(account)}/`)
+    await catcher.close()
+    // It holds the run's (now used) keys; nothing reads it afterwards.
+    rmSync(logFile, { force: true })
+  }
+  // An interrupted run removes it too (`cleanup.mjs`), with a session of its own: the run's may
+  // have expired by then.
+  const forget = addCleanup('the temporary outgoing Email Account and the mail catcher', () =>
+    asAdmin(ctx, (token) => stop(token)),
+  )
   return {
     logs: [logFile],
     stop: async () => {
-      await api(BASE, admin.access, 'DELETE', `/api/v1/email-accounts/${encodeURIComponent(account)}/`)
-      await catcher.close()
-      // It holds the run's (now used) keys; nothing reads it afterwards.
-      rmSync(logFile, { force: true })
+      await stop(admin.access)
+      forget()
     },
   }
+}
+
+/** `work` with a fresh Administrator session, signed out afterwards. */
+async function asAdmin(ctx, work) {
+  const session = await adminSession(ctx)
+  try {
+    return await work(session.access)
+  } finally {
+    await api(ctx.BASE, session.access, 'POST', '/api/v1/auth/logout/', { refresh: session.refresh }).catch(
+      () => {},
+    )
+  }
+}
+
+/** The invitee's invitations and account, as Administrator. Answers the problems met. */
+async function removeInvitee(base, token, invitee) {
+  const problems = []
+  try {
+    const rows = await api(
+      base,
+      token,
+      'GET',
+      `/api/v1/invitations/?filters=${encodeURIComponent(JSON.stringify({ email: invitee }))}&fields=${encodeURIComponent('["name"]')}`,
+    )
+    for (const row of rows ?? []) {
+      await api(base, token, 'DELETE', `/api/v1/invitations/${encodeURIComponent(row.name)}/`)
+    }
+  } catch (error) {
+    problems.push(error.message)
+  }
+  try {
+    await api(base, token, 'DELETE', `/api/v1/users/${encodeURIComponent(invitee)}/`)
+  } catch (error) {
+    if (!/404/.test(error.message)) problems.push(error.message)
+  }
+  return problems
 }
 
 /** The newest emailed link to `page` for `recipient`, waiting for the email to arrive. */
@@ -276,7 +322,7 @@ async function fillChangePassword(page, base, { current, next }) {
 
 async function throwawayFlows(ctx) {
   const { page, BASE, step, shotAs } = ctx
-  const invitee = `verify-invitee-${randomBytes(4).toString('hex')}@example.com`
+  const invitee = `${PREFIX.invitee}${randomBytes(4).toString('hex')}@example.com`
   const passwords = { invited: newPassword(), reset: newPassword(), changed: newPassword() }
   let admin = null
   let mail = null
@@ -288,6 +334,12 @@ async function throwawayFlows(ctx) {
   })
   if (!admin || !mail) return
 
+  const forgetInvitee = addCleanup(`the invitee ${invitee} and its invitation`, () =>
+    asAdmin(ctx, async (token) => {
+      const problems = await removeInvitee(BASE, token, invitee)
+      if (problems.length) throw new Error(problems.join('; '))
+    }),
+  )
   try {
     let invited = false
     await step('an Administrator invites a new address (API, invite-by-email)', async () => {
@@ -404,24 +456,10 @@ async function throwawayFlows(ctx) {
       } catch (error) {
         problems.push(`signing out: ${error.message}`)
       }
-      try {
-        const rows = await api(
-          BASE,
-          admin.access,
-          'GET',
-          `/api/v1/invitations/?filters=${encodeURIComponent(JSON.stringify({ email: invitee }))}&fields=${encodeURIComponent('["name"]')}`,
-        )
-        for (const row of rows ?? []) {
-          await api(BASE, admin.access, 'DELETE', `/api/v1/invitations/${encodeURIComponent(row.name)}/`)
-        }
-      } catch (error) {
-        problems.push(error.message)
-      }
-      try {
-        await api(BASE, admin.access, 'DELETE', `/api/v1/users/${encodeURIComponent(invitee)}/`)
-      } catch (error) {
-        if (!/404/.test(error.message)) problems.push(error.message)
-      }
+      const inviteeProblems = await removeInvitee(BASE, admin.access, invitee)
+      problems.push(...inviteeProblems)
+      // Left registered when it failed, so the end of the run removes it (`cleanup.mjs`).
+      if (!inviteeProblems.length) forgetInvitee()
       try {
         await mail.stop()
       } catch (error) {

@@ -6,6 +6,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { backendShell } from '../backend-shell.mjs'
+import { PREFIX, addCleanup } from '../cleanup.mjs'
 import { directoryUser, signOutThroughMenu, waitForShellUser } from '../shell-ui.mjs'
 
 export const name = 'auth'
@@ -51,16 +52,23 @@ async function submitLogin(page, base, username, password) {
 async function refusals(ctx) {
   const { page, BASE, step, shot } = ctx
   const throwaway = {
-    VERIFY_THROWAWAY_USER: `verify-disabled-${randomBytes(4).toString('hex')}@example.com`,
+    VERIFY_THROWAWAY_USER: `${PREFIX.disabledUser}${randomBytes(4).toString('hex')}@example.com`,
     VERIFY_THROWAWAY_PWD: randomBytes(18).toString('base64url'),
   }
 
   let created = false
+  // An interrupted run removes it too (`cleanup.mjs`).
+  const forget = addCleanup(`the disabled account ${throwaway.VERIFY_THROWAWAY_USER}`, async () =>
+    backendShell(REMOVE, throwaway),
+  )
   await step('set up a disabled throwaway account (backend_v2 Django shell)', async () => {
     backendShell(CREATE_DISABLED, throwaway)
     created = true
   })
-  if (!created) return
+  if (!created) {
+    forget()
+    return
+  }
 
   try {
     await step(
@@ -94,7 +102,10 @@ async function refusals(ctx) {
       { expect: [{ status: 401, path: LOGIN_PATH }] },
     )
   } finally {
-    await step('remove the throwaway account', async () => backendShell(REMOVE, throwaway))
+    await step('remove the throwaway account', async () => {
+      backendShell(REMOVE, throwaway)
+      forget()
+    })
   }
 }
 

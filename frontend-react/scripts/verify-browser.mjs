@@ -29,6 +29,9 @@
  *   PUPPETEER_EXECUTABLE_PATH  the browser to launch, or CHROME_PATH; puppeteer's own
  *                              download when neither is set
  *
+ * A run starts by removing what an earlier run that stopped early left behind, and Ctrl-C or
+ * SIGTERM runs each group's clean-up before stopping (`verify/cleanup.mjs`).
+ *
  * Screenshots are `<screen>--<user-key>.png` in `--shots` (default `scratch/shots/`, which
  * is ignored). Exits non-zero if any step fails, the console logs an error, an API request
  * fails that no step declared it expects, or no step ran at all.
@@ -45,6 +48,15 @@ import {
   selectGroups,
 } from './verify/config.mjs'
 import { createSession, launchBrowser, report } from './verify/harness.mjs'
+import {
+  isStopping,
+  markStopping,
+  pendingCleanups,
+  removeMailLogs,
+  runCleanups,
+  sweepLeftovers,
+  sweepLeftoversSync,
+} from './verify/cleanup.mjs'
 import * as setup from './verify/groups/setup.mjs'
 import * as auth from './verify/groups/auth.mjs'
 import * as passwords from './verify/groups/passwords.mjs'
@@ -97,7 +109,58 @@ function loadUser(key) {
   }
 }
 
-const browser = await launchBrowser()
+// Leftovers of an earlier run that stopped early (`verify/cleanup.mjs`): the throwaway
+// accounts and invitations, the temporary outgoing Email Account, the mail logs. Through the
+// API as Administrator, whose password is read for this alone and never printed.
+{
+  const values = {
+    ...(existsSync(envFile) ? parseEnvFile(readFileSync(envFile, 'utf8')) : {}),
+    ...process.env,
+  }
+  let admin = null
+  try {
+    admin = credentialsFor('administrator', values)
+  } catch {
+    // No password: only the files can be swept.
+  }
+  try {
+    const removed = admin ? await sweepLeftovers(BASE, admin) : removeMailLogs()
+    if (!admin) console.log('leftovers: no Administrator password, so only the mail logs were swept')
+    if (removed.length) console.log(`leftovers of an earlier run removed: ${removed.join(', ')}`)
+  } catch (error) {
+    console.log(`leftovers: the sweep failed — ${error.message}`)
+  }
+}
+
+let browser = null
+/**
+ * Ctrl-C or a kill: every group's registered clean-up runs before the process ends. A second
+ * signal stops at once; what is then still registered is swept on `exit`.
+ */
+async function stop(signal) {
+  const code = signal === 'SIGINT' ? 130 : 143
+  if (isStopping()) process.exit(code)
+  markStopping()
+  console.log(`\n${signal}: cleaning up before stopping (send it again to stop at once)`)
+  await runCleanups()
+  await browser?.close().catch(() => {})
+  process.exit(code)
+}
+process.on('SIGINT', () => void stop('SIGINT'))
+process.on('SIGTERM', () => void stop('SIGTERM'))
+// Nothing asynchronous runs here, so what is left goes through backend_v2's shell.
+process.on('exit', () => {
+  const left = pendingCleanups()
+  if (!left.length) return
+  console.log(`exiting with clean-ups left (${left.join('; ')}): sweeping through backend_v2's shell`)
+  try {
+    sweepLeftoversSync()
+  } catch (error) {
+    console.log(`  the sweep failed — ${error.message}`)
+  }
+})
+
+browser = await launchBrowser()
 const sessions = []
 try {
   for (const key of options.users) {
@@ -122,8 +185,14 @@ try {
     }
     await session.close()
   }
+} catch (error) {
+  // Stopping on a signal closes the browser under the steps; `stop` ends the process.
+  if (!isStopping()) throw error
 } finally {
-  await browser.close()
+  if (!isStopping()) await browser.close()
 }
+
+// `stop` exits once the clean-ups are done; the report would race it.
+if (isStopping()) await new Promise(() => {})
 
 process.exit(report(sessions, skipped) ? 0 : 1)

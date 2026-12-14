@@ -251,29 +251,39 @@ export async function run(ctx) {
         body: form,
       })
       const file = (await uploaded.json()).message
+      let loaded = false
+      let withoutCookie = 0
+      let deleted = 0
       try {
         // The way an avatar or a brand logo is fetched: an <img>, which can carry no header.
-        const loaded = await new Promise((resolve) => {
+        loaded = await new Promise((resolve) => {
           const img = new Image()
           img.onload = () => resolve(img.naturalWidth === 1)
           img.onerror = () => resolve(false)
           img.src = file.file_url
         })
-        const withoutCookie = (await fetch(file.file_url, { credentials: 'omit' })).status
-        return { url: file.file_url, loaded, withoutCookie }
+        withoutCookie = (await fetch(file.file_url, { credentials: 'omit' })).status
       } finally {
-        await fetch(`/api/v1/files/${encodeURIComponent(file.name)}/`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${token}` },
-        })
+        deleted = (
+          await fetch(`/api/v1/files/${encodeURIComponent(file.name)}/`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        ).status
       }
+      return { url: file.file_url, name: file.name, loaded, withoutCookie, deleted }
     }, PIXEL)
     if (!result.url.startsWith('/private/files/')) throw new Error(`not private: ${result.url}`)
     if (!result.loaded) throw new Error(`${result.url} did not load as an image when signed in`)
     if (result.withoutCookie < 400) {
       throw new Error(`${result.url} answered ${result.withoutCookie} without the cookie`)
     }
-    console.log(`        ${result.url}: loads signed in; ${result.withoutCookie} without the cookie`)
+    if (result.deleted < 200 || result.deleted >= 300) {
+      throw new Error(`deleting the uploaded file ${result.name} answered ${result.deleted}`)
+    }
+    console.log(
+      `        ${result.url}: loads signed in; ${result.withoutCookie} without the cookie; deleted (${result.deleted})`,
+    )
   })
 
   // Leaves the session signed in, for a later group.
