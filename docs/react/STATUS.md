@@ -126,7 +126,7 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 15 | #191 `react/activities-1` | `react/records-5` | Unit 4: the Emails tab on leads and deals (the thread, compose, To/Cc/Bcc, reply and reply all, a saved template, attachments, the signature; an email's body sanitised and framed) | open, CI green |
 | 16 | #192 `react/activities-2` | `react/activities-1` | Unit 4: the Tasks, Notes and Calls tabs on leads and deals; one task, note and call log dialog shared with the list pages; the call detail with its note and task | open, CI green |
 | 17 | #193 `react/activities-3` | `react/activities-2` | Unit 4: the Attachments tab and the upload dialog (device, link, camera), private and public files, the profile photo, pictures pasted into a comment or an email, one upload function for every screen | open, CI green |
-| 18 | `react/activities-4` | `react/activities-3` | Unit 4: the WhatsApp tab on leads and deals (the conversation, text, reply, reaction, image / document / video, the template picker) | opens after the last full run of Unit 4's browser groups |
+| 18 | `react/activities-4` | `react/activities-3` | Unit 4: the WhatsApp tab on leads and deals (the conversation, text, reply, reaction, image / document / video, the template picker) | open |
 
 ## What is verified, and as which user
 
@@ -193,6 +193,7 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `activities-3` | A picture pasted into a comment is uploaded and shown; the profile photo set (it shows in the settings list, the users list and on the user's avatars) and removed; a deal lists the file of the lead it came from and Delete removes it | verified | verified | verified |
 | `activities-4` | WhatsApp switched off (how the backend ships): no WhatsApp tab on a lead or a deal and no entry in the New menu | verified | verified | verified |
 | `activities-4` | WhatsApp switched on for one local run: a text sent with Enter is stored and drawn (formatting kept, script dropped); Reply quotes the original and the quote scrolls to it; a reaction, and a second one replacing it; an image and a document uploaded and drawn; an incoming message with hostile HTML drawn inert on the other side; a deal lists its lead's messages and sends through its own route; the template picker shows "No Templates Found" | verified | verified | verified |
+| `activities-4` | All of Unit 4's browser groups in one run at the last commit, WhatsApp off (83 / 79 / 79 steps) | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
