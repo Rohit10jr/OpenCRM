@@ -600,6 +600,8 @@ export async function run(ctx) {
       await page.keyboard.type(`${tag} not sent`)
       await send()
       await waitForToast(NO_ACCOUNT)
+      // The toast turns from "Sending email..." into the refusal; the picture waits for it to settle.
+      await sleep(800)
       await shot(page, 'lead-email-no-account')
       await dismissToasts()
     }, { expect: [{ status: 417, path: `/api/v1/leads/${lead.name}/send-email/` }] })
