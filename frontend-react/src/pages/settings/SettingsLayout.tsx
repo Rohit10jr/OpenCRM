@@ -25,6 +25,7 @@ export const SETTINGS_NAV = [
     group: 'Workspace',
     items: [
       { to: '/settings/general', label: 'General' },
+      { to: '/settings/dashboard', label: 'Dashboard' },
       { to: '/settings/brand', label: 'Brand' },
       { to: '/settings/defaults', label: 'Defaults' },
       { to: '/settings/home-actions', label: 'Home actions' },

@@ -55,8 +55,12 @@ export const LazyAssignmentRules = lazyRouteComponent(
 )
 
 export const LazyGeneral = lazyRouteComponent(
-  () => import('@/pages/settings/Workspace'),
+  () => import('@/pages/settings/General'),
   'GeneralSettingsPage',
+)
+export const LazyDashboardSettings = lazyRouteComponent(
+  () => import('@/pages/settings/DashboardSettings'),
+  'DashboardSettingsPage',
 )
 export const LazyBrand = lazyRouteComponent(
   () => import('@/pages/settings/Workspace'),
