@@ -336,6 +336,11 @@ export function FilesUploader({
                       <div>
                         {item.uploading || item.done ? (
                           <div className="flex w-24 flex-col gap-1" data-testid="upload-progress">
+                            {item.uploading ? (
+                              <span className="self-end text-base font-medium text-ink-gray-4">
+                                {uploadPercent(item.uploaded, item.total)}%
+                              </span>
+                            ) : null}
                             <div className="h-1.5 overflow-hidden rounded-full bg-surface-gray-3">
                               <div
                                 className="h-full bg-ink-gray-8 transition-[width]"
