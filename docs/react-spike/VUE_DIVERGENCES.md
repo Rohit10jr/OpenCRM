@@ -259,19 +259,18 @@ hash kept. A user opening an emailed link sees the address bar lose `/crm`.
 (`docs/react/PLAN.md` §6). When the Vue app is retired the backend can drop the prefix and
 this route can go.
 
-## 16. Change password: opened from the Profile header; no onboarding step
+## 16. Change password: opened from the Profile header
 
 **Where:** `frontend-react/src/pages/settings/Profile.tsx`, `src/components/ChangePasswordDialog.tsx`;
 Vue: `ProfileSettings.vue` (a "Password" row with its own "Change Password" button),
 `ChangePasswordModal.vue`, and the sidebar's "Setup your password" onboarding step.
 
-The dialog is Vue's (fields, the line under them, when Update is enabled, the toasts). Two
-gaps: the button that opens it sits in the Profile page's header rather than in a "Password"
-row, and a successful change does not tick the `setup_your_password` onboarding step, nor can
-the dialog be opened from that step, because React has no onboarding checklist. The
-dialog shows an error as a toast, as Vue does.
+The dialog is Vue's (fields, the line under them, when Update is enabled, the toasts). One gap:
+the button that opens it sits in the Profile page's header rather than in a "Password" row. Since
+`react/pages-4` a successful change ticks the `setup_your_password` step and the step opens the
+dialog, as in Vue. The dialog shows an error as a toast, as Vue does.
 
-**Us:** *Gap.* The Profile screen is Unit 6's and the onboarding checklist Unit 5's.
+**Us:** *Gap.* The Profile screen is Unit 6's.
 
 ## 17. One layout: the narrow sidebar is a drawer of the same tree
 
@@ -310,22 +309,11 @@ A wide screen's Notifications entry now toggles Vue's panel beside the sidebar; 
 sidebar opens the Notifications page, as Vue's mobile sidebar does. What remains different is
 entry 57.
 
-## 20. Getting started and Help open the welcome checklist
+## 20. ~~Getting started and Help open the welcome checklist~~ — CLOSED in `react/pages-4`
 
-**Where:** `frontend-react/src/components/layout/AppLayout.tsx` (`FooterRow`),
-`src/components/layout/shell.ts` (`onboardingCompleted`); Vue: `AppSidebar.vue`
-(`GettingStartedBanner`, `HelpModal`, `useOnboarding`).
-
-Vue's footer shows frappe-ui's getting-started banner while the onboarding steps are open and a
-Help row once they are done; both open frappe-ui's onboarding and help panel. React shows a
-"Getting started" row (the banner's own wording is the framework's, not in this repository) or
-"Help" by the same rule, and both open `/welcome`. Whether the steps are done is read from
-`onboarding/status/` (`frappecrm_onboarding_status`, every step of the user's checklist completed
-or skipped); frappe-ui's own rule is not in this repository, so that reading is ours. The
-persona wizard Vue opens for an administrator before the first screen is not built (`PLAN.md`
-§5: left out on purpose), so React makes neither of its two reads.
-
-**Us:** *Gap.* The welcome checklist and help are Unit 5's.
+The sidebar's banner and Help now open Vue's getting-started and help panel, read from the
+framework's source (Frappe `ui/src/components/Onboarding`, tag v15.126.0). What remains different
+is entry 59. The persona wizard is still not built (`PLAN.md` §5: left out on purpose).
 
 ## 21. Sidebar icons are this app's set; a saved view's named icon shows its list's icon
 
@@ -891,7 +879,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 * **Edit Fields Layout** in the task, note and call log dialogs (Vue's pencil, for a manager): the
   Quick Entry layout editor is Unit 6's.
 * Create Lead in the call's detail is built since `react/pages-1` (entry 56).
-* The onboarding steps and telemetry Vue records on a new task, note or call log.
+* The telemetry Vue records on a new task, note or call log (the onboarding steps are ticked since
+  `react/pages-4`).
 
 **Us:** *Gap.* Sizes are in the `react/activities-2` report.
 
@@ -1023,8 +1012,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   an empty form, whose Create would make a new task. Every edit dialog (`CreateModal`) now offers
   Update only once its document has been read.
 
-**Us:** *Diverge, small* (`react/pages-1`). The telemetry and onboarding steps Vue records on a task
-or note made or changed on these pages are not built (entry 34; onboarding is `react/pages-4`).
+**Us:** *Diverge, small* (`react/pages-1`). The telemetry Vue records on a task or note made or
+changed on these pages is not built (entry 34); the onboarding steps are ticked since `react/pages-4`.
 
 ## 57. Notifications: what React does that Vue does not
 
@@ -1107,3 +1096,53 @@ formats, legend texts and ECharts' default colours. What a user notices:
 
 **Us:** *Diverge* (`react/pages-3`). A chart library would close the first six; that is the owner's
 decision on a dependency.
+
+## 59. The getting-started checklist and the error pages: what differs from Vue
+
+**Where:** `frontend-react/src/onboarding/` (`steps.ts`, `store.ts`, `useOnboarding.ts`,
+`OnboardingPanel.tsx`, `GettingStarted.tsx`), `src/components/layout/AppLayout.tsx`,
+`src/pages/ErrorPages.tsx`, `src/pages/Welcome.tsx`, `src/router.tsx`; Vue: `AppSidebar.vue`,
+`GlobalModals.vue`, `pages/Welcome.vue`, `InvalidPage.vue`, `NotPermitted.vue`, `router.js`, and
+Frappe's `ui/src/components/Onboarding` (`onboarding.ts`, `HelpModal.vue`, `OnboardingSteps.vue`,
+`HelpCenter.vue`, `GettingStartedBanner.vue`, `IntermediateStepModal.vue`) at tag v15.126.0.
+
+The steps, their titles, which are locked until another is done, what each click opens, what
+ticks each one, Skip, Reset, Skip all, Reset all, the banner, Help, the help centre and its
+"Reset onboarding steps", the "finished" flag Vue keeps in `localStorage` and the panel opening on
+every page load until the user has finished are Vue's. What a user notices:
+
+* **The stored list is read from the server on every page load.** Vue keeps a copy in
+  `localStorage` (`onboardingStatus`) and reads the server only when that copy is empty, so a
+  change made in another browser shows here at once, and in Vue only after the copy is cleared.
+* **The panel opens on load once the stored list has been read**, and only if the user has not
+  finished. Vue decides before the read, so in a browser that never saw the user, a user who has
+  finished every step gets the panel, on its help centre, the first time.
+* **A step is matched by its name**; Vue matches the stored list to the steps by position, which
+  only differs for a user whose role changed after the list was stored.
+* **A tick on a narrow screen is stored.** Vue's narrow layout never sets the steps up, and a tick
+  there fails before it is sent. React's narrow sidebar has no banner or panel, as Vue's, and the
+  panel is set up when the window first becomes wide, not only at load.
+* **A tick made before the stored list has been read waits for it**; Vue writes a list of the set-up
+  steps with only that one done, over whatever was stored.
+* **A refused write reads the stored list again**, so the screen does not show a tick that was not
+  saved; Vue keeps showing it.
+* **The two intermediate dialogs (Convert lead to deal, Change deal status) have no video.** Vue
+  plays `/assets/crm/videos/*.mov`, which neither backend serves; there, the player is empty.
+* **Invite your team opens Settings → Users with its invitation dialog**, React's settings being
+  pages (entry 18); Vue opens the settings dialog on Invite User.
+* **The help centre's articles open this app's screens at the root** (`/leads/view/list`), where
+  Vue's open them under `/crm`; the app is served from the root (entry 15).
+* **Icons are this app's set** (entry 21), the banner's steps icon included.
+* **The telemetry** Vue records on each click, skip and reset is not sent (no telemetry in React).
+* **Not changed, and worth knowing:** "Change deal status" is ticked in Vue only by a stored form
+  script calling `updateField('status')` on a deal; neither the status dropdown nor the side panel
+  does it. React runs no stored scripts (rule 22), so nothing ticks it here either; the user can skip it.
+
+The error pages are Vue's: Invalid Page ("Invalid page or not permitted to access", a Leads
+button) inside the layout for any address no route matches, after the sign-in check; `/leads`,
+`/deals` and the other list aliases land on the list; Access Denied outside the layout at
+`/not-permitted`, where a signed-in user without a CRM role is sent from any address. `/welcome` is
+Vue's `Welcome.vue` as it is, including its fixed "John Doe" and two buttons that do nothing; nothing
+links to it.
+
+**Us:** *Diverge, small* (`react/pages-4`).
