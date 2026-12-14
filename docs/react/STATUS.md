@@ -5,7 +5,7 @@ Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-5`
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Three backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Three backend questions and one question about Unit 6's scope are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -105,6 +105,48 @@ Four choices made that you may want differently (both recorded, neither blocks a
   token refresh, so it counts once toward the lockout (24); user-menu links open only web or
   in-app addresses (25); guest calls carry no stored token (14).
 
+### 4. Unit 6 (settings): where the plan and the Vue app disagree (found before `react/settings-1`)
+
+A survey of every Vue settings screen against React and `backend_v2` came before the unit.
+Four things in it are yours to settle. Until you do, each is left unbuilt as described and
+the rest of the unit goes on.
+
+- **WhatsApp and Lead Syncing settings.** The plan's Unit 6 names both. Vue's settings
+  menu has them commented out, with the note "Hidden by the owner's decision on 16 Oct
+  2026: only Telephony is shown under Integrations for now" (`Settings.vue:241-260`).
+  `backend_v2` serves no WhatsApp Settings record (the switch is `ENABLE_WHATSAPP` in the
+  environment); it does serve lead sync sources. What React does now: no menu entry for
+  either, as in Vue; their existing React pages are left as they were, neither improved
+  nor deleted. Options: (a) keep them out, and delete the two pages; (b) build Lead Syncing
+  as Vue's hidden screens have it (a sync calls Facebook, so only you can try it); (c) also
+  a WhatsApp page, which needs a backend route first. Recommendation: (a) for WhatsApp, and
+  (b) only when you want lead sync shown in Vue too.
+- **A new assignment rule cannot be saved without a condition** in Vue, and the condition
+  builder is on the plan's not-built list (section 5). What React will do: list, open,
+  edit the ordinary fields, enable, duplicate and delete rules; no New. The same builder is
+  part of SLA policies. Options: (a) leave it so until the builder is built after Unit 9;
+  (b) build the builder now as part of Unit 6 (large). Recommendation: (a).
+- **A dark theme.** Vue's Preferences has a theme switch (light, dark, system). React has
+  no dark theme at all. What React will do: Preferences without the switch, recorded as a
+  difference. Building it touches every screen. Recommendation: put it on Unit 9's list.
+- **Holiday lists and three other "open in Desk" links.** Vue's SLA and assignment rule
+  screens link to Frappe Desk pages to edit a holiday list or the raw record. This stack
+  has no Desk. `backend_v2` serves holiday lists in full. What React will do: the holiday
+  list picker without the edit link. Options: (a) leave it; (b) a small holiday list
+  editor, which Vue does not have. Recommendation: (b), after Unit 9.
+
+Also found by the survey, and being corrected in Unit 6 without needing you: several React
+settings pages hold the wrong fields today (General, Defaults, Preferences; Home Actions
+edits stored form scripts where Vue edits the menu's items), and the menu shows every
+section to every user.
+
+Three places where Vue offers what `backend_v2` refuses, by decisions already recorded:
+a Sales Manager sees Email Accounts but the backend gives them an empty list (PE-27); a
+Sales Manager sees Assignment Rules but may change none (UPSTREAM_BUGS 53); everyone is
+offered New and Edit on email templates but only a System Manager may write them. React
+shows these as Vue does, with the backend's own sentence when it refuses; Unit 8 decides
+whether to hide them.
+
 ## Pull requests, in merge order
 
 | # | Branch | Into | What | State |
@@ -132,7 +174,7 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 21 | #198 `react/pages-2` | `react/pages-1` | Unit 5: notifications (Vue's panel beside the sidebar, the page on a narrow screen, the unread count, opening one on its tab and entry, mark all as read) | open, CI green |
 | 22 | #199 `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | open |
 | 23 | #200 `react/pages-4` | `react/pages-3` | Unit 5: the getting-started checklist and Help (Vue's panel, banner and help centre), Vue's Invalid Page inside the shell, `/not-permitted`, the `/leads`-style addresses, `/welcome` as Vue's page | open |
-| 24 | `react/pages-5` | `react/pages-4` | Unit 5's review fixes: Mark all as read shows at once and reads the list once; a record name in an address is always its own record type's route; the dashboard's Refresh follows the filters shown | open |
+| 24 | #201 `react/pages-5` | `react/pages-4` | Unit 5's review fixes: Mark all as read shows at once and reads the list once; a record name in an address is always its own record type's route; the dashboard's Refresh follows the filters shown | open |
 
 ## What is verified, and as which user
 
