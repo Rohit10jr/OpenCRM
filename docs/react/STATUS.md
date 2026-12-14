@@ -196,14 +196,17 @@ For `setup-1` the three runs are the same signed-out page: nobody signs in until
 - In the other six lists: group by, kanban, saved views and bulk actions (later milestones); the
   dialogs a task, a note or a call log opens (Unit 5); the record screens behind deal, contact
   and organization rows beyond opening without an error (Unit 3).
-- Every record, activity, page and settings screen: their calls reach `backend_v2`'s routes
-  through the table, but no screen has been checked. The dashboard draws its tiles wrongly
-  (Unit 5).
+- On the record screens: the Emails, Calls, Tasks, Notes, Attachments and WhatsApp tabs
+  (Unit 4); Make a Call (Unit 7); "Delete All" in the delete dialog (the runs used "Unlink
+  All"); the grid's column and layout editors (not built); whether the SLA badge's times
+  match Vue's when the server's time zone differs from the browser's.
+- Every activity, page and settings screen: their calls reach `backend_v2`'s routes through
+  the table, but no screen has been checked. The dashboard draws its tiles wrongly (Unit 5).
 - The Vue app was not run for comparison: likeness to Vue comes from reading its source.
 - Two screenshots (`invitation-accepted`, `update-password-signed-in`) catch the page between
   sign-in and the landing list, so their main pane is blank; the steps themselves passed.
-- Five browser-script groups are still pending and skipped (records, activities, pages,
-  settings, realtime).
+- Four browser-script groups are still pending and skipped (activities, pages, settings,
+  realtime).
 
 ## The Unit 1 review
 
@@ -241,6 +244,37 @@ lead no longer sees it.
 
 It did not check: the cells and the Notes grid in detail, Kanban Settings, most browser
 steps beyond their pattern, or upstream's own source.
+
+## The Unit 3 review
+
+A fresh reviewer read the unit's whole diff (41 commits) against the Vue source and the
+backend's view code and ran the checks. **No must-fix finding.** It confirmed, with the
+code on both sides: every call the unit added (method, where each input goes, the answer's
+shape); the save path and its messages; that every piece of user-written HTML goes through
+the sanitiser and a mention cannot carry script; the products arithmetic against both the
+shipped script and the server's own; the number formatting; that nothing reads or runs a
+script body; that no test is unable to fail; the commits' authorship and wording.
+
+Fixed on `react/records-5` (pull request 14 to come; the browser re-test is running as this is written): the browser script's clean-up
+could be cut short by one failed restore and leave a setting or layout changed; the comment
+box now closes as a comment is sent, as Vue's; a status changed from the side panel or Data
+tab now follows the header's path (probability, Lost Reason); the lead's image refuses what
+Vue refuses; a refused save puts back only its own fields; the Data tab shows an owner as a
+person.
+
+Two things for you from the review:
+
+- **Vue keeps an unsent comment as a draft in the browser's storage**, and does not clear it
+  at sign-out. React keeps the text only while the record is open (VUE_DIVERGENCES 41). Say
+  so if you want Vue's draft.
+- **Contact photos, organization logos and lead images are uploaded private, as Vue's
+  uploader sends them.** `backend_v2` shows a private file that is attached to nothing only
+  to its uploader and Administrator, so other users see initials instead of the picture.
+  That follows from matching Vue on this backend; whether pictures should be public, or the
+  file rule should follow the record, is yours to decide.
+
+It agreed with rounding the totals as a stop-gap (Needs your decision 2b). It did not check:
+the browser runs and screenshots, the SLA times across time zones, the Unit 4 tabs.
 
 ## Notes on this run
 
@@ -333,7 +367,7 @@ The tester raised these; each was checked against the Vue source or the backend'
 
 - Calls the route table cannot carry as the screens send them (each is refused or answered
   with an error until its unit reshapes it): the timeline (`get_activities` sends no record
-  type), removing a linked document, a deal's primary contact, attachment upload and delete,
+  type), attachment upload and delete,
   duplicating an assignment rule, the WhatsApp tab naming leads on a deal, creating a deal
   with a contact (Units 3, 4 and 6).
 - `check:api` proves each address in the table is served, not that each call site sends the
