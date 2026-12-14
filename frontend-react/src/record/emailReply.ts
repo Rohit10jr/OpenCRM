@@ -150,3 +150,20 @@ export function isContentEmpty(html: string | null | undefined): boolean {
     .trim()
   return text === ''
 }
+
+/**
+ * `EmailEditor.vue`'s `from`: the user's own email accounts as the FROM choices, or none when
+ * the only one is the user's own address (the row would offer no choice).
+ */
+export function fromOptions(
+  userEmails: { email_account?: string; email_id?: string }[] | null | undefined,
+  sessionUser: string | null | undefined,
+): { label: string; value: string }[] {
+  if (!userEmails?.length) return []
+  const emails = userEmails.map((row) => ({
+    label: `${row.email_account} <${row.email_id}>`,
+    value: String(row.email_id ?? ''),
+  }))
+  if (emails.length === 1 && emails[0].value === sessionUser) return []
+  return emails
+}
