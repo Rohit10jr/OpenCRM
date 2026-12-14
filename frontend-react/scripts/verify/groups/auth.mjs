@@ -4,11 +4,8 @@
  *
  * Ends signed out. A later group that needs a session signs in again (the harness does it).
  */
-import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { backendShell } from '../backend-shell.mjs'
 
 export const name = 'auth'
 export const signedIn = false
@@ -21,31 +18,8 @@ const REFRESH_KEY = 'crm:refresh_token'
 /** The refusals run once per run, not per user: each wrong attempt counts toward the lockout. */
 let refusalsDone = false
 
-const BACKEND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../backend_v2')
-
-function backendPython() {
-  if (process.env.CRM_BACKEND_PYTHON) return process.env.CRM_BACKEND_PYTHON
-  return [
-    path.join(BACKEND, '.venv', 'bin', 'python'),
-    path.join(BACKEND, '.venv', 'Scripts', 'python.exe'),
-  ].find((candidate) => existsSync(candidate))
-}
-
-/**
- * Runs Python in backend_v2's own Django shell. No route can make a disabled account with a
- * password: `password` is never writable and `enabled` is read-only on `/api/v1/users/`
- * (PORT_MAP, User row). Values travel in the environment, never on the command line.
- */
-function backendShell(code, env) {
-  const python = backendPython()
-  if (!python) throw new Error("backend_v2's Python not found (set CRM_BACKEND_PYTHON)")
-  execFileSync(python, ['manage.py', 'shell', '-c', code], {
-    cwd: BACKEND,
-    env: { ...process.env, ...env },
-    stdio: ['ignore', 'ignore', 'pipe'],
-  })
-}
-
+// No route can make a disabled account with a password: `password` is never writable and
+// `enabled` is read-only on `/api/v1/users/` (PORT_MAP, User row). So backend_v2's own shell.
 const CREATE_DISABLED = `
 import os
 from accounts.models import User

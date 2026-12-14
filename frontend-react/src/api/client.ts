@@ -94,6 +94,29 @@ export function errorMessage(error: unknown, fallback = 'Something went wrong'):
 }
 
 /**
+ * The guest routes the auth screens call, sent without a token and never refreshed on a 401.
+ * backend_v2 authenticates before it reads any input, guest routes included (API_CONTRACT
+ * §5), so a stale token left in storage would turn a reset or invitation link into a 401,
+ * a failed refresh and a jump to the login page with the link's key gone. `update_password`
+ * is a guest call only with a reset key; with the current password it acts for the token's
+ * user and keeps it. The Vue client sends the token on these (VUE_DIVERGENCES.md 14).
+ */
+const GUEST_CALLS: ReadonlySet<RoutePath> = new Set<RoutePath>([
+  'login',
+  'frappe.core.doctype.user.user.reset_password',
+  'crm.api.accept_invitation',
+])
+
+export function isGuestCall(path: RoutePath, args: Inputs = {}): boolean {
+  if (GUEST_CALLS.has(path)) return true
+  return (
+    path === 'frappe.core.doctype.user.user.update_password' &&
+    !(args instanceof FormData) &&
+    Boolean(args.key)
+  )
+}
+
+/**
  * Call an old dotted path, the React answer to `frappe-ui`'s `call`, which the Vue app uses
  * at 32 sites. The route table (`routes.ts`) gives the method and the `backend_v2` route,
  * and moves the record type and the document name into the address; an address the table
@@ -112,7 +135,8 @@ export async function call<T = unknown>(path: RoutePath, args: Inputs = {}): Pro
     // The login call carries no token and is not retried on a 401: a 401 there is the
     // answer to the credentials, and a stale token on it would be refused before the
     // credentials were read (API_CONTRACT §5). `interceptor.js` skips it the same way.
-    ...(path === 'login' ? { _anonymous: true } : {}),
+    // The other guest calls go the same way, for the same reason (`GUEST_CALLS`).
+    ...(isGuestCall(path, args) ? { _anonymous: true } : {}),
   } as RetriableConfig)
   return response.data?.message as T
 }

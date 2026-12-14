@@ -125,8 +125,8 @@ context, the recipient list, the activity feed it writes into — already exists
 **Where:** `frontend/src/components/Activities/AttachmentArea.vue`, `composables/useAttachments.js`
 
 `crm.api.delete_attachment` and `crm.api.get_file_uploader_defaults` are whitelisted.
-**Frappe's `upload_file` is not**, and `config/urls.py` routes only `/api/resource/*` and
-`/api/method/*` — there is no upload route at all.
+**Frappe's `upload_file` is not**, and the old backend's `config/urls.py` routes only its
+resource and method paths — there is no upload route at all.
 
 **Us:** *Blocked, same shape as entry 7.* The Attachments tab lists what
 `get_activities` returns and offers no way to add one.
@@ -211,3 +211,61 @@ page, same red line under the fields.
 locked-out user is told why, instead of being told the password was wrong. Nothing is given
 away that the backend does not already send: `Invalid login credentials` still does not say
 whether the address or the password was wrong.
+
+## 13. The password and invitation screens show the backend's sentence
+
+**Where:** `frontend-react/src/pages/auth/ForgotPassword.tsx`, `UpdatePassword.tsx`,
+`AcceptInvitation.tsx`; Vue: the same pages in `frontend/src/pages/auth/`.
+
+The Vue pages show `e.message` for a refusal. frappe-ui (1.0.0-rc.2, `utils/frappeRequest.ts`)
+builds that from the request URL, `exc_type` and `_error_message`, and backend_v2 sends no
+`_error_message`, so a Vue page would show the request's address followed by
+`LinkNoLongerValid` (or another exception type) where the sentence belongs. React shows backend_v2's sentence verbatim (`_server_messages`, as
+`errorMessage` reads it): `The reset password link has either been used before or is
+invalid`, `The reset password link has been expired`, the password policy's first message,
+`Invalid or expired key`, and the rate limit's sentence. Same place on each page.
+
+**Us:** *Diverge: a Vue bug not reproduced*, on the milestone brief's instruction
+(`react/transport-2`: "the backend's message verbatim"). Nothing reads the Vue string.
+
+## 14. The guest auth calls go out without the stored token
+
+**Where:** `frontend-react/src/api/client.ts` (`GUEST_CALLS`, `isGuestCall`); Vue:
+`frontend/src/auth/jwtRequest.js`, which adds the token to every call.
+
+Forgot password, accept invitation, and set password with a reset key are sent with no
+`Authorization` header and are never refreshed on a 401, as login already was. Set password
+with the current password (no key) keeps the token: it acts for the token's user.
+
+**Us:** *Diverge, deliberately.* backend_v2 authenticates before it reads the input, guest
+routes included (API_CONTRACT §5). In a browser whose session has fully expired, Vue sends the
+stale token, the call is refused with 401, the refresh fails, and the page shows an error;
+React's interceptor would also move to the login page (entry 4), losing the link's key. With
+no token the link simply works.
+
+## 15. Links built for `/crm` open the same screen at the root
+
+**Where:** `frontend-react/src/router.tsx` (`vueBaseRoute`), `src/lib/vueBase.ts`.
+
+backend_v2 builds the links it emails for the Vue app, which is served under `/crm`:
+`…/crm/update-password?key=…` and `…/crm/accept-invitation?key=…`. React is served at the
+root, so any `/crm/…` address is redirected to the same path without the prefix, query and
+hash kept. A user opening an emailed link sees the address bar lose `/crm`.
+
+**Us:** *Diverge, necessarily*: the links are backend_v2's and it is not changed to suit React
+(`docs/react/PLAN.md` §6). When the Vue app is retired the backend can drop the prefix and
+this route can go.
+
+## 16. Change password: opened from the Profile header; no onboarding step
+
+**Where:** `frontend-react/src/pages/settings/Profile.tsx`, `src/components/ChangePasswordDialog.tsx`;
+Vue: `ProfileSettings.vue` (a "Password" row with its own "Change Password" button),
+`ChangePasswordModal.vue`, and the sidebar's "Setup your password" onboarding step.
+
+The dialog is Vue's (fields, the line under them, when Update is enabled, the toasts). Two
+gaps: the button that opens it sits in the Profile page's header rather than in a "Password"
+row, and a successful change does not tick the `setup_your_password` onboarding step, nor can
+the dialog be opened from that step, because React has no onboarding checklist. The
+dialog shows an error as a toast, as Vue does.
+
+**Us:** *Gap.* The Profile screen is Unit 6's and the onboarding checklist Unit 5's.

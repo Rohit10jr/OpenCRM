@@ -4,11 +4,22 @@ import { Loader2 } from 'lucide-react'
 import { call, errorMessage } from '@/api/client'
 import { useSession } from '@/auth/session'
 import type { TokenPair } from '@/auth/tokens'
-import { ErrorMessage } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { AuthLayout } from './AuthLayout'
+import { resetKeyFrom } from './flows'
 
 type AcceptResult = TokenPair & { status?: string; redirect_to?: string }
 
+const INVALID_KEY = 'Invalid or expired key'
+
+/**
+ * The page the invitation email links to, as `frontend/src/pages/auth/AcceptInvitation.vue`.
+ * backend_v2 redeems the key (`accounts/invitations.py`, `accept_invitation`) and answers one
+ * of two outcomes:
+ *
+ *   set_password — a new account, handed a one-hour reset key: go and choose a password
+ *   logged_in    — the address already had an account: the answer is a token pair
+ */
 export function AcceptInvitationPage() {
   const { key } = useSearch({ from: '/public/accept-invitation' })
   const { acceptTokens } = useSession()
@@ -27,7 +38,7 @@ export function AcceptInvitationPage() {
     claimed.current = true
 
     if (!key) {
-      setError('Invalid or expired key')
+      setError(INVALID_KEY)
       setLoading(false)
       return
     }
@@ -35,35 +46,46 @@ export function AcceptInvitationPage() {
     call<AcceptResult>('crm.api.accept_invitation', { key })
       .then((result) => {
         if (result?.status === 'set_password') {
-          // `redirect_to` is an absolute URL built server-side, and its `key` is a
-          // one-hour reset key rather than the invitation key — two clocks, deliberately.
-          // Take the query off it and route internally rather than reloading the SPA.
-          const resetKey = new URL(result.redirect_to as string).searchParams.get('key')
-          navigate({ to: '/update-password', search: { key: resetKey ?? '' } })
+          // `redirect_to` is the set-password link, and its key is a one-hour reset key, not
+          // the invitation key. Route to it inside the app rather than reloading.
+          navigate({
+            to: '/update-password',
+            search: { key: resetKeyFrom(result.redirect_to) },
+            replace: true,
+          })
           return
         }
 
-        // An address that already had an account: the response is a token pair.
+        // An address that already had an account: the answer is a token pair.
         acceptTokens(result)
-        navigate({ to: '/deals/view' })
+        navigate({ to: '/', replace: true })
       })
       .catch((e) => {
-        // One message for every failure — used, unknown, expired. The endpoint answers
-        // the same way for all three, and repeating that here keeps the key unprobeable.
-        setError(errorMessage(e, 'Invalid or expired key'))
+        // One message for every failure (used, unknown, expired): the endpoint answers the
+        // same way for all three.
+        setError(errorMessage(e, INVALID_KEY))
       })
       .finally(() => setLoading(false))
   }, [key, acceptTokens, navigate])
 
   return (
-    <AuthLayout title="Accepting your invitation" subtitle={loading ? 'One moment…' : ''}>
-      {loading ? (
-        <div className="flex justify-center py-4">
-          <Loader2 className="h-5 w-5 animate-spin text-ink-gray-5" />
-        </div>
-      ) : (
-        <ErrorMessage message={error} />
-      )}
+    <AuthLayout title="Joining Open CRM" subtitle={loading ? 'One moment…' : ''}>
+      <div className="text-center">
+        {loading ? (
+          <Loader2 className="mx-auto h-6 w-6 animate-spin text-ink-gray-5" />
+        ) : error ? (
+          <>
+            <p className="text-base text-ink-gray-7">{error}</p>
+            <Button
+              className="mt-5 w-full"
+              variant="subtle"
+              onClick={() => navigate({ to: '/login' })}
+            >
+              Go to sign in
+            </Button>
+          </>
+        ) : null}
+      </div>
     </AuthLayout>
   )
 }

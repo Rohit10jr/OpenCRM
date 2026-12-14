@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
+import { callGet, errorMessage } from '@/api/client'
 import { updateDoc } from '@/api/resource'
 import { useSession } from '@/auth/session'
+import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 import { Button } from '@/components/ui/button'
-import { ErrorMessage, FormControl } from '@/components/ui/input'
-import { Avatar, Dialog, DialogContent } from '@/components/ui/primitives'
+import { Avatar } from '@/components/ui/primitives'
 import { MissingEndpoint } from '@/components/MissingEndpoint'
 import { SettingsField } from './SettingsField'
 import { SettingsPage } from './SettingsLayout'
@@ -53,7 +53,7 @@ export function ProfileSettingsPage() {
       description="How you appear to everyone else in this workspace."
       actions={
         <Button variant="outline" onClick={() => setChangingPassword(true)}>
-          Change password
+          Change Password
         </Button>
       }
     >
@@ -101,90 +101,5 @@ export function ProfileSettingsPage() {
 
       <ChangePasswordDialog open={changingPassword} onOpenChange={setChangingPassword} />
     </SettingsPage>
-  )
-}
-
-/** `crm.api.user.change_password` — served, and takes the old password as confirmation. */
-function ChangePasswordDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const [oldPassword, setOldPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState('')
-
-  const change = useMutation({
-    mutationFn: () =>
-      call('crm.api.user.change_password', {
-        old_password: oldPassword,
-        new_password: newPassword,
-      }),
-    onSuccess: () => {
-      toast.success('Password changed')
-      setOldPassword('')
-      setNewPassword('')
-      setConfirm('')
-      onOpenChange(false)
-    },
-    onError: (e) => setError(errorMessage(e, 'Could not change your password')),
-  })
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Change password">
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            setError('')
-            // Checked here because it is a typing mistake, not a policy: the server has no
-            // second field to compare against. The rules themselves stay server-side.
-            if (newPassword !== confirm) {
-              setError('The two passwords do not match')
-              return
-            }
-            change.mutate()
-          }}
-        >
-          <FormControl
-            label="Current password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={oldPassword}
-            onChange={(event) => setOldPassword(event.target.value)}
-          />
-          <FormControl
-            label="New password"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-          />
-          <FormControl
-            label="Confirm new password"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
-          />
-          <ErrorMessage message={error} />
-          <Button
-            type="submit"
-            variant="solid"
-            className="self-end"
-            loading={change.isPending}
-          >
-            Change password
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }

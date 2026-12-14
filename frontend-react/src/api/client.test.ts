@@ -123,6 +123,41 @@ describe('call', () => {
     expect(sent[0].auth).toBeUndefined()
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('sends the guest auth calls without the stored token', async () => {
+    await call('frappe.core.doctype.user.user.reset_password', { user: 'ada@example.com' })
+    await call('crm.api.accept_invitation', { key: 'invite-key' })
+    await call('frappe.core.doctype.user.user.update_password', {
+      key: 'reset-key',
+      new_password: 'N3w!password',
+    })
+    expect(sent.map((s) => [s.url, s.auth])).toEqual([
+      ['/api/v1/auth/reset-password/', undefined],
+      ['/api/v1/auth/accept-invitation/', undefined],
+      ['/api/v1/auth/update-password/', undefined],
+    ])
+  })
+
+  it('keeps a stale token from sending a reset link to the login page', async () => {
+    const fetchMock = stubRefresh(() => Promise.resolve(new Response('{}', { status: 401 })))
+    replies.push(() => AUTH_ERROR)
+    await expect(
+      call('frappe.core.doctype.user.user.update_password', {
+        key: 'reset-key',
+        new_password: 'N3w!password',
+      }),
+    ).rejects.toThrow()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(location.href).toBe('http://127.0.0.1:5174/deals/view')
+  })
+
+  it('sends the token on update_password with the current password, which acts for its user', async () => {
+    await call('frappe.core.doctype.user.user.update_password', {
+      old_password: 'Old!passw0rd',
+      new_password: 'N3w!password',
+    })
+    expect(sent[0].auth).toMatch(/^Bearer /)
+  })
 })
 
 describe('the 401 path', () => {
