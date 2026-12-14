@@ -11,6 +11,7 @@ import {
   linkedDocPath,
   linkedDoctypeLabel,
   selectionText,
+  unlinkInputs,
 } from './bulkActions'
 
 describe('bulkActionsFor', () => {
@@ -148,5 +149,28 @@ describe('linked documents', () => {
     expect(linkedDocPath('CRM Lead', 'CRM-LEAD-1')).toBe('/leads/CRM-LEAD-1')
     expect(linkedDocPath('CRM Task', '7')).toBe('/tasks/view?open=7')
     expect(linkedDocPath('CRM Notification', 'x')).toBeNull()
+  })
+})
+
+describe('unlinkInputs', () => {
+  it('names the source record and lists the linked documents as items', () => {
+    const linked = [
+      { reference_doctype: 'CRM Task', reference_docname: '7', title: 'Call back' },
+      { reference_doctype: 'FCRM Note', reference_docname: 'n1' },
+    ]
+    expect(unlinkInputs('CRM Deal', 'CRM-DEAL-1', linked, false)).toEqual({
+      doctype: 'CRM Deal',
+      docname: 'CRM-DEAL-1',
+      items: [
+        { doctype: 'CRM Task', docname: '7' },
+        { doctype: 'FCRM Note', docname: 'n1' },
+      ],
+      remove_contact: false,
+      delete: false,
+    })
+    expect(unlinkInputs('Contact', 'Ada', linked.slice(0, 1), true)).toMatchObject({
+      remove_contact: true,
+      delete: true,
+    })
   })
 })

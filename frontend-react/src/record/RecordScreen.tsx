@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
   Activity,
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
+import { useDoc } from '@/api/hooks'
 import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 import {
@@ -39,24 +40,26 @@ import { Attachments } from './Attachments'
 import { CallButton } from './CallButton'
 import { CallsTab } from './CallsTab'
 import { CommentBox } from './CommentBox'
-import { ContactsSection } from './ContactsSection'
+import { DealContactsAdd, DealContactsList, useDealContacts } from './ContactsSection'
+import { CreateModal } from './CreateModal'
 import { ConvertToDealModal } from './ConvertToDealModal'
 import { DataTab } from './DataTab'
 import { EmailComposer } from './EmailComposer'
 import { ErrorPage } from './ErrorPage'
 import { LikeButton, LinkedDocs } from './LinkedDocs'
+import { organizationModal } from './quickModals'
 import { LinkedRecords, NoteRow, TaskRow } from './LinkedRecords'
 import { anyCallIntegration, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
-import { SidePanel } from './SidePanel'
+import { SidePanel, type LinkActions } from './SidePanel'
 import { SlaSection } from './SlaSection'
 import { StatusChange } from './StatusChange'
 import { useRecord } from './useRecord'
 import { WhatsAppTab } from './WhatsAppTab'
 
 /**
- * A record screen: header, tabs, side panel. `pages/Lead.vue` is the reference for the lead
- * (`profile`, `convertToDeal`); Deal, Contact and Organization still pass what they had before
- * Unit 3 and are brought to their Vue pages by the next milestones.
+ * A record screen: header, tabs, side panel. `pages/Lead.vue` and `pages/Deal.vue` are the
+ * reference for the lead and the deal (`profile`); Contact and Organization still pass what
+ * they had before Unit 3 and are brought to their Vue pages by the next milestone.
  */
 
 type TabId =
@@ -128,8 +131,11 @@ export function RecordScreen({
   asideTop?: React.ReactNode
   /** What to show instead of the tabs on a doctype with no timeline. */
   body?: React.ReactNode
-  /** The side panel's head as `Lead.vue` draws it: the name bar, the image, the title, the actions. */
-  profile?: boolean
+  /**
+   * The side panel's head as `Lead.vue` or `Deal.vue` draws it: the name bar, the image (a
+   * deal's is its organization's logo), the title, the actions.
+   */
+  profile?: 'lead' | 'deal'
   /** `lead_owner` or `deal_owner`: the owner field the assignment follows. */
   ownerField?: string
   /** The header's Convert to Deal (`Lead.vue`). */
@@ -144,6 +150,9 @@ export function RecordScreen({
   const [showConvert, setShowConvert] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [box, setBox] = useState<'email' | 'comment' | null>(null)
+  const [newOrganization, setNewOrganization] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const isDeal = doctype === 'CRM Deal'
 
   const whatsappEnabled = useQuery({
     queryKey: ['whatsapp-enabled'],
@@ -165,9 +174,27 @@ export function RecordScreen({
     record.save.mutate(changes, {
       onSuccess: () => {
         if (Object.hasOwn(changes, 'status')) void record.reloadSections()
+        // `reloadResources`: the owner's change reassigns the record on the server.
+        if (ownerField && Object.hasOwn(changes, ownerField)) {
+          void queryClient.invalidateQueries({ queryKey: ['assignees', doctype, name] })
+        }
       },
     })
   }
+
+  /** `Deal.vue`'s `getParsedSections`: Organization offers Create New and opens the organization. */
+  const linkActions: Record<string, LinkActions> | undefined = isDeal
+    ? {
+        organization: {
+          create: (text, close) => {
+            setNewOrganization(text)
+            close()
+          },
+          open: (organization) =>
+            void navigate({ to: '/organizations/$organizationId', params: { organizationId: organization } }),
+        },
+      }
+    : undefined
 
   const errorPage = record.error ? loadErrorPage(record.error) : null
   const title = doc
@@ -291,6 +318,7 @@ export function RecordScreen({
           >
             {profile ? (
               <RecordProfile
+                variant={profile}
                 name={name}
                 doc={doc}
                 title={title}
@@ -304,14 +332,22 @@ export function RecordScreen({
                 onImage={(image) => saveFields({ image })}
               />
             ) : null}
-            {doc.sla_status || !profile ? <SlaSection doc={doc} onUpdateField={(field, value) => saveFields({ [field]: value })} /> : null}
+            {doc.sla_status ? <SlaSection doc={doc} onUpdateField={(field, value) => saveFields({ [field]: value })} /> : null}
             {asideTop}
             <SidePanel
               sections={record.sections}
               doc={doc}
               onFieldChange={(fieldname, value) => saveFields({ [fieldname]: value })}
+              linkActions={linkActions}
               customSections={
-                doctype === 'CRM Deal' ? { contacts_section: <ContactsSection dealId={name} /> } : undefined
+                isDeal
+                  ? {
+                      contacts_section: {
+                        body: <DealContactsList dealId={name} />,
+                        actions: <DealContactsAdd dealId={name} organization={doc.organization as string | null} />,
+                      },
+                    }
+                  : undefined
               }
             />
             {profile ? null : <LinkedDocs doctype={doctype} name={name} />}
@@ -319,6 +355,19 @@ export function RecordScreen({
         </div>
       )}
 
+      {isDeal ? (
+        <CreateModal
+          doctype="CRM Organization"
+          title="Organization"
+          open={newOrganization !== null}
+          onOpenChange={(open) => !open && setNewOrganization(null)}
+          behaviour={{
+            ...organizationModal,
+            initial: () => ({ ...organizationModal.initial?.(), organization_name: newOrganization ?? '' }),
+          }}
+          onCreated={(organization) => saveFields({ organization })}
+        />
+      ) : null}
       {convertToDeal && doc ? (
         <ConvertToDealModal lead={doc} open={showConvert} onOpenChange={setShowConvert} />
       ) : null}
@@ -530,12 +579,14 @@ function CommunicationArea({
 }
 
 /**
- * The head of `Lead.vue`'s side panel: the record's name (a click copies it), the image (upload,
- * change or remove), the title, and the actions: Make a Call (when a call integration is on),
- * Send an Email, Go to Website, Attach a File, and Delete for a user the record's permissions
- * allow to delete it.
+ * The head of `Lead.vue`'s and `Deal.vue`'s side panel: the record's name (a click copies it),
+ * the image (a lead's to upload, change or remove; a deal's is its organization's logo), the
+ * title, and the actions: Make a Call (when a call integration is on; a deal calls its primary
+ * contact), Send an Email, Go to Website, Attach a File, and Delete for a user the record's
+ * permissions allow to delete it.
  */
 function RecordProfile({
+  variant,
   name,
   doc,
   title,
@@ -545,6 +596,7 @@ function RecordProfile({
   onDelete,
   onImage,
 }: {
+  variant: 'lead' | 'deal'
   name: string
   doc: Record<string, unknown>
   title: string
@@ -562,7 +614,34 @@ function RecordProfile({
     staleTime: Infinity,
     retry: false,
   })
-  const image = typeof doc.image === 'string' ? doc.image : ''
+  const isDeal = variant === 'deal'
+  const organizationName = isDeal && typeof doc.organization === 'string' ? doc.organization : ''
+  const organization = useDoc<{ name?: string; organization_logo?: string }>('CRM Organization', organizationName, {
+    enabled: Boolean(organizationName),
+    retry: false,
+  })
+  const contacts = useDealContacts(isDeal ? name : '')
+  const image = isDeal
+    ? (organization.data?.organization_logo ?? '')
+    : typeof doc.image === 'string'
+      ? doc.image
+      : ''
+
+  function makeCall() {
+    let number = doc.mobile_no
+    if (isDeal) {
+      // `triggerCall`: the deal's primary contact's mobile number.
+      const primary = contacts.data?.find((contact) => contact.is_primary)
+      if (!primary) return void toast.error('No Primary Contact Set')
+      if (!primary.mobile_no) return void toast.error('No Mobile Number Set')
+      number = primary.mobile_no
+    } else if (!number) {
+      return void toast.error('Please set a mobile number to make calls')
+    }
+    void call('crm.integrations.exotel.handler.make_a_call', { to_number: number }).catch((error) =>
+      toast.error(errorMessage(error)),
+    )
+  }
 
   async function copyName() {
     try {
@@ -620,54 +699,56 @@ function RecordProfile({
             if (file) void uploadImage(file)
           }}
         />
-        <div className="group relative size-12 shrink-0">
-          <Avatar image={image} label={title} className="size-12 text-xl" />
-          {image ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Change image"
-                  className="absolute inset-x-0 bottom-0 flex h-6 items-center justify-center rounded-b-full bg-black/40 text-xs text-white opacity-0 group-hover:opacity-100"
-                >
-                  {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem onSelect={() => fileInput.current?.click()}>Change Image</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onImage('')}>Remove Image</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <button
-              type="button"
-              aria-label="Upload Image"
-              onClick={() => fileInput.current?.click()}
-              className="absolute inset-x-0 bottom-0 flex h-6 items-center justify-center rounded-b-full bg-black/40 text-xs text-white opacity-0 group-hover:opacity-100"
-            >
-              {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
-            </button>
-          )}
-        </div>
+        {isDeal ? (
+          <Tooltip text="Organization Logo">
+            <div className="group relative size-12 shrink-0" data-testid="record-logo">
+              <Avatar image={image} label={title} className="size-12 text-xl" />
+            </div>
+          </Tooltip>
+        ) : (
+          <div className="group relative size-12 shrink-0">
+            <Avatar image={image} label={title} className="size-12 text-xl" />
+            {image ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Change image"
+                    className="absolute inset-x-0 bottom-0 flex h-6 items-center justify-center rounded-b-full bg-black/40 text-xs text-white opacity-0 group-hover:opacity-100"
+                  >
+                    {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onSelect={() => fileInput.current?.click()}>Change Image</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onImage('')}>Remove Image</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <button
+                type="button"
+                aria-label="Upload Image"
+                onClick={() => fileInput.current?.click()}
+                className="absolute inset-x-0 bottom-0 flex h-6 items-center justify-center rounded-b-full bg-black/40 text-xs text-white opacity-0 group-hover:opacity-100"
+              >
+                {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex flex-col gap-2.5 truncate">
-          <Tooltip text={(doc.lead_name as string) || 'Set First Name'}>
+          <Tooltip
+            text={
+              isDeal ? organization.data?.name || 'Set an Organization' : (doc.lead_name as string) || 'Set First Name'
+            }
+          >
             <div className="truncate text-3xl font-medium text-ink-gray-9" data-testid="record-title">
               {title}
             </div>
           </Tooltip>
           <div className="flex gap-1.5">
             {anyCallIntegration(callEnabled.data) ? (
-              <ProfileButton
-                label="Make a Call"
-                icon={Phone}
-                onClick={() =>
-                  doc.mobile_no
-                    ? void call('crm.integrations.exotel.handler.make_a_call', { to_number: doc.mobile_no }).catch(
-                        (error) => toast.error(errorMessage(error)),
-                      )
-                    : toast.error('Please set a mobile number to make calls')
-                }
-              />
+              <ProfileButton label="Make a Call" icon={Phone} onClick={makeCall} />
             ) : null}
             <ProfileButton
               label="Send an Email"

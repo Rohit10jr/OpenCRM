@@ -417,6 +417,22 @@ export const ROUTES = {
     route: '/api/v1/deals/<name>/contacts/',
     nameFrom: 'name',
   },
+  /** `Deal.vue`'s contacts section: the deal in the route, `contact` in the body. */
+  'crm.fcrm.doctype.crm_deal.crm_deal.add_contact': {
+    method: 'POST',
+    route: '/api/v1/deals/<name>/add-contact/',
+    nameFrom: 'deal',
+  },
+  'crm.fcrm.doctype.crm_deal.crm_deal.remove_contact': {
+    method: 'POST',
+    route: '/api/v1/deals/<name>/remove-contact/',
+    nameFrom: 'deal',
+  },
+  'crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact': {
+    method: 'POST',
+    route: '/api/v1/deals/<name>/set-primary-contact/',
+    nameFrom: 'deal',
+  },
   /** `DealModal.vue`'s create: `doc` in the body; answers the new deal's name. */
   'crm.fcrm.doctype.crm_deal.crm_deal.create_deal': {
     method: 'POST',

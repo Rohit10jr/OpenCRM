@@ -11,7 +11,9 @@ import { ErrorMessage } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
 import { statusDotClass } from '@/list/statusColor'
 import type { CrmStatus } from '@/list/useLookups'
+import { CreateModal } from './CreateModal'
 import { LinkCombobox } from './LinkCombobox'
+import { createDocumentModal } from './quickModals'
 
 /**
  * The header's status dropdown (`Lead.vue`, `statusOptions`): the current status with its
@@ -81,7 +83,10 @@ export function StatusChange({
   )
 }
 
-/** `LostReasonModal.vue`: a reason from `CRM Lost Reason`, notes required for "Other". */
+/**
+ * `LostReasonModal.vue`: a reason from `CRM Lost Reason` (Create New opens New Lost Reason and
+ * chooses the new one), notes required for "Other".
+ */
 function LostReasonDialog({
   doctype,
   initialReason,
@@ -98,6 +103,7 @@ function LostReasonDialog({
   const [reason, setReason] = useState(initialReason)
   const [notes, setNotes] = useState(initialNotes)
   const [error, setError] = useState('')
+  const [creating, setCreating] = useState<string | null>(null)
 
   function save() {
     if (!reason) return setError('Lost Reason is required')
@@ -118,7 +124,15 @@ function LostReasonDialog({
               Lost Reason <span className="text-red-500">*</span>
             </div>
             <div className="rounded border border-outline-gray-2">
-              <LinkCombobox doctype="CRM Lost Reason" value={reason} onChange={(value) => setReason(value ?? '')} />
+              <LinkCombobox
+                doctype="CRM Lost Reason"
+                value={reason}
+                onChange={(value) => setReason(value ?? '')}
+                onCreate={(text, close) => {
+                  setCreating(text)
+                  close()
+                }}
+              />
             </div>
           </div>
           <div>
@@ -146,6 +160,14 @@ function LostReasonDialog({
             </Button>
           </div>
         </div>
+        <CreateModal
+          doctype="CRM Lost Reason"
+          title="Lost Reason"
+          open={creating !== null}
+          onOpenChange={(open) => !open && setCreating(null)}
+          behaviour={createDocumentModal('CRM Lost Reason', { lost_reason: creating ?? '' })}
+          onCreated={(name) => setReason(name)}
+        />
       </DialogContent>
     </Dialog>
   )

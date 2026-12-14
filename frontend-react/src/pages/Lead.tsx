@@ -14,7 +14,7 @@ export function LeadPage() {
       titleField="lead_name"
       backTo="/leads/view"
       backLabel="Leads"
-      profile
+      profile="lead"
       ownerField="lead_owner"
       convertToDeal
     />

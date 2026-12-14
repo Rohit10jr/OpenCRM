@@ -204,6 +204,38 @@ describe('resolveRoute', () => {
     })
   })
 
+  it('changes a deal’s contacts through the deal’s own routes, the contact in the body', () => {
+    expect(resolveRoute('crm.fcrm.doctype.crm_deal.crm_deal.add_contact', { deal: 'D-1', contact: 'C 1' })).toEqual({
+      method: 'POST',
+      url: '/api/v1/deals/D-1/add-contact/',
+      data: { contact: 'C 1' },
+    })
+    expect(resolveRoute('crm.fcrm.doctype.crm_deal.crm_deal.remove_contact', { deal: 'D-1', contact: 'C 1' })).toEqual({
+      method: 'POST',
+      url: '/api/v1/deals/D-1/remove-contact/',
+      data: { contact: 'C 1' },
+    })
+    expect(
+      resolveRoute('crm.fcrm.doctype.crm_deal.crm_deal.set_primary_contact', { deal: 'D-1', contact: 'C 1' }),
+    ).toEqual({ method: 'POST', url: '/api/v1/deals/D-1/set-primary-contact/', data: { contact: 'C 1' } })
+  })
+
+  it('removes linked references with the source record in the route and the items in the body', () => {
+    expect(
+      resolveRoute('crm.api.doc.remove_linked_doc_reference', {
+        doctype: 'CRM Deal',
+        docname: 'D-1',
+        items: [{ doctype: 'CRM Task', docname: '7' }],
+        remove_contact: false,
+        delete: false,
+      }),
+    ).toEqual({
+      method: 'POST',
+      url: '/api/v1/deals/D-1/linked-documents/',
+      data: { items: [{ doctype: 'CRM Task', docname: '7' }], remove_contact: false, delete: false },
+    })
+  })
+
   it('uploads a file attached to nothing to files/upload/', () => {
     const form = new FormData()
     form.append('is_private', '0')

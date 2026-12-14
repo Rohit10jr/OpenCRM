@@ -4,9 +4,13 @@ import { Heart, Link2, Unlink } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
+import { unlinkInputs } from '@/list/bulkActions'
 import { Button } from '@/components/ui/button'
 import { parseAssignees } from '@/lib/format'
 import { cn } from '@/lib/utils'
+
+/** One row of `<resource>/<name>/linked-documents/`. */
+type LinkedDoc = { reference_doctype: string; reference_docname: string; title?: string; doc?: string }
 
 /**
  * What else points at this record.
@@ -26,7 +30,7 @@ export function LinkedDocs({ doctype, name }: { doctype: string; name: string })
   const linked = useQuery({
     queryKey: ['linked-docs', doctype, name],
     queryFn: () =>
-      callGet<Record<string, unknown>[]>('crm.api.doc.get_linked_docs_of_document', {
+      callGet<LinkedDoc[]>('crm.api.doc.get_linked_docs_of_document', {
         doctype,
         docname: name,
       }),
@@ -34,13 +38,8 @@ export function LinkedDocs({ doctype, name }: { doctype: string; name: string })
   })
 
   const unlink = useMutation({
-    mutationFn: (row: Record<string, unknown>) =>
-      call('crm.api.doc.remove_linked_doc_reference', {
-        doctype: row.reference_doctype ?? row.doctype,
-        docname: row.reference_name ?? row.name,
-        // The server clears the reference pair rather than deleting the document.
-        remove_contact: false,
-      }),
+    mutationFn: (row: LinkedDoc) =>
+      call('crm.api.doc.remove_linked_doc_reference', unlinkInputs(doctype, name, [row], false)),
     onSuccess: () => {
       toast.success('Link removed')
       queryClient.invalidateQueries({ queryKey: ['linked-docs', doctype, name] })
@@ -64,13 +63,11 @@ export function LinkedDocs({ doctype, name }: { doctype: string; name: string })
         <p className="text-sm text-ink-gray-4">Nothing links here.</p>
       ) : (
         <ul className="flex flex-col gap-1">
-          {rows.map((row, index) => (
-            <li key={String(row.name ?? index)} className="flex items-center gap-2">
+          {rows.map((row) => (
+            <li key={`${row.reference_doctype}:${row.reference_docname}`} className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-base text-ink-gray-7">
-                {String(row.title ?? row.name ?? '')}
-                <span className="ml-1.5 text-sm text-ink-gray-4">
-                  {String(row.reference_doctype ?? row.doctype ?? '')}
-                </span>
+                {row.title || row.reference_docname}
+                <span className="ml-1.5 text-sm text-ink-gray-4">{row.reference_doctype}</span>
               </span>
               <Button
                 variant="ghost"

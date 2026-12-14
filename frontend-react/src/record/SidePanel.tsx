@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ArrowUpRight, ChevronRight } from 'lucide-react'
 import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { FieldInput } from './FieldInput'
@@ -22,15 +22,22 @@ export function SidePanel({
   doc,
   onFieldChange,
   customSections,
+  linkActions,
 }: {
   sections: PanelSection[]
   doc: Record<string, unknown> | undefined
   onFieldChange: (fieldname: string, value: unknown) => void
   /**
-   * Bodies for sections the layout declares with no columns, keyed by section name: the Deal
-   * layout's `contacts_section` carries `contacts` rather than `columns`.
+   * Sections the page draws itself, keyed by section name, with the buttons beside their label
+   * (the `#default` and `#actions` slots): the Deal layout's `contacts_section` carries
+   * `contacts` rather than `columns`.
    */
-  customSections?: Record<string, React.ReactNode>
+  customSections?: Record<string, { body: React.ReactNode; actions?: React.ReactNode }>
+  /**
+   * What a page adds to a Link field (`field.create`, `field.link`): "Create New" in its list,
+   * and an arrow that opens the linked record.
+   */
+  linkActions?: Record<string, LinkActions>
 }) {
   const values = doc ?? {}
   const parsed = sections.map((section) => {
@@ -52,8 +59,13 @@ export function SidePanel({
           <div key={section.name} className="flex flex-col" data-section={section.name}>
             {index !== firstVisible ? <div className="h-px w-full border-t border-outline-gray-1" /> : null}
             <div className="p-1 sm:p-3">
-              <Section label={section.label} hideLabel={!section.label} opened={section.opened ?? true}>
-                {custom ?? (
+              <Section
+                label={section.label}
+                hideLabel={!section.label}
+                opened={section.opened ?? true}
+                actions={custom?.actions}
+              >
+                {custom?.body ?? (
                   <div className="flex flex-col gap-1.5">
                     {fields
                       .filter((field) => field.visible)
@@ -63,6 +75,7 @@ export function SidePanel({
                           field={field}
                           value={values[field.fieldname]}
                           onCommit={(value) => onFieldChange(field.fieldname, value)}
+                          actions={linkActions?.[field.fieldname]}
                         />
                       ))}
                   </div>
@@ -76,17 +89,25 @@ export function SidePanel({
   )
 }
 
+export type LinkActions = {
+  create?: (text: string, close: () => void) => void
+  open?: (value: string) => void
+}
+
 const TEXTAREA_TYPES = new Set(['Small Text', 'Text', 'Long Text', 'Code'])
 
 function FieldRow({
   field,
   value,
   onCommit,
+  actions,
 }: {
   field: ParsedPanelField
   value: unknown
   onCommit: (value: unknown) => void
+  actions?: LinkActions
 }) {
+  const isLink = field.fieldtype === 'Link'
   const textarea = TEXTAREA_TYPES.has(field.fieldtype)
   const wide = field.fieldtype === 'Button' || field.fieldtype === 'HTML'
   return (
@@ -116,9 +137,26 @@ function FieldRow({
               value={value}
               disabled={field.readOnly}
               onCommit={onCommit}
+              onCreate={isLink ? actions?.create : undefined}
             />
           )}
         </div>
+        {isLink && actions?.open && value ? (
+          <div className="ml-1">
+            <button
+              type="button"
+              aria-label={`Open ${field.label}`}
+              data-testid={`open-${field.fieldname}`}
+              onClick={(event) => {
+                event.stopPropagation()
+                actions.open?.(String(value))
+              }}
+              className="text-ink-gray-5 hover:text-ink-gray-8"
+            >
+              <ArrowUpRight className="h-4 w-4 shrink-0" />
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   )
@@ -129,11 +167,13 @@ function Section({
   label,
   hideLabel,
   opened,
+  actions,
   children,
 }: {
   label?: string
   hideLabel?: boolean
   opened: boolean
+  actions?: React.ReactNode
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(opened)
@@ -150,6 +190,7 @@ function Section({
             <ChevronRight className={cn('h-4 w-4 transition-transform', open && 'rotate-90')} />
             <span>{label || 'Untitled'}</span>
           </button>
+          {actions}
         </div>
       )}
       {open ? children : null}
