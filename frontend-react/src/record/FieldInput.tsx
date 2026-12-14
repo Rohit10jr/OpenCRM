@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RichTextEditor } from '@/components/RichText'
+import { useBootValues } from '@/components/layout/useShellData'
 import { Input } from '@/components/ui/input'
 import { Avatar, Checkbox } from '@/components/ui/primitives'
 import { useUsers } from '@/list/useLookups'
 import { toLocalInput } from '@/lib/format'
+import { flt, formattedCurrency, formattedFloat, formattedPercent, type Sysdefaults } from '@/lib/numberFormat'
 import { cn } from '@/lib/utils'
 import { isSearchable } from '@/api/routes'
 import { LinkCombobox } from './LinkCombobox'
@@ -27,6 +29,7 @@ export function FieldInput({
   onCommit,
   disabled,
   onCreate,
+  doc,
 }: {
   field: PanelField
   value: unknown
@@ -34,6 +37,8 @@ export function FieldInput({
   disabled?: boolean
   /** A Link's "Create New" (`Link.vue`'s `onCreate`), where the page offers one. */
   onCreate?: (text: string, close: () => void) => void
+  /** The document the field is on: a Currency's `options` names its currency field there. */
+  doc?: Record<string, unknown>
 }) {
   const readOnly = disabled || Boolean(field.read_only)
 
@@ -91,9 +96,15 @@ export function FieldInput({
         />
       )
 
+    // `SidePanelLayout.vue` and `Field.vue`: a `FormattedInput` showing the formatted value
+    // (focused too, all of it selected); what is typed is read with `flt`.
     case 'Currency':
     case 'Float':
     case 'Percent':
+      return (
+        <FormattedNumber field={field} value={value} doc={doc} onCommit={onCommit} disabled={readOnly} />
+      )
+
     case 'Int':
       return (
         <TextLike
@@ -162,6 +173,106 @@ export function FieldInput({
         />
       )
   }
+}
+
+/** `window.sysdefaults` from the boot values; empty until they arrive. */
+export function useSysdefaults(): Sysdefaults {
+  return useBootValues().data?.sysdefaults ?? {}
+}
+
+/** The text a Currency, Float or Percent field shows (`getFormatted*` of `stores/meta.js`). */
+export function formattedNumber(
+  field: PanelField,
+  doc: Record<string, unknown>,
+  defaults: Sysdefaults,
+  parentDoc?: Record<string, unknown> | null,
+): string {
+  const numberField = { fieldname: field.fieldname, precision: field.precision, options: field.options }
+  if (field.fieldtype === 'Currency') return formattedCurrency(numberField, doc, defaults, parentDoc)
+  if (field.fieldtype === 'Percent') return formattedPercent(numberField, doc, defaults)
+  return formattedFloat(numberField, doc, defaults)
+}
+
+/**
+ * `FormattedInput.vue`: shows `display` while not focused and `editing` while focused (all of it
+ * selected), and commits on change, that is on leaving it or Enter, only when the text changed.
+ */
+export function FormattedInput({
+  display,
+  editing,
+  onCommit,
+  disabled,
+  placeholder,
+  className,
+  ariaLabel,
+}: {
+  display: string
+  editing: string
+  onCommit: (text: string) => void
+  disabled?: boolean
+  placeholder?: string
+  className?: string
+  ariaLabel?: string
+}) {
+  const [focused, setFocused] = useState(false)
+  const [draft, setDraft] = useState(editing)
+  const ref = useRef<HTMLInputElement>(null)
+  // Selected once the editing text is in the box, before any key reaches it (`nextTick` in Vue).
+  useLayoutEffect(() => {
+    if (focused) ref.current?.select()
+  }, [focused])
+  return (
+    <Input
+      ref={ref}
+      type="text"
+      aria-label={ariaLabel}
+      value={focused ? draft : display}
+      placeholder={placeholder}
+      disabled={disabled}
+      className={className ?? 'border-transparent bg-transparent hover:border-outline-gray-2 focus:border-outline-gray-2'}
+      onFocus={() => {
+        setDraft(editing)
+        setFocused(true)
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        setFocused(false)
+        if (draft !== editing) onCommit(draft)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          e.currentTarget.blur()
+        }
+      }}
+    />
+  )
+}
+
+function FormattedNumber({
+  field,
+  value,
+  doc,
+  onCommit,
+  disabled,
+}: {
+  field: PanelField
+  value: unknown
+  doc?: Record<string, unknown>
+  onCommit: (value: unknown) => void
+  disabled?: boolean
+}) {
+  const defaults = useSysdefaults()
+  const text = formattedNumber(field, { ...doc, [field.fieldname]: value }, defaults)
+  return (
+    <FormattedInput
+      display={text}
+      editing={text}
+      placeholder={field.placeholder}
+      disabled={disabled}
+      onCommit={(typed) => onCommit(flt(typed, defaults))}
+    />
+  )
 }
 
 /** The textarea twin of `TextLike`: same draft-then-commit-on-blur contract. */
@@ -263,7 +374,9 @@ function SelectInput({
       value={String(value ?? '')}
       disabled={disabled}
       onChange={(e) => onCommit(e.target.value)}
-      className={selectClass}
+      // An empty select reads as its placeholder, in the placeholder's colour, as the other
+      // empty fields do.
+      className={cn(selectClass, value == null || value === '' ? 'text-ink-gray-4' : 'text-ink-gray-8')}
     >
       {/* The stored value can be empty even when no choice is; without this the select
           would display the first choice for a field that is genuinely unset. */}
@@ -271,7 +384,7 @@ function SelectInput({
         <option value="">{field.placeholder ?? '—'}</option>
       )}
       {choices.map((choice) => (
-        <option key={choice.value} value={choice.value}>
+        <option key={choice.value} value={choice.value} className="text-ink-gray-8">
           {choice.label || '—'}
         </option>
       ))}
@@ -373,6 +486,6 @@ export function linkSearchTarget(field: Pick<PanelField, 'options'>): string | n
 }
 
 const selectClass = cn(
-  'h-8 w-full truncate rounded border border-transparent bg-transparent px-2 text-base text-ink-gray-8',
+  'h-8 w-full truncate rounded border border-transparent bg-transparent px-2 text-base',
   'hover:border-outline-gray-2 focus:border-outline-gray-2 focus:outline-none disabled:opacity-50',
 )

@@ -42,6 +42,8 @@ export function LikeButton({
       variant="ghost"
       size="icon"
       title={liked ? 'Unlike' : 'Like'}
+      aria-label={liked ? 'Unlike' : 'Like'}
+      aria-pressed={liked}
       onClick={() => toggle.mutate()}
     >
       <Heart className={cn('h-4 w-4', liked && 'fill-red-500 text-red-500')} />

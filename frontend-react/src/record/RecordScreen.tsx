@@ -49,10 +49,11 @@ import { ConvertToDealModal } from './ConvertToDealModal'
 import { DataTab } from './DataTab'
 import { EmailComposer } from './EmailComposer'
 import { ErrorPage } from './ErrorPage'
+import { withStatusProbability } from './forecasting'
 import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
-import { ContactProfile, OrganizationProfile } from './RecordProfiles'
+import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
 import { LinkedRecords, NoteRow, TaskRow } from './LinkedRecords'
 import { anyCallIntegration, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
 import { SidePanel, type LinkActions } from './SidePanel'
@@ -187,6 +188,22 @@ export function RecordScreen({
   }
 
   /**
+   * `triggerStatusChange`: on a deal the new status's probability is read and saved with it
+   * (`forecasting.ts`); a failed read saves nothing, as the script's error stops Vue's save.
+   */
+  function changeStatus(patch: Record<string, unknown>) {
+    void withStatusProbability(doctype, patch, (value) =>
+      callGet<{ probability?: unknown }>('frappe.client.get_value', {
+        doctype: 'CRM Deal Status',
+        fieldname: 'probability',
+        filters: { name: value },
+      }).then((row) => row?.probability),
+    )
+      .then((changes) => saveFields(changes))
+      .catch((error) => toast.error(errorMessage(error)))
+  }
+
+  /**
    * `Organization.vue`'s `beforeFieldChange`: a new Organization Name renames the organization
    * (its name is that field) and opens it under the new name; any other field is saved.
    */
@@ -265,7 +282,7 @@ export function RecordScreen({
                 colour={getStatus(status)?.color}
                 lostReason={doc.lost_reason as string | null}
                 lostNotes={doc.lost_notes as string | null}
-                onChange={saveFields}
+                onChange={changeStatus}
               />
             ) : null}
             {convertToDeal ? (
@@ -475,7 +492,7 @@ function TabBody({
   record: ReturnType<typeof useRecord>
   onNewEmail: () => void
   onNewComment: () => void
-  onSaveData: (changes: Record<string, unknown>) => void
+  onSaveData: (changes: Record<string, unknown>, onSaved: () => void) => void
   reloadTimeline: () => void
 }) {
   if (tab === 'activity' || tab === 'emails' || tab === 'comments') {
@@ -732,13 +749,11 @@ function RecordProfile({
       toast.error('Only image files are allowed')
       return
     }
-    const form = new FormData()
-    form.append('file', file, file.name)
-    form.append('is_private', '0')
     setUploading(true)
     try {
-      const uploaded = await call<{ file_url?: string }>('upload_file/unattached', form)
-      if (uploaded?.file_url) onImage(uploaded.file_url)
+      // `Lead.vue`'s `FileUploader` changes nothing: private, folder Home, as on a contact.
+      const url = await uploadProfileImage(file)
+      if (url) onImage(url)
     } catch (error) {
       toast.error(errorMessage(error))
     } finally {

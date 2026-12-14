@@ -17,7 +17,22 @@ import type { ActivitiesPayload, PanelSection } from './types'
 /** The two record types that have a timeline (`<resource>/<name>/activities/`). */
 const DOCTYPES_WITH_ACTIVITIES = new Set(['CRM Deal', 'CRM Lead'])
 
-type DoctypeMeta = { docs?: { name: string; title_field?: string; fields?: MetaField[] }[] }
+type DoctypeMeta = {
+  docs?: { name: string; title_field?: string; editable_grid?: number; fields?: MetaField[] }[]
+}
+
+/**
+ * `getMeta(doctype)` (`stores/meta.js`): `getdoctype` with its child tables' metas
+ * (`with_parent`), read once.
+ */
+export function useDoctypeMeta(doctype: string) {
+  return useQuery({
+    queryKey: ['doctype_meta', doctype],
+    queryFn: () =>
+      callEnvelope<DoctypeMeta>('frappe.desk.form.load.getdoctype', { doctype, with_parent: 1 }),
+    staleTime: Infinity,
+  })
+}
 
 export type DocPermissions = {
   read?: boolean
@@ -43,12 +58,7 @@ export function useRecord(doctype: string, name: string) {
   }, [doc.error])
 
   /** The doctype's fields (`stores/meta.js`): the title field and the mandatory check. */
-  const meta = useQuery({
-    queryKey: ['doctype_meta', doctype],
-    queryFn: () =>
-      callEnvelope<DoctypeMeta>('frappe.desk.form.load.getdoctype', { doctype, with_parent: 1 }),
-    staleTime: Infinity,
-  })
+  const meta = useDoctypeMeta(doctype)
   const doctypeMeta = meta.data?.docs?.find((row) => row.name === doctype)
 
   /** The side panel's layout: site-wide configuration, the same for every record of a type. */
