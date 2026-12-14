@@ -352,3 +352,18 @@ Until the full list arrives, Vue asks `users/info/` for any name it has not seen
 name's local part (`ada` for `ada@example.com`), the same stub Vue shows while it waits.
 
 **Us:** *Gap*: seen only for a name outside the directory in the first seconds after sign-in.
+
+## 23. Sign-out with an expired access token revokes the refresh token it ends with
+
+**Where:** `frontend-react/src/api/client.ts` (`callLogout`), `src/auth/session.tsx`; Vue:
+`stores/session.js` (`logout`, `makeParams`), `auth/jwtRequest.js`.
+
+Signing out sends the refresh token so the backend blacklists it. With an expired access token
+the call is refused with 401, the client refreshes (the backend blacklists the old refresh token
+and issues a new one) and sends the call again. Vue sends again the body it built first, with
+the old token, so the new refresh token stays valid after sign-out. React writes the body when
+the request goes out, so the second call carries the new token and it is the one blacklisted.
+Nothing a user sees changes: both end on the login page.
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/transport-3` review). Nothing reads the
+token left valid.

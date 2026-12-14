@@ -3,7 +3,7 @@ import axios, {
   type AxiosInstance,
   type InternalAxiosRequestConfig,
 } from 'axios'
-import { clearTokens, getAccessToken, refreshAccessToken } from '@/auth/tokens'
+import { clearTokens, getAccessToken, getRefreshToken, refreshAccessToken } from '@/auth/tokens'
 import { resolveRoute, type Inputs, type RoutePath } from './routes'
 
 /**
@@ -147,4 +147,25 @@ export async function call<T = unknown>(path: RoutePath, args: Inputs = {}): Pro
  */
 export function callGet<T = unknown>(path: RoutePath, params: Inputs = {}): Promise<T> {
   return call<T>(path, params)
+}
+
+/**
+ * Sign-out's call: `logout` with the refresh token, so the backend blacklists it
+ * (`stores/session.js`; `docs/FINDINGS.md` 35).
+ *
+ * The body is written each time the request goes out, not once when it is made. With an
+ * expired or refused access token the call answers 401, the interceptor refreshes (which
+ * blacklists the old refresh token and stores a new one) and replays it; a body built
+ * beforehand would replay the old token and leave the new one valid after sign-out. axios
+ * runs `transformRequest` again on the replay, so it reads the token stored by then. Vue
+ * sends the body built beforehand (VUE_DIVERGENCES.md 23).
+ */
+export async function callLogout(): Promise<void> {
+  const { method, url } = resolveRoute('logout')
+  await client.request({
+    method,
+    url,
+    headers: { 'Content-Type': 'application/json' },
+    transformRequest: [() => JSON.stringify({ refresh: getRefreshToken() || '' })],
+  })
 }

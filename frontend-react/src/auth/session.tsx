@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { call } from '@/api/client'
-import { clearTokens, getRefreshToken, getTokenUser, setTokens, type TokenPair } from './tokens'
+import { call, callLogout } from '@/api/client'
+import { clearTokens, getTokenUser, setTokens, type TokenPair } from './tokens'
 
 /**
  * Who is signed in. The React answer to `stores/session.js`.
@@ -65,8 +65,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     try {
       // JWT PATCH: hand the backend the refresh token so it can blacklist it, as
       // `stores/session.js` does (`docs/FINDINGS.md` 35); the access token lives until it
-      // expires.
-      await call('logout', { refresh: getRefreshToken() || '' })
+      // expires. The token current when the request goes out (`callLogout`).
+      await callLogout()
     } finally {
       // Drop the tokens locally even if the call failed, or a server hiccup would leave the
       // user stuck signed in.
