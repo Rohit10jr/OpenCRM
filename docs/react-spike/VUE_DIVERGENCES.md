@@ -917,7 +917,9 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   name.** `AttachmentArea.vue` reads `file_type`, which neither backend sends with a record's
   attachments, so Vue on backend_v2 shows every attachment with the text icon and no preview.
   React reads the extension from the name, which is what upstream's `file_type` holds. A preview
-  is always an `<img>`, an SVG included, so nothing in a file runs.
+  is always an `<img>`, an SVG included, so nothing in a file runs, and only of a file the app
+  serves itself (`/files/…`, `/private/files/…`): a stored web link to an image shows the icon, so
+  drawing the tab requests nothing from another host.
 * **A refused privacy change or delete shows the backend's sentence in a toast**, and the dialog
   stays open. Vue's dialog action has no catch: the dialog stays open and nothing is said.
 * **A link stays in the dialog until the backend answers, and a refusal shows under the field**

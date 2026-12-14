@@ -50,6 +50,16 @@ export function safeFileUrl(url: unknown): string | undefined {
   return typeof url === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(url) ? url : undefined
 }
 
+/**
+ * The address of an attachment's preview: an image by its name, and only a file the app serves
+ * itself (`/files/…`, `/private/files/…`). A stored web link gets the icon, so drawing the tab
+ * requests nothing from another host.
+ */
+export function previewUrl(fileName: unknown, fileUrl: unknown): string | undefined {
+  if (!isImage(fileExtension(fileName))) return undefined
+  return typeof fileUrl === 'string' && /^\/(private\/)?files\//.test(fileUrl) ? fileUrl : undefined
+}
+
 export type UploaderDefaults = {
   allowed_file_types?: string[] | string | null
   max_file_size?: number | null

@@ -168,7 +168,8 @@ export async function run(ctx) {
     fromLead: path.join(dir, `${filePrefix}from-lead.txt`),
   }
   const base = (file) => path.basename(file)
-  const linkName = `${filePrefix}link.pdf`
+  // An image by its name, so the row would draw a preview if it fetched a web link.
+  const linkName = `${filePrefix}link.png`
   const textBody = `${tag} public notes ${randomBytes(4).toString('hex')}`
   const commentText = `${tag} comment file ${randomBytes(4).toString('hex')}`
   /** Browser requests to example.com: none may leave (a link is stored, never opened). */
