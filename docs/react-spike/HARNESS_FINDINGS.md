@@ -52,7 +52,7 @@ you would only see your task after reloading the page by hand.
 The harness caught it because its task step reloads before asserting. Without that reload
 it would have passed on a feature that does not work.
 
-**Fixed:** invalidate `['activities', parentName]`.
+**Fixed:** invalidate `['activities', parentName]`. (`react/activities-2` replaced `LinkedRecords.tsx` with `TaskArea.tsx` and `NoteArea.tsx`; a saved, changed or deleted task or note still reloads `['activities', name]`.)
 
 ---
 
