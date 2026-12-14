@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RichTextEditor } from '@/components/RichText'
 import { useBootValues } from '@/components/layout/useShellData'
 import { Input } from '@/components/ui/input'
@@ -217,6 +217,10 @@ export function FormattedInput({
   const [focused, setFocused] = useState(false)
   const [draft, setDraft] = useState(editing)
   const ref = useRef<HTMLInputElement>(null)
+  // Selected once the editing text is in the box, before any key reaches it (`nextTick` in Vue).
+  useLayoutEffect(() => {
+    if (focused) ref.current?.select()
+  }, [focused])
   return (
     <Input
       ref={ref}
@@ -229,7 +233,6 @@ export function FormattedInput({
       onFocus={() => {
         setDraft(editing)
         setFocused(true)
-        requestAnimationFrame(() => ref.current?.select())
       }}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {

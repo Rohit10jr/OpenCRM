@@ -14,12 +14,15 @@ export function FieldLayoutForm({
   doc,
   onChange,
   linkActions,
+  renderField,
 }: {
   sections: (PanelSection & { columns: { name: string; fields: PanelField[] }[] })[]
   doc: Record<string, unknown>
   onChange: (fieldname: string, value: unknown) => void
   /** A Link's Create New and, beside a set value, its Edit button (`field.create`, `field.edit`). */
   linkActions?: Record<string, LinkActions>
+  /** A control the caller draws itself under the field's label (a child table's grid). */
+  renderField?: (field: PanelField) => React.ReactNode | undefined
 }) {
   return (
     <>
@@ -44,28 +47,30 @@ export function FieldLayoutForm({
                         <span className="text-red-500"> *</span>
                       ) : null}
                     </label>
-                    <div className="flex gap-1">
-                      <div className="min-w-0 flex-1 rounded border border-outline-gray-2">
-                        <FieldInput
-                          field={field}
-                          value={doc[field.fieldname]}
-                          doc={doc}
-                          onCommit={(value) => onChange(field.fieldname, value)}
-                          onCreate={field.fieldtype === 'Link' ? linkActions?.[field.fieldname]?.create : undefined}
-                        />
+                    {renderField?.(field) ?? (
+                      <div className="flex gap-1">
+                        <div className="min-w-0 flex-1 rounded border border-outline-gray-2">
+                          <FieldInput
+                            field={field}
+                            value={doc[field.fieldname]}
+                            doc={doc}
+                            onCommit={(value) => onChange(field.fieldname, value)}
+                            onCreate={field.fieldtype === 'Link' ? linkActions?.[field.fieldname]?.create : undefined}
+                          />
+                        </div>
+                        {field.fieldtype === 'Link' && doc[field.fieldname] && linkActions?.[field.fieldname]?.edit ? (
+                          <Button
+                            type="button"
+                            className="shrink-0"
+                            data-testid={`edit-${field.fieldname}`}
+                            onClick={() => linkActions[field.fieldname].edit?.(String(doc[field.fieldname]))}
+                          >
+                            <SquarePen className="h-4 w-4" />
+                            Edit
+                          </Button>
+                        ) : null}
                       </div>
-                      {field.fieldtype === 'Link' && doc[field.fieldname] && linkActions?.[field.fieldname]?.edit ? (
-                        <Button
-                          type="button"
-                          className="shrink-0"
-                          data-testid={`edit-${field.fieldname}`}
-                          onClick={() => linkActions[field.fieldname].edit?.(String(doc[field.fieldname]))}
-                        >
-                          <SquarePen className="h-4 w-4" />
-                          Edit
-                        </Button>
-                      ) : null}
-                    </div>
+                    )}
                   </div>
                 ))}
               </div>

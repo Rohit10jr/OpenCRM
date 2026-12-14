@@ -475,7 +475,7 @@ function TabBody({
   record: ReturnType<typeof useRecord>
   onNewEmail: () => void
   onNewComment: () => void
-  onSaveData: (changes: Record<string, unknown>) => void
+  onSaveData: (changes: Record<string, unknown>, onSaved: () => void) => void
   reloadTimeline: () => void
 }) {
   if (tab === 'activity' || tab === 'emails' || tab === 'comments') {

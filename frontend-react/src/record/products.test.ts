@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeRow, moveRow, newProductRow, productTotals, rowAmounts, type ProductRow } from './products'
+import { changeRow, moveRow, newGridRow, productTotals, rowAmounts, type ProductRow } from './products'
 
 /**
  * The script's cases, worked by hand from `product_details_script_body` (default_rows.json):
@@ -57,7 +57,7 @@ describe('changeRow', () => {
   })
 })
 
-describe('newProductRow', () => {
+describe('newGridRow', () => {
   it('has every field empty, the defaults set and its amounts done, as Grid.vue adds it', () => {
     const fields = [
       { fieldname: 'product_code', fieldtype: 'Link' },
@@ -65,7 +65,7 @@ describe('newProductRow', () => {
       { fieldname: 'rate', fieldtype: 'Currency' },
       { fieldname: 'discount_percentage', fieldtype: 'Percent' },
     ]
-    expect(newProductRow(fields, 3, { doctype: 'CRM Deal', parentfield: 'products' }, 'abcdefghij')).toEqual({
+    expect(newGridRow(fields, 3, { doctype: 'CRM Deal', parentfield: 'products', childDoctype: 'CRM Products' }, 'abcdefghij')).toEqual({
       name: 'abcdefghij',
       __islocal: true,
       idx: 3,
@@ -80,6 +80,11 @@ describe('newProductRow', () => {
       discount_amount: 0,
       net_amount: 0,
     })
+  })
+
+  it('another child table gets no amounts', () => {
+    const row = newGridRow([{ fieldname: 'contact', fieldtype: 'Link' }], 1, { doctype: 'CRM Deal', parentfield: 'contacts', childDoctype: 'CRM Contacts' }, 'x')
+    expect(row).toEqual({ name: 'x', __islocal: true, idx: 1, doctype: 'CRM Contacts', parentfield: 'contacts', parenttype: 'CRM Deal', contact: '' })
   })
 })
 

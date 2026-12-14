@@ -71,13 +71,14 @@ export function changeRow(row: ProductRow, fieldname: string, value: unknown): P
 }
 
 /**
- * `Grid.vue`'s `addRow`, then `products_add`: every field of the child table empty (a Check
- * false), its defaults applied (`qty` 1), a random name, marked local, and its amounts done.
+ * `Grid.vue`'s `addRow`: every field of the child table empty (a Check false), its defaults
+ * applied (`qty` 1), a random name, marked local. A product row then has its amounts done
+ * (`products_add`).
  */
-export function newProductRow(
+export function newGridRow(
   fields: { fieldname: string; fieldtype: string; default?: string | null }[],
   idx: number,
-  parent: { doctype: string; parentfield: string },
+  parent: { doctype: string; parentfield: string; childDoctype: string },
   randomName: string,
 ): ProductRow {
   const row: ProductRow = { name: randomName }
@@ -89,12 +90,15 @@ export function newProductRow(
     name: randomName,
     __islocal: true,
     idx,
-    doctype: 'CRM Products',
+    doctype: parent.childDoctype,
     parentfield: parent.parentfield,
     parenttype: parent.doctype,
   })
-  return { ...row, ...rowAmounts(row) }
+  return parent.childDoctype === PRODUCTS ? { ...row, ...rowAmounts(row) } : row
 }
+
+/** The child table this arithmetic belongs to. */
+export const PRODUCTS = 'CRM Products'
 
 /** `Grid.vue`'s `getDefaultValue` for the types a product row has. */
 function defaultValue(value: string, fieldtype: string): unknown {
@@ -105,6 +109,23 @@ function defaultValue(value: string, fieldtype: string): unknown {
     if (['0', 'false', 'False'].includes(value)) return false
   }
   return value
+}
+
+/**
+ * One cell of a child table changed (`triggerOnChange(fieldname, value, row)`): the row's
+ * value set and, on a product row, its amounts redone.
+ */
+export function setRowValue(
+  rows: ProductRow[],
+  rowName: string,
+  fieldname: string,
+  value: unknown,
+  childDoctype: string,
+): ProductRow[] {
+  return rows.map((row) => {
+    if (row.name !== rowName) return row
+    return childDoctype === PRODUCTS ? changeRow(row, fieldname, value) : { ...row, [fieldname]: value }
+  })
 }
 
 /** `Grid.vue`'s `reorder`: `idx` follows the order shown. */
