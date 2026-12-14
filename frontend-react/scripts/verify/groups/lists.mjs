@@ -1,7 +1,8 @@
 /**
  * The list engine's old steps, written for the old backend and pending until each Unit 2
- * milestone moves its area into a live group: the leads list is `lists-leads`; deals, the
- * other list screens, saved views, kanban and bulk actions are still here.
+ * milestone moves its area into a live group: the leads list is `lists-leads`, the other six
+ * lists and creating from them `lists-pages`; group by, saved views, kanban and bulk actions
+ * are still here.
  */
 export const name = 'lists'
 export const pending = 'unit-2'
@@ -9,36 +10,6 @@ export const signedIn = true
 
 export async function run(ctx) {
   const { page, BASE, step, shot, totalRows } = ctx
-
-  console.log('deals')
-  await step('deals list loads rows', async () => {
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    const rows = await page.$$eval('table tbody tr', (trs) => trs.length)
-    if (rows === 0) throw new Error('table rendered with no rows')
-    console.log(`        ${rows} rows`)
-    await shot(page, 'deals-list')
-  })
-
-  await step('columns menu lists server columns', async () => {
-    const [columnsButton] = await page.$$('xpath/.//button[contains(., "Columns")]')
-    await columnsButton.click()
-    await page.waitForSelector('[role="menuitemcheckbox"]', { timeout: 5000 })
-    await shot(page, 'deals-columns')
-    await page.keyboard.press('Escape')
-  })
-
-  await step('sort by a different field refetches', async () => {
-    const before = await page.$eval('table tbody tr', (tr) => tr.innerText)
-    const [sortButton] = await page.$$('xpath/.//button[contains(., "Sort")]')
-    await sortButton.click()
-    await page.waitForSelector('[role="menuitemradio"]', { timeout: 5000 })
-    const items = await page.$$('[role="menuitemradio"]')
-    await items[0].click()
-    await new Promise((r) => setTimeout(r, 1500))
-    const after = await page.$eval('table tbody tr', (tr) => tr.innerText)
-    console.log(`        first row ${before === after ? 'unchanged' : 'changed'}`)
-    await shot(page, 'deals-sorted')
-  })
 
   /**
    * Filter the deals list on an email taken from the table itself.
@@ -77,17 +48,6 @@ export async function run(ctx) {
     await new Promise((r) => setTimeout(r, 1500))
     return value
   }
-
-  await step('filter narrows the list', async () => {
-    const before = await totalRows()
-    const value = await filterDealsByFirstEmail()
-    const after = await totalRows()
-    console.log(`        ${before} rows, ${after} after filtering email like ${value}`)
-    if (!(after >= 1 && after < before)) {
-      throw new Error(`expected the filter to narrow ${before} rows, got ${after}`)
-    }
-    await shot(page, 'deals-filtered')
-  })
 
   await step('group_by view renders sections', async () => {
     await page.goto(`${BASE}/deals/view/group_by`, { waitUntil: 'domcontentloaded' })
@@ -164,85 +124,6 @@ export async function run(ctx) {
     await shot(page, 'deals-kanban-drag')
   })
 
-  console.log('the other five list screens')
-  for (const [path, label] of [
-    ['/contacts/view', 'Contacts'],
-    ['/organizations/view', 'Organizations'],
-    ['/notes/view', 'Notes'],
-    ['/tasks/view', 'Tasks'],
-    ['/call-logs/view', 'Call Logs'],
-  ]) {
-    await step(`${label} renders`, async () => {
-      await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' })
-      // Either rows or the empty state — both mean the engine ran. Only "Loading…"
-      // persisting, or an error message, is a failure.
-      await page.waitForFunction(
-        () => {
-          const body = document.body.innerText
-          return document.querySelector('table tbody tr') || /No .* found\./.test(body)
-        },
-        { timeout: 15000 },
-      )
-      const rows = await page.$$eval('table tbody tr', (trs) => trs.length).catch(() => 0)
-      console.log(`        ${rows} rows`)
-      await shot(page, `${label.toLowerCase().replace(/\s/g, '-')}-list`)
-    })
-  }
-
-  await step('filters survive a trip to a record and back', async () => {
-    await page.goto(`${BASE}/deals/view`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    await filterDealsByFirstEmail()
-
-    const filtered = await page.$$eval('table tbody tr', (trs) => trs.length)
-    await page.click('table tbody tr td:nth-child(2)')
-    await page.waitForFunction(() => /^\/deals\/CRM-DEAL/.test(location.pathname), {
-      timeout: 15000,
-    })
-    await page.goBack({ waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    await new Promise((r) => setTimeout(r, 1500))
-    const afterBack = await page.$$eval('table tbody tr', (trs) => trs.length)
-    console.log(`        ${filtered} rows filtered, ${afterBack} after back`)
-    if (afterBack !== filtered) throw new Error('the filter was lost on the way back')
-  })
-
-  console.log('creating a record')
-  await step('the Create modal makes a deal and opens it', async () => {
-    await page.goto(`${BASE}/deals/view`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    const before = await totalRows()
-
-    const [createButton] = await page.$$('xpath/.//button[contains(., "Create")]')
-    await createButton.click()
-    await page.waitForSelector('[role="dialog"] input', { timeout: 10000 })
-
-    const stamp = `Verify Co ${Date.now() % 100000}`
-    const [orgName] = await page.$$(
-      'xpath/.//div[@role="dialog"]//label[contains(., "Organization Name")]/following::input[1]',
-    )
-    if (!orgName) throw new Error('the Quick Entry layout has no Organization Name field')
-    await orgName.type(stamp)
-    await page.keyboard.press('Tab')
-
-    const [submit] = await page.$$('xpath/.//div[@role="dialog"]//button[normalize-space()="Create"]')
-    await submit.click()
-    await page.waitForFunction(() => /^\/deals\/CRM-DEAL/.test(location.pathname), {
-      timeout: 20000,
-    })
-    console.log(`        created and opened ${await page.evaluate(() => location.pathname)}`)
-
-    // Back to the list: the new row must be there, which is the only proof it was inserted
-    // rather than merely navigated to.
-    await page.goto(`${BASE}/deals/view`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    await new Promise((r) => setTimeout(r, 1000))
-    const after = await totalRows()
-    console.log(`        ${before} deals before, ${after} after`)
-    if (after !== before + 1) throw new Error(`expected ${before + 1} deals, got ${after}`)
-    await shot(page, 'deal-created')
-  })
-
   await step('bulk delete removes the selected rows', async () => {
     /**
      * **Creates the two rows it deletes.** Earlier versions selected "the first two rows",
@@ -255,7 +136,7 @@ export async function run(ctx) {
       async (label) => {
         const token = localStorage.getItem('crm:access_token')
         for (const suffix of ['A', 'B']) {
-          await fetch('/api/resource/CRM%20Deal', {
+          await fetch('/api/v1/deals/', {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${token}`,

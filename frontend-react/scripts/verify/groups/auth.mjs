@@ -31,6 +31,8 @@ const EXPIRED_TOKEN_REFUSED = [
   '/api/v1/meta/sort-options/',
   '/api/v1/meta/group-by-fields/',
   '/api/v1/meta/doctype/',
+  // The contacts list reads the organizations directory for the company logos (`react/lists-2`).
+  '/api/v1/organizations/directory/',
 ]
 
 /** The refusals run once per run, not per user: each wrong attempt counts toward the lockout. */
