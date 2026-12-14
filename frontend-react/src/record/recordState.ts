@@ -268,6 +268,34 @@ export function anyCallIntegration(answer: unknown): boolean {
   return Boolean(integrations && Object.values(integrations).some(Boolean))
 }
 
+/**
+ * `Field.vue`'s field parsing (`FieldLayout`: the Data tab, the create modals, Convert to Deal):
+ * a Link to User is drawn as a user, by full name with an avatar, among the CRM users, as the
+ * side panel draws it (`parsePanelField`).
+ */
+export function layoutControlField(field: PanelField): PanelField {
+  return field.fieldtype === 'Link' && field.options === 'User' ? { ...field, fieldtype: 'User' } : field
+}
+
+/**
+ * A refused save's rollback (`createDocumentResource`'s `onError`): the fields that save tried to
+ * change go back to what they were before it; every other field stays as it is now, so another
+ * save sent meanwhile keeps its value on screen.
+ */
+export function restoreRefusedFields(
+  current: Record<string, unknown> | undefined,
+  previous: Record<string, unknown> | undefined,
+  changes: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (!current || !previous) return previous ?? current
+  const restored = { ...current }
+  for (const key of Object.keys(changes)) {
+    if (Object.hasOwn(previous, key)) restored[key] = previous[key]
+    else delete restored[key]
+  }
+  return restored
+}
+
 /** `validateIsImageFile` (`utils/index.js`, `isImage`): the message for a file that is not an image, else ''. */
 export function imageFileError(fileName: string): string {
   const extension = fileName.split('.').pop()?.toLowerCase() ?? ''

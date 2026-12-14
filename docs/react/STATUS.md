@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/records-4` (Unit 3 built; its review is next).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/records-5` (Unit 3 complete and reviewed).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status. Its review is next. Two backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is next. Two backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -106,7 +106,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 10 | #186 `react/records-1` | `react/lists-5` | Unit 3: the Lead record (loading, not found, not permitted; side panel saving; Assign To, status, Convert to Deal; timeline; comments with mentions; delete through linked documents) | open, CI green |
 | 11 | #187 `react/records-2` | `react/records-1` | Unit 3: the Deal record (side panel, status with the lost reason, the deal's contacts, organization, the SLA section on deals and leads, delete with unlinking linked documents) | open, CI green |
 | 12 | #188 `react/records-3` | `react/records-2` | Unit 3: the Contact and Organization records (profile head with image or logo, a contact's emails and phone numbers, the Deals and Contacts tabs, the Address form, renaming an organization, delete) | open, CI green |
-| 13 | `react/records-4` | `react/records-3` | Unit 3: the products table on leads and deals with the shipped script's arithmetic built in, a deal's probability following its status, Currency, Float and Percent shown formatted, small fixes from the earlier browser tests | open |
+| 13 | #189 `react/records-4` | `react/records-3` | Unit 3: the products table on leads and deals with the shipped script's arithmetic built in, a deal's probability following its status, Currency, Float and Percent shown formatted, small fixes from the earlier browser tests | open, CI green |
+| 14 | `react/records-5` | `react/records-4` | Unit 3: the unit review's fixes | open |
 
 ## What is verified, and as which user
 
@@ -157,6 +158,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `records-4` | A deal's probability follows the status (Negotiation 70, Ready to Close 90) on screen and in the API; with forecasting on, the backend's refusal for a missing expected value shows, then the change goes through | verified | verified | verified |
 | `records-4` | Currency and Percent shown formatted (`$ 125,000.00`, `35.000%`); the like button named Like / Unlike; a lead's image uploaded private; long titles on contact and organization end in an ellipsis | verified | verified | verified |
 | `records-4` | All of Unit 3 in one run at the last commit (81 / 77 / 77 steps) | verified | verified | verified |
+| `records-5` | A comment sent closes the box; a closed box keeps its text until a reload; a refused comment closes the box and keeps the text; `.ico` refused as a lead's image; the Data tab shows an owner as a person; two quick edits both hold; a status picked in the side panel sends the probability and Lost opens the dialog | verified | verified | verified |
+| `records-5` | All of Unit 3 again in one run at the last commit (85 / 81 / 81 steps) | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -196,14 +199,17 @@ For `setup-1` the three runs are the same signed-out page: nobody signs in until
 - In the other six lists: group by, kanban, saved views and bulk actions (later milestones); the
   dialogs a task, a note or a call log opens (Unit 5); the record screens behind deal, contact
   and organization rows beyond opening without an error (Unit 3).
-- Every record, activity, page and settings screen: their calls reach `backend_v2`'s routes
-  through the table, but no screen has been checked. The dashboard draws its tiles wrongly
-  (Unit 5).
+- On the record screens: the Emails, Calls, Tasks, Notes, Attachments and WhatsApp tabs
+  (Unit 4); Make a Call (Unit 7); "Delete All" in the delete dialog (the runs used "Unlink
+  All"); the grid's column and layout editors (not built); whether the SLA badge's times
+  match Vue's when the server's time zone differs from the browser's.
+- Every activity, page and settings screen: their calls reach `backend_v2`'s routes through
+  the table, but no screen has been checked. The dashboard draws its tiles wrongly (Unit 5).
 - The Vue app was not run for comparison: likeness to Vue comes from reading its source.
 - Two screenshots (`invitation-accepted`, `update-password-signed-in`) catch the page between
   sign-in and the landing list, so their main pane is blank; the steps themselves passed.
-- Five browser-script groups are still pending and skipped (records, activities, pages,
-  settings, realtime).
+- Four browser-script groups are still pending and skipped (activities, pages, settings,
+  realtime).
 
 ## The Unit 1 review
 
@@ -241,6 +247,37 @@ lead no longer sees it.
 
 It did not check: the cells and the Notes grid in detail, Kanban Settings, most browser
 steps beyond their pattern, or upstream's own source.
+
+## The Unit 3 review
+
+A fresh reviewer read the unit's whole diff (41 commits) against the Vue source and the
+backend's view code and ran the checks. **No must-fix finding.** It confirmed, with the
+code on both sides: every call the unit added (method, where each input goes, the answer's
+shape); the save path and its messages; that every piece of user-written HTML goes through
+the sanitiser and a mention cannot carry script; the products arithmetic against both the
+shipped script and the server's own; the number formatting; that nothing reads or runs a
+script body; that no test is unable to fail; the commits' authorship and wording.
+
+Fixed in pull request 14 (`react/records-5`) and re-tested in a browser as the three users: the browser script's clean-up
+could be cut short by one failed restore and leave a setting or layout changed; the comment
+box now closes as a comment is sent, as Vue's; a status changed from the side panel or Data
+tab now follows the header's path (probability, Lost Reason); the lead's image refuses what
+Vue refuses; a refused save puts back only its own fields; the Data tab shows an owner as a
+person.
+
+Two things for you from the review:
+
+- **Vue keeps an unsent comment as a draft in the browser's storage**, and does not clear it
+  at sign-out. React keeps the text only while the record is open (VUE_DIVERGENCES 41). Say
+  so if you want Vue's draft.
+- **Contact photos, organization logos and lead images are uploaded private, as Vue's
+  uploader sends them.** `backend_v2` shows a private file that is attached to nothing only
+  to its uploader and Administrator, so other users see initials instead of the picture.
+  That follows from matching Vue on this backend; whether pictures should be public, or the
+  file rule should follow the record, is yours to decide.
+
+It agreed with rounding the totals as a stop-gap (Needs your decision 2b). It did not check:
+the browser runs and screenshots, the SLA times across time zones, the Unit 4 tabs.
 
 ## Notes on this run
 
@@ -333,7 +370,7 @@ The tester raised these; each was checked against the Vue source or the backend'
 
 - Calls the route table cannot carry as the screens send them (each is refused or answered
   with an error until its unit reshapes it): the timeline (`get_activities` sends no record
-  type), removing a linked document, a deal's primary contact, attachment upload and delete,
+  type), attachment upload and delete,
   duplicating an assignment rule, the WhatsApp tab naming leads on a deal, creating a deal
   with a contact (Units 3, 4 and 6).
 - `check:api` proves each address in the table is served, not that each call site sends the

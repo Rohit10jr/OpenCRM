@@ -16,7 +16,9 @@
  * be in Vue on this backend. And a row whose Discount % was never touched is sent with `''`,
  * which backend_v2 answers with a 500: each row here gets a discount, 0 included.
  *
- * Steps: the lead's like button is named Like and Unlike; the lead's image is uploaded private;
+ * Steps: the lead's like button is named Like and Unlike; an .ico is refused as the lead's image
+ * and nothing is uploaded; the lead's image is uploaded private; the Data tab's Lead Owner shows
+ * the person, as the side panel does;
  * on the lead, two rows with product, quantity, rate and discount: each row's amounts and the
  * totals on screen equal the built-in arithmetic before the save, and after a save and a
  * reload equal the API's stored numbers, which equal the arithmetic to the cent; a quantity
@@ -30,7 +32,7 @@ import { writeFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { VERIFY_USERS } from '../config.mjs'
-import { addCleanup } from '../cleanup.mjs'
+import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { LEAD_PREFIX, apiSession } from '../leads-data.mjs'
 import { productTotals, rowAmounts } from '../../../src/record/products.ts'
 import { formatCurrency } from '../../../src/lib/numberFormat.ts'
@@ -400,6 +402,29 @@ export async function run(ctx) {
       await page.waitForSelector('button[aria-label="Like"][aria-pressed="false"]', { timeout: 10000 })
     })
 
+    await step('the lead’s image refuses what Vue’s validateIsImageFile refuses (an .ico): nothing is uploaded', async () => {
+      const icoFile = imageFile.replace(/\.png$/, '.ico')
+      writeFileSync(icoFile, PNG)
+      let uploads = 0
+      const onRequest = (request) => {
+        if (request.url().includes('/api/v1/files/upload/')) uploads++
+      }
+      page.on('request', onRequest)
+      try {
+        await dismissToasts()
+        const input = await page.$('[data-testid="image-file"]')
+        await input.uploadFile(icoFile)
+        await waitForToast('Only image files are allowed')
+        await sleep(500)
+        if (uploads) throw new Error('the .ico was uploaded')
+        if ((await asUser('GET', leadRoute())).message.image) throw new Error('the lead has an image')
+        await dismissToasts()
+      } finally {
+        page.off('request', onRequest)
+        rmSync(icoFile, { force: true })
+      }
+    })
+
     await step('the lead’s image is uploaded private, as Lead.vue’s FileUploader sends it', async () => {
       writeFileSync(imageFile, PNG)
       const input = await page.$('[data-testid="image-file"]')
@@ -414,6 +439,15 @@ export async function run(ctx) {
       }
       const fromApi = (await asUser('GET', leadRoute())).message.image
       if (fromApi !== file.file_url) throw new Error(`the lead's image is ${fromApi}, uploaded ${file.file_url}`)
+    })
+
+    await step('the Data tab’s Lead Owner shows the person, as the side panel does (Field.vue’s User)', async () => {
+      await openData(`/leads/${lead}`)
+      const shown = (scope) =>
+        page.$eval(`[data-testid="${scope}"] [data-field="lead_owner"]`, (el) => el.innerText.trim())
+      const [inData, inPanel] = [await shown('data-tab'), await shown('side-panel')]
+      if (!inData || inData !== inPanel) throw new Error(`Data tab "${inData}", side panel "${inPanel}"`)
+      if (!isAdmin && inData.includes(me)) throw new Error(`the Data tab shows the login "${inData}"`)
     })
 
     await step('lead: two product rows; each row’s amounts and the totals on screen equal the arithmetic', async () => {
@@ -595,12 +629,11 @@ export async function run(ctx) {
   } finally {
     await step('remove the test records, put the lead’s Data layout and the forecasting setting back', async () => {
       rmSync(imageFile, { force: true })
-      if (!api) return
-      if (forecastingBefore !== null) await api.request('PATCH', SETTINGS, { enable_forecasting: forecastingBefore ? 1 : 0 })
-      if (layoutBefore) await api.request('PATCH', LEAD_LAYOUT, { layout: layoutBefore })
-      await removeOwnRecords(api)
-      for (const forget of forgets) forget()
-      await api.close()
+      try {
+        await runOwnCleanups(forgets)
+      } finally {
+        await api?.close()
+      }
     })
   }
 }
