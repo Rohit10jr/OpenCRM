@@ -219,9 +219,8 @@ whether the address or the password was wrong.
 
 The Vue pages show `e.message` for a refusal. frappe-ui (1.0.0-rc.2, `utils/frappeRequest.ts`)
 builds that from the request URL, `exc_type` and `_error_message`, and backend_v2 sends no
-`_error_message`, so a Vue page would show something like
-`/api/method/frappe.core.doctype.user.user.update_password LinkNoLongerValid` where the
-sentence belongs. React shows backend_v2's sentence verbatim (`_server_messages`, as
+`_error_message`, so a Vue page would show the request's address followed by
+`LinkNoLongerValid` (or another exception type) where the sentence belongs. React shows backend_v2's sentence verbatim (`_server_messages`, as
 `errorMessage` reads it): `The reset password link has either been used before or is
 invalid`, `The reset password link has been expired`, the password policy's first message,
 `Invalid or expired key`, and the rate limit's sentence. Same place on each page.
