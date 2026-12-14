@@ -100,7 +100,7 @@ describe('resource', () => {
   })
 
   it('refuses a record type with no route without sending anything', async () => {
-    await expect(getList('ERPNext CRM Settings')).rejects.toThrow(/PE-83/)
+    await expect(getList('WhatsApp Templates')).rejects.toThrow(/PE-68/)
     await expect(getDoc('No Such Type', 'x')).rejects.toThrow(/no route serves/)
     expect(sent).toEqual([])
   })

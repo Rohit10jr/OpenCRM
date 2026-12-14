@@ -37,7 +37,6 @@ import {
   LazyDefaults,
   LazyEmailAccounts,
   LazyEmailTemplates,
-  LazyERPNext,
   LazyGeneral,
   LazyHierarchy,
   LazyHomeActions,
@@ -247,7 +246,6 @@ const settingsChildren = (
     ['/settings/email-templates', LazyEmailTemplates],
     ['/settings/telephony', LazyTelephony],
     ['/settings/whatsapp', LazyWhatsApp],
-    ['/settings/erpnext', LazyERPNext],
     ['/settings/lead-syncing', LazyLeadSyncing],
     ['/settings/sla', LazySla],
   ] as const

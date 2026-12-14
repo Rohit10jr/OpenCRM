@@ -50,7 +50,6 @@ export const SETTINGS_NAV = [
   {
     group: 'Integrations',
     items: [
-      { to: '/settings/erpnext', label: 'ERPNext' },
       { to: '/settings/lead-syncing', label: 'Lead syncing' },
       { to: '/settings/sla', label: 'Service levels' },
     ],

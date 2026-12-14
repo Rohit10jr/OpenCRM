@@ -58,7 +58,6 @@ export async function run(ctx) {
     ['/settings/email-templates', 'emplate'],
     ['/settings/telephony', 'wilio'],
     ['/settings/whatsapp', 'WhatsApp'],
-    ['/settings/erpnext', 'RPNext'],
     ['/settings/lead-syncing', 'ead'],
     ['/settings/sla', 'ervice'],
   ]) {

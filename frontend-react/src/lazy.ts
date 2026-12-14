@@ -75,10 +75,6 @@ export const LazyWhatsApp = lazyRouteComponent(
   () => import('@/pages/settings/Integrations'),
   'WhatsAppSettingsPage',
 )
-export const LazyERPNext = lazyRouteComponent(
-  () => import('@/pages/settings/Integrations'),
-  'ERPNextSettingsPage',
-)
 
 export const LazyEmailAccounts = lazyRouteComponent(
   () => import('@/pages/settings/Lists'),
