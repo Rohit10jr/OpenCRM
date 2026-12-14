@@ -79,7 +79,7 @@ const BASE = process.env.BASE ?? 'http://127.0.0.1:5174'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const envFile = process.env.CRM_ENV_FILE ?? path.resolve(here, '../../backend_v2/.env')
 const needsPasswords = run.some(
-  (group) => group.signedIn || group.name === 'auth' || group.name === 'passwords',
+  (group) => group.signedIn || group.signsIn || group.name === 'auth' || group.name === 'passwords',
 )
 
 /** The user's credentials, read only when a selected group signs in. Never printed. */
