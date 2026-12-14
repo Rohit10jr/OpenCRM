@@ -1,19 +1,17 @@
 import { useState } from 'react'
-import { MoreHorizontal, RefreshCw, Rows3, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, MoreHorizontal, RefreshCw, Rows3, SlidersHorizontal } from 'lucide-react'
 import type { DocField, ListColumn, SavedView, ViewType } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { ColumnMenu } from './ColumnMenu'
+import { FieldPicker } from './FieldPicker'
 import { FilterControl } from './FilterEditor'
 import { KanbanSettings } from './KanbanSettings'
 import { QuickFilterBar, QuickFilterEditor, useQuickFilters } from './QuickFilters'
@@ -36,6 +34,7 @@ export function ViewControls({
   orderBy,
   onOrderByChange,
   groupBy,
+  groupByLabel,
   onGroupByChange,
   viewChanged = false,
   onSaveChanges,
@@ -62,7 +61,9 @@ export function ViewControls({
   onFiltersChange: (filters: ListFilter[]) => void
   orderBy: string
   onOrderByChange: (orderBy: string | undefined) => void
-  groupBy?: string
+  groupBy: string
+  /** The group-by field's label, as the list answered it. */
+  groupByLabel?: string
   onGroupByChange: (fieldname: string) => void
   /**
    * A saved view changed on screen and the user may save it (`viewUpdated && route.query.view
@@ -141,24 +142,22 @@ export function ViewControls({
         </Tooltip>
 
         {viewType === 'group_by' ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="subtle">
+          // `GroupBy.vue`: the field grouped on, and the others to choose from.
+          <FieldPicker
+            options={groupByFields
+              .filter((field) => field.fieldname !== groupBy)
+              .map((field) => ({ label: field.label ?? field.fieldname, value: field.fieldname }))}
+            onSelect={(option) => onGroupByChange(option.value)}
+            align="end"
+            trigger={
+              <Button variant="subtle" data-testid="group-by-button">
                 <Rows3 className="h-4 w-4" />
-                Group By
+                {/* The label the list answered, as `GroupBy.vue` reads `group_by_field`. */}
+                {`Group By: ${groupByLabel ?? groupByFields.find((field) => field.fieldname === groupBy)?.label ?? groupBy}`}
+                <ChevronDown className="h-4 w-4" />
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
-              <DropdownMenuLabel>Group rows by</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={groupBy ?? 'owner'} onValueChange={onGroupByChange}>
-                {groupByFields.map((field) => (
-                  <DropdownMenuRadioItem key={field.fieldname} value={field.fieldname}>
-                    {field.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            }
+          />
         ) : null}
 
         <FilterControl fields={filterableFields} filters={filters} onChange={onFiltersChange} />

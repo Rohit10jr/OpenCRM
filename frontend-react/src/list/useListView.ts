@@ -207,7 +207,7 @@ export function useListView({
     const field = payload?.group_by_field
     if (!field || typeof field === 'string') return []
     return field.options.map((option) => ({
-      label: option || 'No value',
+      label: option,
       value: option,
       rows: rows.filter((row) =>
         option ? row[field.fieldname] === option : !row[field.fieldname],
@@ -257,6 +257,11 @@ export function useListView({
     filters: effectiveFilters,
     /** The group-by field on screen. */
     groupBy: effectiveGroupBy,
+    /** Its label, as the list answered it (`group_by_field.label`). */
+    groupLabel:
+      payload?.group_by_field && typeof payload.group_by_field === 'object'
+        ? (payload.group_by_field.label ?? payload.group_by_field.fieldname)
+        : effectiveGroupBy,
     /** Until the views are read the list is not asked for: their settings are its inputs. */
     viewsPending,
     /** For the toolbar, which needs a concrete value to show as the current sort. */

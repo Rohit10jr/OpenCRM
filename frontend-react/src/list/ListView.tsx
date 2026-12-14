@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
-import { AlertCircle, FileText, Loader2, type LucideIcon } from 'lucide-react'
+import { AlertCircle, ChevronDown, FileText, Loader2, type LucideIcon } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
@@ -16,7 +16,8 @@ import type { CellOverride } from './Cell'
 import { KanbanBoard } from './KanbanBoard'
 import { ListTable, ListTableHeader } from './ListTable'
 import { STANDARD_FIELDS, useDoctypeFields } from './useFieldOptions'
-import { DEFAULT_ORDER_BY, toFilterDict, useListView, type ListFilter } from './useListView'
+import { DEFAULT_ORDER_BY, toFilterDict, useListView, type ListFilter, type RowGroup } from './useListView'
+import { statusDotClass } from './statusColor'
 import { useStatuses } from './useLookups'
 import { useViewSettings, type ColumnChange, type ViewChange } from './useViewSettings'
 import { ViewBreadcrumbs } from './ViewBreadcrumbs'
@@ -311,6 +312,9 @@ export function ListView({
         orderBy={list.orderBy}
         onOrderByChange={setOrderBy}
         groupBy={list.groupBy}
+        groupByLabel={
+          typeof list.payload?.group_by_field === 'object' ? list.payload.group_by_field?.label : undefined
+        }
         onGroupByChange={setGroupBy}
         viewChanged={viewChanged && canSaveView}
         onSaveChanges={() => setSavingView(true)}
@@ -383,11 +387,13 @@ export function ListView({
               onResize={(columns) => saveColumns({ columns, rows })}
             />
             {list.groups.map((group) => (
-              <section key={group.value || '__empty'}>
-                <h2 className="bg-surface-gray-1 px-4 py-1.5 text-sm font-medium text-ink-gray-6">
-                  {group.label}
-                  <span className="ml-2 text-ink-gray-4">{group.rows.length}</span>
-                </h2>
+              <GroupSection
+                key={group.value || '__empty'}
+                group={group}
+                fieldLabel={list.groupLabel}
+                statusDot={list.groupBy === 'status' && Boolean(getStatusColor)}
+                statusColor={getStatusColor?.(group.value)}
+              >
                 <ListTable
                   rows={group.rows}
                   columns={list.columns}
@@ -402,7 +408,7 @@ export function ListView({
                   sessionUser={sessionUser}
                   likeFilter={likeFilter}
                 />
-              </section>
+              </GroupSection>
             ))}
           </>
         ) : (
@@ -536,3 +542,50 @@ function viewFields(view: { [key: string]: unknown } | undefined): Record<string
   return out
 }
 
+/**
+ * One group of a group-by view (frappe-ui's `ListGroupHeader` and `ListGroupRows` as
+ * `ListRows.vue` fills them): a toggle that collapses it, then "<field> - <value>", a status's
+ * dot before its value and "Empty" for no value; then its rows.
+ */
+function GroupSection({
+  group,
+  fieldLabel,
+  statusDot,
+  statusColor,
+  children,
+}: {
+  group: RowGroup
+  fieldLabel: string
+  /** Grouped by status: each group's value has its colour's dot. */
+  statusDot: boolean
+  statusColor?: string
+  children: React.ReactNode
+}) {
+  const [collapsed, setCollapsed] = useState(false)
+  return (
+    <section data-group={group.value} data-collapsed={collapsed || undefined}>
+      <div className="flex items-center">
+        <button
+          type="button"
+          aria-label={collapsed ? 'Expand group' : 'Collapse group'}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(!collapsed)}
+          className="me-[11px] ms-[3px] rounded p-1 hover:bg-surface-gray-2"
+        >
+          <ChevronDown
+            className={cn('h-4 w-4 text-ink-gray-6 transition-transform duration-200', collapsed && '-rotate-90')}
+          />
+        </button>
+        <h2 className="my-2 flex items-center gap-2 text-base font-medium text-ink-gray-8">
+          <span>{fieldLabel} -</span>
+          <span className="flex items-center gap-1">
+            {statusDot ? <span data-status-color={statusColor ?? 'gray'} className={statusDotClass(statusColor)} /> : null}
+            {group.value ? <span>{group.value}</span> : <span className="text-ink-gray-4">Empty</span>}
+          </span>
+        </h2>
+      </div>
+      <div className="mx-2 h-px border-t border-outline-gray-1" />
+      {collapsed ? null : <div className="mb-5 mt-2">{children}</div>}
+    </section>
+  )
+}
