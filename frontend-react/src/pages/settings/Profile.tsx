@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { callGet, errorMessage } from '@/api/client'
+import { useDoc } from '@/api/hooks'
 import { keys } from '@/api/queryKeys'
 import { updateDoc } from '@/api/resource'
 import { uploadErrorMessage, uploadFile } from '@/api/upload'
@@ -26,10 +27,9 @@ export function ProfileSettingsPage() {
   const queryClient = useQueryClient()
   const [changingPassword, setChangingPassword] = useState(false)
 
-  const profile = useQuery({
-    queryKey: ['user-info'],
-    queryFn: () => callGet<Record<string, unknown>>('crm.api.session.get_user_info'),
-  })
+  // `createDocumentResource({ doctype: 'User', name: sessionUser })`. `get_user_info` with no
+  // names answers an empty list, so it cannot stand for the user's own record.
+  const profile = useDoc<Record<string, unknown>>('User', user ?? undefined)
 
   const signature = useQuery({
     queryKey: ['user-signature'],
@@ -40,7 +40,7 @@ export function ProfileSettingsPage() {
     mutationFn: ({ fieldname, value }: { fieldname: string; value: unknown }) =>
       updateDoc('User', user as string, { [fieldname]: value }),
     onSuccess: (_answer, { fieldname }) => {
-      queryClient.invalidateQueries({ queryKey: ['user-info'] })
+      queryClient.invalidateQueries({ queryKey: keys.doc.one('User', user ?? '') })
       queryClient.invalidateQueries({ queryKey: ['user-signature'] })
       queryClient.invalidateQueries({ queryKey: keys.users })
       if (fieldname === 'user_image') toast.success('Profile updated successfully')
