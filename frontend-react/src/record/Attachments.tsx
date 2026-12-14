@@ -18,17 +18,14 @@ type Confirm = { kind: 'privacy' | 'delete'; row: Record<string, unknown> } | nu
  * Attachment, each after a confirmation. A click opens the file in a new tab (a private one
  * loads through the file cookie, `auth/tokens.ts`).
  *
- * Privacy is the File's own `is_private` (`frappe.client.set_value`); the delete is the record's
- * `delete-attachment/` with the file's address, as the Unit 4 brief settles.
+ * Privacy and the delete act on the File itself (`frappe.client.set_value`, `frappe.client.delete`),
+ * as Vue does: a deal also lists its lead's files, and the record's `delete-attachment/` deletes
+ * only the files attached to the record named in its address.
  */
 export function Attachments({
-  doctype,
-  name,
   rows,
   onChanged,
 }: {
-  doctype: string
-  name: string
   rows: Record<string, unknown>[]
   onChanged: () => void
 }) {
@@ -47,7 +44,7 @@ export function Attachments({
           fieldname: { is_private: !row.is_private },
         })
       } else {
-        await call('crm.api.delete_attachment', { doctype, docname: name, file_url: String(row.file_url ?? '') })
+        await call('frappe.client.delete', { doctype: 'File', name: String(row.name) })
       }
       onChanged()
       setConfirm(null)

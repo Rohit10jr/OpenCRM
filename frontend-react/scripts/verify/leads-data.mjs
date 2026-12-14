@@ -67,13 +67,20 @@ export async function apiSession(base, { username, password }) {
     }
     return json?.message
   }
+  /** A multipart POST (an upload): `form` is a FormData. */
+  const upload = async (route, form) => {
+    const response = await fetch(`${base}${route}`, { method: 'POST', headers: { Authorization: `Bearer ${access}` }, body: form })
+    const json = await response.json().catch(() => null)
+    if (!response.ok) throw new Error(`POST ${route} answered ${response.status}: ${json?.message ?? ''}`)
+    return json?.message
+  }
   const close = () =>
     fetch(`${base}/api/v1/auth/logout/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
       body: JSON.stringify({ refresh }),
     }).catch(() => {})
-  return { request, close }
+  return { request, upload, close }
 }
 
 const query = (params) =>

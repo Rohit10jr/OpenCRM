@@ -919,12 +919,6 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   attachments, so Vue on backend_v2 shows every attachment with the text icon and no preview.
   React reads the extension from the name, which is what upstream's `file_type` holds. A preview
   is always an `<img>`, an SVG included, so nothing in a file runs.
-* **Delete Attachment goes through the record's `delete-attachment/`** with the file's address, as
-  the Unit 4 brief settles. Vue deletes the File itself (`frappe.client.delete`). What a user can
-  notice: on a deal, a file that came from its lead is listed (the deal's list includes the lead's
-  files) but Delete leaves it there, because the route deletes only the files attached to the deal;
-  Vue deletes it. The backend also writes no "Attachment Removed" comment this way; no screen shows
-  those comments.
 * **A refused privacy change or delete shows the backend's sentence in a toast**, and the dialog
   stays open. Vue's dialog action has no catch: the dialog stays open and nothing is said.
 * **A link stays in the dialog until the backend answers, and a refusal shows under the field**

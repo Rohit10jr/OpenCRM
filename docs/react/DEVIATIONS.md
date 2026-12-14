@@ -499,12 +499,13 @@ the owner).
   app sidebar shows the brand, not the user; the user's photo is the Settings list's Profile item
   (`Settings.vue`), which the group checks. Neither backend sends attachment entries for the feed,
   so the group checks a comment's attached file and pasted picture instead (the email's are
-  `activities-emails`'). The delete is `delete-attachment/` as the brief says; Vue deletes the File
-  itself (VUE_DIVERGENCES 52). The group's web link is an example.com address stored, never opened:
+  `activities-emails`'). The brief named the record's `delete-attachment/` for the delete; Vue deletes the
+  File itself, which also removes a lead's file listed on its deal, and the supervisor settled on
+  Vue's way, which the group checks on a deal made from a lead. The group's web link is an example.com address stored, never opened:
   the backend never fetches a link, and every browser request to example.com is failed by the
   script. Files are named `zz-verify-att-<user>-…`, each picture with bytes of its own (the backend
   shares a stored file between rows with the same bytes, and a privacy change moves it), and the
   start-of-run sweep removes them and clears a seed user's photo that is one of them.
 - **Why:** backend_v2 and Vue are the reference; the brief's refusal and sidebar did not exist as
   described.
-- **Status:** Done; the delete route and the missing feed entries are in the milestone report.
+- **Status:** Done; the missing feed entries are in the milestone report.

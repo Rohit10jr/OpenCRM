@@ -648,7 +648,7 @@ function TabBody({
             <EmptyState tab={tab} />
           ) : (
             <div className="px-3 pb-3 sm:px-10 sm:pb-5">
-              <Attachments doctype={doctype} name={name} rows={rows} onChanged={reloadTimeline} />
+              <Attachments rows={rows} onChanged={reloadTimeline} />
             </div>
           )}
         </div>

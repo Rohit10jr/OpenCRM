@@ -16,7 +16,7 @@
  * opened from the feed; the profile photo set, shown in the settings list, and removed; on the
  * deal, a file attached and deleted. Every record and file is removed at the end.
  */
-import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
@@ -165,6 +165,7 @@ export async function run(ctx) {
     photo: path.join(dir, `${filePrefix}photo.png`),
     comment: path.join(dir, `${filePrefix}comment.txt`),
     deal: path.join(dir, `${filePrefix}deal.png`),
+    fromLead: path.join(dir, `${filePrefix}from-lead.txt`),
   }
   const base = (file) => path.basename(file)
   const linkName = `${filePrefix}link.pdf`
@@ -223,6 +224,7 @@ export async function run(ctx) {
     writeFileSync(files.photo, png())
     writeFileSync(files.comment, `${commentText}\n<b>not bold</b>\n`)
     writeFileSync(files.deal, png())
+    writeFileSync(files.fromLead, `${tag} the lead's file ${randomBytes(4).toString('hex')}\n`)
 
     const cdp = await page.createCDPSession()
     // The host only: the seed users' own addresses (`ada@example.com`) are in API paths.
@@ -520,6 +522,26 @@ export async function run(ctx) {
     })
 
     // -------------------------------------------------------------- the deal
+    await step('Deal: a file of the lead it was made from is listed, and Delete removes it from the list and the backend', async () => {
+      // A deal made from a lead lists the lead's files too (`activities/timeline.py`); the
+      // record's `delete-attachment/` would delete only the deal's own, so Delete acts on the File.
+      const source = await api.request('POST', '/api/v1/leads/', { first_name: `${tag} source lead`, status: 'New', lead_owner: me })
+      const form = new FormData()
+      form.append('file', new Blob([readFileSync(files.fromLead)], { type: 'text/plain' }), base(files.fromLead))
+      form.append('docname', source.name)
+      form.append('is_private', '1')
+      await api.upload('/api/v1/leads/upload/', form)
+      const converted = await api.request('POST', '/api/v1/deals/', { organization: `${tag} Org`, status: 'Qualification', deal_owner: me, lead: source.name })
+      await openTab('deals', converted.name, 'attachments')
+      await waitRow(base(files.fromLead))
+      await confirmOn(base(files.fromLead), 'attachment-delete', 'Delete Attachment', 'Delete')
+      await waitRow(base(files.fromLead), false)
+      const listed = (await mine.request('GET', `/api/v1/deals/${converted.name}/activities/`))[4]
+      if (listed.some((f) => f.file_name === base(files.fromLead))) throw new Error('the deal still lists it')
+      const left = ((await listTestFiles(api, filePrefix)) ?? []).filter((f) => f.file_name === base(files.fromLead))
+      if (left.length) throw new Error(`the File row is still there: ${JSON.stringify(left)}`)
+    })
+
     await step('Deal: a file attached from the Attachments tab, then deleted', async () => {
       await openTab('deals', records.deal.name, 'attachments')
       await clickText('[data-testid="tab-new"]', 'Upload Attachment')
