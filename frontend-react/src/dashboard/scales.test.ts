@@ -68,6 +68,10 @@ describe('time axes', () => {
     expect(months[0].label).toBe('2026')
     expect(months.map((t) => t.label)).toContain('Jun')
   })
+
+  it('ticks only months for a month grain', () => {
+    expect(timeTicks([day('2026-11-01'), day('2027-01-01')], 800, 'month').map((t) => t.label)).toEqual(['Nov', 'Dec', '2027'])
+  })
 })
 
 describe('donuts', () => {

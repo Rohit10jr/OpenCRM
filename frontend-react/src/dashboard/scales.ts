@@ -129,11 +129,11 @@ export function timeExtent(days: unknown[], grain: string): [number, number] | n
 
 /**
  * Ticks for a time axis `length` pixels long, at most one per `spacing` pixels: days (every
- * 1, 2, 3, 7 or 14) or months (every 1, 2, 3, 6 or 12). Labels follow ECharts' leveled
+ * 1, 2, 3, 7 or 14) or months (every 1, 2, 3, 6 or 12); a `month` grain ticks months only. Labels follow ECharts' leveled
  * default: a year's first tick is the year, a month's first the month ("Dec"), any other day
  * its number.
  */
-export function timeTicks(extent: [number, number], length: number, spacing = 70): TimeTick[] {
+export function timeTicks(extent: [number, number], length: number, grain = 'day', spacing = 70): TimeTick[] {
   const [min, max] = extent
   const most = Math.max(1, Math.floor(length / spacing))
   const spanDays = (max - min) / DAY
@@ -143,7 +143,7 @@ export function timeTicks(extent: [number, number], length: number, spacing = 70
     if (date.getDate() === 1) return { label: shortMonth(date), strong: true }
     return { label: String(date.getDate()), strong: false }
   }
-  const dayStep = [1, 2, 3, 7, 14].find((step) => Math.floor(spanDays / step) + 1 <= most)
+  const dayStep = grain === 'month' ? undefined : [1, 2, 3, 7, 14].find((step) => Math.floor(spanDays / step) + 1 <= most)
   if (dayStep) {
     const start = new Date(min)
     for (let date = new Date(start.getFullYear(), start.getMonth(), start.getDate()); date.getTime() <= max; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + dayStep)) {
