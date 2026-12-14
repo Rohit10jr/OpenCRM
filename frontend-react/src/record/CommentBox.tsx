@@ -14,19 +14,24 @@ type Uploaded = { name: string; file_name: string; file_url: string }
  * editor offers `@` for the CRM users (the mention the backend reads to notify them), a file
  * can be attached (uploaded at once as a private file of the record, as frappe-ui's
  * `FileUploader` does, and named in the comment), Discard drops the text and deletes the files
- * attached, and "Comment (Ctrl+Enter)" sends `add_comment` with a toast for each stage.
+ * attached, and "Comment (Ctrl+Enter)" closes the box and sends `add_comment` with a toast for
+ * each stage (`submitComment`): the text is cleared once the comment is sent, and a refused one
+ * leaves it, with its files, for when the box is opened again. The screen keeps this mounted
+ * while the box is closed, as Vue's `v-show` does; nothing is kept past a reload (Vue's stored
+ * draft, VUE_DIVERGENCES 41).
  * Not here: Vue's emoji picker and the extra formatting of its toolbar (tables, headings).
  */
 export function CommentBox({
   doctype,
   name,
+  onClose,
   onSent,
-  onDiscard,
 }: {
   doctype: string
   name: string
+  /** Closes the box: on Discard, and as a comment is sent. */
+  onClose: () => void
   onSent: () => void
-  onDiscard: () => void
 }) {
   const [content, setContent] = useState('')
   const [attachments, setAttachments] = useState<Uploaded[]>([])
@@ -58,11 +63,12 @@ export function CommentBox({
     )
     setAttachments([])
     setContent('')
-    onDiscard()
+    onClose()
   }
 
   async function submit() {
     if (empty) return
+    onClose()
     const sending = call('crm.api.comment.add_comment', {
       reference_doctype: doctype,
       reference_name: name,

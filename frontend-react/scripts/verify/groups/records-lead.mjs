@@ -13,8 +13,9 @@
  * API; an empty mandatory field and an invalid email show their messages and change nothing;
  * the status changes, and a Lost status asks for a reason (cancelled: nothing changes);
  * another user is assigned and removed; like and unlike; a comment with a mention appears in
- * the timeline and the mentioned user has a Mention notification; the hostile comment is
- * inert; the title follows First Name (a lead has no rename in Vue); Convert to Deal lands on
+ * the timeline, the box closing as it is sent, and the mentioned user has a Mention notification;
+ * a refused comment closes the box and its text is there when the box is opened again; the
+ * hostile comment is inert; the title follows First Name (a lead has no rename in Vue); Convert to Deal lands on
  * the new deal and the lead is converted; Delete goes through the linked documents and back
  * to the list, the lead gone in the API; a lead that does not exist shows "Document not
  * found"; the other user's lead is refused to a Sales User and opens for the others.
@@ -174,6 +175,7 @@ export async function run(ctx) {
     await make('work', me, { website: 'zz-verify.example.com', no_of_employees: '1-10' })
     await make('convert', me)
     await make('delete', me)
+    await make('gone', me)
     await make('hidden', 'Administrator')
     // Stored as any client could store it: the screen must render it inert.
     await api.request('POST', `/api/v1/leads/${leads.work}/comments/`, {
@@ -357,6 +359,10 @@ export async function run(ctx) {
       await page.waitForSelector(`[data-testid="comment-box"] span[data-type="mention"][data-id="${other}"]`, { timeout: 5000 })
       const sent = waitFor('POST', `/api/v1/leads/${leads.work}/comments/`)
       await page.click('[data-testid="comment-submit"]')
+      // `submitComment` closes the box before the comment is sent.
+      if (await page.$eval('[data-testid="comment-box"]', (box) => box.offsetParent !== null)) {
+        throw new Error('the comment box is still open after Comment')
+      }
       await sent
       await waitForToast('Comment sent')
       await page.waitForFunction(
@@ -371,6 +377,37 @@ export async function run(ctx) {
       )
       if (!notifications?.length) throw new Error(`${other} has no Mention notification`)
     })
+
+    await step('a refused comment closes the box and keeps its text for when it is opened again', async () => {
+      await openLead(leads.gone)
+      const text = `${REC} refused comment`
+      await page.click('[data-testid="open-comment-box"]')
+      await page.waitForSelector('[data-testid="comment-box"] .ProseMirror', { visible: true, timeout: 15000 })
+      await page.click('[data-testid="comment-box"] .ProseMirror')
+      await page.keyboard.type(text)
+      // The lead goes away under the open screen, so the backend refuses the comment.
+      await api.request('POST', '/api/v1/leads/bulk-delete/', { items: [leads.gone], delete_linked: true })
+      const refused = waitFor('POST', `/api/v1/leads/${leads.gone}/comments/`)
+      await page.click('[data-testid="comment-submit"]')
+      const answer = await refused
+      if (answer.ok()) throw new Error(`the comment answered ${answer.status()}`)
+      await page.waitForFunction(
+        () => [...document.querySelectorAll('[data-sonner-toast]')].some((t) => !t.innerText.includes('Sending comment')),
+        { timeout: 15000 },
+      )
+      if (await page.$eval('[data-testid="comment-box"]', (box) => box.offsetParent !== null)) {
+        throw new Error('the comment box stayed open')
+      }
+      await page.click('[data-testid="open-comment-box"]')
+      await page.waitForSelector('[data-testid="comment-box"] .ProseMirror', { visible: true, timeout: 5000 })
+      const kept = await page.$eval('[data-testid="comment-box"] .ProseMirror', (el) => el.innerText.trim())
+      if (kept !== text) throw new Error(`the box holds "${kept}"`)
+      await shot(page, 'lead-comment-refused')
+      await page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid="comment-box"] button')].find((b) => b.innerText.trim() === 'Discard').click(),
+      )
+      await page.waitForFunction(() => document.querySelector('[data-testid="comment-box"]').offsetParent === null, { timeout: 5000 })
+    }, { expect: [{ status: 404, path: `/api/v1/leads/${leads.gone}/comments/` }] })
 
     await step('a stored comment with <img onerror> and <script> renders inert', async () => {
       let dialogs = 0

@@ -624,7 +624,8 @@ function ActivityHeader({
 
 /**
  * `CommunicationArea.vue`: Reply and Comment under the timeline, each opening its box (one at a
- * time); a box that sends closes and the timeline reloads.
+ * time); a box that sends closes and the timeline reloads. The comment box stays mounted while
+ * closed (`v-show`), so its text survives closing it, and a refused send.
  */
 function CommunicationArea({
   doctype,
@@ -672,17 +673,15 @@ function CommunicationArea({
           }}
         />
       ) : null}
-      {box === 'comment' ? (
+      <div hidden={box !== 'comment'}>
         <CommentBox
+          key={`${doctype}:${name}`}
           doctype={doctype}
           name={name}
-          onSent={() => {
-            onBox(null)
-            onSent()
-          }}
-          onDiscard={() => onBox(null)}
+          onClose={() => onBox(null)}
+          onSent={onSent}
         />
-      ) : null}
+      </div>
     </div>
   )
 }
