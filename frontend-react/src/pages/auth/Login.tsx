@@ -27,7 +27,7 @@ export function LoginPage() {
       await login(email, password)
       // The route's `validateSearch` has already rejected anything that is not a
       // same-site path, so this cannot be an open redirect.
-      navigate({ to: redirect ?? '/deals/view' })
+      navigate({ to: redirect ?? '/' })
     } catch (e) {
       // The backend's own sentence, verbatim: `Invalid login credentials` (it does not say
       // whether the address or the password was wrong), `User disabled or missing`, the

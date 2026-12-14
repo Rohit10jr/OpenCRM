@@ -9,6 +9,7 @@ import { isAuthenticated } from '@/auth/tokens'
 import { withoutVueBase } from '@/lib/vueBase'
 import type { ListFilter } from '@/list/useListView'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { HomeRedirect } from '@/components/layout/HomeRedirect'
 import { AcceptInvitationPage } from '@/pages/auth/AcceptInvitation'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPassword'
 import { LoginPage } from '@/pages/auth/Login'
@@ -98,7 +99,7 @@ const loginRoute = createRoute({
     return typeof value === 'string' && /^\/(?!\/)/.test(value) ? { redirect: value } : {}
   },
   beforeLoad: ({ context }) => {
-    if (context.isLoggedIn()) throw redirect({ to: '/deals/view' })
+    if (context.isLoggedIn()) throw redirect({ to: '/' })
   },
   component: LoginPage,
 })
@@ -154,12 +155,11 @@ const authedRoute = createRoute({
   component: AppLayout,
 })
 
+/** Where `/` lands: the user's default view, or the leads list (`HomeRedirect`). */
 const indexRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/',
-  beforeLoad: () => {
-    throw redirect({ to: '/deals/view' })
-  },
+  component: HomeRedirect,
 })
 
 /**
