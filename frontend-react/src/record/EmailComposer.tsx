@@ -291,7 +291,7 @@ export const EmailComposer = forwardRef<
         <div className="flex flex-wrap gap-2 px-4">
           {attachments.map((file) => (
             <AttachmentItem
-              key={file.file_url}
+              key={file.name}
               label={file.file_name}
               suffix={
                 <X

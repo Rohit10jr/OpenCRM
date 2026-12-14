@@ -113,7 +113,7 @@ export function CommentBox({
         <div className="flex flex-wrap gap-2 px-4">
           {attachments.map((file) => (
             <span
-              key={file.file_url}
+              key={file.name}
               className="flex items-center gap-1 rounded border border-outline-gray-2 px-2 py-1 text-sm text-ink-gray-7"
             >
               {file.file_name}

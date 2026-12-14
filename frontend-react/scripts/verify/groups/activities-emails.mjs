@@ -326,13 +326,24 @@ export async function run(ctx) {
       await page.keyboard.press('KeyB')
       await page.keyboard.up('Control')
 
-      const input = await page.$('[data-testid="email-file"]')
-      await input.uploadFile(attachment)
-      await page.waitForFunction(
-        (file) => [...document.querySelectorAll('[data-testid="email-box"] [data-testid="attachment-item"]')].some((a) => a.innerText.includes(file)),
-        { timeout: 15000 },
-        path.basename(attachment),
-      )
+      // The same file twice: both uploads share one stored file, and each is a chip of its own
+      // that can be removed alone.
+      const fileChips = (count) =>
+        page.waitForFunction(
+          (file, n) =>
+            [...document.querySelectorAll('[data-testid="email-box"] [data-testid="attachment-item"]')].filter((a) => a.innerText.includes(file)).length === n,
+          { timeout: 15000 },
+          path.basename(attachment),
+          count,
+        )
+      for (const count of [1, 2]) {
+        await (await page.$('[data-testid="email-file"]')).uploadFile(attachment)
+        await fileChips(count)
+      }
+      const removers = await page.$$(`[data-testid="email-box"] [data-testid="attachment-item"] [aria-label="Remove ${path.basename(attachment)}"]`)
+      if (removers.length !== 2) throw new Error(`${removers.length} remove buttons`)
+      await removers[1].click()
+      await fileChips(1)
       await shot(page, 'lead-email-compose')
     })
 
