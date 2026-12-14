@@ -252,6 +252,49 @@ export async function run(ctx) {
       await closeDialog('Edit Task')
     })
 
+    await step('Tasks: /tasks/view/list?open=<a task that does not exist> shows the backend\'s sentence and offers no Update', async () => {
+      const missing = '999999999'
+      await page.goto(`${BASE}/tasks/view/list?open=${missing}`, { waitUntil: 'domcontentloaded' })
+      await page.waitForFunction(
+        (m) => [...document.querySelectorAll('[role="dialog"]')].some((d) => d.innerText.includes(`CRM Task ${m} not found`)),
+        { timeout: 15000 },
+        missing,
+      )
+      const update = await page.evaluate(() => {
+        const dialog = [...document.querySelectorAll('[role="dialog"]')].pop()
+        const button = [...dialog.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Update')
+        return button ? button.disabled : 'none'
+      })
+      if (update !== true) throw new Error(`Update is ${update === 'none' ? 'missing' : 'pressable'}`)
+      await closeDialog('Edit Task')
+    }, { expect: [{ status: 404, path: '/api/v1/tasks/999999999/' }] })
+
+    await step('Tasks: the view picker switches the list to Kanban and back with no page error', async () => {
+      const errors = []
+      const onError = (error) => errors.push(error.message)
+      page.on('pageerror', onError)
+      try {
+        await openList('/tasks/view/list')
+        for (const [label, path, ready] of [
+          ['Kanban', '/tasks/view/kanban', '[data-testid="kanban-board"] [data-kanban-card]'],
+          ['List', '/tasks/view/list', 'table tbody tr'],
+        ]) {
+          await page.click('[data-testid="view-picker"]')
+          await page.waitForSelector('[data-testid="view-menu"]', { visible: true, timeout: 5000 })
+          await clickText('[data-view-group="Standard Views"] [role="menuitem"]', label)
+          await page.waitForFunction((p) => location.pathname === p, { timeout: 10000 }, path)
+          await page
+            .waitForFunction((sel) => document.querySelector(sel) && !document.body.innerText.includes('Loading…'), { timeout: 20000 }, ready)
+            .catch(() => {
+              throw new Error(`${label}: nothing drawn${errors.length ? ` (page error: ${errors.join('; ')})` : ''}`)
+            })
+          if (errors.length) throw new Error(`${label}: page error: ${errors.join('; ')}`)
+        }
+      } finally {
+        page.off('pageerror', onError)
+      }
+    })
+
     await step('Tasks board: a card opens Edit Task; its Lead button opens the lead', async () => {
       await openList(`/tasks/view/kanban?${filterParam('title', tag)}`, `[data-kanban-card="${records.task}"]`)
       await page.click(`[data-kanban-card="${records.task}"] [data-kanban-title]`)
