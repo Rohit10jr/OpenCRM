@@ -1,14 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Plus, UserRound } from 'lucide-react'
-import { useSessionUser } from '@/components/layout/useShellData'
 import { Button } from '@/components/ui/button'
 import { leadNameCell, mobileCell, userCell } from '@/list/Cell'
 import { ListView } from '@/list/ListView'
 import { useActivityCardActions } from '@/list/kanbanCards'
-import { useStatuses, useUsers } from '@/list/useLookups'
-import { CreateModal, type CreateBehaviour } from '@/record/CreateModal'
-import { initialLead, prepareLead, validateLead } from '@/record/leadModal'
+import { useUsers } from '@/list/useLookups'
+import { onboardingUi, useOnboardingUi } from '@/onboarding/store'
+import { LeadCreateModal } from '@/record/LeadCreateModal'
 
 /**
  * Leads (`pages/Leads.vue`, `LeadsListView.vue`, `LeadModal.vue`).
@@ -16,14 +15,12 @@ import { initialLead, prepareLead, validateLead } from '@/record/leadModal'
  * Everything structural — filters, sort, columns, kanban, selection, load-more, saved
  * views — comes from `ListView`. What is left is the lead's own cells, the `converted: 0`
  * filter the page imposes (`Leads.vue:26`), which is a *page* filter rather than a user one
- * and so cannot be cleared from the toolbar, and the Create Lead modal.
+ * and so cannot be cleared from the toolbar, and the Create Lead modal (`LeadCreateModal`).
  */
 export function LeadsPage() {
   const { viewType } = useParams({ strict: false })
   const { view } = useSearch({ strict: false })
   const { getUser } = useUsers()
-  const { name: sessionUser } = useSessionUser()
-  const { statuses } = useStatuses('CRM Lead Status')
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   /** What a kanban column's "+" starts the lead with: its value of the column field. */
@@ -35,26 +32,14 @@ export function LeadsPage() {
     [getUser],
   )
 
-  // `LeadModal.vue`: the status is a Select of the lead statuses, the owner the signed-in
-  // user, and the checks and messages are Vue's (`record/leadModal.ts`).
-  const behaviour: CreateBehaviour = {
-    heading: 'Create Lead',
-    initial: () => ({
-      ...initialLead(getUser(sessionUser).name || sessionUser, statuses[0]?.name),
-      ...createDefaults,
-    }),
-    validate: validateLead,
-    prepare: prepareLead,
-    mapField: (field) =>
-      field.fieldname === 'status'
-        ? {
-            ...field,
-            fieldtype: 'Select',
-            options: statuses.map((status) => ({ label: status.name, value: status.name })),
-          }
-        : field,
-    inlineErrors: true,
-  }
+  // `on('trigger_lead_create')`: the checklist's first-lead step opens Create Lead here.
+  const { pending } = useOnboardingUi()
+  useEffect(() => {
+    if (pending === 'lead-create' && onboardingUi.take('lead-create')) {
+      setCreateDefaults({})
+      setCreating(true)
+    }
+  }, [pending])
 
   return (
     <>
@@ -90,15 +75,7 @@ export function LeadsPage() {
           </Button>
         }
       />
-      <CreateModal
-        doctype="CRM Lead"
-        title="Lead"
-        open={creating}
-        onOpenChange={setCreating}
-        behaviour={behaviour}
-        // `LeadModal.vue` opens the new lead (`router.push({ name: 'Lead' })`).
-        onCreated={(leadId) => navigate({ to: '/leads/$leadId', params: { leadId } })}
-      />
+      <LeadCreateModal open={creating} onOpenChange={setCreating} defaults={createDefaults} />
       {cards.modals}
     </>
   )

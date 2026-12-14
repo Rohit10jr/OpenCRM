@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { useOnboardingStep } from '@/onboarding/useOnboarding'
+import type { StepName } from '@/onboarding/steps'
 import { CreateModal } from './CreateModal'
 import { doctypeModal } from './quickModals'
 
@@ -8,6 +10,9 @@ import { doctypeModal } from './quickModals'
  * detail (`CallLogDetailModal.vue`), from a kanban card and from the Tasks, Notes and Call Logs
  * pages. Each is the record type's Quick Entry layout: `Create <title>` with `defaults`, or,
  * given a `name`, `Edit <title>` on the document read afresh.
+ *
+ * Every one of those places ticks the checklist's step for a new task or note
+ * (`updateOnboardingStep('create_first_task')`, `…_note`); a call log has no step.
  */
 type ActivityModalProps = {
   open: boolean
@@ -31,8 +36,10 @@ function DoctypeModal({
   defaults,
   onInserted,
   onUpdated,
-}: ActivityModalProps & { doctype: string; title: string }) {
+  step,
+}: ActivityModalProps & { doctype: string; title: string; step?: StepName }) {
   const behaviour = useMemo(() => doctypeModal(title, defaults), [title, defaults])
+  const tick = useOnboardingStep()
   return (
     <CreateModal
       doctype={doctype}
@@ -41,7 +48,10 @@ function DoctypeModal({
       onOpenChange={onOpenChange}
       editName={name ?? undefined}
       behaviour={behaviour}
-      onInserted={onInserted}
+      onInserted={(doc) => {
+        onInserted?.(doc)
+        if (step) tick(step)
+      }}
       onUpdated={onUpdated}
     />
   )
@@ -49,12 +59,12 @@ function DoctypeModal({
 
 /** `CRM Task`: title, description, priority, due date, assignee and status. */
 export function TaskModal(props: ActivityModalProps) {
-  return <DoctypeModal doctype="CRM Task" title="Task" {...props} />
+  return <DoctypeModal doctype="CRM Task" title="Task" step="create_first_task" {...props} />
 }
 
 /** `FCRM Note`: title and content. */
 export function NoteModal(props: ActivityModalProps) {
-  return <DoctypeModal doctype="FCRM Note" title="Note" {...props} />
+  return <DoctypeModal doctype="FCRM Note" title="Note" step="create_first_note" {...props} />
 }
 
 /** `CRM Call Log`, logged by hand (its `telephony_medium` is then Manual). */
