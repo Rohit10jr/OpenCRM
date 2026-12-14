@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { Bell, CircleHelp, Eraser, ListChecks, Menu, PanelLeftClose } from 'lucide-react'
+import { Bell, CircleHelp, Eraser, ListChecks, Loader2, Menu, PanelLeftClose } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { NotPermittedPage } from '@/pages/ErrorPages'
@@ -8,6 +8,7 @@ import { CallPanel } from '@/telephony/CallPanel'
 import { ClearDemoDataDialog } from './ClearDemoDataDialog'
 import {
   onboardingCompleted as isOnboardingCompleted,
+  shellGate,
   sidebarFooter,
   sidebarLinks,
   type FooterEntry,
@@ -36,7 +37,28 @@ import {
  * the same tree becomes that drawer below Tailwind's `sm` (640px) (VUE_DIVERGENCES.md 17).
  */
 export function AppLayout() {
-  const { user, isLoaded, isCrmUser } = useSessionUser()
+  const { directory, isCrmUser } = useSessionUser()
+  // `router.js`: the guard waits for the users directory, then a signed-in user it does not
+  // list as a CRM user sees Not Permitted, outside the layout, whatever the address. Nothing
+  // of the shell (nor its reads) before that.
+  const gate = shellGate(directory, isCrmUser)
+  if (gate === 'loading') {
+    return (
+      <div
+        className="flex h-screen items-center justify-center bg-surface-white text-ink-gray-4"
+        aria-busy="true"
+        data-testid="shell-loading"
+      >
+        <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading" />
+      </div>
+    )
+  }
+  if (gate === 'denied') return <NotPermittedPage />
+  return <Shell />
+}
+
+function Shell() {
+  const { user } = useSessionUser()
   const mobile = useMediaQuery('(max-width: 639px)')
   const [storedCollapsed, setCollapsed] = useSidebarCollapsed()
   const collapsed = storedCollapsed && !mobile
@@ -51,10 +73,6 @@ export function AppLayout() {
   // the backdrop. The desktop sidebar is unaffected because it is never in drawer state.
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   useEffect(() => setDrawerOpen(false), [pathname])
-
-  // `router.js`: a signed-in user the directory does not list as a CRM user sees Not
-  // Permitted, outside the layout, whatever the address.
-  if (isLoaded && !isCrmUser) return <NotPermittedPage />
 
   const links = sidebarLinks({ mobile })
   const footer = sidebarFooter({

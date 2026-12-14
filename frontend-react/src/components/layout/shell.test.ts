@@ -7,6 +7,7 @@ import {
   isOpenableRoute,
   isManager,
   onboardingCompleted,
+  shellGate,
   sidebarFooter,
   sidebarLinks,
   unreadLabel,
@@ -277,4 +278,21 @@ describe('isOpenableRoute (user-menu links and apps)', () => {
     undefined,
     null,
   ])('ignores %j', (route) => expect(isOpenableRoute(route)).toBe(false))
+})
+
+describe('shellGate (router.js guard)', () => {
+  it('draws nothing of the shell until the directory answers, whoever it turns out to be', () => {
+    expect(shellGate('pending', false)).toBe('loading')
+    expect(shellGate('pending', true)).toBe('loading')
+  })
+
+  it('then the shell for a CRM user and Not Permitted for anyone else', () => {
+    expect(shellGate('success', true)).toBe('shell')
+    expect(shellGate('success', false)).toBe('denied')
+  })
+
+  it('decides a failed read as Vue does: no CRM users, so Not Permitted', () => {
+    expect(shellGate('error', true)).toBe('denied')
+    expect(shellGate('error', false)).toBe('denied')
+  })
 })

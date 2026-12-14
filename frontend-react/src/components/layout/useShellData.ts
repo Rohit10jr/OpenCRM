@@ -78,14 +78,17 @@ export function useSessionUser(): {
   name: string
   user: CrmUser
   isLoaded: boolean
+  /** The users directory read's state, which the guard waits on. */
+  directory: 'pending' | 'error' | 'success'
   isCrmUser: boolean
 } {
   const { user: name } = useSession()
-  const { getUser, isSuccess, isCrmUser } = useUsers()
+  const { getUser, isSuccess, isCrmUser, status } = useUsers()
   return {
     name: name ?? '',
     user: getUser(name),
     isLoaded: isSuccess,
+    directory: status,
     isCrmUser: Boolean(name) && isCrmUser(name as string),
   }
 }

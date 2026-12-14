@@ -98,6 +98,8 @@ export function useUsers() {
     getUser,
     isPending: query.isPending,
     isSuccess: query.isSuccess,
+    /** The directory read's state: `pending`, `error` or `success`. */
+    status: query.status,
     /** `isCrmUser`: whether the directory's CRM users include this one. */
     isCrmUser: (name: string) => crmUsers.some((user) => user.name === name),
   }
