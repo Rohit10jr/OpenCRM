@@ -49,6 +49,7 @@ export function FieldLayoutForm({
                         <FieldInput
                           field={field}
                           value={doc[field.fieldname]}
+                          doc={doc}
                           onCommit={(value) => onChange(field.fieldname, value)}
                           onCreate={field.fieldtype === 'Link' ? linkActions?.[field.fieldname]?.create : undefined}
                         />

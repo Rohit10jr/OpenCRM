@@ -26,6 +26,8 @@ export type PanelField = {
   placeholder?: string
   read_only?: boolean | number
   mandatory?: boolean | number
+  /** A Float, Currency or Percent's decimals, when the field sets them. */
+  precision?: string | number | null
 }
 
 export type PanelColumn = {

@@ -82,6 +82,7 @@ export function SidePanel({
                           key={field.fieldname}
                           field={field}
                           value={values[field.fieldname]}
+                          doc={values}
                           onCommit={(value) => onFieldChange(field.fieldname, value)}
                           actions={linkActions?.[field.fieldname]}
                           control={controls?.[field.fieldname]}
@@ -110,12 +111,14 @@ const TEXTAREA_TYPES = new Set(['Small Text', 'Text', 'Long Text', 'Code'])
 function FieldRow({
   field,
   value,
+  doc,
   onCommit,
   actions,
   control,
 }: {
   field: ParsedPanelField
   value: unknown
+  doc: Record<string, unknown>
   onCommit: (value: unknown) => void
   actions?: LinkActions
   control?: (field: ParsedPanelField) => React.ReactNode
@@ -150,6 +153,7 @@ function FieldRow({
             <FieldInput
               field={{ ...field, options: field.choices ?? field.options }}
               value={value}
+              doc={doc}
               disabled={field.readOnly}
               onCommit={onCommit}
               onCreate={isLink ? actions?.create : undefined}
