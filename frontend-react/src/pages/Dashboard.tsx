@@ -1,238 +1,247 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RotateCcw } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Calendar, ChevronDown, PenLine, RefreshCcw, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
+import { isAdmin, isManager } from '@/components/layout/shell'
+import { useSessionUser } from '@/components/layout/useShellData'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { formatFloat } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { Avatar, Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives'
+import type { DashboardItem } from '@/dashboard/charts'
+import { DashboardGrid } from '@/dashboard/DashboardGrid'
+import {
+  DEFAULT_PRESET,
+  PRESETS,
+  formatter,
+  getLastXDays,
+  orderRange,
+  periodParams,
+  type DashboardPeriod,
+} from '@/dashboard/dateRange'
+import { useUsers } from '@/list/useLookups'
+import { LinkCombobox } from '@/record/LinkCombobox'
 
 /**
- * The dashboard.
+ * `pages/Dashboard.vue`: the stored layout from `GET /api/v1/dashboard/`, each item with its
+ * chart (`dashboard/DashboardGrid.tsx`), for a period and, for a manager, a user.
  *
- * `crm.api.dashboard.get_dashboard` returns the *layout* with a `data` key filled in per
- * tile (`dashboard.py:485`), so the client renders whatever tiles the server sends rather
- * than hardcoding ten of them — the same metadata-driven shape as the record side panel.
- * A tile's `type` picks the renderer: `number`, `donut`, `bar`.
+ * The period opens at the last 30 days; a preset or a custom range sends `from_date` and
+ * `to_date`, a chosen user `user`. Vue reads the filters when it reloads, and choosing Custom
+ * Range clears the period without reloading, so the request's filters (`applied`) are kept
+ * apart from what the controls show. The backend answers a Sales User's own figures whatever
+ * `user` says (`resolve_scope`); Vue offers the user filter to a System Manager or Sales
+ * Manager only.
  *
- * **Charts are drawn with plain SVG and CSS, not a charting library.** Three shapes are
- * needed and each is a dozen lines; pulling in Recharts to draw a donut and a bar chart
- * would be a dependency and a bundle for something the browser already does. If a fourth
- * shape arrives, revisit that.
+ * Edit is offered to a System Manager, as Vue offers it. Vue's Edit mode is a layout editor
+ * (add a chart, move, resize, remove, Save); of it only Reset to Default and Cancel are built
+ * here. Reset is the backend's for a System Manager or Administrator (PE-60), and Vue sends it
+ * with no confirmation.
  */
-
-type Tile = {
-  name: string
-  type: string
-  width?: number
-  title?: string
-  data?: unknown
-}
-
 export function DashboardPage() {
-  const queryClient = useQueryClient()
-  const [range, setRange] = useState<{ from: string; to: string }>({ from: '', to: '' })
+  const { user: me } = useSessionUser()
+  const role = me.role ?? null
+  const users = useUsers()
 
+  const [preset, setPreset] = useState<string>(DEFAULT_PRESET)
+  const [period, setPeriod] = useState<DashboardPeriod>(() => getLastXDays(30))
+  const [user, setUser] = useState<string>('')
+  const [applied, setApplied] = useState<{ period: DashboardPeriod; user: string }>(() => ({ period, user }))
+  const [customOpen, setCustomOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+
+  const params = { ...periodParams(applied.period), ...(applied.user ? { user: applied.user } : {}) }
   const dashboard = useQuery({
-    queryKey: ['dashboard', range],
-    queryFn: () =>
-      callGet<{ layout?: Tile[] } | Tile[]>('crm.api.dashboard.get_dashboard', {
-        ...(range.from ? { from_date: range.from } : {}),
-        ...(range.to ? { to_date: range.to } : {}),
-      }),
+    queryKey: ['dashboard', params],
+    queryFn: () => callGet<DashboardItem[]>('crm.api.dashboard.get_dashboard', params),
   })
+
+  /** `dashboardItems.reload()` with the filters as they now are. */
+  const reload = (next: { period: DashboardPeriod; user: string }) => {
+    const same = JSON.stringify(next) === JSON.stringify(applied)
+    setApplied(next)
+    if (same) void dashboard.refetch()
+  }
+
+  const choosePreset = (label: string, days: number) => {
+    const next = getLastXDays(days)
+    setPreset(label)
+    setPeriod(next)
+    setCustomOpen(false)
+    reload({ period: next, user })
+  }
+
+  const chooseCustom = () => {
+    setPreset('Custom Range')
+    setPeriod(null)
+    setCustomOpen(true)
+  }
+
+  const commitCustom = (range: [string, string]) => {
+    setPeriod(range)
+    setPreset(formatter(range))
+    setCustomOpen(false)
+    reload({ period: range, user })
+  }
+
+  const chooseUser = (next: string) => {
+    setUser(next)
+    reload({ period, user: next })
+  }
 
   const reset = useMutation({
     mutationFn: () => call('crm.api.dashboard.reset_to_default'),
     onSuccess: () => {
-      toast.success('Dashboard reset')
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      void dashboard.refetch()
+      setEditing(false)
     },
-    onError: (error) => toast.error(errorMessage(error, 'Could not reset')),
+    onError: (error) => toast.error(errorMessage(error, 'Could not reset the dashboard')),
   })
 
-  // The endpoint has returned both shapes across versions; accept either rather than
-  // depending on which one this build sends.
-  const payload = dashboard.data
-  const tiles: Tile[] = Array.isArray(payload) ? payload : (payload?.layout ?? [])
+  const items = dashboard.data ?? []
+  const manager = isAdmin(role) || isManager(role)
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center gap-2 border-b border-outline-gray-1 px-4 py-3">
-        <h1 className="text-lg font-semibold text-ink-gray-8">Dashboard</h1>
-        <div className="ml-auto flex items-center gap-2">
-          <Input
-            type="date"
-            aria-label="From"
-            className="w-40"
-            value={range.from}
-            onChange={(event) => setRange((r) => ({ ...r, from: event.target.value }))}
-          />
-          <Input
-            type="date"
-            aria-label="To"
-            className="w-40"
-            value={range.to}
-            onChange={(event) => setRange((r) => ({ ...r, to: event.target.value }))}
-          />
-          <Button variant="ghost" size="sm" loading={reset.isPending} onClick={() => reset.mutate()}>
-            <RotateCcw className="h-4 w-4" />
-            Reset
-          </Button>
+    <div className="flex h-full flex-col overflow-hidden">
+      <header className="flex items-center justify-between border-b border-outline-gray-1 px-5 py-2.5">
+        <h1 className="text-lg font-medium text-ink-gray-8">Dashboard</h1>
+        <div className="flex items-center gap-2">
+          {!editing ? (
+            <Button variant="subtle" data-testid="dashboard-refresh" onClick={() => reload(applied)}>
+              <RefreshCcw className="h-4 w-4" />
+              Refresh
+            </Button>
+          ) : null}
+          {!editing && isAdmin(role) ? (
+            <Button variant="subtle" data-testid="dashboard-edit" onClick={() => setEditing(true)}>
+              <PenLine className="h-4 w-4" />
+              Edit
+            </Button>
+          ) : null}
+          {editing && isAdmin(role) ? (
+            <Button variant="subtle" data-testid="dashboard-reset" loading={reset.isPending} onClick={() => reset.mutate()}>
+              <Undo2 className="h-4 w-4" />
+              Reset to Default
+            </Button>
+          ) : null}
+          {editing ? (
+            <Button variant="subtle" data-testid="dashboard-cancel" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          ) : null}
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-auto p-4">
-        {dashboard.isPending ? (
-          <p className="text-base text-ink-gray-4">Loading…</p>
+      <div className="flex items-center gap-4 p-5 pb-2">
+        {preset === 'Custom Range' ? (
+          <CustomRange open={customOpen} onOpenChange={setCustomOpen} onCommit={commitCustom} />
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="justify-start" data-testid="dashboard-period">
+                <Calendar className="h-4 w-4 text-ink-gray-5" />
+                <span className="mr-auto">{preset}</span>
+                <ChevronDown className="h-4 w-4 text-ink-gray-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {PRESETS.map((option) => (
+                <DropdownMenuItem key={option.label} onSelect={() => choosePreset(option.label, option.days)}>
+                  {option.label}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={chooseCustom}>Custom Range</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {manager ? (
+          <div className="w-48 rounded border border-outline-gray-2" data-testid="dashboard-user-filter">
+            <LinkCombobox
+              doctype="User"
+              value={user}
+              placeholder="Sales User"
+              filters={{ name: ['in', users.users.map((u) => u.name)], ignore_user_type: 1 }}
+              onChange={(next) => chooseUser(next ?? '')}
+              renderValue={(value) => (
+                <span className="flex items-center gap-2">
+                  <Avatar size="sm" image={users.getUser(value).user_image} label={users.getUser(value).full_name} />
+                  <span className="truncate">{users.getUser(value).full_name}</span>
+                </span>
+              )}
+              renderOption={(value) => (
+                <span className="inline-flex items-center gap-2" title={value}>
+                  <Avatar size="sm" image={users.getUser(value).user_image} label={users.getUser(value).full_name} />
+                  {users.getUser(value).full_name}
+                </span>
+              )}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      <div className="min-h-0 w-full flex-1 overflow-y-auto" data-testid="dashboard-scroll">
+        {dashboard.isFetching ? (
+          <p className="px-5 py-3 text-base text-ink-gray-4" data-testid="dashboard-loading">
+            Loading…
+          </p>
         ) : dashboard.isError ? (
-          <p className="text-base text-ink-gray-4">
+          <p className="px-5 py-3 text-base text-red-600" data-testid="dashboard-error">
             {errorMessage(dashboard.error, 'Could not load the dashboard')}
           </p>
-        ) : (
-          <div className="grid grid-cols-4 gap-4">
-            {tiles.map((tile) => (
-              <div
-                key={tile.name}
-                className={cn(
-                  'rounded-lg border border-outline-gray-1 bg-surface-white p-4',
-                  (tile.width ?? 1) >= 2 ? 'col-span-2' : 'col-span-1',
-                )}
-              >
-                <h2 className="mb-2 truncate text-sm font-medium text-ink-gray-5">
-                  {tile.title ?? humanise(tile.name)}
-                </h2>
-                <TileBody tile={tile} />
-              </div>
-            ))}
-          </div>
-        )}
+        ) : items.length ? (
+          <DashboardGrid items={items} />
+        ) : null}
       </div>
     </div>
   )
 }
 
-function TileBody({ tile }: { tile: Tile }) {
-  const series = toSeries(tile.data)
-
-  if (tile.type === 'number') {
-    const value =
-      typeof tile.data === 'number'
-        ? tile.data
-        : Number((tile.data as { value?: unknown })?.value ?? 0)
-    return <p className="text-2xl font-semibold text-ink-gray-9">{formatFloat(value)}</p>
-  }
-
-  if (!series.length) {
-    return <p className="text-base text-ink-gray-4">No data in this range.</p>
-  }
-
-  return tile.type === 'donut' ? <Donut series={series} /> : <Bars series={series} />
-}
-
-type Point = { label: string; value: number }
-
 /**
- * The tiles do not agree on a shape — some send `[{label, value}]`, some `{a: 1, b: 2}`,
- * some `[{name, count}]`. Normalising here rather than in each renderer keeps the branch
- * in one place, where it can be read against the server.
+ * The custom range: Vue's `DateRangePicker`, which opens as soon as Custom Range is chosen and
+ * sends the range once both ends are set. Here the two ends are the browser's date inputs.
  */
-function toSeries(data: unknown): Point[] {
-  if (Array.isArray(data)) {
-    return data
-      .map((row) => {
-        const entry = row as Record<string, unknown>
-        const label = entry.label ?? entry.name ?? entry.title
-        const value = entry.value ?? entry.count ?? entry.total
-        return { label: String(label ?? ''), value: Number(value ?? 0) }
-      })
-      .filter((point) => point.label !== '')
+function CustomRange({
+  open,
+  onOpenChange,
+  onCommit,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCommit: (range: [string, string]) => void
+}) {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const change = (nextFrom: string, nextTo: string) => {
+    setFrom(nextFrom)
+    setTo(nextTo)
+    if (nextFrom && nextTo) onCommit(orderRange(nextFrom, nextTo))
   }
-  if (data && typeof data === 'object') {
-    return Object.entries(data as Record<string, unknown>).map(([label, value]) => ({
-      label,
-      value: Number(value ?? 0),
-    }))
-  }
-  return []
-}
-
-/** A palette rather than one hue, so adjacent slices are distinguishable without a legend swatch lookup. */
-const COLOURS = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2', '#65a30d']
-
-function Donut({ series }: { series: Point[] }) {
-  const total = series.reduce((sum, point) => sum + point.value, 0)
-  if (!total) return <p className="text-base text-ink-gray-4">Nothing to show.</p>
-
-  // One circle per slice, drawn with a dash offset — cheaper than arc paths and exact.
-  const circumference = 2 * Math.PI * 40
-  let offset = 0
-
   return (
-    <div className="flex items-center gap-4">
-      <svg viewBox="0 0 100 100" className="h-28 w-28 shrink-0 -rotate-90">
-        {series.map((point, index) => {
-          const length = (point.value / total) * circumference
-          const circle = (
-            <circle
-              key={point.label}
-              cx="50"
-              cy="50"
-              r="40"
-              fill="none"
-              strokeWidth="16"
-              stroke={COLOURS[index % COLOURS.length]}
-              strokeDasharray={`${length} ${circumference - length}`}
-              strokeDashoffset={-offset}
-            />
-          )
-          offset += length
-          return circle
-        })}
-      </svg>
-
-      <ul className="min-w-0 flex-1 space-y-1">
-        {series.map((point, index) => (
-          <li key={point.label} className="flex items-center gap-2 text-sm">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-sm"
-              style={{ background: COLOURS[index % COLOURS.length] }}
-            />
-            <span className="min-w-0 flex-1 truncate text-ink-gray-6">{point.label}</span>
-            <span className="tabular-nums text-ink-gray-8">{formatFloat(point.value)}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" className="w-48 justify-start font-normal text-ink-gray-4" data-testid="dashboard-custom-range">
+          <Calendar className="h-4 w-4 text-ink-gray-5" />
+          Period
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 space-y-2" data-testid="dashboard-custom-range-picker">
+        <label className="block text-xs text-ink-gray-5">
+          From
+          <Input type="date" aria-label="From" value={from} onChange={(event) => change(event.target.value, to)} />
+        </label>
+        <label className="block text-xs text-ink-gray-5">
+          To
+          <Input type="date" aria-label="To" value={to} onChange={(event) => change(from, event.target.value)} />
+        </label>
+      </PopoverContent>
+    </Popover>
   )
-}
-
-function Bars({ series }: { series: Point[] }) {
-  const max = Math.max(...series.map((point) => point.value), 1)
-
-  return (
-    <ul className="space-y-2">
-      {series.map((point) => (
-        <li key={point.label} className="text-sm">
-          <div className="mb-0.5 flex items-baseline gap-2">
-            <span className="min-w-0 flex-1 truncate text-ink-gray-6">{point.label}</span>
-            <span className="tabular-nums text-ink-gray-8">{formatFloat(point.value)}</span>
-          </div>
-          <div className="h-2 rounded bg-surface-gray-2">
-            <div
-              className="h-2 rounded bg-blue-600"
-              style={{ width: `${(point.value / max) * 100}%` }}
-            />
-          </div>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-/** `deals_by_stage_donut` -> `Deals by stage donut`, for tiles the server sends untitled. */
-function humanise(name: string) {
-  const spaced = name.replace(/_/g, ' ')
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
