@@ -33,8 +33,10 @@ export function DonutChart({ config }: { config: DonutChartConfig }) {
                   key={`${label(part.row)}-${index}`}
                   d={arcPath(cx, cy, inner, outer, part.start, part.end)}
                   fill={colorAt(parts.indexOf(part))}
-                  stroke="#fff"
+                  // A slice that is the whole ring has no edge to mark.
+                  stroke={drawn.length > 1 ? '#fff' : 'none'}
                   strokeWidth={1}
+                  fillRule="evenodd"
                   data-testid="donut-slice"
                   data-label={label(part.row)}
                   data-value={part.value}

@@ -171,11 +171,8 @@ export function scaleTime(time: number, extent: [number, number], length: number
  * o'clock (ECharts' pie starts at 90° and runs clockwise), between radii `inner` and `outer`.
  */
 export function arcPath(cx: number, cy: number, inner: number, outer: number, start: number, end: number): string {
-  // A whole ring cannot be one arc: two halves.
-  if (end - start >= Math.PI * 2 - 1e-9) {
-    const half = start + Math.PI
-    return `${arcPath(cx, cy, inner, outer, start, half)} ${arcPath(cx, cy, inner, outer, half, start + Math.PI * 2)}`
-  }
+  // A whole ring: two circles, filled even-odd, with no radial edge (two half slices left a seam).
+  if (end - start >= Math.PI * 2 - 1e-9) return `${circlePath(cx, cy, outer)} ${circlePath(cx, cy, inner)}`
   const point = (r: number, a: number) => `${round(cx + r * Math.sin(a))} ${round(cy - r * Math.cos(a))}`
   const large = end - start > Math.PI ? 1 : 0
   return [
@@ -188,6 +185,11 @@ export function arcPath(cx: number, cy: number, inner: number, outer: number, st
 }
 
 const round = (n: number) => Math.round(n * 100) / 100
+
+/** A circle as one closed path of two half arcs. */
+function circlePath(cx: number, cy: number, r: number): string {
+  return `M ${round(cx)} ${round(cy - r)} A ${round(r)} ${round(r)} 0 1 1 ${round(cx)} ${round(cy + r)} A ${round(r)} ${round(r)} 0 1 1 ${round(cx)} ${round(cy - r)} Z`
+}
 
 /**
  * The number card's font size: Vue's 24 px, smaller when the value would not fit the card

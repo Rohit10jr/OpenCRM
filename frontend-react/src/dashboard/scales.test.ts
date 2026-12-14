@@ -88,9 +88,14 @@ describe('donuts', () => {
     expect(out[1].end).toBeCloseTo(Math.PI * 2)
   })
 
-  it('draws a ring segment, and a whole ring as two halves', () => {
+  it('draws a ring segment', () => {
     expect(arcPath(50, 50, 20, 40, 0, Math.PI / 2)).toBe('M 50 10 A 40 40 0 0 1 90 50 L 70 50 A 20 20 0 0 0 50 30 Z')
-    expect(arcPath(50, 50, 20, 40, 0, Math.PI * 2).match(/M /g)).toHaveLength(2)
+  })
+
+  it('draws a 100% slice as a full ring with no radial edge (no seam)', () => {
+    const ring = arcPath(50, 50, 20, 40, 0, Math.PI * 2)
+    expect(ring).toBe('M 50 10 A 40 40 0 1 1 50 90 A 40 40 0 1 1 50 10 Z M 50 30 A 20 20 0 1 1 50 70 A 20 20 0 1 1 50 30 Z')
+    expect(ring).not.toContain('L ')
   })
 })
 
