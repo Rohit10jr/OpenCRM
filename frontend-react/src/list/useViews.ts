@@ -107,7 +107,13 @@ function parseJson(value: unknown): unknown {
  */
 export function useViewMutations(doctype: string) {
   const queryClient = useQueryClient()
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['views', doctype] })
+  // The sidebar's Pinned and Public Views read `['views', 'all']`, the views store Vue reloads
+  // after the same writes.
+  const invalidate = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['views', doctype] }),
+      queryClient.invalidateQueries({ queryKey: ['views', 'all'] }),
+    ])
 
   const create = useMutation({
     mutationFn: (view: {

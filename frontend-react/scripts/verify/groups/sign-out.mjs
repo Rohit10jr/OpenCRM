@@ -1,4 +1,6 @@
 /** Signing out through the user menu, last, from the shell. */
+import { signOutThroughMenu } from '../shell-ui.mjs'
+
 export const name = 'sign-out'
 export const signedIn = true
 
@@ -7,8 +9,7 @@ export async function run(ctx) {
 
   await step('sign out returns to login', async () => {
     await page.goto(`${BASE}/notifications`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('button[title="Sign out"]', { timeout: 10000 })
-    await page.click('button[title="Sign out"]')
+    await signOutThroughMenu(page)
     await page.waitForFunction(() => location.pathname === '/login', { timeout: 10000 })
     ctx.signedIn = false
   })

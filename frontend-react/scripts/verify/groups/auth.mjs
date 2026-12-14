@@ -6,6 +6,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { backendShell } from '../backend-shell.mjs'
+import { directoryUser, signOutThroughMenu, waitForShellUser } from '../shell-ui.mjs'
 
 export const name = 'auth'
 export const signedIn = false
@@ -97,16 +98,15 @@ async function refusals(ctx) {
   }
 }
 
-/** The shell is up: the sidebar, and the signed-in user's name in it. */
-async function shellShowsUser(page, username) {
-  await page.waitForFunction(
-    (who) => {
-      const aside = document.querySelector('aside')
-      return location.pathname !== '/login' && aside && aside.innerText.includes(who)
-    },
-    { timeout: 15000 },
-    username,
-  )
+/**
+ * The shell is up: the user menu shows the signed-in user's full name, as the users
+ * directory gives it.
+ */
+async function shellShowsUser(page) {
+  await page.waitForSelector('[data-testid="user-full-name"]', { timeout: 15000 })
+  const entry = await directoryUser(page)
+  if (!entry) throw new Error('the users directory has no row for the signed-in user')
+  await waitForShellUser(page, entry.full_name)
 }
 
 const storedTokens = (page) =>
@@ -122,7 +122,7 @@ async function fileCookie(page) {
 }
 
 export async function run(ctx) {
-  const { page, BASE, step, shot, user } = ctx
+  const { page, BASE, step, shot } = ctx
 
   await step('login page renders', async () => {
     await page.goto(`${BASE}/login`, { waitUntil: 'domcontentloaded' })
@@ -138,7 +138,7 @@ export async function run(ctx) {
   if (!(await ctx.signIn())) return
 
   await step('the shell renders with the signed-in user', async () => {
-    await shellShowsUser(page, user.username)
+    await shellShowsUser(page)
     const tokens = await storedTokens(page)
     if (!tokens.access || !tokens.refresh) throw new Error('no token pair stored')
     const cookie = await fileCookie(page)
@@ -148,7 +148,7 @@ export async function run(ctx) {
 
   await step('a reload keeps the user signed in', async () => {
     await page.reload({ waitUntil: 'domcontentloaded' })
-    await shellShowsUser(page, user.username)
+    await shellShowsUser(page)
   })
 
   // Opening the dashboard reads `GET /api/v1/dashboard/` for the first time this session; with
@@ -219,7 +219,7 @@ export async function run(ctx) {
   let oldRefresh = null
   await step('signing out returns to the login screen and clears the session', async () => {
     oldRefresh = (await storedTokens(page)).refresh
-    await page.click('button[title="Sign out"]')
+    await signOutThroughMenu(page)
     await page.waitForFunction(() => location.pathname === '/login', { timeout: 15000 })
     await page.waitForSelector('input[name="username"]', { timeout: 10000 })
     const tokens = await storedTokens(page)

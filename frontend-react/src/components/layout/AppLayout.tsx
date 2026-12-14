@@ -1,67 +1,68 @@
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import {
-  Bell,
-  Briefcase,
-  Building2,
-  CheckSquare,
-  Contact,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Phone,
-  Settings,
-  StickyNote,
-  Users,
-} from 'lucide-react'
-import { useSession } from '@/auth/session'
-import { Avatar } from '@/components/ui/primitives'
+import { Bell, CircleHelp, Eraser, ListChecks, Menu, PanelLeftClose } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { NotPermittedPage } from '@/pages/ErrorPages'
 import { CallPanel } from '@/telephony/CallPanel'
+import { ClearDemoDataDialog } from './ClearDemoDataDialog'
+import {
+  onboardingCompleted as isOnboardingCompleted,
+  sidebarFooter,
+  sidebarLinks,
+  type FooterEntry,
+} from './shell'
+import { ROUTE_ICONS, SidebarRow } from './SidebarRow'
 import { SidebarViews } from './SidebarViews'
-import { UnreadBadge } from './UnreadBadge'
+import { UnreadBadge, UnreadDot, useUnreadCount } from './UnreadBadge'
+import { UserMenu } from './UserMenu'
+import {
+  useBootValues,
+  useMediaQuery,
+  useOnboardingStatus,
+  useSessionUser,
+  useSidebarCollapsed,
+} from './useShellData'
 
 /**
- * The signed-in chrome: a sidebar and the routed page.
+ * The signed-in chrome: `components/Layouts/AppSidebar.vue` and the routed page.
  *
- * `AppSidebar.vue` is 729 lines. This is the part of it that carries its weight —
- * navigation, the saved views a user has pinned or published, and the live call panel.
- * Still not ported: collapsing the sidebar to icons, the demo-data reset, the help menu.
+ * The sidebar, top to bottom as Vue draws it: the user menu, Notifications with its unread
+ * count, the list links, the Public and Pinned Views, and the footer (getting started or
+ * Help, Clear Demo Data, Collapse). `shell.ts` decides which entries a user sees.
  *
- * **One layout, not two.** The Vue app has a `DesktopLayout` and a `MobileLayout` with a
- * `MobileSidebar` and a `MobileAppHeader` beside the desktop ones, and separate
- * `MobileDeal` / `MobileLead` / `MobileContact` pages. That is a Vue-era answer to a problem
- * Tailwind's breakpoints solve in one tree, and maintaining two of every screen is how they
- * drift. Below `lg` the sidebar becomes a drawer over the content; everything else is the
- * same components at a different width.
+ * **One layout, not two.** The Vue app picks `MobileLayout` below 640px, whose drawer holds
+ * the same `AppSidebar` with `mobile` set: no Dashboard, no footer, never collapsed. Here
+ * the same tree becomes that drawer below Tailwind's `sm` (640px) (VUE_DIVERGENCES.md 17).
  */
-const NAV = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/notifications', label: 'Notifications', icon: Bell },
-  { to: '/leads/view', label: 'Leads', icon: Users },
-  { to: '/deals/view', label: 'Deals', icon: Briefcase },
-  { to: '/contacts/view', label: 'Contacts', icon: Contact },
-  { to: '/organizations/view', label: 'Organizations', icon: Building2 },
-  { to: '/notes/view', label: 'Notes', icon: StickyNote },
-  { to: '/tasks/view', label: 'Tasks', icon: CheckSquare },
-  { to: '/call-logs/view', label: 'Call Logs', icon: Phone },
-  { to: '/settings/profile', label: 'Settings', icon: Settings },
-] as const
-
 export function AppLayout() {
-  const { user, logout } = useSession()
+  const { user, isLoaded, isCrmUser } = useSessionUser()
+  const mobile = useMediaQuery('(max-width: 639px)')
+  const [storedCollapsed, setCollapsed] = useSidebarCollapsed()
+  const collapsed = storedCollapsed && !mobile
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [clearDemoOpen, setClearDemoOpen] = useState(false)
+
+  const boot = useBootValues()
+  const onboarding = useOnboardingStatus()
+  const unread = useUnreadCount()
 
   // Navigating is what closes the drawer — a tap on a link should not also need a tap on
   // the backdrop. The desktop sidebar is unaffected because it is never in drawer state.
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   useEffect(() => setDrawerOpen(false), [pathname])
 
-  // `logout` ends with a page load to the login screen.
-  function signOut() {
-    void logout()
-  }
+  // `router.js`: a signed-in user the directory does not list as a CRM user sees Not
+  // Permitted, outside the layout, whatever the address.
+  if (isLoaded && !isCrmUser) return <NotPermittedPage />
+
+  const links = sidebarLinks({ mobile })
+  const footer = sidebarFooter({
+    mobile,
+    role: user.role,
+    demoDataCreated: Boolean(boot.data?.demo_data_created),
+    onboardingCompleted: isOnboardingCompleted(onboarding.data, user.role),
+  })
 
   return (
     <div className="flex h-screen bg-surface-white">
@@ -69,64 +70,96 @@ export function AppLayout() {
         <button
           type="button"
           aria-label="Close menu"
-          className="fixed inset-0 z-20 bg-black/30 lg:hidden"
+          className="fixed inset-0 z-20 bg-black/50 sm:hidden"
           onClick={() => setDrawerOpen(false)}
         />
       ) : null}
 
       <aside
+        data-collapsed={collapsed ? 'true' : 'false'}
         className={cn(
-          'flex w-52 shrink-0 flex-col justify-between border-r border-outline-gray-1 bg-surface-gray-1 p-2',
-          // Off-canvas below `lg`, in the flow above it. `fixed` rather than a width
+          'flex shrink-0 flex-col overflow-x-hidden border-r border-outline-gray-1 bg-surface-gray-1 transition-[width,transform] duration-300 ease-in-out',
+          // Off-canvas below `sm`, in the flow above it. `fixed` rather than a width
           // transition so the main column never reflows as it slides.
-          'fixed inset-y-0 left-0 z-30 transition-transform lg:static lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-30 w-[260px] sm:static sm:translate-x-0',
+          collapsed ? 'sm:w-12' : 'sm:w-60',
           drawerOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-          <div className="mb-2 px-2 py-1 text-base font-semibold text-ink-gray-8">
-            Frappe CRM
-          </div>
-          {NAV.map(({ to, label, icon: Icon }) => (
+        <div className="flex h-full flex-col p-2">
+          <UserMenu collapsed={collapsed} />
+
+          <div className="-mx-2 mt-2 flex flex-1 flex-col gap-1 overflow-y-auto px-2">
             <Link
-              key={to}
-              to={to}
-              className="flex items-center gap-2 rounded px-2 py-1.5 text-base text-ink-gray-7 hover:bg-surface-gray-2"
-              activeProps={{ className: 'bg-surface-gray-3 font-medium' }}
+              to="/notifications"
+              aria-label="Notifications"
+              className="block"
+              activeProps={{ 'aria-current': 'page' }}
             >
-              <Icon className="h-4 w-4" />
-              {label}
-              {to === '/notifications' ? <UnreadBadge /> : null}
+              <SidebarRow
+                label="Notifications"
+                collapsed={collapsed}
+                active={pathname === '/notifications'}
+                icon={
+                  <span className="relative grid size-4 place-items-center">
+                    <Bell className="size-4 text-ink-gray-7" />
+                    {collapsed && unread ? <UnreadDot /> : null}
+                  </span>
+                }
+              >
+                <span className="flex-1 truncate text-sm">Notifications</span>
+                <UnreadBadge count={unread} />
+              </SidebarRow>
             </Link>
-          ))}
 
-          <SidebarViews />
-        </nav>
+            <nav className="flex flex-col gap-1" aria-label="Main">
+              {links.map(({ key, label, to }) => {
+                const Icon = ROUTE_ICONS[key]
+                return (
+                  <Link key={key} to={to} className="block">
+                    {({ isActive }) => (
+                      <SidebarRow
+                        label={label}
+                        collapsed={collapsed}
+                        active={isActive}
+                        icon={<Icon className="size-4 text-ink-gray-7" />}
+                      />
+                    )}
+                  </Link>
+                )
+              })}
+            </nav>
 
-        <div className="mt-2 flex shrink-0 items-center justify-between gap-2 px-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <Avatar label={user} size="md" />
-            <span className="truncate text-sm text-ink-gray-6">{user}</span>
+            <SidebarViews collapsed={collapsed} />
           </div>
-          <Button variant="ghost" size="icon" onClick={signOut} title="Sign out">
-            <LogOut className="h-4 w-4" />
-          </Button>
+
+          {footer.length ? (
+            <div className="mt-auto flex flex-col gap-1 pt-2" data-testid="sidebar-footer">
+              {footer.map((entry) => (
+                <FooterRow
+                  key={entry}
+                  entry={entry}
+                  collapsed={collapsed}
+                  onClearDemoData={() => setClearDemoOpen(true)}
+                  onToggleCollapse={() => setCollapsed(!collapsed)}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* The only chrome that exists solely for small screens. `MobileAppHeader.vue`'s
-            job, and all of it: somewhere to put the menu button. */}
-        <div className="flex shrink-0 items-center gap-2 border-b border-outline-gray-1 px-2 py-1.5 lg:hidden">
+        {/* `MobileAppHeader.vue`: the button that opens the drawer, and nothing else. */}
+        <div className="flex shrink-0 items-center border-b border-outline-gray-1 px-2 py-1.5 sm:hidden">
           <Button
             variant="ghost"
             size="icon"
             aria-label="Open menu"
             onClick={() => setDrawerOpen(true)}
           >
-            <Menu className="h-4 w-4" />
+            <Menu className="h-4 w-4 text-ink-gray-9" />
           </Button>
-          <span className="text-base font-semibold text-ink-gray-8">Frappe CRM</span>
         </div>
 
         <Outlet />
@@ -134,6 +167,69 @@ export function AppLayout() {
 
       {/* A call arrives without anyone clicking, so its panel cannot live on a route. */}
       <CallPanel />
+      <ClearDemoDataDialog open={clearDemoOpen} onOpenChange={setClearDemoOpen} />
     </div>
+  )
+}
+
+function FooterRow({
+  entry,
+  collapsed,
+  onClearDemoData,
+  onToggleCollapse,
+}: {
+  entry: FooterEntry
+  collapsed: boolean
+  onClearDemoData: () => void
+  onToggleCollapse: () => void
+}) {
+  // The getting-started banner and Help open Vue's onboarding and help panel; here they open
+  // the welcome checklist, Unit 5's screen (VUE_DIVERGENCES.md 20).
+  if (entry === 'getting-started' || entry === 'help') {
+    const label = entry === 'help' ? 'Help' : 'Getting started'
+    const Icon = entry === 'help' ? CircleHelp : ListChecks
+    return (
+      <Link to="/welcome" className="block">
+        <SidebarRow
+          label={label}
+          collapsed={collapsed}
+          icon={<Icon className="size-4 text-ink-gray-7" />}
+        />
+      </Link>
+    )
+  }
+  if (entry === 'clear-demo-data') {
+    return (
+      <button type="button" className="block w-full text-left" onClick={onClearDemoData}>
+        <SidebarRow
+          label="Clear Demo Data"
+          collapsed={collapsed}
+          className="!text-red-600 hover:!bg-red-50"
+          icon={<Eraser className="size-4" />}
+        />
+      </button>
+    )
+  }
+  const label = collapsed ? 'Expand' : 'Collapse'
+  return (
+    <button
+      type="button"
+      className="block w-full text-left"
+      aria-label={label}
+      onClick={onToggleCollapse}
+    >
+      <SidebarRow
+        label={label}
+        collapsed={collapsed}
+        icon={
+          <PanelLeftClose
+            className={cn(
+              'size-4 text-ink-gray-7 duration-300 ease-in-out',
+              collapsed && '[transform:rotateY(180deg)]',
+            )}
+          />
+        }
+      />
+    </button>
   )
 }
