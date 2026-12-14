@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-5` (Unit 5 reviewed; Unit 6, settings, is next).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/settings-1` (Unit 6, first of five).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Three backend questions and one question about Unit 6's scope are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Unit 6 (settings) has its shell and the General, Dashboard, Brand and Home Actions screens (25). Three backend questions and one question about Unit 6's scope are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -175,6 +175,7 @@ whether to hide them.
 | 22 | #199 `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | open |
 | 23 | #200 `react/pages-4` | `react/pages-3` | Unit 5: the getting-started checklist and Help (Vue's panel, banner and help centre), Vue's Invalid Page inside the shell, `/not-permitted`, the `/leads`-style addresses, `/welcome` as Vue's page | open |
 | 24 | #201 `react/pages-5` | `react/pages-4` | Unit 5's review fixes: Mark all as read shows at once and reads the list once; a record name in an address is always its own record type's route; the dashboard's Refresh follows the filters shown | open |
+| 25 | `react/settings-1` | `react/pages-5` | Unit 6: the settings menu by role as Vue's, `/settings`, a hidden page's address goes to the user's first page, ERPNext removed; General, Dashboard (new), Brand with uploads, Home Actions as the user menu's rows | open |
 
 ## What is verified, and as which user
 
@@ -260,6 +261,9 @@ whether to hide them.
 | `pages-5` | Mark all as read: the badge and dots are gone under 0.1 s after the backend answers, with 2 inbox reads (before: about 300 reads and 7 s) | by the browser script (1 unread; none of its own) | verified (149 unread) | verified (154 unread) |
 | `pages-5` | `/tasks/view?open=../leads/<lead>` (also spelled `%2e%2e`) and the same on Call Logs: no dialog, the parameter leaves the address, no request names the lead; `?open=<task>` still opens Edit Task | verified | verified | verified |
 | `pages-5` | Dashboard: Refresh with Custom Range chosen and no dates asks with no dates | verified | verified | verified |
+| `settings-1` | The settings menu shows Vue's groups and items for the role; `/settings` lands on Profile; `/settings/erpnext` is the invalid page; no ERPNext, WhatsApp or Lead Syncing entry | all items (verified) | all but Defaults; `/settings/defaults` goes to Profile (verified) | Profile, Preferences, Templates, Telephony; `/settings/users` and `/settings/general` go to Profile with no General content (verified) |
+| `settings-1` | General: a switch and a select save at once with Vue's toasts and keep after a reload. Brand: the name and an uploaded logo show in the sidebar at once, and to the other two users; Remove. Home Actions: a row added shows in the user menu and opens its address; removed | verified | verified | not offered; `PATCH /api/v1/crm-settings/` refused with 403 "No permission for FCRM Settings FCRM Settings", and no `access_key` in their read (verified) |
+| `settings-1` | Dashboard settings: with no currency, Update shows "Please select a currency before saving." (by hand); the currency confirmation, the provider and the access-key sentence, Update (browser script, which sets a currency and unsets it) | verified | verified | not offered |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -737,6 +741,31 @@ The tester raised these; each was checked against the Vue source or the backend'
   every step, the help articles' links.
 - For Unit 6/8: a Sales User who types `/settings/users` reaches the Users page and its
   invite dialog.
+
+## Found in `settings-1`
+
+- **The dashboard currency can be unset through the API** (`PATCH` with `currency: ""`
+  answers 200), though Vue's screen says "Once set, cannot be edited" and offers no way.
+  The browser script uses this to put the setting back. As found; not compared with
+  `backend/`.
+- The access key is drawn masked; Vue draws it as plain text (VUE_DIVERGENCES 60). Say so
+  if you want Vue's plain box.
+- A save the backend refuses shows the backend's sentence; Vue shows nothing
+  (VUE_DIVERGENCES 60).
+- WhatsApp and Lead Syncing have no menu entry but their old pages still open by typed
+  address, left as they were for your decision (item 4 above; DEVIATIONS 29).
+- Defaults and Preferences show only Vue's title until `settings-2`; the Invite User page
+  shows only its title until `settings-3`; the sales hierarchy switch is on no page until
+  `settings-3`.
+- On a narrow screen the settings menu is one row of tabs that scrolls sideways within
+  itself, without the group headings (already so before this unit; VUE_DIVERGENCES 18).
+- React sets no browser-tab title on any page; Vue does on lists and records. For Unit 9's
+  list.
+- A standard menu row can be deleted or turned into a separator on Home Actions, as in Vue
+  (UPSTREAM_BUGS 47).
+- Not exercised in a browser: a favicon upload (same uploader as the logo), an `.ico`
+  file, dragging rows to reorder, a hidden row, the 600 px view of Dashboard, Brand and
+  Home Actions.
 
 ## Found for later units
 
