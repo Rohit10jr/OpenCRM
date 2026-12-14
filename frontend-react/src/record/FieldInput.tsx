@@ -133,6 +133,8 @@ export function FieldInput({
     case 'Small Text':
     case 'Long Text':
     case 'Text':
+    // `Field.vue` draws a Code field as a textarea too (a dropdown item's icon, an SVG).
+    case 'Code':
       return (
         <TextArea
           field={field}

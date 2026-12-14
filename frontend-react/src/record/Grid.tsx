@@ -65,6 +65,7 @@ export function Grid({
   parentDoc,
   onChange,
   onRowChange,
+  editableGrid = true,
 }: {
   label?: string
   childDoctype: string
@@ -77,6 +78,11 @@ export function Grid({
   onChange: (rows: ProductRow[]) => void
   /** One cell's change (`triggerOnChange(fieldname, value, row)`). */
   onRowChange: (rowName: string, fieldname: string, value: unknown) => void
+  /**
+   * The child doctype's `editable_grid`. Without it a click on a row opens Editing Row and a
+   * Check cell cannot be changed in the grid, as `Grid.vue` does.
+   */
+  editableGrid?: boolean
 }) {
   const defaults = useSysdefaults()
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -160,7 +166,9 @@ export function Grid({
               className={cn(
                 'flex items-center border-t border-outline-gray-2 bg-surface-white',
                 dragFrom !== null && dragFrom !== index && 'hover:bg-surface-gray-1',
+                !editableGrid && 'cursor-pointer',
               )}
+              onClick={editableGrid ? undefined : () => setEditing(index)}
               onDragOver={(event) => {
                 if (event.dataTransfer.types.includes(ROW_DRAG)) event.preventDefault()
               }}
@@ -176,6 +184,7 @@ export function Grid({
                 <Checkbox
                   aria-label={`Select row ${index + 1}`}
                   checked={selected.has(row.name)}
+                  onClick={(event) => event.stopPropagation()}
                   onCheckedChange={() => toggle(row.name)}
                 />
               </div>
@@ -201,6 +210,7 @@ export function Grid({
                       row={row}
                       parentDoc={parentDoc}
                       defaults={defaults}
+                      editableGrid={editableGrid}
                       onChange={(value) => onRowChange(row.name, field.fieldname, value)}
                       onCreate={
                         field.fieldtype === 'Link' && typeof field.options === 'string' && field.options !== 'User'
@@ -274,6 +284,7 @@ function Cell({
   row,
   parentDoc,
   defaults,
+  editableGrid,
   onChange,
   onCreate,
 }: {
@@ -281,6 +292,7 @@ function Cell({
   row: ProductRow
   parentDoc: Record<string, unknown>
   defaults: Sysdefaults
+  editableGrid: boolean
   onChange: (value: unknown) => void
   onCreate?: (text: string, close: () => void) => void
 }) {
@@ -315,8 +327,29 @@ function Cell({
     case 'Check':
       return (
         <div className="flex h-full items-center justify-center">
-          <Checkbox checked={Boolean(value)} disabled onCheckedChange={(checked) => onChange(Boolean(checked))} />
+          <Checkbox
+            aria-label={field.label}
+            checked={Boolean(value)}
+            disabled={!editableGrid}
+            onCheckedChange={(checked) => onChange(Boolean(checked))}
+          />
         </div>
+      )
+    case 'Select':
+      return (
+        <select
+          aria-label={field.label}
+          value={value == null ? '' : String(value)}
+          onChange={(event) => onChange(event.target.value)}
+          className="h-9 w-full rounded-none border-0 bg-transparent px-2 text-base text-ink-gray-8 focus:outline-none focus:ring-1 focus:ring-outline-gray-3"
+        >
+          {selectChoices(field.options).includes(value == null ? '' : String(value)) ? null : <option value="" />}
+          {selectChoices(field.options).map((choice) => (
+            <option key={choice} value={choice}>
+              {choice}
+            </option>
+          ))}
+        </select>
       )
     case 'Int':
       return (
@@ -376,6 +409,12 @@ function Cell({
         />
       )
   }
+}
+
+/** A Select's `options`, one choice a line, as `Grid.vue`'s select reads them. */
+function selectChoices(options: unknown): string[] {
+  if (Array.isArray(options)) return options.map((option) => String(option?.value ?? option))
+  return String(options ?? '').split('\n')
 }
 
 type LayoutTab = { name: string; label?: string; sections: PanelSection[] }

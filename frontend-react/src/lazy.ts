@@ -103,6 +103,6 @@ export const LazyLeadSyncing = lazyRouteComponent(
   'LeadSyncingSettingsPage',
 )
 export const LazyHomeActions = lazyRouteComponent(
-  () => import('@/pages/settings/Lists'),
+  () => import('@/pages/settings/HomeActions'),
   'HomeActionsSettingsPage',
 )
