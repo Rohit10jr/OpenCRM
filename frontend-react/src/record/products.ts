@@ -61,6 +61,16 @@ export function productTotals(rows: Pick<ProductRow, 'amount' | 'net_amount' | '
   return { total, net_total: netTotal || (discountApplied ? netTotal : total) }
 }
 
+/**
+ * The totals as the record carries them: to the six decimals backend_v2 stores. The server
+ * redoes them from the rows on every save, but refuses a value with more decimals (a float's
+ * 52.47375000000001), and keeps the old ones when the last row is removed, so they are sent.
+ */
+export function storedTotals(rows: Pick<ProductRow, 'amount' | 'net_amount' | 'discount_percentage'>[]) {
+  const { total, net_total } = productTotals(rows)
+  return { total: Number(total.toFixed(6)), net_total: Number(net_total.toFixed(6)) }
+}
+
 /** The fields whose change recomputes the row (`qty`, `rate`, `discount_percentage`). */
 const COMPUTED_BY = new Set(['qty', 'rate', 'discount_percentage'])
 

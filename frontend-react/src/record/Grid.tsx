@@ -40,6 +40,8 @@ const NOT_A_COLUMN = new Set([
   'Heading',
 ])
 const NUMERIC = new Set(['Int', 'Float', 'Currency', 'Percent'])
+/** The drag's own type, so a row takes a drop from this grid's rows only. */
+const ROW_DRAG = 'application/x-crm-grid-row'
 
 /**
  * `Controls/Grid.vue`: a child table as an editable grid. The columns are the child doctype's
@@ -160,12 +162,13 @@ export function Grid({
                 dragFrom !== null && dragFrom !== index && 'hover:bg-surface-gray-1',
               )}
               onDragOver={(event) => {
-                if (dragFrom === null) return
-                event.preventDefault()
+                if (event.dataTransfer.types.includes(ROW_DRAG)) event.preventDefault()
               }}
               onDrop={(event) => {
+                const from = Number(event.dataTransfer.getData(ROW_DRAG))
+                if (!event.dataTransfer.types.includes(ROW_DRAG) || !Number.isInteger(from)) return
                 event.preventDefault()
-                if (dragFrom !== null) onChange(moveRow(rows, dragFrom, index))
+                onChange(moveRow(rows, from, index))
                 setDragFrom(null)
               }}
             >
@@ -180,7 +183,7 @@ export function Grid({
                 draggable
                 onDragStart={(event) => {
                   event.dataTransfer.effectAllowed = 'move'
-                  event.dataTransfer.setData('text/plain', String(index))
+                  event.dataTransfer.setData(ROW_DRAG, String(index))
                   setDragFrom(index)
                 }}
                 onDragEnd={() => setDragFrom(null)}

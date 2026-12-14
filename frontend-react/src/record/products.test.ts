@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeRow, moveRow, newGridRow, productTotals, rowAmounts, type ProductRow } from './products'
+import { changeRow, moveRow, newGridRow, productTotals, rowAmounts, storedTotals, type ProductRow } from './products'
 
 /**
  * The script's cases, worked by hand from `product_details_script_body` (default_rows.json):
@@ -42,6 +42,17 @@ describe('productTotals', () => {
   })
   it('no rows total zero', () => {
     expect(productTotals([])).toEqual({ total: 0, net_total: 0 })
+  })
+})
+
+describe('storedTotals', () => {
+  it('keeps the six decimals the server stores, without a float’s tail', () => {
+    const rows = [{ qty: 3, rate: 19.99, discount_percentage: 12.5 }].map((row) => ({ ...row, ...rowAmounts(row) }))
+    expect(productTotals(rows).net_total.toString().length).toBeGreaterThan(8)
+    expect(storedTotals(rows)).toEqual({ total: 59.97, net_total: 52.47375 })
+  })
+  it('no rows store zero', () => {
+    expect(storedTotals([])).toEqual({ total: 0, net_total: 0 })
   })
 })
 

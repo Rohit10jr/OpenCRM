@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/primitives'
 import { evaluateDependsOn } from './dependsOn'
 import { FieldLayoutForm } from './FieldLayoutForm'
 import { Grid, type ChildField } from './Grid'
-import { PRODUCTS, productTotals, setRowValue, type ProductRow } from './products'
+import { PRODUCTS, setRowValue, storedTotals, type ProductRow } from './products'
 import type { PanelField, PanelSection } from './types'
 import { useDoctypeMeta } from './useRecord'
 
@@ -54,7 +54,7 @@ export function DataTab({
       return {
         ...current,
         [fieldname]: rows,
-        ...(childDoctype === PRODUCTS && fieldname === 'products' ? productTotals(rows) : {}),
+        ...(childDoctype === PRODUCTS && fieldname === 'products' ? storedTotals(rows) : {}),
       }
     })
   }
