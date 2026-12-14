@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-3` (Unit 5, third of four).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-4` (Unit 5, fourth of four; the unit's review is next).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21) and the dashboard (22); the welcome checklist and the error pages are next. Three backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23); the unit's review is next. Three backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -131,6 +131,7 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 20 | #197 `react/pages-1` | `react/activities-5` | Unit 5: the Tasks, Notes and Call Logs pages (a row or card opens its dialog, `?open=` links, Call Details with Create Lead), and a fix for switching a list to kanban through the view picker | open, CI green |
 | 21 | #198 `react/pages-2` | `react/pages-1` | Unit 5: notifications (Vue's panel beside the sidebar, the page on a narrow screen, the unread count, opening one on its tab and entry, mark all as read) | open, CI green |
 | 22 | #199 `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | open |
+| 23 | `react/pages-4` | `react/pages-3` | Unit 5: the getting-started checklist and Help (Vue's panel, banner and help centre), Vue's Invalid Page inside the shell, `/not-permitted`, the `/leads`-style addresses, `/welcome` as Vue's page | open |
 
 ## What is verified, and as which user
 
@@ -209,6 +210,10 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `pages-3` | Dashboard: the number cards and nine charts show the backend's figures; a period preset and a custom range ask again and redraw; Refresh; at 1024 and 600 px every chart stays in its card, nothing scrolls sideways, no value is cut, no axis title overlaps another | verified | verified | verified |
 | `pages-3` | Dashboard's user filter | picks any user (verified) | picks a sales user (verified) | no filter; the backend gives their own figures whatever is asked (verified) |
 | `pages-3` | Edit → Reset to Default puts the stored layout back | verified | no Edit; the backend refuses the reset (verified) | no Edit; refused (verified) |
+| `pages-4` | Getting started: the panel opens after sign-in; creating a lead, a comment, a task and a note each tick their step on screen and in the stored list; Skip and Reset of a step; minimise, close, reopen; a reload keeps the ticks; Skip all, "You are all set", Help with the help centre and its search; Reset onboarding steps | verified (9 steps) | verified (9 steps) | verified (8 steps, no "Invite your team") |
+| `pages-4` | An unknown address shows "Invalid page or not permitted to access" inside the shell, also at 600 px; `/leads`, `/deals`, `/tasks`, `/leads/view/zzz` land on their lists; a record that does not exist says "Document not found"; signed out, an unknown address lands on the login page | verified | verified | verified |
+| `pages-4` | A lead the user may not read | | | "Error occurred" with the backend's sentence, no lead data (verified) |
+| `pages-4` | A signed-in user with no CRM role sees Access Denied at `/not-permitted` from any address | by the browser script, as a throwaway user | | |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -625,6 +630,34 @@ The tester raised these; each was checked against the Vue source or the backend'
 - In the evidence, the Sales User's 1024 and 600 px pictures were taken with a period that
   holds no records, so they show the empty charts; the layout checks passed there, and the
   Administrator's and Sales Manager's pictures at those widths show charts with data.
+
+## Found in `pages-4`
+
+- **"Change deal status" is never ticked by normal use**, in Vue or here. Vue ticks it only
+  from `Deal.vue`'s `updateField('status')`, which only a stored form script calls; the
+  status dropdown and the side panel do not. React runs no stored scripts (rule 22), so a
+  user can only Skip that step. React matches Vue (VUE_DIVERGENCES 59). Ticking it on a
+  real status change would be a deliberate difference: say so if you want it.
+- **`/welcome` is Vue's page as it is**: a "Welcome John Doe" heading for every user and
+  two buttons that do nothing in Vue either. Nothing links to it.
+- The checklist's source is not frappe-ui: Vue imports it from the Frappe framework's
+  `ui/` folder (tag v15.126.0), which is not in this repository. The builder read it from
+  Frappe's public repository at that tag.
+- The two step dialogs that show a video in Vue show none: neither backend serves
+  `/assets/crm/videos/` (VUE_DIVERGENCES 59).
+- The browser script now runs every other group with the user marked as finished, so the
+  panel does not open over their steps and their records do not tick the seed users'
+  stored checklists; the stored list is put back through the backend's shell because the
+  API cannot write the empty value back (DEVIATIONS 28). The old `pages` group is gone,
+  and with it a placeholder step for data import, which is not built (PLAN §5).
+- Commits `798d4bd` to `da005aa` do not run the browser script alone (the runner still
+  names the deleted group until `9815406`); typecheck and unit tests pass at each.
+- Not exercised in a browser: the Send email step ticking, a real password change from
+  its step, Convert lead to deal and Invite your team ticking by hand (the script opens
+  their dialogs), the collapsed sidebar's banner, "You are all set" reached by doing
+  every step, the help articles' links.
+- For Unit 6/8: a Sales User who types `/settings/users` reaches the Users page and its
+  invite dialog.
 
 ## Found for later units
 
