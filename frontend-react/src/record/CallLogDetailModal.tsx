@@ -36,6 +36,7 @@ import { formatDate, timeAgo } from '@/lib/format'
 import { callStatus } from '@/list/cellValues'
 import { CallLogModal, NoteModal, TaskModal } from './activityModals'
 import { callDetailRows, linkedName, type CallDetailRow } from './activityTabs'
+import { TASK_DEFAULTS } from './quickModals'
 
 type Row = Record<string, unknown>
 
@@ -195,9 +196,6 @@ export function CallLogDetailModal({
     </Dialog>
   )
 }
-
-/** `showTask`'s defaults in the call's detail. */
-const TASK_DEFAULTS = { status: 'Backlog', priority: 'Low' }
 
 function DetailIcon({ row }: { row: CallDetailRow }) {
   switch (row.name) {
