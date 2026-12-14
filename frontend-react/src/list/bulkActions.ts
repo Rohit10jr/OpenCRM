@@ -64,11 +64,14 @@ export function failedDeleteMessage(answer: unknown): string | null {
   return failed.map((item) => item.message || item.name).join('\n')
 }
 
-/** `EditValueModal.vue`, `updateValues`: a Check's Yes/No as 1/0, an empty value as null. */
+/**
+ * `EditValueModal.vue`, `updateValues`: a Check's Yes/No as 1/0, any other empty value as null.
+ * Vue's `fieldVal || null` also turns a Check's 0 into null, which backend_v2 refuses for a
+ * Check on every record; here "No" is sent as 0 (VUE_DIVERGENCES 39).
+ */
 export function bulkEditValue(fieldtype: string, value: unknown): unknown {
-  let out = value
-  if (fieldtype === 'Check') out = value === 'Yes' ? 1 : 0
-  return out || null
+  if (fieldtype === 'Check') return value === 'Yes' ? 1 : 0
+  return value || null
 }
 
 /** The fields Bulk Edit offers: `get_fields` less the hidden and read-only ones. */

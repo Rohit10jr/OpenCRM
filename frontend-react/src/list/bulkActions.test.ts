@@ -67,8 +67,8 @@ describe('bulkEditValue', () => {
     expect(bulkEditValue('Select', 'Contacted')).toBe('Contacted')
   })
 
-  it('sends a Check’s No as null, as Vue’s `fieldVal || null` does', () => {
-    expect(bulkEditValue('Check', 'No')).toBeNull()
+  it('sends a Check’s No as 0: backend_v2 refuses null for a Check, and 0 is what No means', () => {
+    expect(bulkEditValue('Check', 'No')).toBe(0)
   })
 })
 

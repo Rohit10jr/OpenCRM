@@ -639,7 +639,11 @@ the user notices a difference:
   button with an empty menu.
 * **Bulk Edit's field list** comes from `get_fields` as Vue's; its value control is a native
   select, number, date or text input (Vue's frappe-ui controls), a Link picker, or the rich-text
-  editor. A Check's "No" is sent as null, as Vue's `fieldVal || null` sends it.
+  editor.
+* **Bulk Edit sends a Check's "No" as 0.** Vue's `fieldVal || null` (`EditValueModal.vue`)
+  turns it into null, which backend_v2's bulk update refuses for a Check on every record ("This
+  field may not be null."), so in Vue the dialog closes and nothing changes. Upstream stores a
+  Check's empty value as 0, so 0 is what "No" means.
 
 **Us:** *Diverge: Vue bugs and silences not reproduced* (`react/lists-5`). Each concerns what
 the user is told, not what is sent; nothing reads Vue's silence.
