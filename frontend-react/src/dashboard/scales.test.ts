@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alignedScale, arcPath, fitFontSize, bands, labelStep, nice, scaleValue, slices, timeExtent, timeTicks, valueScale } from './scales'
+import { alignedScale, arcPath, fitAxisTitles, fitFontSize, textWidth, truncateText, bands, labelStep, nice, scaleValue, slices, timeExtent, timeTicks, valueScale } from './scales'
 
 describe('value axes (ECharts interval scale)', () => {
   it('rounds to 1, 2, 3, 5 or 10 times a power of ten', () => {
@@ -110,5 +110,35 @@ describe("the number card's font size", () => {
     expect(size).toBe(15)
     expect((78 * size) / 24).toBeLessThanOrEqual(51)
     expect(fitFontSize(400, 20)).toBe(8)
+  })
+})
+
+describe('axis titles on one row', () => {
+  const L = '↑ Number of deals'
+  const R = 'Deal value ($) ↑'
+
+  it('keeps both when they fit', () => {
+    expect(fitAxisTitles(L, R, 400)).toEqual([L, R])
+  })
+
+  it('never lets the two overlap: each is cut to fit, with an ellipsis', () => {
+    for (const room of [60, 120, 180, 220]) {
+      const [left, right] = fitAxisTitles(L, R, room)
+      expect(textWidth(left) + textWidth(right) + 12).toBeLessThanOrEqual(Math.max(room, 12))
+    }
+    const [left, right] = fitAxisTitles(L, R, 180)
+    expect(left.endsWith('…') || right.endsWith('…')).toBe(true)
+  })
+
+  it('lets a short title keep its text and the long one take the rest', () => {
+    const [left, right] = fitAxisTitles('↑ Count', R, 140)
+    expect(left).toBe('↑ Count')
+    expect(right.endsWith('…')).toBe(true)
+  })
+
+  it('cuts a single title to its room', () => {
+    expect(fitAxisTitles('↑ Revenue ($)', '', 40)[0]).toBe(truncateText('↑ Revenue ($)', 40))
+    expect(textWidth(truncateText('↑ Revenue ($)', 40))).toBeLessThanOrEqual(40)
+    expect(truncateText('abc', 100)).toBe('abc')
   })
 })

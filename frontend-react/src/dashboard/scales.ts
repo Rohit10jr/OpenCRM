@@ -98,6 +98,33 @@ export function textWidth(text: string, size = 12): number {
   return Math.ceil(String(text).length * size * 0.58)
 }
 
+// ---------------------------------------------------------------- axis titles
+
+/** `text` cut with an ellipsis to fit `width` pixels (estimated as `textWidth` does). */
+export function truncateText(text: string, width: number): string {
+  if (textWidth(text) <= width) return text
+  let kept = text
+  while (kept.length && textWidth(`${kept}…`) > width) kept = kept.slice(0, -1)
+  return kept.trimEnd() ? `${kept.trimEnd()}…` : ''
+}
+
+/**
+ * The left and right axis titles sharing one row `room` pixels wide. ECharts draws both at the
+ * axes' ends and lets them overlap on a narrow chart; here, when they do not both fit, the
+ * shorter keeps its text if it fits in half and the longer takes what is left, each cut with an
+ * ellipsis as needed.
+ */
+export function fitAxisTitles(left: string, right: string, room: number, gap = 12): [string, string] {
+  if (!right) return [truncateText(left, room), '']
+  if (!left) return ['', truncateText(right, room)]
+  const available = Math.max(0, room - gap)
+  if (textWidth(left) + textWidth(right) <= available) return [left, right]
+  const half = available / 2
+  if (textWidth(left) <= half) return [left, truncateText(right, available - textWidth(left))]
+  if (textWidth(right) <= half) return [truncateText(left, available - textWidth(right)), right]
+  return [truncateText(left, half), truncateText(right, half)]
+}
+
 // ---------------------------------------------------------------- time axes
 
 export type TimeTick = { time: number; label: string; strong: boolean }

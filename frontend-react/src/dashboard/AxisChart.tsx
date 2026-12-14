@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { colorAt, plotted, axisTooltip, type AxisChartConfig, type Series } from './charts'
 import { formatLabel, formatValue, parseDay } from './format'
-import { alignedScale, bands, labelStep, scaleTime, scaleValue, textWidth, timeExtent, timeTicks, valueScale } from './scales'
+import { alignedScale, bands, fitAxisTitles, truncateText, labelStep, scaleTime, scaleValue, textWidth, timeExtent, timeTicks, valueScale } from './scales'
 import { useElementSize } from './useElementSize'
 
 /**
@@ -90,6 +90,10 @@ function Plot({ config, width, height }: { config: AxisChartConfig; width: numbe
   const plotW = Math.max(1, width - leftPad - rightPad)
   const plotH = Math.max(1, height - top - bottom)
   const yAt = (value: number, scale = y) => top + plotH - scaleValue(value, scale, plotH)
+  // The two axis titles share the row above the plot; they are cut rather than drawn over each other.
+  const yTitle = config.yAxis.title ? `↑ ${config.yAxis.title}` : ''
+  const y2Title = y2 && config.y2Axis?.title ? `${config.y2Axis.title} ↑` : ''
+  const titles = fitAxisTitles(yTitle, y2Title, plotW + 2)
 
   const time = config.xAxis.type === 'time'
   const extent = time ? timeExtent(rows.map((row) => row[key]), config.xAxis.timeGrain ?? 'day') : null
@@ -160,7 +164,7 @@ function Plot({ config, width, height }: { config: AxisChartConfig; width: numbe
       const half = textWidth(tick.label) / 2
       const anchor = at + half > width ? 'end' : at - half < 0 ? 'start' : 'middle'
       xLabels.push(
-        <text key={tick.time} x={at} y={top + plotH + 20} textAnchor={anchor} {...FONT} fontWeight={tick.strong ? 600 : 400}>
+        <text key={tick.time} x={at} y={top + plotH + 20} textAnchor={anchor} {...FONT} fontWeight={tick.strong ? 600 : 400} data-testid="axis-x-label">
           {tick.label}
         </text>,
       )
@@ -207,12 +211,14 @@ function Plot({ config, width, height }: { config: AxisChartConfig; width: numbe
       ))}
       {config.yAxis.title ? (
         <text x={leftPad - 2} y={top - 10} {...FONT} fill="#0f172a" data-testid="axis-y-title">
-          {`↑ ${config.yAxis.title}`}
+          {titles[0]}
+          {titles[0] !== yTitle ? <title>{yTitle}</title> : null}
         </text>
       ) : null}
       {y2 && config.y2Axis?.title ? (
         <text x={leftPad + plotW} y={top - 10} textAnchor="end" {...FONT} fill="#0f172a" data-testid="axis-y2-title">
-          {`${config.y2Axis.title} ↑`}
+          {titles[1]}
+          {titles[1] !== y2Title ? <title>{y2Title}</title> : null}
         </text>
       ) : null}
       <line x1={leftPad} x2={leftPad + plotW} y1={yAt(0)} y2={yAt(0)} stroke={AXIS} />
@@ -252,7 +258,8 @@ function SwappedPlot({ config, width, height }: { config: AxisChartConfig; width
       ))}
       {config.yAxis.title ? (
         <text x={leftPad + plotW} y={top - 26} textAnchor="end" {...FONT} fill="#0f172a" data-testid="axis-y-title">
-          {`${config.yAxis.title} →`}
+          {truncateText(`${config.yAxis.title} →`, plotW)}
+          {truncateText(`${config.yAxis.title} →`, plotW) !== `${config.yAxis.title} →` ? <title>{`${config.yAxis.title} →`}</title> : null}
         </text>
       ) : null}
       <line x1={leftPad} x2={leftPad} y1={top} y2={top + plotH} stroke={AXIS} />
