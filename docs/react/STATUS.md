@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/activities-3` (Unit 4, third of four).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/activities-4` (Unit 4 built; its review is next).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) has the Emails tab (15), tasks, notes and calls on a record (16) and attachments and uploads (17); the WhatsApp tab is next, then the unit's review. Two backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab. Its review is next. Three backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -60,6 +60,21 @@ React sends what Vue sends in each case; nothing was built around the first, thi
   row they add, and (c) lets the stored totals disagree with the rows. Then (b), and React's
   rounding is removed in the same step. (d) when products get their pass.
 
+### 3. WhatsApp templates are not served by either backend (found in `react/activities-4`)
+
+- **Found:** Vue's Send Template lists `WhatsApp Templates` records. `backend_v2` has no
+  route for them (`backend_v2/specs/INTEGRATIONS.md` §3.5 and PE-68: templates belong to
+  frappe_whatsapp and were not ported); `backend/` answers "DocType WhatsApp Templates not
+  found". The route that sends a template exists, but there is nothing to pick.
+- **Left unbuilt:** the picker opens and shows "No Templates Found", as Vue's does when its
+  list call fails. The send-template call is written and unit-tested, never exercised.
+- **Options:** (a) a templates resource in `backend_v2` (a model, a list route, who may
+  manage them); (b) leave Send Template showing nothing; (c) hide the button until templates
+  exist, which is a difference from Vue to record.
+- **Recommendation:** (c) now, (a) only when a WhatsApp provider is actually wired:
+  `backend_v2` has no provider at all (a "send" only stores the message), so templates
+  would have nothing to go through.
+
 One smaller choice in the same milestone: **a deal's probability follows its status whether
 forecasting is on or off**, because neither the shipped script nor Vue reads the setting and
 `backend_v2` ships the script enabled. Say so if it should follow the setting.
@@ -110,7 +125,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 14 | #190 `react/records-5` | `react/records-4` | Unit 3: the unit review's fixes | open, CI green |
 | 15 | #191 `react/activities-1` | `react/records-5` | Unit 4: the Emails tab on leads and deals (the thread, compose, To/Cc/Bcc, reply and reply all, a saved template, attachments, the signature; an email's body sanitised and framed) | open, CI green |
 | 16 | #192 `react/activities-2` | `react/activities-1` | Unit 4: the Tasks, Notes and Calls tabs on leads and deals; one task, note and call log dialog shared with the list pages; the call detail with its note and task | open, CI green |
-| 17 | `react/activities-3` | `react/activities-2` | Unit 4: the Attachments tab and the upload dialog (device, link, camera), private and public files, the profile photo, pictures pasted into a comment or an email, one upload function for every screen | open |
+| 17 | #193 `react/activities-3` | `react/activities-2` | Unit 4: the Attachments tab and the upload dialog (device, link, camera), private and public files, the profile photo, pictures pasted into a comment or an email, one upload function for every screen | open, CI green |
+| 18 | `react/activities-4` | `react/activities-3` | Unit 4: the WhatsApp tab on leads and deals (the conversation, text, reply, reaction, image / document / video, the template picker) | opens after the last full run of Unit 4's browser groups |
 
 ## What is verified, and as which user
 
@@ -175,6 +191,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `activities-3` | Attachments on a lead: the empty state; the upload dialog; several files chosen, one made public, uploaded; rows with previews and badges agree with the API; a private file loads signed in and is refused (403) without the file cookie, a public one loads without; Make Public / Make Private; Delete | verified | verified | verified |
 | `activities-3` | An uploaded SVG carrying script is only ever an image and nothing runs; a blocked type and an oversize file are skipped with Vue's warnings; a link the backend refuses shows its sentence; a web link is stored and nothing fetches it | verified | verified | verified |
 | `activities-3` | A picture pasted into a comment is uploaded and shown; the profile photo set (it shows in the settings list, the users list and on the user's avatars) and removed; a deal lists the file of the lead it came from and Delete removes it | verified | verified | verified |
+| `activities-4` | WhatsApp switched off (how the backend ships): no WhatsApp tab on a lead or a deal and no entry in the New menu | verified | verified | verified |
+| `activities-4` | WhatsApp switched on for one local run: a text sent with Enter is stored and drawn (formatting kept, script dropped); Reply quotes the original and the quote scrolls to it; a reaction, and a second one replacing it; an image and a document uploaded and drawn; an incoming message with hostile HTML drawn inert on the other side; a deal lists its lead's messages and sends through its own route; the template picker shows "No Templates Found" | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -454,6 +472,27 @@ The tester raised these; each was checked against the Vue source or the backend'
   6), video or other files dropped into the text, image sizing in the editor.
 - For Unit 8: Upload Attachment, Make Public / Private and Delete Attachment show to every
   user who can open the record; the server decides.
+
+## Found in `activities-4`
+
+- **No request went to Meta or any provider, and none can:** `backend_v2` has no WhatsApp
+  provider. A send stores a message row and announces it on the local channel layer
+  (`integrations/whatsapp.py`, `integrations/models.py`; no HTTP client is imported on that
+  path). `ENABLE_WHATSAPP` only decides whether the tab exists and whether the routes answer.
+- **How it was tried:** the backend ships with WhatsApp off. For one tester run I restarted
+  the local backend with `ENABLE_WHATSAPP=True` in the process environment (the `.env` file
+  was not touched), after reading the code above; it runs with WhatsApp off again. The
+  browser script's group runs with WhatsApp off: it checks the tab is absent, then answers
+  the "is it enabled" question inside the browser to draw stored messages and checks each
+  send is refused by the backend (DEVIATIONS 24).
+- A message is sent with whatever Mobile No. the record has, also when it has none, and the
+  backend stores it: as Vue (`to: doc.mobile_no`). No outgoing message shows a tick, because
+  nothing ever sets a delivery status.
+- Not exercised: Upload Video; a template send (decision 3 above); the live arrival of a
+  message (Unit 7). Not built: the full emoji picker (it needs emoji data, a new dependency:
+  yours to agree to), day separators (Vue's tab has none).
+- For Unit 8: the tab and its controls show to anyone who can open the record; the backend
+  asks for a CRM role and read on the record. Send Template always shows.
 
 ## Found for later units
 
