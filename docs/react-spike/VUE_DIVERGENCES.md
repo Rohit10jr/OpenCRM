@@ -304,17 +304,11 @@ admins; the React settings pages do not yet.
 **Us:** *Diverge, deliberately* for the pages (a settings screen can be linked and reloaded);
 *gap* for the sections by role, which are Unit 6's.
 
-## 19. Notifications opens the Notifications page on a wide screen too
+## 19. ~~Notifications opens the Notifications page on a wide screen too~~ — CLOSED in `react/pages-2`
 
-**Where:** `frontend-react/src/components/layout/AppLayout.tsx`; Vue: `AppSidebar.vue`
-(`onNotificationsClick`), `components/Notifications.vue`.
-
-On a wide screen Vue's Notifications row toggles a panel beside the sidebar; only the mobile
-sidebar routes to the Notifications page. React's row opens the page at every width. The unread
-count beside it is Vue's (compact, `1.2K`), with the dot on the bell when the sidebar is
-collapsed.
-
-**Us:** *Gap.* The notifications screens are Unit 5's.
+A wide screen's Notifications entry now toggles Vue's panel beside the sidebar; the narrow
+sidebar opens the Notifications page, as Vue's mobile sidebar does. What remains different is
+entry 57.
 
 ## 20. Getting started and Help open the welcome checklist
 
@@ -1031,3 +1025,29 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 
 **Us:** *Diverge, small* (`react/pages-1`). The telemetry and onboarding steps Vue records on a task
 or note made or changed on these pages are not built (entry 34; onboarding is `react/pages-4`).
+
+## 57. Notifications: what React does that Vue does not
+
+**Where:** `frontend-react/src/components/notifications/` (`NotificationsPanel.tsx`,
+`NotificationList.tsx`, `notifications.ts`, `useNotifications.ts`), `src/pages/Notifications.tsx`,
+`src/components/layout/AppLayout.tsx`, `src/record/RecordScreen.tsx` (`useActiveTab`),
+`src/record/ActivityTimeline.tsx` (`useScrollToHash`); Vue: `components/Notifications.vue`,
+`pages/MobileNotification.vue`, `stores/notifications.js`, `AppSidebar.vue`,
+`composables/useActiveTabManager.js`, `Activities/Activities.vue` (`scroll`).
+
+* **The panel also closes on Escape.** Vue's panel closes from its entry, its Close button, a click
+  outside it and when a notification is opened; React adds Escape, which the milestone's brief
+  asks for.
+* **The list is read again each time the panel opens**, besides on a `crm_notification` event and
+  after marking. Vue reads it once at load and then only on those.
+* **A WhatsApp notification shows this app's chat icon**, not Vue's WhatsApp logo (entry 21).
+* **The narrow page opens a notification with no record on the Tasks list**, the panel's rule. Vue's
+  page builds a lead address with an empty id, which Vue Router refuses (UPSTREAM_BUGS.md 60).
+* **An entry's timeline is scrolled to once it has drawn.** Vue scrolls to the hash's entry (a
+  mention's comment) 500 ms after the Activities panel mounts, whether or not the timeline has
+  arrived by then; React waits for the timeline. With no hash Vue scrolls to the newest activity;
+  React does not (a gap of the record screen, not of this milestone).
+* **The panel shows nothing while the first read is under way**; Vue shows "No New Notifications"
+  until its empty initial data is replaced.
+
+**Us:** *Diverge, small* (`react/pages-2`).

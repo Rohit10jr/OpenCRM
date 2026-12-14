@@ -553,3 +553,23 @@ the owner).
   call prefix. `lists-bulk` now puts the browser's download folder back when it ends.
 - **Why:** Vue is the reference; the brief described a link Vue's list does not have.
 - **Status:** Done.
+
+## 26. Notifications: Escape, the hostile sample's place, and a notification for a record that is gone
+
+- **Date, milestone:** 14 Dec 2026, `react/pages-2`.
+- **Plan said:** the brief: "the panel closes on Escape and outside click"; "a mention's text
+  containing HTML typed into the comment (`<img onerror>`) draws inert"; "a notification pointing at
+  a deleted record → the error page".
+- **Done:** Vue's panel has no Escape handler; React's closes on Escape as well (VUE_DIVERGENCES
+  57). A mention's text holds the sender's and the lead's names, not the comment, so the hostile
+  sample is in the lead's name (and also in the comment, whose body the timeline sanitises). A record
+  cannot be deleted while a notification names it (417), and a delete with its linked documents
+  removes the notifications; so the group makes, as Administrator through the API, a notification
+  naming a lead that does not exist, and opening it shows the error page. The group also opens a
+  task's assignment (the Tasks tab) and the narrow screen's Notifications page, and takes a
+  `notifications-page` screenshot besides the three named. Mark all as read marks the signed-in
+  user's older notifications read; the group's clean-up sets them unread again through the API as
+  that user (`PATCH /api/v1/notifications/<name>/`, `read: 0`).
+- **Why:** Vue and the backend as they are; the brief's steps assumed otherwise.
+- **Status:** Done.
+
