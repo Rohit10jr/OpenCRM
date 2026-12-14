@@ -187,7 +187,7 @@ export function DashboardPage() {
         ) : null}
       </div>
 
-      <div className="min-h-0 w-full flex-1 overflow-y-auto">
+      <div className="min-h-0 w-full flex-1 overflow-y-auto" data-testid="dashboard-scroll">
         {dashboard.isFetching ? (
           <p className="px-5 py-3 text-base text-ink-gray-4" data-testid="dashboard-loading">
             Loading…

@@ -23,7 +23,7 @@ export function DonutChart({ config }: { config: DonutChartConfig }) {
   const drawn = parts.filter((part) => part.end > part.start)
 
   return (
-    <div className="h-full min-h-[300px] w-full min-w-[300px] px-4 py-2 md:min-w-[400px]" data-testid="donut-chart">
+    <div className="h-full w-full min-w-0 overflow-hidden px-4 py-2" data-testid="donut-chart">
       <div ref={ref} className="relative h-full w-full">
         {size.width > 0 && size.height > 0 ? (
           <svg width={size.width} height={size.height} className="absolute inset-0" role="img" aria-label={config.title}>

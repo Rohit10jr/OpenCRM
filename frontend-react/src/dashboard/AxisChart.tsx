@@ -16,7 +16,7 @@ import { useElementSize } from './useElementSize'
 export function AxisChart({ config }: { config: AxisChartConfig }) {
   const [ref, size] = useElementSize<HTMLDivElement>()
   return (
-    <div className="flex h-full min-h-[300px] w-full min-w-[300px] flex-col px-4 py-2 md:min-w-[400px]" data-testid="axis-chart">
+    <div className="flex h-full w-full min-w-0 flex-col overflow-hidden px-4 py-2" data-testid="axis-chart">
       <ChartTitle title={config.title} subtitle={config.subtitle} />
       <div ref={ref} className="relative mt-2 min-h-0 flex-1">
         {size.width > 0 && size.height > 0 ? (
@@ -230,7 +230,8 @@ function SwappedPlot({ config, width, height }: { config: AxisChartConfig; width
   const x = valueScale(config.series.flatMap((s) => rows.map((row) => plotted(row[s.name]) ?? NaN)))
   const labels = rows.map((row) => String(row[key] ?? ''))
   const leftPad = width * 0.01 + Math.max(0, ...labels.map((label) => textWidth(label))) + 8
-  const rightPad = width * 0.025
+  // The last value tick is centred on the plot's right end: room for half of it.
+  const rightPad = Math.max(width * 0.025, textWidth(formatValue(x.ticks[x.ticks.length - 1], 1, true)) / 2 + 2)
   const top = 40
   const bottom = 10
   const plotW = Math.max(1, width - leftPad - rightPad)
