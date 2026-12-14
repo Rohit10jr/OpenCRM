@@ -1,18 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
-import { Button } from '@/components/ui/button'
+import { useQuery } from '@tanstack/react-query'
+import { callGet } from '@/api/client'
 import { Badge } from '@/components/ui/primitives'
-import { SettingsField } from './SettingsField'
 import { SettingsPage } from './SettingsLayout'
-import { useSettingsDoc } from './useSettingsDoc'
 
 /**
- * WhatsApp and ERPNext — both served, both listed as blocked by earlier runs.
- *
- * `crm.api.whatsapp.*` and `crm.fcrm.doctype.erpnext_crm_settings.*` are whitelisted. The
- * ERPNext screen in particular has more server behind it than any other settings page:
- * product sync, sync-issue triage, quotation prefill.
+ * WhatsApp, kept as it was. Vue's settings list hides it (the owner's decision of
+ * 16 Oct 2026); whether React builds it is the owner's to decide.
  */
 
 export function WhatsAppSettingsPage() {
@@ -58,135 +51,6 @@ export function WhatsAppSettingsPage() {
         <Row label="Installed" value={installed.data ? 'Yes' : 'No'} />
         <Row label="Enabled" value={enabled.data ? 'Yes' : 'No'} />
       </dl>
-    </SettingsPage>
-  )
-}
-
-export function ERPNextSettingsPage() {
-  const queryClient = useQueryClient()
-  const { doc, setField } = useSettingsDoc<Record<string, unknown>>('ERPNext CRM Settings')
-
-  const installed = useQuery({
-    queryKey: ['erpnext-installed'],
-    queryFn: () =>
-      callGet<boolean>(
-        'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.is_erpnext_installed',
-      ),
-    retry: false,
-  })
-
-  const syncIssues = useQuery({
-    queryKey: ['erpnext-sync-issues'],
-    queryFn: () =>
-      callGet<Record<string, unknown>[]>(
-        'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_open_sync_issues',
-      ),
-    retry: false,
-  })
-
-  const runSync = useMutation({
-    mutationFn: () =>
-      call('crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.run_product_sync'),
-    onSuccess: () => {
-      toast.success('Product sync started')
-      queryClient.invalidateQueries({ queryKey: ['erpnext-sync-issues'] })
-    },
-    onError: (error) => toast.error(errorMessage(error, 'Could not start the sync')),
-  })
-
-  const dismiss = useMutation({
-    mutationFn: (name: string) =>
-      call(
-        'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.dismiss_sync_issue',
-        { name },
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['erpnext-sync-issues'] }),
-    onError: (error) => toast.error(errorMessage(error, 'Could not dismiss')),
-  })
-
-  const issues = syncIssues.data ?? []
-
-  return (
-    <SettingsPage
-      title="ERPNext"
-      description="Push won deals into ERPNext as customers, and pull products back."
-      actions={
-        <>
-          {installed.data ? (
-            <Badge label="Installed" theme="green" />
-          ) : (
-            <Badge label="Not detected" theme="gray" />
-          )}
-          <Button variant="outline" loading={runSync.isPending} onClick={() => runSync.mutate()}>
-            Sync products
-          </Button>
-        </>
-      }
-    >
-      <div>
-        <SettingsField
-          label="Enabled"
-          type="checkbox"
-          value={doc?.enabled}
-          onCommit={(value) => setField('enabled', value)}
-        />
-        <SettingsField
-          label="ERPNext site URL"
-          type="url"
-          placeholder="https://erp.example.com"
-          value={doc?.erpnext_site_url}
-          onCommit={(value) => setField('erpnext_site_url', value)}
-        />
-        <SettingsField
-          label="API key"
-          value={doc?.api_key}
-          onCommit={(value) => setField('api_key', value)}
-        />
-        <SettingsField
-          label="API secret"
-          type="password"
-          value={doc?.api_secret}
-          onCommit={(value) => setField('api_secret', value)}
-        />
-      </div>
-
-      <section className="mt-8">
-        <h3 className="mb-2 text-base font-medium text-ink-gray-8">
-          Open sync issues{issues.length ? ` (${issues.length})` : ''}
-        </h3>
-        {issues.length === 0 ? (
-          <p className="text-base text-ink-gray-4">
-            {syncIssues.isError
-              ? 'Could not read sync issues from this backend.'
-              : 'Nothing outstanding.'}
-          </p>
-        ) : (
-          <ul className="divide-y divide-outline-gray-1 border-y border-outline-gray-1">
-            {issues.map((issue, index) => (
-              <li
-                key={String(issue.name ?? index)}
-                className="flex items-start gap-3 py-2.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-base text-ink-gray-8">
-                    {String(issue.title ?? issue.name ?? 'Sync issue')}
-                  </p>
-                  {issue.error ? (
-                    <p className="truncate text-sm text-ink-gray-5">{String(issue.error)}</p>
-                  ) : null}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => dismiss.mutate(String(issue.name))}
-                >
-                  Dismiss
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </SettingsPage>
   )
 }

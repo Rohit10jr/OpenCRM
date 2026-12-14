@@ -615,3 +615,25 @@ the owner).
   every screen in the other groups and leave their seed users' checklists changed.
 - **Status:** Done.
 
+
+## 29. Settings shell: the unlisted pages stay reachable, the snapshot compares content, and the old group's steps
+
+- **Date, milestone:** 14 Dec 2026, `react/settings-1`.
+- **Plan said:** the brief: "A typed address of a page the user's menu does not show redirects
+  to the first page it does show"; WhatsApp and Lead Syncing "left exactly as they are";
+  "FCRM Settings is exactly as it was"; the old pending `settings` group's steps move into the new
+  groups; the Invite User route "may show the existing invite dialog's host or a plain holding of
+  Vue's title".
+- **Done:** the redirect applies to the pages of Vue's list only. `/settings/whatsapp` and
+  `/settings/lead-syncing` are in no one's list, so redirecting them would remove them; they are
+  left reachable by address, unlisted, as they were, until the owner decides. `/settings/erpnext`
+  is no route and draws the invalid page. The group puts every FCRM Settings field and every
+  menu row back and checks them; the record's `modified` time and the rows' names cannot be put
+  back (a save of the rows names them anew). The old group lost its General, Brand and Home
+  Actions "renders" steps (now in `settings-shell`) and its ERPNext step. `/settings/invite` shows
+  Vue's title and description only; the invitation dialog stays on Users, where the checklist's
+  "Invite your team" still opens it, until `react/settings-3`.
+- **Why:** "left exactly as they are" and the redirect contradict each other for those two pages;
+  keeping them as they were leaves the owner's decision open. The rest follows from what the API
+  can write.
+- **Status:** Done.

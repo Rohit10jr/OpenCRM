@@ -48,17 +48,13 @@ export async function run(ctx) {
   for (const [path, marker] of [
     ['/settings/profile', 'Profile'],
     ['/settings/preferences', 'Preferences'],
-    ['/settings/general', 'General'],
-    ['/settings/brand', 'Brand'],
     ['/settings/defaults', 'Defaults'],
-    ['/settings/home-actions', 'Home'],
     ['/settings/hierarchy', 'hierarchy'],
     ['/settings/assignment-rules', 'ssignment'],
     ['/settings/email-accounts', 'mail'],
     ['/settings/email-templates', 'emplate'],
     ['/settings/telephony', 'wilio'],
     ['/settings/whatsapp', 'WhatsApp'],
-    ['/settings/erpnext', 'RPNext'],
     ['/settings/lead-syncing', 'ead'],
     ['/settings/sla', 'ervice'],
   ]) {

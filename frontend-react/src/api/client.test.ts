@@ -109,9 +109,9 @@ describe('call', () => {
   })
 
   it('refuses an unserved entry without sending anything', async () => {
-    await expect(
-      call('crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.is_erpnext_installed'),
-    ).rejects.toThrow(/not served/)
+    await expect(call('frappe.client.get', { doctype: 'WhatsApp Templates', name: 'x' })).rejects.toThrow(
+      /not served/,
+    )
     expect(sent).toEqual([])
   })
 

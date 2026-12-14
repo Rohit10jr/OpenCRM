@@ -161,10 +161,10 @@ describe('resolveRoute', () => {
     expect(args).toEqual({ doctype: 'CRM Lead', name: 'L-1', fieldname: 'status', value: 'Open' })
   })
 
-  it('refuses an unserved entry, with its reason', () => {
-    expect(() =>
-      resolveRoute('crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.run_product_sync'),
-    ).toThrow(/not served: ERPNext is not built in backend_v2 \(PE-83\)/)
+  it('refuses an unserved record type, with its reason', () => {
+    expect(() => resolveRoute('frappe.client.get', { doctype: 'WhatsApp Templates', name: 'x' })).toThrow(
+      /WhatsApp Templates is not served: not ported in backend\/ or backend_v2: it is frappe_whatsapp's/,
+    )
   })
 
   it('refuses a call it cannot carry', () => {
@@ -175,9 +175,7 @@ describe('resolveRoute', () => {
     expect(() => resolveRoute('crm.api.doc.get_data', { doctype: 'CRM Product' })).toThrow(
       /not served for CRM Product/,
     )
-    expect(() => resolveRoute('frappe.client.get', { doctype: 'ERPNext CRM Settings' })).toThrow(
-      /PE-83/,
-    )
+    expect(() => resolveRoute('frappe.client.get', { doctype: 'Version' })).toThrow(/withheld/)
     expect(() => resolveRoute('crm.api.user.update_user_role', { new_role: 'x' })).toThrow(
       /needs `user`/,
     )
@@ -395,7 +393,7 @@ describe('the table', () => {
     expect(COLLECTIONS).toContain('CRM Lead')
     expect(COLLECTIONS).not.toContain('FCRM Settings')
     expect(DOCUMENTS).toContain('FCRM Settings')
-    expect(DOCUMENTS).not.toContain('ERPNext CRM Settings')
+    expect(DOCUMENTS).not.toContain('WhatsApp Templates')
     expect(DOCUMENTS).not.toContain('DocType')
     expect(RESOURCES['CRM Lead']).toEqual({ segment: 'leads', kind: 'collection' })
   })

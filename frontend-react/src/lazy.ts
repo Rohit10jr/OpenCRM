@@ -45,6 +45,10 @@ export const LazyUsers = lazyRouteComponent(
   () => import('@/pages/settings/Users'),
   'UsersSettingsPage',
 )
+export const LazyInviteUser = lazyRouteComponent(
+  () => import('@/pages/settings/InviteUser'),
+  'InviteUserSettingsPage',
+)
 export const LazyTelephony = lazyRouteComponent(
   () => import('@/pages/settings/Telephony'),
   'TelephonySettingsPage',
@@ -55,11 +59,15 @@ export const LazyAssignmentRules = lazyRouteComponent(
 )
 
 export const LazyGeneral = lazyRouteComponent(
-  () => import('@/pages/settings/Workspace'),
+  () => import('@/pages/settings/General'),
   'GeneralSettingsPage',
 )
+export const LazyDashboardSettings = lazyRouteComponent(
+  () => import('@/pages/settings/DashboardSettings'),
+  'DashboardSettingsPage',
+)
 export const LazyBrand = lazyRouteComponent(
-  () => import('@/pages/settings/Workspace'),
+  () => import('@/pages/settings/Brand'),
   'BrandSettingsPage',
 )
 export const LazyDefaults = lazyRouteComponent(
@@ -74,10 +82,6 @@ export const LazyPreferences = lazyRouteComponent(
 export const LazyWhatsApp = lazyRouteComponent(
   () => import('@/pages/settings/Integrations'),
   'WhatsAppSettingsPage',
-)
-export const LazyERPNext = lazyRouteComponent(
-  () => import('@/pages/settings/Integrations'),
-  'ERPNextSettingsPage',
 )
 
 export const LazyEmailAccounts = lazyRouteComponent(
@@ -103,6 +107,6 @@ export const LazyLeadSyncing = lazyRouteComponent(
   'LeadSyncingSettingsPage',
 )
 export const LazyHomeActions = lazyRouteComponent(
-  () => import('@/pages/settings/Lists'),
+  () => import('@/pages/settings/HomeActions'),
   'HomeActionsSettingsPage',
 )

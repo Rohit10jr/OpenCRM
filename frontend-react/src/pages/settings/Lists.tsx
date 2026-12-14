@@ -1,7 +1,7 @@
 import { DoctypeListSettings } from './DoctypeList'
 
 /**
- * The five settings screens that are a list of rows plus an add/edit/remove.
+ * The four settings screens that are a list of rows plus an add/edit/remove.
  *
  * All of them go through `DoctypeListSettings` — see that file for why. What differs per
  * screen is here and only here: the doctype, the columns worth showing, and the form's
@@ -15,7 +15,7 @@ import { DoctypeListSettings } from './DoctypeList'
  * Field sets are taken from the models, not guessed:
  * `Email Account` (`frappe_platform/models.py:617`),
  * `CRM Service Level Agreement` (`sla.py:66`), `CRM Sales Hierarchy` (`metadata.py:257`),
- * `Facebook Lead Form` (`lead_syncing.py:73`), `CRM Form Script` (`metadata.py:126`).
+ * `Facebook Lead Form` (`lead_syncing.py:73`).
  */
 
 export function EmailAccountsSettingsPage() {
@@ -96,29 +96,6 @@ export function LeadSyncingSettingsPage() {
       fields={[
         { fieldname: 'form_name', label: 'Form name' },
         { fieldname: 'page', label: 'Facebook page' },
-        { fieldname: 'enabled', label: 'Enabled', type: 'checkbox' },
-      ]}
-    />
-  )
-}
-
-export function HomeActionsSettingsPage() {
-  return (
-    <DoctypeListSettings
-      doctype="CRM Form Script"
-      title="Home actions"
-      description="Scripts the CRM runs on a form or list."
-      columns={['name', 'dt', 'view', 'enabled']}
-      emptyText="No form scripts."
-      fields={[
-        {
-          fieldname: 'name',
-          label: 'Name',
-          hint: 'CRM Form Script is named by prompt — this is the document name.',
-        },
-        { fieldname: 'dt', label: 'Doctype', placeholder: 'CRM Deal' },
-        { fieldname: 'view', label: 'View', placeholder: 'Form' },
-        { fieldname: 'script', label: 'Script', type: 'textarea' },
         { fieldname: 'enabled', label: 'Enabled', type: 'checkbox' },
       ]}
     />
