@@ -1,12 +1,6 @@
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import {
-  ArrowDownUp,
-  Filter,
-  LayoutGrid,
-  List as ListIcon,
-  RefreshCw,
-  Rows3,
-} from 'lucide-react'
+import { LayoutGrid, List as ListIcon, MoreHorizontal, RefreshCw, Rows3, SlidersHorizontal } from 'lucide-react'
 import type { DocField, Filters, ListColumn, SavedView, ViewType } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,45 +10,29 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/primitives'
+import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
-import { FilterEditor } from './FilterEditor'
-import {
-  useFilterableFields,
-  useGroupByFields,
-  useSortOptions,
-} from './useFieldOptions'
-import type { ListFilter } from './useListView'
 import { ColumnMenu } from './ColumnMenu'
+import { FilterControl } from './FilterEditor'
 import { KanbanSettings } from './KanbanSettings'
+import { QuickFilterBar, QuickFilterEditor, useQuickFilters } from './QuickFilters'
+import { SortControl } from './SortControl'
+import type { ColumnChange } from './useColumnSettings'
+import { useFilterableFields, useGroupByFields, useSortOptions } from './useFieldOptions'
+import type { ListFilter } from './useListView'
 import { ViewPicker } from './ViewPicker'
 
 /**
- * The list toolbar: view switch, saved views, filters, sort, columns, refresh.
- *
- * This is the visible half of `ViewControls.vue`. It renders nothing doctype-specific —
- * every option comes from the server, keyed on the doctype — so the seven pages that share
- * it get the same controls without any of them configuring it.
- *
- * Sort and filter options come from `sort_options` and `get_filterable_fields`, the
- * curated subsets, rather than from `get_data`'s `fields`, which is every field on the
- * doctype. Columns still come from the payload, because the column set *is* the payload's.
- *
- * `FilterEditor` moved to its own file when this one reached 340 lines doing three jobs.
+ * The list toolbar, `ViewControls.vue`'s wide layout: the quick filters on the left; on the
+ * right Refresh, Group By (group-by view), Filter, Sort (not on kanban), Kanban Settings or
+ * Columns, and More Options. Sort and filter options come from the curated
+ * `sort_options` and `get_filterable_fields`; the column candidates from the doctype's meta.
  */
 export function ViewControls({
   doctype,
-  basePath,
-  allowedViews,
   viewType,
-  allColumns,
   filters,
   onFiltersChange,
   orderBy,
@@ -63,143 +41,95 @@ export function ViewControls({
   onGroupByChange,
   views,
   savedViewName,
-  onSelectView,
-  savedFilters,
-  onDeleteView,
   fields,
   columnField,
   cardFields,
-  totalCount,
+  columns,
+  rows,
+  isDefault,
+  columnCandidates,
+  onColumnsChange,
+  savingColumns,
   isFetching,
   onRefresh,
+  canCustomizeQuickFilters,
 }: {
   doctype: string
-  /** e.g. `/deals/view` — the view type is appended to it. */
-  basePath: string
-  allowedViews: ViewType[]
   viewType: ViewType
-  allColumns: ListColumn[]
   filters: ListFilter[]
   onFiltersChange: (filters: ListFilter[]) => void
   orderBy: string
-  onOrderByChange: (orderBy: string) => void
+  onOrderByChange: (orderBy: string | undefined) => void
   groupBy?: string
   onGroupByChange: (fieldname: string) => void
   views: SavedView[]
   savedViewName?: string
-  onSelectView: (name?: string) => void
-  savedFilters: Filters
-  onDeleteView: (name: string) => void
   /** Field metadata from the payload — the kanban card's candidates. */
   fields: DocField[]
-  /** What the board currently groups on. */
   columnField?: string
-  /** What a card currently shows. */
   cardFields: string[]
-  totalCount: number
+  columns: ListColumn[]
+  rows: string[]
+  isDefault: boolean
+  columnCandidates: DocField[]
+  onColumnsChange: (change: ColumnChange) => void
+  savingColumns: boolean
   isFetching: boolean
   onRefresh: () => void
+  /** `isManager()`: Customize Quick Filters is offered to managers only. */
+  canCustomizeQuickFilters: boolean
 }) {
-  const [sortField, sortDirection] = orderBy.split(' ')
-  // The curated subsets, not `get_data`'s `fields` — see `useFieldOptions.ts`.
   const sortOptions = useSortOptions(doctype)
   const filterableFields = useFilterableFields(doctype)
   const groupByFields = useGroupByFields(doctype)
+  const quickFilters = useQuickFilters(doctype)
+  const [customizing, setCustomizing] = useState(false)
+
+  if (customizing) {
+    return (
+      <div className="flex items-center justify-between gap-2 px-5 py-4">
+        <QuickFilterEditor
+          doctype={doctype}
+          current={quickFilters.data ?? []}
+          onClose={() => setCustomizing(false)}
+        />
+      </div>
+    )
+  }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-outline-gray-1 px-4 py-2">
-      <ViewTypeTabs basePath={basePath} allowed={allowedViews} current={viewType} />
-
-      <ViewPicker
-        doctype={doctype}
-        views={views}
-        current={savedViewName}
-        viewType={viewType}
-        // What "save this view" would capture: the filters and sort on screen right now.
-        filters={savedFilters}
-        orderBy={orderBy}
-        onSelect={onSelectView}
-        onDeleted={onDeleteView}
-        canSave={filters.length > 0}
+    <div className="flex items-center justify-between gap-2 px-5 py-4" data-testid="view-controls">
+      <QuickFilterBar
+        quickFilters={quickFilters.data ?? []}
+        filters={filters}
+        onChange={onFiltersChange}
       />
+      <div className="h-6 border-l border-outline-gray-2" />
+      <div className="flex items-center gap-2">
+        <Tooltip text="Refresh">
+          <Button
+            variant="subtle"
+            size="icon"
+            className="h-8 w-8"
+            aria-label="Refresh"
+            disabled={isFetching}
+            onClick={onRefresh}
+          >
+            <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} />
+          </Button>
+        </Tooltip>
 
-      <div className="ml-auto flex items-center gap-2">
-        <span className="text-sm text-ink-gray-4">
-          {totalCount} {totalCount === 1 ? 'row' : 'rows'}
-        </span>
-
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="ghost" size="sm">
-              <Filter className="h-4 w-4" />
-              Filter
-              {filters.length ? (
-                <span className="rounded bg-surface-gray-3 px-1 text-sm">
-                  {filters.length}
-                </span>
-              ) : null}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[28rem]">
-            <FilterEditor
-              fields={filterableFields}
-              filters={filters}
-              onChange={onFiltersChange}
-            />
-          </PopoverContent>
-        </Popover>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm">
-              <ArrowDownUp className="h-4 w-4" />
-              Sort
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
-            <DropdownMenuLabel>Sort by</DropdownMenuLabel>
-            {/* A radio group, not checkboxes: `order_by` holds one field. */}
-            <DropdownMenuRadioGroup
-              value={sortField}
-              onValueChange={(fieldname) =>
-                onOrderByChange(`${fieldname} ${sortDirection || 'desc'}`)
-              }
-            >
-              {sortOptions.map((field) => (
-                <DropdownMenuRadioItem key={field.fieldname} value={field.fieldname}>
-                  {field.label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() =>
-                onOrderByChange(
-                  `${sortField} ${sortDirection === 'asc' ? 'desc' : 'asc'}`,
-                )
-              }
-            >
-              {sortDirection === 'asc' ? 'Descending' : 'Ascending'}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* Only where it means something. A group-by picker on a list view is a control
-            with nothing to control. */}
         {viewType === 'group_by' ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm">
+              <Button variant="subtle">
                 <Rows3 className="h-4 w-4" />
-                Group by
+                Group By
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
               <DropdownMenuLabel>Group rows by</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={groupBy ?? 'owner'}
-                onValueChange={onGroupByChange}
-              >
+              <DropdownMenuRadioGroup value={groupBy ?? 'owner'} onValueChange={onGroupByChange}>
                 {groupByFields.map((field) => (
                   <DropdownMenuRadioItem key={field.fieldname} value={field.fieldname}>
                     {field.label}
@@ -210,6 +140,12 @@ export function ViewControls({
           </DropdownMenu>
         ) : null}
 
+        <FilterControl fields={filterableFields} filters={filters} onChange={onFiltersChange} />
+
+        {viewType !== 'kanban' ? (
+          <SortControl options={sortOptions} orderBy={orderBy} onChange={onOrderByChange} />
+        ) : null}
+
         {viewType === 'kanban' ? (
           <KanbanSettings
             doctype={doctype}
@@ -218,65 +154,107 @@ export function ViewControls({
             columnField={columnField}
             cardFields={cardFields}
           />
+        ) : (
+          <ColumnMenu
+            columns={columns}
+            rows={rows}
+            isDefault={isDefault}
+            fields={columnCandidates}
+            onChange={onColumnsChange}
+            saving={savingColumns}
+          />
+        )}
+
+        {/* Vue's More Options also holds Import (System Managers) and Export, which are
+            not built yet (VUE_DIVERGENCES 29); only what is built is offered. */}
+        {canCustomizeQuickFilters ? (
+          <DropdownMenu>
+            <Tooltip text="More Options">
+              <DropdownMenuTrigger asChild>
+                <Button variant="subtle" size="icon" className="h-8 w-8" aria-label="More Options">
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+            </Tooltip>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setCustomizing(true)}>
+                <SlidersHorizontal className="h-4 w-4" />
+                Customize Quick Filters
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : null}
-
-        <ColumnMenu
-          doctype={doctype}
-          viewType={viewType}
-          view={views.find((view) => String(view.name) === String(savedViewName))}
-          columns={allColumns}
-          fields={fields}
-        />
-
-        <Button variant="ghost" size="icon" onClick={onRefresh} title="Refresh">
-          <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} />
-        </Button>
       </div>
     </div>
   )
 }
 
 /**
- * The saved-view picker.
- *
- * "Save current view" is offered only when there are filters to save: a view whose stored
- * filters are `{}` renders the same list as no view at all, and offering to create one is
- * offering to make a row that does nothing.
+ * The view switch and the saved views, at the left of the header where Vue's breadcrumbs
+ * (`ViewBreadcrumbs.vue`) put them. Saved views are `react/lists-3`'s.
  */
-function ViewTypeTabs({
+export function ViewSwitch({
+  doctype,
   basePath,
   allowed,
-  current,
+  viewType,
+  views,
+  savedViewName,
+  onSelectView,
+  onDeleteView,
+  savedFilters,
+  orderBy,
+  canSave,
 }: {
+  doctype: string
   basePath: string
   allowed: ViewType[]
-  current: ViewType
+  viewType: ViewType
+  views: SavedView[]
+  savedViewName?: string
+  onSelectView: (name?: string) => void
+  onDeleteView: (name: string) => void
+  savedFilters: Filters
+  orderBy: string
+  canSave: boolean
 }) {
   const labels: Record<ViewType, { label: string; icon: typeof ListIcon }> = {
     list: { label: 'List', icon: ListIcon },
-    group_by: { label: 'Group By', icon: ListIcon },
+    group_by: { label: 'Group By', icon: Rows3 },
     kanban: { label: 'Kanban', icon: LayoutGrid },
   }
-
   return (
-    <div className="flex items-center gap-1">
-      {allowed.map((type) => {
-        const { label, icon: Icon } = labels[type]
-        return (
-          <Link
-            key={type}
-            to={type === 'list' ? basePath : `${basePath}/$viewType`}
-            params={{ viewType: type }}
-            className={cn(
-              'flex items-center gap-1.5 rounded px-2 py-1 text-base text-ink-gray-6 hover:bg-surface-gray-2',
-              current === type && 'bg-surface-gray-3 font-medium text-ink-gray-8',
-            )}
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </Link>
-        )
-      })}
+    <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
+        {allowed.map((type) => {
+          const { label, icon: Icon } = labels[type]
+          return (
+            <Link
+              key={type}
+              to={type === 'list' ? basePath : `${basePath}/$viewType`}
+              params={{ viewType: type }}
+              className={cn(
+                'flex items-center gap-1.5 rounded px-2 py-1 text-base text-ink-gray-6 hover:bg-surface-gray-2',
+                viewType === type && 'bg-surface-gray-3 font-medium text-ink-gray-8',
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </Link>
+          )
+        })}
+      </div>
+      <ViewPicker
+        doctype={doctype}
+        views={views}
+        current={savedViewName}
+        viewType={viewType}
+        filters={savedFilters}
+        orderBy={orderBy}
+        onSelect={onSelectView}
+        onDeleted={onDeleteView}
+        canSave={canSave}
+      />
     </div>
   )
 }
