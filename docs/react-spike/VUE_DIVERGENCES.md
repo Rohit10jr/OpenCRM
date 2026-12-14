@@ -332,13 +332,14 @@ persona wizard Vue opens for an administrator before the first screen is not bui
 
 ## 21. Sidebar icons are this app's set; a saved view's named icon shows its list's icon
 
-**Where:** `frontend-react/src/components/layout/SidebarRow.tsx`, `SidebarViews.tsx`; Vue:
-`AppSidebar.vue` (`getIcon`), `components/Icon.vue`.
+**Where:** `frontend-react/src/components/layout/SidebarRow.tsx`, `SidebarViews.tsx`,
+`src/list/ViewBreadcrumbs.tsx`; Vue: `AppSidebar.vue` (`getIcon`), `components/Icon.vue`,
+`ViewControls.vue` (`getIcon`).
 
 The sidebar draws lucide-react icons where Vue draws its own icon components. A saved view's
-icon is shown when it is an emoji; an icon stored by name (a lucide sprite name in Vue) is drawn
-as its list's icon instead, because loading any named icon would ship every icon in the
-bundle. As in Vue, a Tasks view with no icon shows the pin.
+icon is shown when it is an emoji, in the sidebar and in the view dropdown; an icon stored by
+name (a lucide sprite name in Vue) is drawn as its list's icon (in the dropdown, its view type's)
+instead, because loading any named icon would ship every icon in the bundle. As in Vue, a Tasks view with no icon shows the pin.
 
 **Us:** *Diverge, deliberately*, for bundle size.
 
@@ -418,22 +419,28 @@ same way.
 **Us:** *Gap, a backend one.* Vue on backend_v2 fails the same way. React offers the operator
 once backend_v2 serves it (reported in the `react/lists-1` report).
 
-## 28. A list's filters and sort live in the URL, not in the user's standard view
+## 28. A list's filters, sort and group-by field are in the URL as well as on the user's view
 
-**Where:** `frontend-react/src/list/ListView.tsx`, `viewSearch.ts`, `useColumnSettings.ts`; Vue:
-`components/ViewControls.vue` (`updateFilter`, `updateSort`, `createOrUpdateStandardView`).
+**Where:** `frontend-react/src/list/ListView.tsx`, `useListView.ts`, `viewSearch.ts`,
+`useViewSettings.ts`; Vue: `components/ViewControls.vue` (`getParams`, `updateFilter`,
+`updateSort`, `updateGroupBy`, `createOrUpdateStandardView`, `saveView`).
 
-With no saved view selected, Vue writes every filter and sort change into the user's standard
-view of that list (`create_or_update_standard_view`) and reads them back from it, so the list
-reopens as it was left, on any device. React keeps them in the address (`?filters=`,
-`&order_by=`): a filtered list can be linked and survives a reload and the Back button, but
-`/leads/view` without them opens unfiltered and in the default order. Columns are still saved on
-the standard view, as in Vue; React sends the view's stored filters, sort, kanban settings and
-default flag back with them, where Vue sends the ones on screen and drops the default flag.
-Clearing the sort leaves the default `modified desc`; Vue sends an empty `order_by`, which
-backend_v2 answers unordered until the next load.
+As in Vue, with no saved view selected every filter, sort, group-by and column change is
+written to the user's standard view of that list (`create_or_update_standard_view`) and the list
+reopens from it, on any device; another user's list is not affected. React also keeps the
+filters, sort and group-by field in the address (`?filters=`, `&order_by=`, `&group_by=`), and
+what the address names wins over the view: a filtered list can be linked and survives a reload
+and the Back button. A list opened from such a link writes the linked filters to the user's
+standard view with the next change made on screen, as Vue writes whatever is on screen. On a
+saved view a change stays in the address until Save Changes or Cancel, where Vue holds it in
+memory: a reload keeps it. A write sends the view's stored kanban settings and default flag back
+with it, where Vue sends the ones on screen and drops the default flag (backend_v2 then clears
+it). Clearing the sort leaves the default `modified desc`; Vue sends an empty `order_by`, which
+backend_v2 answers unordered until the next load. The router writes a view's name quoted
+(`?view=%2216%22`); `?view=16`, as Vue writes it, opens the same view.
 
-**Us:** *Diverge, deliberately* (an existing React decision, kept in `react/lists-1`).
+**Us:** *Diverge, deliberately* (the address: an existing React decision, kept in
+`react/lists-1`; the per-user settings as Vue's since `react/lists-3`).
 
 ## 29. What the leads list does not have yet
 
@@ -448,8 +455,6 @@ backend_v2 answers unordered until the next load.
   `create_first_lead` (Unit 5).
 * **Rows** open on a click, not as links: a middle-click does not open the lead in a new tab,
   and the list does not return to its scroll position.
-* The view switch is a row of tabs beside the title; Vue's is the breadcrumbs' dropdown
-  (`react/lists-3`).
 
 **Us:** *Gap.* Sizes are in the `react/lists-1` report.
 
@@ -524,6 +529,41 @@ priority's name; nothing reads it.
   its text, not the rendered rich text.
 * **Custom list actions** (`CustomActions`, from a form script's `listActions`) are not shown:
   React runs no stored form scripts (PLAN.md section 6).
-* Kanban, group by, saved views and bulk actions on these lists are `react/lists-3` to `-5`.
+* Kanban and bulk actions on these lists are `react/lists-4` and `-5`.
 
 **Us:** *Gap.* Sizes are in the `react/lists-2` report.
+
+## 35. A view's icon is typed as an emoji
+
+**Where:** `frontend-react/src/list/ViewBreadcrumbs.tsx` (`ViewModal`); Vue:
+`components/Modals/ViewModal.vue` (frappe-ui's `IconPicker`).
+
+Vue's Create View, Edit View and Duplicate View pick the icon from lucide's icons by name.
+React's dialog has a text field for an emoji, which both apps draw beside the view's name. A
+view whose stored icon is a lucide name keeps it until the field is changed; React draws it as
+its list type's icon (entry 21).
+
+**Us:** *Diverge, deliberately*, for the reason of entry 21: drawing any named icon would ship
+every icon.
+
+## 36. Duplicating a view does not rename the original in the dropdown
+
+**Where:** `frontend-react/src/list/ViewBreadcrumbs.tsx`; Vue: `components/ViewControls.vue`
+(`duplicateView`).
+
+Vue's Duplicate appends " (New)" to the label of the view object the views store holds, so
+until the views reload the original reads "<label> (New)" in the dropdown and the sidebar, also
+when the dialog is closed without duplicating. React proposes "<label> (New)" for the copy and
+leaves the original as it is.
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/lists-3`). Nothing reads the changed label.
+
+## 37. A view's page title is not set
+
+**Where:** `frontend-react/src/list/ListView.tsx`; Vue: `components/ViewControls.vue`
+(`usePageMeta`).
+
+Vue titles the browser tab after the view ("Leads - List", or a saved view's label) and shows a
+view's emoji as the tab's icon. React sets no page title on any screen.
+
+**Us:** *Gap*, app-wide (Unit 9).
