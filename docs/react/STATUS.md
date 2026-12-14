@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-4` (Unit 5, fourth of four; the unit's review is next).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-5` (Unit 5 reviewed; Unit 6, settings, is next).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23); the unit's review is next. Three backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Three backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -132,6 +132,7 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 21 | #198 `react/pages-2` | `react/pages-1` | Unit 5: notifications (Vue's panel beside the sidebar, the page on a narrow screen, the unread count, opening one on its tab and entry, mark all as read) | open, CI green |
 | 22 | #199 `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | open |
 | 23 | #200 `react/pages-4` | `react/pages-3` | Unit 5: the getting-started checklist and Help (Vue's panel, banner and help centre), Vue's Invalid Page inside the shell, `/not-permitted`, the `/leads`-style addresses, `/welcome` as Vue's page | open |
+| 24 | `react/pages-5` | `react/pages-4` | Unit 5's review fixes: Mark all as read shows at once and reads the list once; a record name in an address is always its own record type's route; the dashboard's Refresh follows the filters shown | open |
 
 ## What is verified, and as which user
 
@@ -214,6 +215,9 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `pages-4` | An unknown address shows "Invalid page or not permitted to access" inside the shell, also at 600 px; `/leads`, `/deals`, `/tasks`, `/leads/view/zzz` land on their lists; a record that does not exist says "Document not found"; signed out, an unknown address lands on the login page | verified | verified | verified |
 | `pages-4` | A lead the user may not read | | | "Error occurred" with the backend's sentence, no lead data (verified) |
 | `pages-4` | A signed-in user with no CRM role sees Access Denied at `/not-permitted` from any address | by the browser script, as a throwaway user | | |
+| `pages-5` | Mark all as read: the badge and dots are gone under 0.1 s after the backend answers, with 2 inbox reads (before: about 300 reads and 7 s) | by the browser script (1 unread; none of its own) | verified (149 unread) | verified (154 unread) |
+| `pages-5` | `/tasks/view?open=../leads/<lead>` (also spelled `%2e%2e`) and the same on Call Logs: no dialog, the parameter leaves the address, no request names the lead; `?open=<task>` still opens Edit Task | verified | verified | verified |
+| `pages-5` | Dashboard: Refresh with Custom Range chosen and no dates asks with no dates | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -370,6 +374,39 @@ when it is quoted in a reply.
 It did not check: the browser runs and screenshots, the recipient field's keyboard
 behaviour, the camera and drag and drop, the call detail's layout against Vue's line by
 line, the backend's tests.
+
+## The Unit 5 review
+
+A fresh reviewer read the whole unit (`791365c..` `react/pages-4`) against the Vue source
+and `backend_v2`, without the briefs. **No must-fix.** Three should-fix, all built in
+`react/pages-5`, each with a test seen to fail first:
+
+1. **Mark all as read was slow to show.** The backend saves each unread notification
+   singly and publishes an event for each; React restarted the inbox read on every event,
+   twice over. Now the rows show read when the backend answers, a burst of events causes
+   one read, and a read no longer wanted is aborted. A single live notification now shows
+   about a quarter of a second later than before (VUE_DIVERGENCES 57).
+2. **A record name in an address is always its own record type's route.** A `?open=`
+   value, or any name, with an empty, `.` or `..` part between slashes is refused before a
+   request is made. Names with slashes (`R/GA`) still work. A record whose real name had
+   such a part could not be opened from React; none is known.
+3. **The Mark all browser step** now requires the badge gone within 1.5 s and at most 5
+   reads.
+
+Also from its notes: the dashboard's Refresh now reloads with the filters as shown, as Vue.
+
+It found right: routes, methods and inputs against PORT_MAP; notification HTML sanitised
+on every render; the dashboard's filters and Reset by role; every Vue checklist tick has
+its React one; the router's catch-all shadows no route; the browser groups list their
+expected failures exactly and put back what they change.
+
+It did not check: frappe-ui's chart and resource code (not installed here), the panel's
+full layout, the grid maths against Vue's grid library, the narrow-width screenshots. It
+opened no browser.
+
+For Unit 8, found while arranging a test: **any CRM user may read any task**, including a
+task on a lead they may not read (`GET /api/v1/tasks/<name>/` answered 200 for the Sales
+User where the lead answered 403). Not compared with `backend/`.
 
 ## Notes on this run
 
