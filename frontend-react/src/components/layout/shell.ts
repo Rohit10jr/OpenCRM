@@ -85,9 +85,9 @@ export type FooterEntry = 'getting-started' | 'clear-demo-data' | 'help' | 'coll
 
 /**
  * The entries under the views, in `AppSidebar.vue`'s order. None in the narrow sidebar
- * (`v-if="!mobile"`). The getting-started banner while the onboarding steps are open, Help
- * once they are done; Clear Demo Data for a manager while demo data exists (`isManager() &&
- * isDemoDataCreated`); Collapse always. The sign-up and trial banners are Frappe Cloud's and
+ * (`v-if="!mobile"`). The getting-started banner until the user has finished the onboarding
+ * steps, Help once they have (`isFinished` in `src/onboarding/store.ts`); Clear Demo Data for
+ * a manager while demo data exists (`isManager() && isDemoDataCreated`); Collapse always. The sign-up and trial banners are Frappe Cloud's and
  * show only on its demo and trial sites, which this port never is (`boot/`: `is_demo_site`,
  * `is_fc_site` false), so they are not built.
  */
@@ -109,46 +109,6 @@ export function sidebarFooter({
   if (onboardingCompleted) entries.push('help')
   entries.push('collapse')
   return entries
-}
-
-// ---------------------------------------------------------------- onboarding
-
-/** The steps `AppSidebar.vue` sets up, with the one that is for managers only. */
-const ONBOARDING_STEPS = [
-  'setup_your_password',
-  'create_first_lead',
-  'invite_your_team',
-  'convert_lead_to_deal',
-  'create_first_task',
-  'create_first_note',
-  'add_first_comment',
-  'send_first_email',
-  'change_deal_status',
-] as const
-
-type StoredStep = { name?: string; completed?: boolean; skipped?: boolean }
-
-/**
- * Whether the user's onboarding steps are all done, from `onboarding/status/`: the steps are
- * stored under `frappecrm_onboarding_status`, each `{name, completed, skipped}`
- * (`backend_v2/tests/test_onboarding_status.py`). A step counts as done when completed or
- * skipped; an unset status (`{}`) is not done.
- *
- * frappe-ui's `useOnboarding`, which decides this in the Vue app, is the framework's and is
- * not in this repository; this reading of it is the one stated here.
- */
-export function onboardingCompleted(status: unknown, role: Role): boolean {
-  if (!status || typeof status !== 'object') return false
-  const stored = (status as Record<string, unknown>).frappecrm_onboarding_status
-  if (!Array.isArray(stored)) return false
-  const done = new Set(
-    (stored as StoredStep[])
-      .filter((step) => step && (step.completed || step.skipped))
-      .map((step) => step.name),
-  )
-  return ONBOARDING_STEPS.filter((name) => name !== 'invite_your_team' || isManager(role)).every(
-    (name) => done.has(name),
-  )
 }
 
 // ---------------------------------------------------------------- saved views

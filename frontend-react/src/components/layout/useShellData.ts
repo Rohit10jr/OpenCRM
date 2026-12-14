@@ -56,15 +56,6 @@ export function useApps() {
   })
 }
 
-/** The onboarding steps' state, which frappe-ui's `useOnboarding('frappecrm')` reads. */
-export function useOnboardingStatus() {
-  return useQuery({
-    queryKey: ['onboarding', 'status'],
-    queryFn: () => callGet<Record<string, unknown>>('frappe.onboarding.get_onboarding_status'),
-    staleTime: Infinity,
-  })
-}
-
 /**
  * Every saved view the user may see (`stores/views.js`, `get_views` with no doctype). The
  * list screens' own view queries are `['views', <doctype>]`; invalidating `['views']` reaches
