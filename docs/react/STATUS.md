@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/records-1` (Unit 3, first of four).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/records-2` (Unit 3, second of four).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) has its first milestone, the Lead record (10); the Deal record is next. One backend question is open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) has the Lead record (10) and the Deal record (11); Contact and Organization are next. One backend question is open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -67,7 +67,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 7 | #183 `react/lists-3` | `react/lists-2` | Unit 2: saved views in Vue's breadcrumb dropdown (create, edit, duplicate, pin, public, default, delete), Group By, a list's settings kept per user | open |
 | 8 | #184 `react/lists-4` | `react/lists-3` | Unit 2: kanban on Leads, Deals and Tasks (board, drag between columns, reorder, column colour, delete and add back, settings) | open |
 | 9 | #185 `react/lists-5` | `react/lists-4` | Unit 2: row selection and bulk actions (edit, delete with linked documents, assign, clear assignment, convert), export, and the unit review's fixes | open |
-| 10 | `react/records-1` | `react/lists-5` | Unit 3: the Lead record (loading, not found, not permitted; side panel saving; Assign To, status, Convert to Deal; timeline; comments with mentions; delete through linked documents) | open |
+| 10 | #186 `react/records-1` | `react/lists-5` | Unit 3: the Lead record (loading, not found, not permitted; side panel saving; Assign To, status, Convert to Deal; timeline; comments with mentions; delete through linked documents) | open, CI green |
+| 11 | `react/records-2` | `react/records-1` | Unit 3: the Deal record (side panel, status with the lost reason, the deal's contacts, organization, the SLA section on deals and leads, delete with unlinking linked documents) | open |
 
 ## What is verified, and as which user
 
@@ -108,6 +109,9 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `records-1` | Lead record: opens from the list with the API's values; a text field, a Select and a Link save and survive a reload; an empty mandatory field and a bad email show their messages and change nothing; status change, and a lost status asks for a reason | verified | verified | verified |
 | `records-1` | Assign and unassign another user; like and unlike; a comment with an @ mention (the other user is notified); stored hostile HTML in a comment renders inert; Convert to Deal lands on the new deal; Delete through the linked documents; a missing lead shows "Document not found" | verified | verified | verified |
 | `records-1` | Another user's lead | opens | opens | refused: "Error occurred", the backend's sentence, no lead data (verified) |
+| `records-2` | Deal record: opens with the API's values; text, Select, Link, Currency, Percent and Date fields save and survive a reload; status to Won; Lost asks for a reason, refuses an empty one, saves with one, and the backend's refusal shows when the reason is cleared | verified | verified | verified |
+| `records-2` | A deal's contacts: add an existing one, add a new one, set primary, remove, "Contact Already Added"; organization changed by search and by New Organization, and opened from the arrow; the SLA section on a deal and a lead; assign, comment; Delete lists the linked task and note, unlinks them and deletes the deal; a missing deal | verified | verified | verified |
+| `records-2` | Another user's deal | opens | opens | refused: "Error occurred" (verified) |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -232,6 +236,21 @@ The tester raised these; each was checked against the Vue source or the backend'
   default; "Convert to Deal" still shows on a converted lead. Both as `Lead.vue`.
 - Assigning someone moves Lead Owner to them, and a Sales User who removes their own
   assignment can no longer open the lead: the backend's behaviour (`docs/FINDINGS.md`).
+
+## Found in `records-2`
+
+- A Currency field in the side panel shows the stored number (`125000.000000`); Vue shows it
+  formatted. Left out of pull request 11 and given to `records-4`, with Float and Percent.
+- Assigning someone moves Deal Owner to them, and removing them moves it back with the
+  backend's sentence, as on leads. Moving a deal to Won sets Closed Date to today (the
+  backend's rule).
+- The lost-reason dialog checks the reason itself, as `LostReasonModal.vue`, so the
+  backend's own refusal only shows when a reason is cleared afterwards (DEVIATIONS 18).
+- Not exercised: Make a Call (no telephony configured; Unit 7), Send an Email (Unit 4),
+  Go to Website.
+- For Unit 8: on a deal the contacts' +, Remove and Set as Primary Contact, Create New in
+  the Lost Reason dialog and in the Organization field, and the SLA status dropdown show to
+  anyone who can read the deal; the server decides.
 
 ## Found for later units
 
