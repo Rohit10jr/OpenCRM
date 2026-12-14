@@ -71,4 +71,33 @@ describe('toFilterDict', () => {
       ]),
     ).toEqual({ status: 'Won' })
   })
+
+  /** `Filter.vue`'s `parseFilters` and `transformIn`. */
+  it('sends Yes and No as true and false, as Vue does for a Check', () => {
+    expect(
+      toFilterDict([
+        { fieldname: 'converted', operator: '=', value: 'Yes' },
+        { fieldname: 'is_primary', operator: '=', value: 'No' },
+      ]),
+    ).toEqual({ converted: true, is_primary: false })
+  })
+
+  it('splits in and not in on commas', () => {
+    expect(toFilterDict([{ fieldname: 'status', operator: 'in', value: 'New, Contacted' }])).toEqual({
+      status: ['in', ['New', 'Contacted']],
+    })
+  })
+
+  it('sends between as two bounds, and holds it back until both are there', () => {
+    expect(
+      toFilterDict([{ fieldname: 'creation', operator: 'between', value: '2026-01-01,2026-02-01' }]),
+    ).toEqual({ creation: ['between', ['2026-01-01', '2026-02-01']] })
+    expect(toFilterDict([{ fieldname: 'creation', operator: 'between', value: '2026-01-01,' }])).toEqual({})
+  })
+
+  it('sends is with set or not set', () => {
+    expect(toFilterDict([{ fieldname: 'email', operator: 'is', value: 'not set' }])).toEqual({
+      email: ['is', 'not set'],
+    })
+  })
 })
