@@ -175,6 +175,29 @@ export async function call<T = unknown>(path: RoutePath, args: Inputs = {}): Pro
 }
 
 /**
+ * `call` for a multipart upload, reporting the bytes sent as they go (`FilesUploadHandler`'s
+ * XHR `progress` events; axios's browser adapter is the same XHR).
+ */
+export async function callUpload<T = unknown>(
+  path: RoutePath,
+  form: FormData,
+  onProgress?: (uploaded: number, total: number) => void,
+): Promise<T> {
+  const { method, url, data } = resolveRoute(path, form)
+  const response = await client.request<{ message: T }>({
+    method,
+    url,
+    data,
+    onUploadProgress: onProgress
+      ? (event) => {
+          if (event.total) onProgress(event.loaded, event.total)
+        }
+      : undefined,
+  })
+  return response.data?.message as T
+}
+
+/**
  * `call` without the unwrapping, for the one answer that keeps its data beside `message`:
  * `getdoctype`'s `docs` (Frappe's `frappe.response.docs`).
  */

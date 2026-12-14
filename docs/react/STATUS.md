@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/activities-2` (Unit 4, second of four).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/activities-3` (Unit 4, third of four).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) has the Emails tab (15) and tasks, notes and calls on a record (16); attachments are next, then WhatsApp. Two backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) has the Emails tab (15), tasks, notes and calls on a record (16) and attachments and uploads (17); the WhatsApp tab is next, then the unit's review. Two backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -109,7 +109,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 13 | #189 `react/records-4` | `react/records-3` | Unit 3: the products table on leads and deals with the shipped script's arithmetic built in, a deal's probability following its status, Currency, Float and Percent shown formatted, small fixes from the earlier browser tests | open, CI green |
 | 14 | #190 `react/records-5` | `react/records-4` | Unit 3: the unit review's fixes | open, CI green |
 | 15 | #191 `react/activities-1` | `react/records-5` | Unit 4: the Emails tab on leads and deals (the thread, compose, To/Cc/Bcc, reply and reply all, a saved template, attachments, the signature; an email's body sanitised and framed) | open, CI green |
-| 16 | `react/activities-2` | `react/activities-1` | Unit 4: the Tasks, Notes and Calls tabs on leads and deals; one task, note and call log dialog shared with the list pages; the call detail with its note and task | open |
+| 16 | #192 `react/activities-2` | `react/activities-1` | Unit 4: the Tasks, Notes and Calls tabs on leads and deals; one task, note and call log dialog shared with the list pages; the call detail with its note and task | open, CI green |
+| 17 | `react/activities-3` | `react/activities-2` | Unit 4: the Attachments tab and the upload dialog (device, link, camera), private and public files, the profile photo, pictures pasted into a comment or an email, one upload function for every screen | open |
 
 ## What is verified, and as which user
 
@@ -171,6 +172,9 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `activities-2` | Notes: create with formatted text, edit, delete; hostile HTML stored in a note renders inert | verified | verified | verified |
 | `activities-2` | Calls: Log a Call (an invalid duration shows Vue's message; `1m 5s` is stored as 65), the card, the recording player without fetching anything, the detail, a note and a task added to the call, the call log edited | verified | verified | verified |
 | `activities-2` | The Tasks, Notes and Call Logs pages open the same dialogs; the list pages run again (75 / 71 / 71 steps with this milestone's group) | verified | verified | verified |
+| `activities-3` | Attachments on a lead: the empty state; the upload dialog; several files chosen, one made public, uploaded; rows with previews and badges agree with the API; a private file loads signed in and is refused (403) without the file cookie, a public one loads without; Make Public / Make Private; Delete | verified | verified | verified |
+| `activities-3` | An uploaded SVG carrying script is only ever an image and nothing runs; a blocked type and an oversize file are skipped with Vue's warnings; a link the backend refuses shows its sentence; a web link is stored and nothing fetches it | verified | verified | verified |
+| `activities-3` | A picture pasted into a comment is uploaded and shown; the profile photo set (it shows in the settings list, the users list and on the user's avatars) and removed; a deal lists the file of the lead it came from and Delete removes it | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -425,6 +429,31 @@ The tester raised these; each was checked against the Vue source or the backend'
   detail dialog (Unit 5); a row click on the Tasks and Notes pages opens nothing yet (Unit 5).
 - For Unit 8: every CRM user may create, edit and delete any task, note or call log
   (PE-55), and the tabs show every control to every role accordingly.
+
+## Found in `activities-3`
+
+- **My brief named the wrong delete route.** Vue deletes the file itself; the brief said the
+  record's `delete-attachment/`. The builder said so, I checked `AttachmentArea.vue` and
+  `PORT_MAP.md`, and the milestone follows Vue (`DELETE /api/v1/files/<name>/`). The case
+  that showed it, now a browser step: a deal lists the files of the lead it came from.
+- **A record's activity feed shows nothing about an upload**: neither backend sends the
+  attachment entries upstream builds (`GET <leads|deals>/<name>/activities/` has none).
+  React draws such entries as Vue does if they ever come. A backend change if you want them.
+- The backend sends no file type with an attachment row (both backends), so React picks the
+  preview from the file name's extension; Vue on this backend would show no previews
+  (VUE_DIVERGENCES 52).
+- The dialog refuses file types outside Vue's list before sending; the upload route itself
+  accepted an `.html` file sent straight to it. The backend serves SVG and HTML files as
+  downloads, not pages.
+- Removing a profile photo clears it on the user and leaves the file stored, attached to
+  nothing. Two uploads with the same bytes share one stored file.
+- Profile now shows the user's names: it was reading an answer that is empty by design
+  (noted earlier under "For Unit 6").
+- Not exercised: the camera source (no camera here) and drag and drop (files were chosen
+  through the picker). Not built (VUE_DIVERGENCES 53): Brand logo and favicon upload (Unit
+  6), video or other files dropped into the text, image sizing in the editor.
+- For Unit 8: Upload Attachment, Make Public / Private and Delete Attachment show to every
+  user who can open the record; the server decides.
 
 ## Found for later units
 

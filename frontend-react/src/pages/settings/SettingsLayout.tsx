@@ -1,4 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router'
+import { useSession } from '@/auth/session'
+import { Avatar } from '@/components/ui/primitives'
+import { useUsers } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
 
 /**
@@ -55,6 +58,9 @@ export const SETTINGS_NAV = [
 ] as const
 
 export function SettingsLayout() {
+  const { user } = useSession()
+  const { getUser } = useUsers()
+  const me = getUser(user)
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row">
       {/* A row of chips above the content on a phone, a column beside it on a desktop. */}
@@ -72,7 +78,15 @@ export function SettingsLayout() {
                 className="block whitespace-nowrap rounded px-2 py-1.5 text-base text-ink-gray-7 hover:bg-surface-gray-2"
                 activeProps={{ className: 'bg-surface-gray-3 font-medium text-ink-gray-8' }}
               >
-                {item.label}
+                {item.to === '/settings/profile' ? (
+                  // `Settings.vue`'s Profile item: the user's photo as its icon.
+                  <span className="inline-flex items-center gap-2" data-testid="settings-profile-item">
+                    <Avatar size="xs" image={me.user_image} label={me.full_name} />
+                    {item.label}
+                  </span>
+                ) : (
+                  item.label
+                )}
               </Link>
             ))}
           </div>
