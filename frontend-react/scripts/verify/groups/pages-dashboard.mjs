@@ -10,7 +10,8 @@
  * three) while a period ending yesterday does not move.
  *
  * Then: the sidebar's entry opens the dashboard with every item's title and every number as
- * the payload says; Last 7 Days and a custom range send their dates and the numbers follow; a
+ * the payload says; Last 7 Days and a custom range send their dates and the numbers follow;
+ * Refresh with Custom Range chosen and not set sends no dates, as Vue's reload; a
  * manager picks the Sales User in the user filter and the numbers follow, while a Sales User
  * has no filter and the backend gives their own figures whatever `user` asks; Administrator
  * changes the stored layout through the API, and Edit → Reset to Default puts the default back,
@@ -246,6 +247,32 @@ export async function run(ctx) {
       if (!/ to /.test(label)) throw new Error(`the period reads "${label}"`)
       console.log(`        "${label}": total leads ${totalLeads(payload)}`)
       await fullShot('dashboard-date-range')
+    })
+
+    await step("Custom Range chosen and not set, then Refresh: the read sends no dates, as Vue's reload with the period cleared, and the numbers follow", async () => {
+      await page.click('[data-testid="dashboard-period"]')
+      await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
+      await clickMenuItem(page, 'Custom Range')
+      await page.waitForSelector('[data-testid="dashboard-custom-range-picker"]', { visible: true, timeout: 5000 })
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => !document.querySelector('[data-testid="dashboard-custom-range-picker"]'), { timeout: 5000 })
+      requests.length = 0
+      await page.click('[data-testid="dashboard-refresh"]')
+      const deadline = Date.now() + 10000
+      while (!requests.some((r) => r.method === 'GET' && /\/api\/v1\/dashboard\/(\?|$)/.test(r.path)) && Date.now() < deadline) await sleep(50)
+      expectRead({})
+      const payload = await matchPayload({})
+      console.log(`        no dates sent: total leads ${totalLeads(payload)} (the backend's current month)`)
+      // The custom range again, for the steps that follow.
+      await page.click('[data-testid="dashboard-custom-range"]')
+      await page.waitForSelector('[data-testid="dashboard-custom-range-picker"]', { visible: true, timeout: 5000 })
+      await setDate('[data-testid="dashboard-custom-range-picker"] input[aria-label="From"]', custom.from_date)
+      await setDate('[data-testid="dashboard-custom-range-picker"] input[aria-label="To"]', custom.to_date)
+      await page.waitForSelector('[data-testid="dashboard-period"]', { visible: true, timeout: 5000 })
+      // The range was read a moment ago, so the cache answers it without a request.
+      await matchPayload(custom)
+      const label = await page.$eval('[data-testid="dashboard-period"]', (el) => el.textContent.trim())
+      if (!/ to /.test(label)) throw new Error(`the period reads "${label}"`)
     })
 
     if (mayFilter) {

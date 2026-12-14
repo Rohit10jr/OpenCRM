@@ -6,6 +6,7 @@ import {
   ROUTES,
   RouteError,
   encodeName,
+  isRouteName,
   resolveRoute,
   routeUrl,
   type RoutePath,
@@ -402,5 +403,39 @@ describe('the table', () => {
   it('encodes each part of a name and keeps its slashes', () => {
     expect(encodeName('a/b c')).toBe('a/b%20c')
     expect(encodeName('x#y?z%')).toBe('x%23y%3Fz%25')
+  })
+
+  it('refuses a name with an empty, `.` or `..` part, which the address could not keep', () => {
+    for (const name of ['', '.', '..', '../leads/CRM-LEAD-1', './7', '7/..', 'a/./b', '/leads/x', 'x/', 'a//b']) {
+      expect(() => encodeName(name)).toThrow(RouteError)
+      expect(isRouteName(name)).toBe(false)
+    }
+  })
+
+  it("puts a record name in its own record type's route, whatever the browser does to the address", () => {
+    const names = ['7', 'CRM-TASK-1', 'a b', 'x#y?z', '%2e%2e', '%2E.', '.x', 'x..', '...', 'R/GA', 'a\\..\\b']
+    const refused = ['../leads/CRM-LEAD-1', './7', '/leads/CRM-LEAD-1', '..', '7/../..']
+    for (const name of [...names, ...refused]) {
+      let url: string
+      try {
+        url = resolveRoute('frappe.client.get', { doctype: 'CRM Task', name }).url
+      } catch (error) {
+        expect(error).toBeInstanceOf(RouteError)
+        expect(refused).toContain(name)
+        continue
+      }
+      // The URL parser is the browser's normalisation: `.`/`..` parts, `%2e`, `\\` as `/`.
+      const path = new URL(url, 'http://127.0.0.1:5174/').pathname
+      expect(path.startsWith('/api/v1/tasks/'), `${name} -> ${path}`).toBe(true)
+      expect(decodeURIComponent(path.slice('/api/v1/tasks/'.length, -1))).toBe(name)
+    }
+  })
+
+  it('refuses `.` and `..` as a row', () => {
+    for (const row of ['.', '..']) {
+      expect(() =>
+        resolveRoute('frappe.client.delete/Contact Phone', { contact: 'Ann Lee', name: row }),
+      ).toThrow(RouteError)
+    }
   })
 })

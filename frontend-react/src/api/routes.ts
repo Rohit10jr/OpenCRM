@@ -722,15 +722,27 @@ export type ResolvedRequest = {
 }
 
 /**
+ * Whether a name can go into a route: not empty, and no part between its slashes is empty,
+ * `.` or `..`. The browser resolves `.` and `..` parts (and `%2e` spelled either way) before
+ * the request leaves, and a proxy may merge `//`, so a name with such a part would reach a
+ * route other than its record type's. No encoding avoids that, so such a name is refused.
+ */
+export function isRouteName(name: string): boolean {
+  return name !== '' && name.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
+}
+
+/**
  * A document name as one route segment set: each part percent-encoded, its slashes kept.
  *
  * A name may contain `/` (`R/GA` is a legal Organization name, API_CONTRACT §1), and
  * backend_v2 carries it as written: `/api/v1/organizations/R/GA/` reaches that record, and
  * the router tries actions before the document route (AS_BUILT "Carrying a document name
  * with slashes in a route"). Everything else that is not URL-safe is encoded, so `#`, `?`,
- * `%` and spaces stay part of the name.
+ * `%` and spaces stay part of the name. A name `isRouteName` refuses throws `RouteError`,
+ * so the request is never sent.
  */
 export function encodeName(name: string): string {
+  if (!isRouteName(name)) throw new RouteError(`${JSON.stringify(name)} cannot be carried as a record name`)
   return name.split('/').map(encodeURIComponent).join('/')
 }
 
@@ -809,7 +821,10 @@ export function resolveRoute(path: RoutePath, args: Inputs = {}): ResolvedReques
   if (entry.rowFrom) {
     const row = take(inputs, entry.rowFrom)
     if (missing(row)) throw new RouteError(`${path} needs \`${entry.rowFrom}\``)
-    url = url.replace('<row>', encodeURIComponent(String(row)))
+    const rowName = String(row)
+    // One segment: `encodeURIComponent` leaves `.` and `..` as they are, which the browser resolves.
+    if (rowName === '.' || rowName === '..') throw new RouteError(`${path}: ${JSON.stringify(rowName)} cannot be a row`)
+    url = url.replace('<row>', encodeURIComponent(rowName))
   }
 
   let body: Inputs | unknown = inputs

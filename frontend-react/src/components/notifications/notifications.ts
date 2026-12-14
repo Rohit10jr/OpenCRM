@@ -81,3 +81,17 @@ export function sanitizeNotificationHtml(html: unknown): string {
   if (typeof html !== 'string' || !html) return ''
   return DOMPurify.sanitize(html)
 }
+
+/**
+ * The bell as `mark_as_read` leaves it (`notifications/services.py`): with no `doc` (or an empty
+ * one), every row read; with one, the rows raised by that comment or document (`comment = doc` or
+ * `notification_type_doc = doc`). The inbox does not carry `comment`, so a row matched only by its
+ * comment stays as it was until the list is read again.
+ */
+export function markedRead(rows: readonly BellNotification[], doc?: string): BellNotification[] {
+  return rows.map((row) =>
+    row.read || (doc && row.comment !== doc && row.notification_type_doc !== doc)
+      ? row
+      : { ...row, read: true },
+  )
+}

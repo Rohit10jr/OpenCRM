@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveRoute } from '@/api/routes'
 import {
   markReadDoc,
+  markedRead,
   notificationLink,
   sanitizeNotificationHtml,
   unreadCount,
@@ -104,5 +105,30 @@ describe("a notification's text", () => {
   it('draws nothing for a missing text', () => {
     expect(sanitizeNotificationHtml(null)).toBe('')
     expect(sanitizeNotificationHtml('')).toBe('')
+  })
+})
+
+describe('what mark_as_read leaves read (markedRead)', () => {
+  const rows = [
+    row({ notification_type_doc: 'TASK-1' }),
+    row({ notification_type_doc: 'abc123', comment: 'abc123' }),
+    row({ notification_type_doc: 'CRM-LEAD-1', comment: 'c9' }),
+    row({ notification_type_doc: 'TASK-2', read: true }),
+  ]
+
+  it('marks every row without a document, or with an empty one', () => {
+    expect(markedRead(rows).every((n) => n.read)).toBe(true)
+    expect(markedRead(rows, '').every((n) => n.read)).toBe(true)
+  })
+
+  it('with a document, marks the rows whose comment or notification_type_doc is it', () => {
+    expect(markedRead(rows, 'TASK-1').map((n) => n.read)).toEqual([true, false, false, true])
+    expect(markedRead(rows, 'c9').map((n) => n.read)).toEqual([false, false, true, true])
+    expect(markedRead(rows, 'nothing').map((n) => n.read)).toEqual([false, false, false, true])
+  })
+
+  it('leaves the rows it was given as they were', () => {
+    markedRead(rows)
+    expect(rows[0].read).toBe(false)
   })
 })
