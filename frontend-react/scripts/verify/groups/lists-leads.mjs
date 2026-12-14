@@ -312,6 +312,20 @@ export async function run(ctx) {
       await page.reload({ waitUntil: 'domcontentloaded' })
       await settled()
       if (!(await headers()).includes('Website')) throw new Error('Website is gone after a reload')
+      // The added column is the last one, past the right edge at 1440px as in Vue: scroll the
+      // list sideways until its header is in view, then take the picture.
+      await page.evaluate(() => {
+        const th = [...document.querySelectorAll('table thead th')].find((el) => el.innerText.trim() === 'Website')
+        th.scrollIntoView({ block: 'nearest', inline: 'end' })
+      })
+      await sleep(300)
+      const inView = await page.evaluate(() => {
+        const th = [...document.querySelectorAll('table thead th')].find((el) => el.innerText.trim() === 'Website')
+        const box = th.getBoundingClientRect()
+        const body = document.querySelector('[data-testid="list-body"]').getBoundingClientRect()
+        return box.left >= body.left && box.right <= body.right + 1
+      })
+      if (!inView) throw new Error('the Website header is not in view')
       await shot(page, 'leads-list-columns')
       await page.click('[data-testid="columns-button"]')
       await page.click('button[aria-label="Remove Website"]')
