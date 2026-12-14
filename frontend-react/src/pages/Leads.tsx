@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { userCell } from '@/list/Cell'
+import { leadNameCell, mobileCell, userCell } from '@/list/Cell'
 import { ListView } from '@/list/ListView'
 import { useUsers } from '@/list/useLookups'
 import { CreateModal } from '@/record/CreateModal'
@@ -22,6 +22,10 @@ export function LeadsPage() {
   const { getUser } = useUsers()
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
+  const cellOverrides = useMemo(
+    () => ({ lead_name: leadNameCell, lead_owner: userCell(getUser), mobile_no: mobileCell }),
+    [getUser],
+  )
 
   return (
     <>
@@ -36,7 +40,7 @@ export function LeadsPage() {
         kanbanTitleField="lead_name"
         defaultFilters={{ converted: 0 }}
         onRowClick={(row) => navigate({ to: '/leads/$leadId', params: { leadId: row.name } })}
-        cellOverrides={{ lead_owner: userCell(getUser) }}
+        cellOverrides={cellOverrides}
         headerActions={
           <Button variant="solid" size="md" onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" />

@@ -37,6 +37,8 @@ export type CrmSettings = {
   brand_logo?: string
   favicon?: string
   dropdown_items?: DropdownItem[]
+  /** `Exact` swaps a list's relative times and their dates (`timestampCell`). */
+  crm_timeline_timestamp_format?: string
 }
 
 export function useCrmSettings() {
