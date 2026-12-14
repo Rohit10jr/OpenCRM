@@ -66,7 +66,7 @@ import {
 
 export type RouterContext = {
   /**
-   * Read at navigation time, from token storage rather than React state — see
+   * Read at navigation time, from the tokens module rather than React state — see
    * `isAuthenticated`. A guard reading state navigates on the pre-login value.
    */
   isLoggedIn: () => boolean

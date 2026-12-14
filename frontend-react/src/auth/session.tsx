@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { call, callLogout } from '@/api/client'
-import { clearTokens, getTokenUser, setTokens, type TokenPair } from './tokens'
+import { clearTokens, getSessionUser, setTokens, type TokenPair } from './tokens'
 
 /**
  * Who is signed in. The React answer to `stores/session.js`.
@@ -8,7 +8,7 @@ import { clearTokens, getTokenUser, setTokens, type TokenPair } from './tokens'
  * A Pinia store in the Vue app; here it is context, because that is what React
  * developers reach for and there is exactly one value in it. No state library.
  *
- * **This is for rendering, not for routing.** The route guard reads token storage
+ * **This is for rendering, not for routing.** The route guard reads the tokens module
  * directly (`isAuthenticated`), because React state updates on the next render and a
  * navigation in the same tick as signing in would run the guard on the pre-login value.
  * That is the bug phase 8 shipped in Vue and it reappeared here until the guard moved.
@@ -35,9 +35,9 @@ type Session = {
 
 const SessionContext = createContext<Session | null>(null)
 
+/** The same decision the route guard reads (`getSessionUser`), so the two never disagree. */
 function currentUser(): string | null {
-  const user = getTokenUser()
-  return user === 'Guest' ? null : user
+  return getSessionUser()
 }
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
