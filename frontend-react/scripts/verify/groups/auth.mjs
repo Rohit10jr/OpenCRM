@@ -249,6 +249,34 @@ export async function run(ctx) {
     { expect: [{ status: 401, path: REFRESH_PATH }] },
   )
 
+  // A `redirect` that is not a path inside the app is refused: signing in lands where `/`
+  // lands, with the shell drawn (`src/auth/loginRedirect.ts`).
+  for (const target of ['https://example.com', '//example.com']) {
+    await step(`signing in from /login?redirect=${target} lands inside the app`, async () => {
+      await page.goto(`${BASE}/login?redirect=${encodeURIComponent(target)}`, {
+        waitUntil: 'domcontentloaded',
+      })
+      await page.waitForSelector('input[name="username"]', { timeout: 10000 })
+      await page.type('input[name="username"]', ctx.user.username)
+      await page.type('input[name="password"]', ctx.user.password)
+      await page.click('button[type="submit"]')
+      await page.waitForFunction(
+        () => location.pathname !== '/login' && document.querySelector('aside'),
+        { timeout: 30000 },
+      )
+      await shellShowsUser(page)
+      const where = await page.evaluate(() => ({ origin: location.origin, path: location.pathname }))
+      if (where.origin !== new URL(BASE).origin || where.path.includes('example.com')) {
+        throw new Error(`landed on ${where.origin}${where.path}`)
+      }
+      if ((await ctx.text()).includes('Page not found')) throw new Error(`"Page not found" at ${where.path}`)
+      console.log(`        landed on ${where.path}`)
+      await shot(page, `login-redirect-refused-${target.startsWith('//') ? 'protocol-relative' : 'absolute'}`)
+      await signOutThroughMenu(page)
+      await page.waitForFunction(() => location.pathname === '/login', { timeout: 15000 })
+    })
+  }
+
   await step('a protected address sends a signed-out visitor to login', async () => {
     await page.goto(`${BASE}/notifications`, { waitUntil: 'domcontentloaded' })
     await page.waitForFunction(() => location.pathname === '/login', { timeout: 10000 })

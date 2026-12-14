@@ -25,9 +25,9 @@ export function LoginPage() {
     setLoading(true)
     try {
       await login(email, password)
-      // The route's `validateSearch` has already rejected anything that is not a
-      // same-site path, so this cannot be an open redirect.
-      navigate({ to: redirect ?? '/' })
+      // The route's `validateSearch` (`loginSearch`) keeps only a path inside this app, so
+      // this cannot leave it. `href`, not `to`: the path carries its own query string.
+      void navigate({ href: redirect ?? '/' })
     } catch (e) {
       // The backend's own sentence, verbatim: `Invalid login credentials` (it does not say
       // whether the address or the password was wrong), `User disabled or missing`, the

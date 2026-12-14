@@ -5,9 +5,10 @@ import {
   Outlet,
   redirect,
 } from '@tanstack/react-router'
+import { loginSearch } from '@/auth/loginRedirect'
 import { isAuthenticated } from '@/auth/tokens'
 import { withoutVueBase } from '@/lib/vueBase'
-import type { ListFilter } from '@/list/useListView'
+import { viewSearch } from '@/list/viewSearch'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { HomeRedirect } from '@/components/layout/HomeRedirect'
 import { AcceptInvitationPage } from '@/pages/auth/AcceptInvitation'
@@ -90,14 +91,8 @@ const publicRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => publicRoute,
   path: '/login',
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
-    // Only a path, never a full URL. `redirect` comes from the query string, so a caller
-    // can put anything there, and accepting `https://elsewhere.example/` would make the
-    // login page an open redirect — a phishing link that really does log you in and then
-    // lands you somewhere else. Ported from `stores/session.js:55-58`.
-    const value = search.redirect
-    return typeof value === 'string' && /^\/(?!\/)/.test(value) ? { redirect: value } : {}
-  },
+  // Only a path inside this app; anything else lands where `/` lands (`loginRedirect.ts`).
+  validateSearch: loginSearch,
   beforeLoad: ({ context }) => {
     if (context.isLoggedIn()) throw redirect({ to: '/' })
   },
@@ -190,56 +185,7 @@ function listRoutes<TPath extends string>(
   ] as const
 }
 
-/**
- * A list screen's query string: the saved view, plus the user's filters and sort.
- *
- * **Filters and sort are in the URL, not in component state.** They were state in run 1,
- * which meant a filtered list could not be linked, did not survive a reload, and — once
- * rows became clickable — was gone when the user came back from a record.
- *
- * `filters` is a JSON array because a filter is three values and there can be several;
- * spreading them across `field1=`/`op1=`/`value1=` would encode the same thing worse. A
- * malformed value is dropped rather than thrown on: it arrives from a URL a person may
- * have edited, and an unparseable filter should show an unfiltered list, not a crash.
- */
-export type ListSearch = {
-  view?: string
-  filters?: ListFilter[]
-  order_by?: string
-  group_by?: string
-}
-
-function viewSearch(search: Record<string, unknown>): ListSearch {
-  const out: ListSearch = {}
-  if (typeof search.view === 'string') out.view = search.view
-  if (typeof search.order_by === 'string') out.order_by = search.order_by
-  if (typeof search.group_by === 'string') out.group_by = search.group_by
-
-  const filters = parseFilters(search.filters)
-  if (filters.length) out.filters = filters
-  return out
-}
-
-function parseFilters(value: unknown): ListFilter[] {
-  const raw = typeof value === 'string' ? safeParse(value) : value
-  if (!Array.isArray(raw)) return []
-  return raw.filter(
-    (entry): entry is ListFilter =>
-      Boolean(entry) &&
-      typeof entry === 'object' &&
-      typeof (entry as ListFilter).fieldname === 'string' &&
-      typeof (entry as ListFilter).operator === 'string' &&
-      typeof (entry as ListFilter).value === 'string',
-  )
-}
-
-function safeParse(value: string): unknown {
-  try {
-    return JSON.parse(value)
-  } catch {
-    return null
-  }
-}
+export type { ListSearch } from '@/list/viewSearch'
 
 /**
  * Record screens: `/deals/CRM-DEAL-2026-00006`, matching the Vue route shape.
