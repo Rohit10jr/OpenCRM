@@ -4,7 +4,7 @@
  * The `auth` and `passwords` groups make throwaway things: a disabled account
  * (`verify-disabled-…`), an invited account and its invitation (`verify-invitee-…`), a
  * temporary default outgoing Email Account (`Verify mail catcher …`) and a mail log in the temp
- * directory (`verify-mail-….log`). The `lists-leads` group makes leads named `ZZ verify …`
+ * directory (`verify-mail-….log`); `lists-bulk` a downloads folder there (`verify-downloads-…`). The `lists-leads` group makes leads named `ZZ verify …`
  * (`leads-data.mjs`); the `lists-pages` group makes organizations, contacts, deals, tasks and
  * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`); the
  * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so. Each group removes its own in a `finally`; that does not run
@@ -32,6 +32,7 @@ export const PREFIX = {
   invitee: 'verify-invitee-',
   catcherAccount: 'Verify mail catcher',
   mailLog: 'verify-mail-',
+  downloads: 'verify-downloads-',
   lead: LEAD_PREFIX,
   callLog: CALL_PREFIX,
   view: VIEW_PREFIX,
@@ -77,13 +78,14 @@ export async function runCleanups(log = console.log) {
 // ---------------------------------------------------------------------------------------------
 // The sweeps
 
-/** The mail logs a catcher wrote in the temp directory. */
+/** The mail logs a catcher wrote, and the folders `lists-bulk` downloads into, in the temp directory. */
 export function removeMailLogs() {
   const dir = os.tmpdir()
   const removed = []
   for (const file of readdirSync(dir)) {
-    if (file.startsWith(PREFIX.mailLog) && file.endsWith('.log')) {
-      rmSync(path.join(dir, file), { force: true })
+    const mailLog = file.startsWith(PREFIX.mailLog) && file.endsWith('.log')
+    if (mailLog || file.startsWith(PREFIX.downloads)) {
+      rmSync(path.join(dir, file), { recursive: true, force: true })
       removed.push(file)
     }
   }
@@ -149,7 +151,7 @@ export async function sweepLeftovers(base, admin) {
       body: JSON.stringify({ refresh }),
     }).catch(() => {})
   }
-  return [...removed, ...removeMailLogs().map((file) => `mail log ${file}`)]
+  return [...removed, ...removeMailLogs().map((file) => `temp file ${file}`)]
 }
 
 const SWEEP_SHELL = `
