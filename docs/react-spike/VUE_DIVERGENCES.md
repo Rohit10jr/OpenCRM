@@ -969,6 +969,9 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   React keeps bold, italic, strike, code, quotes, line breaks, list items and links (a safe address
   only, opening in a new tab with no opener). A file is drawn or opened only at the app's own path
   or a web address, and opens with no opener.
+  The quote over the box while replying is the text as typed, markup and all, as in Vue, under the
+  same narrow sanitiser; a message with no text (an image without a caption) gets no quote there,
+  as in Vue, and the reply still names it.
 * **Enter in an empty box sends nothing.** Vue sends an empty message.
 * **A send the backend refuses keeps the text and the quoted message**, with the backend's sentence
   in a toast. Vue clears both before the answer comes.
