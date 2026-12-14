@@ -76,19 +76,18 @@ export function LinkCombobox({
     staleTime: 30_000,
   })
 
+  const changeOpen = (next: boolean) => {
+    setOpen(next)
+    if (!next) {
+      // Both, not just `search`: leaving the debounced term behind meant reopening
+      // within 250ms rendered results for the *previous* search under an empty input.
+      setSearch('')
+      setDebounced('')
+    }
+  }
+
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) {
-          // Both, not just `search`: leaving the debounced term behind meant reopening
-          // within 250ms rendered results for the *previous* search under an empty input.
-          setSearch('')
-          setDebounced('')
-        }
-      }}
-    >
+    <Popover open={open} onOpenChange={changeOpen}>
       {children ? (
         <PopoverTrigger asChild>{children}</PopoverTrigger>
       ) : (
@@ -146,7 +145,7 @@ export function LinkCombobox({
                 type="button"
                 onClick={() => {
                   onChange(row.value)
-                  setOpen(false)
+                  changeOpen(false)
                 }}
                 className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-base text-ink-gray-7 hover:bg-surface-gray-2"
               >
@@ -167,7 +166,7 @@ export function LinkCombobox({
         {onCreate ? (
           <button
             type="button"
-            onClick={() => onCreate(search, () => setOpen(false))}
+            onClick={() => onCreate(search, () => changeOpen(false))}
             className="mt-1 flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-base text-ink-gray-7 hover:bg-surface-gray-2"
           >
             <Plus className="h-4 w-4" />
