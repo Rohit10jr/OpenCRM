@@ -367,3 +367,18 @@ Nothing a user sees changes: both end on the login page.
 
 **Us:** *Diverge: a Vue bug not reproduced* (`react/transport-3` review). Nothing reads the
 token left valid.
+
+## 24. A 401 that is not about the token is not refreshed and sent again
+
+**Where:** `frontend-react/src/api/client.ts` (`isAuthError`); Vue: `auth/jwtRequest.js`, which
+refreshes on every 401.
+
+A request refused with 401 is refreshed and sent once more only when the body's exc_type is
+`AuthenticationError`, or there is no exc_type. `update_password` with a wrong current password
+answers 401 `WrongPassword` (`backend_v2/accounts/front_door.py`): React shows its message
+after one attempt. Vue refreshes and sends it again, so one wrong attempt counts twice toward
+the login lockout and the hourly limit, and when the refresh fails it moves to the login page
+instead of showing the message.
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/transport-3` review). No other route in
+backend_v2 answers 401 with another exc_type.
