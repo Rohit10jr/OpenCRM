@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/records-2` (Unit 3, second of four).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/records-3` (Unit 3, third of four).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) has the Lead record (10) and the Deal record (11); Contact and Organization are next. One backend question is open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) has the Lead (10), Deal (11) and Contact and Organization (12) records; products and field formatting are next, then the unit's review. One backend question is open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -68,7 +68,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 8 | #184 `react/lists-4` | `react/lists-3` | Unit 2: kanban on Leads, Deals and Tasks (board, drag between columns, reorder, column colour, delete and add back, settings) | open |
 | 9 | #185 `react/lists-5` | `react/lists-4` | Unit 2: row selection and bulk actions (edit, delete with linked documents, assign, clear assignment, convert), export, and the unit review's fixes | open |
 | 10 | #186 `react/records-1` | `react/lists-5` | Unit 3: the Lead record (loading, not found, not permitted; side panel saving; Assign To, status, Convert to Deal; timeline; comments with mentions; delete through linked documents) | open, CI green |
-| 11 | `react/records-2` | `react/records-1` | Unit 3: the Deal record (side panel, status with the lost reason, the deal's contacts, organization, the SLA section on deals and leads, delete with unlinking linked documents) | open |
+| 11 | #187 `react/records-2` | `react/records-1` | Unit 3: the Deal record (side panel, status with the lost reason, the deal's contacts, organization, the SLA section on deals and leads, delete with unlinking linked documents) | open, CI green |
+| 12 | `react/records-3` | `react/records-2` | Unit 3: the Contact and Organization records (profile head with image or logo, a contact's emails and phone numbers, the Deals and Contacts tabs, the Address form, renaming an organization, delete) | open |
 
 ## What is verified, and as which user
 
@@ -112,6 +113,9 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `records-2` | Deal record: opens with the API's values; text, Select, Link, Currency, Percent and Date fields save and survive a reload; status to Won; Lost asks for a reason, refuses an empty one, saves with one, and the backend's refusal shows when the reason is cleared | verified | verified | verified |
 | `records-2` | A deal's contacts: add an existing one, add a new one, set primary, remove, "Contact Already Added"; organization changed by search and by New Organization, and opened from the arrow; the SLA section on a deal and a lead; assign, comment; Delete lists the linked task and note, unlinks them and deletes the deal; a missing deal | verified | verified | verified |
 | `records-2` | Another user's deal | opens | opens | refused: "Error occurred" (verified) |
+| `records-3` | Contact record: opens with the API's values; fields save and survive a reload; an email and a mobile number are refused by Vue's check, then added, made primary, edited and deleted; the Deals tab with its count, a row opens the deal; an image uploaded (sent private), shown, removed; delete through the dialog | verified | verified | verified |
+| `records-3` | Organization record: fields save; Deals and Contacts tabs with counts, rows open; logo upload; an address created from the Address field and edited; rename through Organization Name (address, title and deals follow); the Address form from inside New Contact | verified | verified | verified |
+| `records-3` | Deleting an organization that has a deal: the dialog lists it, Unlink All, then Delete | verified | verified | verified with the user's own deal; with a deal the user cannot see, the backend's refusal shows (verified) |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -251,6 +255,25 @@ The tester raised these; each was checked against the Vue source or the backend'
 - For Unit 8: on a deal the contacts' +, Remove and Set as Primary Contact, Create New in
   the Lost Reason dialog and in the Organization field, and the SLA status dropdown show to
   anyone who can read the deal; the server decides.
+
+## Found in `records-3`
+
+- After an organization is renamed or deleted, a contact's Company Name keeps the old name.
+  This is the backend as specified: `backend_v2/specs/CONTACTS.md` says `Contact.company_name`
+  is text and is neither checked nor repointed. Nothing in React changes it. If you want it
+  to follow a rename, that is a backend change (the approved PE-5 covers only declared text
+  links).
+- An empty Address form shows the backend's first message only ("address_type: This field
+  is required."), as Vue shows `messages[0]`. The wording is the backend's; what `backend/`
+  answers was not compared.
+- A long title in the profile head is cut at the pane's edge without an ellipsis; the empty
+  No. of Employees select is drawn in the dark colour. Given to `records-4`.
+- A Sales User who creates a deal through the API without naming an owner could not open it
+  afterwards (the tester's setup, not a screen). Not looked into; for Unit 8.
+- Not exercised: Make Call on these screens (Unit 7); "Delete All" in the delete dialog.
+- For Unit 8: Delete on an organization shows to every CRM role and the server decides;
+  Delete on a contact follows the record's permissions answer; every user's Address picker
+  lists every address, and only Administrator could delete one through the API.
 
 ## Found for later units
 
