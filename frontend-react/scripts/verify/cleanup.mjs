@@ -6,7 +6,8 @@
  * temporary default outgoing Email Account (`Verify mail catcher …`) and a mail log in the temp
  * directory (`verify-mail-….log`). The `lists-leads` group makes leads named `ZZ verify …`
  * (`leads-data.mjs`); the `lists-pages` group makes organizations, contacts, deals, tasks and
- * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`). Each group removes its own in a `finally`; that does not run
+ * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`); the
+ * `lists-views` group makes saved views named `ZZ verify …` (`views-data.mjs`). Each group removes its own in a `finally`; that does not run
  * when the run is interrupted, and a leftover default outgoing account goes on taking the
  * instance's system mail. So:
  *
@@ -24,6 +25,7 @@ import path from 'node:path'
 import { backendShell } from './backend-shell.mjs'
 import { LEAD_PREFIX, removeTestLeads } from './leads-data.mjs'
 import { CALL_PREFIX, removeTestRecords } from './pages-data.mjs'
+import { VIEW_PREFIX, removeTestViews } from './views-data.mjs'
 
 export const PREFIX = {
   disabledUser: 'verify-disabled-',
@@ -32,6 +34,7 @@ export const PREFIX = {
   mailLog: 'verify-mail-',
   lead: LEAD_PREFIX,
   callLog: CALL_PREFIX,
+  view: VIEW_PREFIX,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -131,6 +134,8 @@ export async function sweepLeftovers(base, admin) {
     for (const [resource, count] of Object.entries(await removeTestRecords(caller))) {
       if (count) removed.push(`${count} test ${resource}`)
     }
+    const views = await removeTestViews(caller)
+    if (views) removed.push(`${views} ${PREFIX.view} views`)
     for (const prefix of [PREFIX.invitee, PREFIX.disabledUser]) {
       for (const row of (await api(base, access, 'GET', `/api/v1/users/?${like('name', prefix)}`)) ?? []) {
         await api(base, access, 'DELETE', `/api/v1/users/${encodeURIComponent(row.name)}/`)
@@ -176,6 +181,8 @@ FCRMNote.objects.filter(title__startswith="${PREFIX.lead}").delete()
 CRMCallLog.objects.filter(**{"from__startswith": "${PREFIX.callLog}"}).delete()
 Contact.objects.filter(first_name__startswith="${PREFIX.lead}").delete()
 CRMOrganization.objects.filter(organization_name__startswith="${PREFIX.lead}").delete()
+from configuration.models import CRMViewSettings
+CRMViewSettings.objects.filter(label__startswith="${PREFIX.view}").delete()
 `
 
 /** The same sweep, synchronously through backend_v2's shell, for the `exit` path. */

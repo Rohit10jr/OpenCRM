@@ -296,7 +296,8 @@ export async function run(ctx) {
       }
 
       const where = await page.evaluate(() => location.pathname)
-      if (where !== EXPIRED_TOKEN_SCREEN) throw new Error(`the tab is at ${where}`)
+      // The list opens at its default view type, as `router.js` sends it (`/contacts/view/list`).
+      if (where !== `${EXPIRED_TOKEN_SCREEN}/list`) throw new Error(`the tab is at ${where}`)
       if (paths.some((p) => p.startsWith('/login'))) {
         throw new Error(`the tab passed through the login page: ${paths.join(' -> ')}`)
       }
