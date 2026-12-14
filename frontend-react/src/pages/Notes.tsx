@@ -16,6 +16,7 @@ import {
 import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { formatDate, timeAgo } from '@/lib/format'
 import { ListView } from '@/list/ListView'
+import { noteToOpen, useOpenParam } from '@/list/openFromUrl'
 import { useUsers } from '@/list/useLookups'
 import { NoteModal } from '@/record/activityModals'
 
@@ -23,13 +24,15 @@ import { NoteModal } from '@/record/activityModals'
  * Notes (`pages/Notes.vue`): `FCRM Note`, not `CRM Note`, the doctype really is spelled that
  * way upstream. Not a table: a grid of cards, each the note's title, its content, its author
  * and when it last changed, with Delete in the card's menu. No Columns button
- * (`hideColumnsButton`). A card does not open yet: Vue opens the note in its edit dialog,
- * which is Unit 5's.
+ * (`hideColumnsButton`). A card opens the note in Edit Note (`editNote`), and `?open=<name>`
+ * opens a note shown on the page (`openNoteFromURL`).
  */
 export function NotesPage() {
   const { viewType } = useParams({ strict: false })
   const { view } = useSearch({ strict: false })
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
+  const { open, drop } = useOpenParam()
 
   return (
     <>
@@ -43,7 +46,12 @@ export function NotesPage() {
         hideColumnsButton
         // `Notes.vue`'s `defaultViewName`.
         defaultViewName="Notes View"
-        renderRows={(rows, reload) => <NoteCards notes={rows} onDeleted={reload} />}
+        renderRows={(rows, reload) => <NoteCards notes={rows} onDeleted={reload} onOpen={setEditing} />}
+        onLoaded={(rows) => {
+          const decision = noteToOpen(open, rows)
+          if (decision.open) setEditing(decision.open)
+          if (decision.drop) drop()
+        }}
         headerActions={
           <Button variant="solid" size="md" onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" />
@@ -53,15 +61,29 @@ export function NotesPage() {
       />
       {/* `noteCallbacks.afterInsert` reloads the list; creating invalidates it. */}
       <NoteModal open={creating} onOpenChange={setCreating} />
+      {/* `noteCallbacks.afterUpdate` reloads the list; an update invalidates it. */}
+      <NoteModal open={editing !== null} onOpenChange={(next) => !next && setEditing(null)} name={editing} />
     </>
   )
 }
 
-function NoteCards({ notes, onDeleted }: { notes: DocRow[]; onDeleted: () => void }) {
+/** Keeps a click in the card's menu, which React passes up through the menu's portal, from opening the card. */
+const stop = (event: React.SyntheticEvent) => event.stopPropagation()
+
+function NoteCards({
+  notes,
+  onDeleted,
+  onOpen,
+}: {
+  notes: DocRow[]
+  onDeleted: () => void
+  onOpen: (name: string) => void
+}) {
   const { getUser } = useUsers()
   const { remove } = useDocMutations('FCRM Note')
 
-  // `deleteNote`: delete, then reload.
+  // `deleteNote`: delete, then reload, with no word on success. Vue says nothing on a refusal
+  // either (VUE_DIVERGENCES 56).
   const deleteNote = (name: string) =>
     remove.mutate(name, {
       onSuccess: onDeleted,
@@ -76,7 +98,8 @@ function NoteCards({ notes, onDeleted }: { notes: DocRow[]; onDeleted: () => voi
           <div
             key={note.name}
             data-note={note.name}
-            className="group flex h-56 flex-col justify-between gap-2 rounded-lg border border-outline-gray-2 px-5 py-4 shadow-sm hover:bg-surface-gray-1"
+            onClick={() => onOpen(String(note.name))}
+            className="group flex h-56 cursor-pointer flex-col justify-between gap-2 rounded-lg border border-outline-gray-2 px-5 py-4 shadow-sm hover:bg-surface-gray-1"
           >
             <div className="flex items-center justify-between">
               <div className="truncate text-lg font-medium text-ink-gray-9" data-note-title>
@@ -84,11 +107,11 @@ function NoteCards({ notes, onDeleted }: { notes: DocRow[]; onDeleted: () => voi
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Note options">
+                  <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Note options" onClick={stop} onKeyDown={stop}>
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" onClick={stop}>
                   <DropdownMenuItem onSelect={() => deleteNote(note.name)}>
                     <Trash2 className="h-4 w-4" />
                     Delete
