@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { Users } from 'lucide-react'
 import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 
@@ -34,19 +35,25 @@ export function NotPermittedPage() {
   )
 }
 
-/** The catch-all. TanStack Router renders it for any path the tree does not match. */
+/**
+ * `pages/InvalidPage.vue`, inside the layout: any address no route matches
+ * (`/:invalidpath(.*)*`), and the router's not-found answer.
+ */
 export function InvalidPage() {
-  return <Centered title="Page not found" body="That URL does not lead anywhere in this app." />
-}
-
-function Centered({ title, body }: { title: string; body: string }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-      <h1 className="text-xl font-semibold text-ink-gray-9">{title}</h1>
-      <p className="max-w-md text-base text-ink-gray-5">{body}</p>
-      <Button className="mt-3" variant="subtle" asChild>
-        <Link to="/deals/view">Back to deals</Link>
-      </Button>
+    <div
+      className="grid h-full place-items-center px-4 py-20 text-center text-lg text-ink-gray-5"
+      data-testid="invalid-page"
+    >
+      <div className="space-y-2">
+        <div>Invalid page or not permitted to access</div>
+        <Button variant="subtle" asChild>
+          <Link to="/leads/view">
+            <Users className="h-4 w-4" />
+            Leads
+          </Link>
+        </Button>
+      </div>
     </div>
   )
 }

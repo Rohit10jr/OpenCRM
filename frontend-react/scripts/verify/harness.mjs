@@ -31,6 +31,9 @@ export function launchBrowser() {
  * One user's run: a fresh browser context, so no token or storage carries over from the
  * previous user.
  */
+/** The `sessionStorage` key under which a group runs with the user's real checklist. */
+export const LIVE_ONBOARDING = 'verify:live-onboarding'
+
 export async function createSession({ browser, base, user, shotsDir, userFor, mailLogs = [] }) {
   mkdirSync(shotsDir, { recursive: true })
 
@@ -38,6 +41,20 @@ export async function createSession({ browser, base, user, shotsDir, userFor, ma
   const page = await context.newPage()
   // Twice the pixels, so the screenshots read sharply; the layout is still 1440 by 900.
   await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 })
+
+  // Vue opens the getting-started panel on every page load until the user has finished the
+  // checklist, and each record a group makes would tick a step of the seed user's stored
+  // checklist. So every group runs as a user this browser marks finished, with Vue's own flag
+  // (`isOnboardingStepsCompletedfrappecrm<user>`); `pages-welcome-errors` turns that off for
+  // its own steps (`LIVE_ONBOARDING`).
+  await page.evaluateOnNewDocument(
+    (username, live) => {
+      if (sessionStorage.getItem(live)) return
+      localStorage.setItem(`isOnboardingStepsCompletedfrappecrm${username}`, 'true')
+    },
+    user.username,
+    LIVE_ONBOARDING,
+  )
 
   const problems = []
   const results = { passed: 0, failed: 0 }

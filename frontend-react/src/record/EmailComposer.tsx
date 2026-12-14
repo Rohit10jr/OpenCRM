@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { useUsers } from '@/list/useLookups'
+import { useOnboardingStep } from '@/onboarding/useOnboarding'
 import { AttachmentItem } from './AttachmentItem'
 import { EmailRecipients, type EmailRecipientsHandle } from './EmailRecipients'
 import { EmailTemplatePicker, type EmailTemplate } from './EmailTemplatePicker'
@@ -147,6 +148,7 @@ export const EmailComposer = forwardRef<
     setSignatureAdded(false)
   }
 
+  const tick = useOnboardingStep()
   async function submit() {
     if (empty) return
     onOpenChange(false)
@@ -178,6 +180,7 @@ export const EmailComposer = forwardRef<
     setAttachments([])
     setSignatureAdded(false)
     onSent()
+    tick('send_first_email')
   }
 
   async function applyTemplate(template: EmailTemplate) {
