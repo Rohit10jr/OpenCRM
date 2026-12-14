@@ -160,6 +160,26 @@ describe('call', () => {
   })
 })
 
+describe('a read with a signal', () => {
+  it('carries the signal to the request, and sends nothing once it is aborted', async () => {
+    let seen: unknown
+    replies.push((config) => {
+      seen = config.signal
+      return { status: 200, data: { message: [] } }
+    })
+    const live = new AbortController()
+    await callGet('crm.api.notifications.get_notifications', {}, { signal: live.signal })
+    expect(seen).toBe(live.signal)
+
+    const gone = new AbortController()
+    gone.abort()
+    await expect(
+      callGet('crm.api.notifications.get_notifications', {}, { signal: gone.signal }),
+    ).rejects.toThrow()
+    expect(sent).toHaveLength(1)
+  })
+})
+
 describe('the 401 path', () => {
   it('refreshes once, replays the request with the new token, and keeps the rotated pair', async () => {
     const access = token('ada@example.com', 'new')
