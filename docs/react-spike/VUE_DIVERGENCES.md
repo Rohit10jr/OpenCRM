@@ -726,8 +726,47 @@ Vue: `pages/Deal.vue`, `components/SLASection.vue`.
 * The side panel's width cannot be dragged (`Resizer`).
 * The products table and the probability that follows the status (`react/records-4`).
 * The "Customer Created" toast Vue shows on an ERPNext event: ERPNext is not built (PE-83).
-* The contact and organization screens' Delete through the linked-documents dialog
-  (`react/records-3`); until then they keep the side panel's own Linked documents list, which Vue
-  does not have.
+* The contact and organization screens' Delete through the linked-documents dialog: built in
+  `react/records-3` (44, 45).
 
 **Us:** *Gap.* Sizes are in the `react/records-2` report.
+
+## 44. The contact and organization records: what React does that Vue does not
+
+**Where:** `frontend-react/src/record/RecordScreen.tsx`, `RecordProfiles.tsx`, `RecordLists.tsx`,
+`ContactRows.tsx`, `PrimaryDropdown.tsx`, `AddressModal.tsx`, `CreateModal.tsx`; Vue:
+`pages/Contact.vue`, `pages/Organization.vue`, `composables/useContactFields.ts`,
+`PrimaryDropdown.vue`, `PrimaryDropdownItem.vue`, `Modals/DoctypeModal.vue`,
+`Modals/ContactModal.vue`, `Modals/OrganizationModal.vue`.
+
+* **A refused email or phone change** (set as primary, add, edit, delete) shows the backend's
+  message in a toast. Vue's `useContactFields` does not catch it: an edit shows only "Could not save,
+  try again", the other three nothing. React shows that line under an edited row as well.
+* **A deleted email or phone row** leaves the list once the contact has been read again; Vue takes
+  it off the list before the request is sent.
+* **An address created from the Address field of New Contact or New Organization** is set on the
+  form once it is saved. Vue's `ContactModal.vue` and `OrganizationModal.vue` first put the text
+  typed into the search on the form as the address, which stays there if the Address form is
+  closed without saving.
+* **A refused rename of an organization** shows the backend's message in a toast; Vue's call has no
+  error handling.
+* **The tabs' lists** are drawn as a plain table with Vue's columns and widths; a column cannot be
+  resized and a row's tooltip is not shown (`showTooltip: false` in Vue too).
+* **Make Call** on a contact goes through Exotel's route, as on the lead (40).
+
+**Us:** *Diverge, small* (`react/records-3`).
+
+## 45. What the contact and organization records do not have yet
+
+**Where:** `frontend-react/src/record/`; Vue: `pages/Contact.vue`, `pages/Organization.vue`.
+
+* The view crumb in the breadcrumb and the page title, as on the lead (41).
+* Form-script actions in the header (`CustomActions`, `setupCustomizations`): React runs no stored
+  scripts (PLAN.md section 6).
+* The side panel's Edit button for a manager and the Address form's Edit Fields Layout button
+  (the layout editors, PLAN.md section 5).
+* The side panel's width cannot be dragged (`Resizer`).
+* The upload's progress: the camera turns into a spinner while a file is sent; frappe-ui's
+  `FileUploader` reports a percentage.
+
+**Us:** *Gap.* Sizes are in the `react/records-3` report.
