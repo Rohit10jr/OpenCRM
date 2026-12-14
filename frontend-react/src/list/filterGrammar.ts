@@ -163,6 +163,48 @@ export function placeholderFor(fieldtype: string | undefined, operator: string):
   return 'Enter Value'
 }
 
+// ---------------------------------------------------------------- stored filters
+
+/**
+ * A stored view's filters as editor rows: `Filter.vue`'s `convertFilters`, which reads the
+ * dict `{field: value}` or `{field: [operator, value]}` that the views store. A plain value is
+ * an equality (a boolean `Yes` or `No`), an operator is read in any case (`LIKE` is `like`),
+ * an `in` list joins with commas and a `between` pair with a comma, as the rows hold them. The
+ * list-of-tuples form the backend also accepts is read too. Anything else is skipped.
+ */
+export function fromFilterDict(filters: unknown): ListFilter[] {
+  const entries: [string, unknown][] = Array.isArray(filters)
+    ? filters.flatMap((tuple) => {
+        if (!Array.isArray(tuple) || tuple.length < 3) return []
+        const [fieldname, operator, value] = tuple.length > 3 ? tuple.slice(1) : tuple
+        return [[String(fieldname), [operator, value]] as [string, unknown]]
+      })
+    : filters && typeof filters === 'object'
+      ? Object.entries(filters)
+      : []
+  const rows: ListFilter[] = []
+  for (const [fieldname, raw] of entries) {
+    if (Array.isArray(raw)) {
+      const operator = String(raw[0] ?? '').toLowerCase()
+      if (!operator) continue
+      const value = raw[1]
+      const text = Array.isArray(value)
+        ? value.map(String).join(operator === 'between' ? ',' : ', ')
+        : stored(value)
+      rows.push({ fieldname, operator, value: text })
+    } else if (raw === null || typeof raw !== 'object') {
+      rows.push({ fieldname, operator: '=', value: stored(raw) })
+    }
+  }
+  return rows
+}
+
+function stored(value: unknown): string {
+  if (value === true) return 'Yes'
+  if (value === false) return 'No'
+  return value === null || value === undefined ? '' : String(value)
+}
+
 // ---------------------------------------------------------------- quick filters
 
 export type QuickFilter = {

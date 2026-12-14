@@ -44,6 +44,8 @@ export function NotesPage() {
         savedViewName={view}
         emptyIcon={StickyNote}
         hideColumnsButton
+        // `Notes.vue`'s `defaultViewName`.
+        defaultViewName="Notes View"
         renderRows={(rows, reload) => <NoteCards notes={rows} onDeleted={reload} />}
         headerActions={
           <Button variant="solid" size="md" onClick={() => setCreating(true)}>

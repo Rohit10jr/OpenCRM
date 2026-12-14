@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call, callGet } from '@/api/client'
-import { createDoc, deleteDoc, updateDoc } from '@/api/resource'
+import { keys } from '@/api/queryKeys'
 import type { Filters, SavedView, ViewType } from '@/api/types'
 
 /**
@@ -16,8 +16,6 @@ import type { Filters, SavedView, ViewType } from '@/api/types'
  * `views` array `get_data` already returns — the view's filters are an *input* to the
  * `get_data` request, so they must be known before it is built.
  */
-
-const VIEW_DOCTYPE = 'CRM View Settings'
 
 export function useViews(doctype: string) {
   const query = useQuery({
@@ -99,65 +97,50 @@ function parseJson(value: unknown): unknown {
 }
 
 /**
- * Create, rename and delete a saved view.
+ * What can be done to a view, each through its own call, as `ViewControls.vue` and
+ * `ViewModal.vue` make them: `create` (the server adds the doctype's default rows and, when
+ * none are sent, its default columns), `update` (Edit and Save Changes), `delete`, `pin`,
+ * `public` and `set_as_default`.
  *
- * Plain record CRUD (`resource.ts`) rather than a dedicated endpoint: upstream has
- * `crm.api.views.create_or_update_default_view` for the *standard* per-user view, but a
- * named view is an ordinary document and the generic surface already serves it.
+ * * `public` is allowed to Administrator and Sales Manager alone (`view_settings.py`,
+ *   `set_public`); Vue offers it to managers only (`isManager()`), and so does the picker.
+ * * `set_as_default` clears the flag on the user's other views: one default per user.
+ *
+ * Every write reloads the views, the list's (its filters are read from them) and the
+ * sidebar's (`['views', 'all']`), as Vue reloads its views store.
  */
+export type ViewInput = Record<string, unknown> & { label?: string; icon?: string }
+
 export function useViewMutations(doctype: string) {
   const queryClient = useQueryClient()
-  // The sidebar's Pinned and Public Views read `['views', 'all']`, the views store Vue reloads
-  // after the same writes.
   const invalidate = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['views', doctype] }),
-      queryClient.invalidateQueries({ queryKey: ['views', 'all'] }),
+      queryClient.invalidateQueries({ queryKey: ['views'] }),
+      queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) }),
     ])
 
   const create = useMutation({
-    mutationFn: (view: {
-      label: string
-      type: ViewType
-      filters: Filters
-      order_by: string
-    }) =>
-      createDoc<SavedView>(VIEW_DOCTYPE, {
-        dt: doctype,
-        label: view.label,
-        type: view.type,
-        // Stored as JSON strings, matching what upstream writes and what `viewParams`
-        // above expects to read back.
-        filters: JSON.stringify(view.filters),
-        order_by: view.order_by,
+    mutationFn: (view: ViewInput) =>
+      call<SavedView>('crm.fcrm.doctype.crm_view_settings.crm_view_settings.create', {
+        view: { ...view, doctype },
       }),
     onSuccess: invalidate,
   })
 
   const update = useMutation({
-    mutationFn: ({ name, changes }: { name: string; changes: Record<string, unknown> }) =>
-      updateDoc(VIEW_DOCTYPE, name, changes),
+    mutationFn: (view: ViewInput) =>
+      call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.update', {
+        view: { ...view, doctype },
+      }),
     onSuccess: invalidate,
   })
 
   const remove = useMutation({
-    mutationFn: (name: string) => deleteDoc(VIEW_DOCTYPE, name),
+    mutationFn: (name: string) =>
+      call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.delete', { name }),
     onSuccess: invalidate,
   })
 
-  /**
-   * Pin, publish, and set-as-default.
-   *
-   * These go through the dedicated endpoints rather than `set_value` on the row, because
-   * two of them do more than write a field:
-   *
-   * * `public` is gated on Administrator or Sales Manager and **skips the usual permission
-   *   check** — making a view public is a stronger act than editing one (`view_settings.py:205`).
-   * * `set_as_default` clears the flag on the user's other views afterwards, because exactly
-   *   one view per user may be default (`view_settings.py:249`).
-   *
-   * Writing the columns directly would silently lose both behaviours.
-   */
   const pin = useMutation({
     mutationFn: ({ name, value }: { name: string; value: boolean }) =>
       call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.pin', { name, value }),
@@ -170,9 +153,14 @@ export function useViewMutations(doctype: string) {
     onSuccess: invalidate,
   })
 
+  /** A standard view: its row's name when it has one, else its type and doctype. */
   const setDefault = useMutation({
-    mutationFn: (name: string) =>
-      call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.set_as_default', { name }),
+    mutationFn: (view: { name?: string; type: ViewType }) =>
+      call('crm.fcrm.doctype.crm_view_settings.crm_view_settings.set_as_default', {
+        name: view.name || undefined,
+        type: view.type,
+        doctype,
+      }),
     onSuccess: invalidate,
   })
 

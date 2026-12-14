@@ -3,6 +3,7 @@ import {
   applyQuickFilter,
   defaultOperator,
   defaultValue,
+  fromFilterDict,
   operatorsFor,
   quickFilterValue,
   valueAfterOperatorChange,
@@ -113,6 +114,38 @@ describe('a new filter on a Link field such as a status', () => {
   it('is a choice only for a Select field', () => {
     expect(defaultOperator('Select')).toBe('=')
     expect(valueControl('Select', defaultOperator('Select'))).toBe('select')
+  })
+})
+
+/** `convertFilters`: a stored view's filters as the editor's rows. */
+describe('fromFilterDict', () => {
+  it('reads equalities, operators in any case, lists and ranges', () => {
+    expect(
+      fromFilterDict({
+        status: 'Open',
+        converted: false,
+        lead_name: ['LIKE', '%acme%'],
+        source: ['in', ['Campaign', 'Advertisement']],
+        creation: ['between', ['2026-01-01', '2026-02-01']],
+        email: ['is', 'set'],
+      }),
+    ).toEqual([
+      { fieldname: 'status', operator: '=', value: 'Open' },
+      { fieldname: 'converted', operator: '=', value: 'No' },
+      { fieldname: 'lead_name', operator: 'like', value: '%acme%' },
+      { fieldname: 'source', operator: 'in', value: 'Campaign, Advertisement' },
+      { fieldname: 'creation', operator: 'between', value: '2026-01-01,2026-02-01' },
+      { fieldname: 'email', operator: 'is', value: 'set' },
+    ])
+  })
+
+  it('reads the list-of-tuples form, and nothing from a shape it does not know', () => {
+    expect(fromFilterDict([['status', '=', 'Open']])).toEqual([
+      { fieldname: 'status', operator: '=', value: 'Open' },
+    ])
+    expect(fromFilterDict({ odd: { a: 1 } })).toEqual([])
+    expect(fromFilterDict('nonsense')).toEqual([])
+    expect(fromFilterDict(undefined)).toEqual([])
   })
 })
 

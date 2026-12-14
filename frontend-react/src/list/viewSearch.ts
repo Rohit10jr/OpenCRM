@@ -7,6 +7,9 @@ import type { ListFilter } from './useListView'
  * which meant a filtered list could not be linked, did not survive a reload, and — once
  * rows became clickable — was gone when the user came back from a record.
  *
+ * The URL's values win over the view's stored ones (`useListView`); a key the URL does not
+ * name leaves the view's.
+ *
  * `filters` is a JSON array because a filter is three values and there can be several;
  * spreading them across `field1=`/`op1=`/`value1=` would encode the same thing worse. A
  * malformed value is dropped rather than thrown on: it arrives from a URL a person may
@@ -24,10 +27,11 @@ export type ListSearch = {
 }
 
 export function viewSearch(search: Record<string, unknown>): ListSearch {
-  const filters = parseFilters(search.filters)
   return {
-    view: stringOrUndefined(search.view),
-    filters: filters.length ? filters : undefined,
+    // A view's name is a number, and the router reads `?view=16` as one (its search parser
+    // is JSON's); a link written as Vue writes it must still open the view.
+    view: typeof search.view === 'number' ? String(search.view) : stringOrUndefined(search.view),
+    filters: parseFilters(search.filters),
     order_by: stringOrUndefined(search.order_by),
     group_by: stringOrUndefined(search.group_by),
   }
@@ -35,9 +39,13 @@ export function viewSearch(search: Record<string, unknown>): ListSearch {
 
 const stringOrUndefined = (value: unknown) => (typeof value === 'string' ? value : undefined)
 
-function parseFilters(value: unknown): ListFilter[] {
+/**
+ * `undefined` when there is no usable list, so the stored view's filters apply; an empty
+ * list stays empty, because on a saved view it means its filters were cleared.
+ */
+function parseFilters(value: unknown): ListFilter[] | undefined {
   const raw = typeof value === 'string' ? safeParse(value) : value
-  if (!Array.isArray(raw)) return []
+  if (!Array.isArray(raw)) return undefined
   return raw.filter(
     (entry): entry is ListFilter =>
       Boolean(entry) &&
