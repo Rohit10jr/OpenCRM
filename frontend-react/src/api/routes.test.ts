@@ -242,6 +242,40 @@ describe('resolveRoute', () => {
     expect(resolveRoute('upload_file/unattached', form)).toMatchObject({ method: 'POST', url: '/api/v1/files/upload/' })
   })
 
+  it('adds a contact’s email or phone with the contact in the route', () => {
+    expect(resolveRoute('crm.api.contact.create_new', { contact: 'Ann Lee', field: 'email', value: 'a@x.io' })).toEqual({
+      method: 'POST',
+      url: '/api/v1/contacts/Ann%20Lee/create-new-email-or-phone/',
+      data: { field: 'email', value: 'a@x.io' },
+    })
+  })
+
+  it('edits and deletes a contact’s email or phone row through the contact', () => {
+    expect(
+      resolveRoute('frappe.client.set_value/Contact Email', {
+        contact: 'Ann Lee',
+        name: 'ab12cd34ef',
+        fieldname: 'email_id',
+        value: 'b@x.io',
+      }),
+    ).toEqual({
+      method: 'PATCH',
+      url: '/api/v1/contacts/Ann%20Lee/email-ids/ab12cd34ef/',
+      data: { email_id: 'b@x.io' },
+    })
+    expect(resolveRoute('frappe.client.delete/Contact Phone', { contact: 'R/GA', name: 'ff00' })).toEqual({
+      method: 'DELETE',
+      url: '/api/v1/contacts/R/GA/phone-nos/ff00/',
+    })
+    expect(() => resolveRoute('frappe.client.delete/Contact Email', { contact: 'Ann Lee' })).toThrow(RouteError)
+  })
+
+  it('renames a record with its type and old name in the route', () => {
+    expect(
+      resolveRoute('frappe.client.rename_doc', { doctype: 'CRM Organization', old_name: 'Acme', new_name: 'Acme Ltd' }),
+    ).toEqual({ method: 'POST', url: '/api/v1/organizations/Acme/rename/', data: { new_name: 'Acme Ltd' } })
+  })
+
   it('gives the refresh route', () => {
     expect(routeUrl('token/refresh')).toBe('/api/v1/auth/token/refresh/')
   })
