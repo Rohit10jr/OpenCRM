@@ -26,7 +26,7 @@ import { VERIFY_USERS } from '../config.mjs'
 import { PREFIX, addCleanup } from '../cleanup.mjs'
 import { LEAD_PREFIX, apiSession, removeTestLeads } from '../leads-data.mjs'
 import { removeTestRecords } from '../pages-data.mjs'
-import { restoreViews, snapshotViews } from '../views-data.mjs'
+import { clearStandardFilters, restoreViews, snapshotViews } from '../views-data.mjs'
 
 export const name = 'lists-bulk'
 export const signedIn = true
@@ -147,7 +147,7 @@ export async function run(ctx) {
   const contacts = []
   const LEADS_LIST = `/leads/view/list?${filtersOf('lead_name', BULK)}`
 
-  await step('set up ZZ verify leads, deals, tasks and contacts (API, Administrator); note the user’s views', async () => {
+  await step('set up ZZ verify leads, deals, tasks and contacts (API, Administrator); note the user’s views; their standard views start unfiltered', async () => {
     api = await apiSession(BASE, admin)
     await removeTestLeads(api)
     await removeTestRecords(api)
@@ -226,7 +226,8 @@ export async function run(ctx) {
         }
       }),
     )
-    console.log(`        leads ${Object.values(leads).length}; deals ${deals.join(', ')}; tasks ${tasks.join(', ')}`)
+    const cleared = await clearStandardFilters(async (method, route, body) => (await asUser(method, route, body)).message, user.username, ['CRM Lead', 'CRM Deal', 'CRM Task', 'Contact'])
+    console.log(`        leads ${Object.values(leads).length}; deals ${deals.join(', ')}; tasks ${tasks.join(', ')}; filters cleared on the standard views of ${cleared.length ? cleared.join(', ') : 'none (none had any)'}`)
   })
 
   /** A file the browser saved, once it is complete. */

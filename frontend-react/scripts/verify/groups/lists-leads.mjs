@@ -142,11 +142,13 @@ export async function run(ctx) {
   // The user's standard view of the leads list, which the filter, sort and column steps write;
   // put back at the end (or removed, when there was none).
   let standardBefore = null
-  await step('note the user’s own standard view of the leads list', async () => {
+  await step('note the user’s own standard view of the leads list and start it unfiltered', async () => {
     await open(LIST)
     const views = await apiAsUser('GET', `/api/v1/views/?doctype=${encodeURIComponent('CRM Lead')}`)
     standardBefore =
-      views.find((view) => view.is_standard && view.dt === 'CRM Lead' && (view.type || 'list') === 'list') ?? null
+      views.find(
+        (view) => view.user_id === user.username && view.is_standard && view.dt === 'CRM Lead' && (view.type || 'list') === 'list',
+      ) ?? null
     if (standardBefore) {
       // Start from the default columns, no filter and the default sort, so the steps read what
       // the doctype gives.
@@ -163,7 +165,9 @@ export async function run(ctx) {
         },
       })
     }
-    console.log(`        ${standardBefore ? `view ${standardBefore.name}` : 'none'}`)
+    console.log(
+      `        ${standardBefore ? `view ${standardBefore.name}: its filters, sort and columns cleared for the run` : 'none, so no stored filter'}`,
+    )
   })
 
   try {
@@ -527,7 +531,9 @@ export async function run(ctx) {
     // ---------------------------------------------------------------- clean up
     await step('put the user’s standard view back', async () => {
       const views = await apiAsUser('GET', `/api/v1/views/?doctype=${encodeURIComponent('CRM Lead')}`)
-      const now = views.find((view) => view.is_standard && view.dt === 'CRM Lead' && (view.type || 'list') === 'list')
+      const now = views.find(
+        (view) => view.user_id === user.username && view.is_standard && view.dt === 'CRM Lead' && (view.type || 'list') === 'list',
+      )
       if (standardBefore) {
         await apiAsUser('POST', STANDARD_VIEW_ROUTE, { view: { ...standardBefore, name: undefined, doctype: 'CRM Lead' } })
       } else if (now) {
