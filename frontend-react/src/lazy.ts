@@ -63,7 +63,7 @@ export const LazyDashboardSettings = lazyRouteComponent(
   'DashboardSettingsPage',
 )
 export const LazyBrand = lazyRouteComponent(
-  () => import('@/pages/settings/Workspace'),
+  () => import('@/pages/settings/Brand'),
   'BrandSettingsPage',
 )
 export const LazyDefaults = lazyRouteComponent(

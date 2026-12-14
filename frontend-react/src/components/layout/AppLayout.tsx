@@ -23,6 +23,8 @@ import { UnreadBadge, UnreadDot, useUnreadCount } from './UnreadBadge'
 import { UserMenu } from './UserMenu'
 import {
   useBootValues,
+  useBrandFavicon,
+  useCrmSettings,
   useMediaQuery,
   useSessionUser,
   useSidebarCollapsed,
@@ -78,6 +80,7 @@ function Shell() {
   const closeNotifications = useCallback(() => setNotificationsOpen(false), [])
 
   const boot = useBootValues()
+  useBrandFavicon(useCrmSettings().data?.favicon)
   const unread = useUnreadCount()
   useNotificationsLive()
   const onboardingUiState = useOnboardingUi()

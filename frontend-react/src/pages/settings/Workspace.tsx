@@ -1,44 +1,4 @@
-import { MissingEndpoint } from '@/components/MissingEndpoint'
-import { SettingsField } from './SettingsField'
 import { SettingsPage } from './SettingsLayout'
-import { useSettingsDoc } from './useSettingsDoc'
-
-export function BrandSettingsPage() {
-  const { doc, setField, isPending } = useSettingsDoc<Record<string, unknown>>('FCRM Settings')
-
-  return (
-    <SettingsPage title="Brand" description="What this workspace is called and how it looks.">
-      {isPending ? null : (
-        <>
-          <SettingsField
-            label="Workspace name"
-            placeholder="Frappe CRM"
-            value={doc?.brand_name}
-            onCommit={(value) => setField('brand_name', value)}
-          />
-          <MissingEndpoint
-            className="mt-4"
-            what="Uploading a logo or favicon"
-            path="upload_file"
-          />
-          <SettingsField
-            label="Logo URL"
-            hint="Paste a URL until uploads are served."
-            type="url"
-            value={doc?.brand_logo}
-            onCommit={(value) => setField('brand_logo', value)}
-          />
-          <SettingsField
-            label="Favicon URL"
-            type="url"
-            value={doc?.favicon}
-            onCommit={(value) => setField('favicon', value)}
-          />
-        </>
-      )}
-    </SettingsPage>
-  )
-}
 
 /**
  * `DefaultsSettings.vue` (System Settings) and `PreferencesSettings.vue` (the user's own
