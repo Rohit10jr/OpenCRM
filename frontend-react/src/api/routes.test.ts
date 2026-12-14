@@ -314,6 +314,16 @@ describe('resolveRoute', () => {
     })
   })
 
+  it('makes a lead from a call log with the call in the route and the details in the body', () => {
+    expect(
+      resolveRoute('crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log', { call_log: 'be4a0f4a', lead_details: {} }),
+    ).toEqual({
+      method: 'POST',
+      url: '/api/v1/call-logs/be4a0f4a/create-lead/',
+      data: { lead_details: {} },
+    })
+  })
+
   it('sends a WhatsApp message, a template and a reaction with the record or message in the route', () => {
     expect(
       resolveRoute('crm.api.whatsapp.get_whatsapp_messages', { reference_doctype: 'CRM Deal', reference_name: 'CRM-DEAL-2026-00001' }),

@@ -265,6 +265,8 @@ export function CreateModal({
               type="submit"
               variant="solid"
               loading={create.isPending || update.isPending || custom.isPending}
+              // An edit saves only a document that was read: one that could not be is not offered.
+              disabled={editing && !seeded}
             >
               {editing ? 'Update' : 'Create'}
             </Button>

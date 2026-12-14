@@ -1,4 +1,4 @@
-/** The other pages: dashboard, notifications, call logs, data import, welcome. */
+/** The other pages: dashboard, notifications, data import, welcome (the call log step is `pages-work`'s). */
 export const name = 'pages'
 export const pending = 'unit-5'
 export const signedIn = true
@@ -30,21 +30,6 @@ export async function run(ctx) {
     await page.waitForFunction(() => /Notifications/.test(document.body.innerText), {
       timeout: 15000,
     })
-  })
-
-  await step('a call log row opens its detail', async () => {
-    await page.goto(`${BASE}/call-logs/view`, { waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => !/Loading/.test(document.body.innerText), {
-      timeout: 20000,
-    })
-    const rows = await page.$$('table tbody tr')
-    if (!rows.length) {
-      console.log('        no call logs in this database — nothing to open')
-      return
-    }
-    await page.click('table tbody tr td:nth-child(2)')
-    await page.waitForSelector('[role="dialog"]', { timeout: 10000 })
-    await page.keyboard.press('Escape')
   })
 
   await step('the data import screen renders', async () => {

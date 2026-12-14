@@ -7,6 +7,7 @@ import {
   callTabEntries,
   callWords,
   linkedName,
+  offersCreateLead,
   sortByModified,
   taskStatuses,
 } from './activityTabs'
@@ -101,5 +102,14 @@ describe('callDetailRows', () => {
     expect(linkedName([{ name: 846 }, { name: 1 }])).toBe('846')
     expect(linkedName([])).toBeNull()
     expect(linkedName(undefined)).toBeNull()
+  })
+})
+
+describe('offersCreateLead', () => {
+  it('offers it for a call with no lead and no deal, once the call is read', () => {
+    expect(offersCreateLead({ name: 'c1' })).toBe(true)
+    expect(offersCreateLead({ name: 'c1', _lead: 'CRM-LEAD-1' })).toBe(false)
+    expect(offersCreateLead({ name: 'c1', _deal: 'CRM-DEAL-1' })).toBe(false)
+    expect(offersCreateLead(undefined)).toBe(false)
   })
 })

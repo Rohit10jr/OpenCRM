@@ -55,8 +55,24 @@ export function useGetData(
     enabled: options?.enabled ?? true,
     // Matches `createResource`: params change, data refetches, old rows stay on screen
     // until the new ones land. Without this every filter keystroke blanks the table.
-    placeholderData: (previous) => previous,
+    placeholderData: (previous) => listPlaceholder(previous, params.view?.view_type),
   })
+}
+
+/**
+ * The previous answer, kept on screen while the next loads, only when it has the shape the
+ * next one will have: a board's `data` is its columns, a list's (and a group-by's) its rows.
+ * The screen reads `data` by the view type it asked for, so a list's rows kept under a board
+ * (switching views from the picker) were read as columns. Vue reads the answer's own
+ * `view_type`; here a different shape waits for its own answer instead.
+ */
+export function listPlaceholder(
+  previous: GetDataResponse | undefined,
+  viewType: string | undefined,
+): GetDataResponse | undefined {
+  if (!previous) return undefined
+  const board = (type: string | null | undefined) => type === 'kanban'
+  return board(previous.view_type) === board(viewType) ? previous : undefined
 }
 
 /** A single document by name. The React answer to `createDocumentResource`. */

@@ -354,17 +354,15 @@ export async function run(ctx) {
           // The first column: a click there opens the row (a value elsewhere filters on it).
           await page.click('table tbody tr:first-child td:nth-child(2)')
           if (list.opens === 'dialog') {
+            // Call Details (`CallLogDetailModal.vue`), once the call's details are read.
             await page.waitForFunction(
-              () => {
-                const dialog = document.querySelector('[role="dialog"]')
-                return dialog && dialog.innerText.includes('Status') && !dialog.innerText.includes('Loading…')
-              },
+              () => document.querySelector('[data-testid="call-detail"] [data-detail="status"]'),
               { timeout: 10000 },
             )
-            const text = await page.$eval('[role="dialog"]', (el) => el.innerText)
-            if (text.includes('Could not read this call')) throw new Error('the call did not load')
+            const text = await page.$eval('[data-testid="call-detail"]', (el) => el.innerText)
+            if (!text.includes('Call Details')) throw new Error(`the dialog reads "${text}"`)
             await page.keyboard.press('Escape')
-            console.log('        the call opened in its dialog')
+            console.log('        the call opened in Call Details')
           } else {
             await page.waitForFunction((pattern) => new RegExp(pattern).test(location.pathname), { timeout: 10000 }, list.opens.source)
             await page.waitForFunction(() => !document.body.innerText.includes('Loading…'), { timeout: 15000 })

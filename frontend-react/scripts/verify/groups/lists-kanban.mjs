@@ -8,7 +8,9 @@
  * their order after a reload (the order is stored on the user's standard kanban view, as Vue
  * stores it); Kanban Settings changes the title field and adds a card field, the cards show
  * them after a reload, and the settings are put back through the same dialog; a card opens
- * its record. On a saved kanban view a reorder waits for Save Changes, which writes it. A deal
+ * its record. On Leads, Deals and Tasks the view picker switches a list to the board and back
+ * (and on Leads a group-by to the board and back) with no page error: the board and the list
+ * draw from their own answers. On a saved kanban view a reorder waits for Save Changes, which writes it. A deal
  * moved to Lost is refused by the server for want of a lost reason: Vue's board opens no lost
  * reason dialog, and React shows the server's message and puts the card back.
  *
@@ -262,6 +264,8 @@ export async function run(ctx) {
     await deal('a', 'Qualification', owner)
     await deal('lost', 'Negotiation', owner)
     await deal('other', 'Qualification', isSalesUser ? 'Administrator' : VERIFY_USERS['sales-user'].username)
+    // A task, so the Tasks list and board have something to draw when switched between.
+    await api.request('POST', '/api/v1/tasks/', { title: `${LEAD_PREFIX} Kanban task ${user.key}`, status: 'Todo', priority: 'Low' })
     await open('/leads/view/kanban')
     before = await snapshotViews((method, route, body) => asUser(method, route, body), user.username)
     forgets.push(
@@ -274,7 +278,7 @@ export async function run(ctx) {
         }
       }),
     )
-    const cleared = await clearStandardFilters((method, route, body) => asUser(method, route, body), user.username, ['CRM Lead', 'CRM Deal'])
+    const cleared = await clearStandardFilters((method, route, body) => asUser(method, route, body), user.username, ['CRM Lead', 'CRM Deal', 'CRM Task'])
     console.log(`        leads ${Object.values(leads).join(', ')}; deals ${Object.values(deals).join(', ')}; filters cleared on the standard views of ${cleared.length ? cleared.join(', ') : 'none (none had any)'}`)
   })
 
@@ -447,6 +451,57 @@ export async function run(ctx) {
     await step('Deals: a card opens its deal', async () => {
       await page.click(`[data-kanban-card="${deals.a}"] [data-kanban-title]`)
       await page.waitForFunction((n) => location.pathname === `/deals/${n}`, { timeout: 8000 }, deals.a)
+    })
+
+    // ---------------------------------------------------------------- the view picker
+    // Every other step opens a board by its address; switching from the picker keeps the
+    // previous view's answer on screen while the next loads, which once crashed the board.
+    const BOARD = '[data-testid="kanban-board"] [data-kanban-card]'
+    const ROWS = 'table tbody tr'
+    const throughPicker = async (start, hops) => {
+      const errors = []
+      const onError = (error) => errors.push(error.message)
+      page.on('pageerror', onError)
+      try {
+        await page.goto(`${BASE}${start}`, { waitUntil: 'domcontentloaded' })
+        await page.waitForSelector(ROWS, { timeout: 20000 })
+        for (const [label, path, ready] of hops) {
+          await page.click('[data-testid="view-picker"]')
+          await page.waitForSelector('[data-testid="view-menu"]', { visible: true, timeout: 5000 })
+          await page.evaluate((l) => {
+            const item = [...document.querySelectorAll('[data-view-group="Standard Views"] [role="menuitem"]')].find((el) => el.innerText.trim() === l)
+            if (!item) throw new Error(`the picker offers no ${l}`)
+            item.click()
+          }, label)
+          await page.waitForFunction((p) => location.pathname === p, { timeout: 10000 }, path)
+          await page
+            .waitForFunction((sel) => document.querySelector(sel) && !document.body.innerText.includes('Loading…'), { timeout: 20000 }, ready)
+            .catch(() => {
+              throw new Error(`${label}: ${path} drew no ${ready === BOARD ? 'board' : 'rows'}${errors.length ? ` (page error: ${errors.join('; ')})` : ''}`)
+            })
+          if (errors.length) throw new Error(`${label}: page error: ${errors.join('; ')}`)
+          if (await page.evaluate(() => document.body.innerText.includes('Something went wrong'))) throw new Error(`${label}: the page shows its error screen`)
+          await sleep(300)
+        }
+      } finally {
+        page.off('pageerror', onError)
+      }
+    }
+
+    for (const [title, base] of [['Leads', '/leads/view'], ['Deals', '/deals/view'], ['Tasks', '/tasks/view']]) {
+      await step(`${title}: the view picker switches the list to Kanban and back, each drawing its own`, async () => {
+        await throughPicker(`${base}/list`, [
+          ['Kanban', `${base}/kanban`, BOARD],
+          ['List', `${base}/list`, ROWS],
+        ])
+      })
+    }
+
+    await step('Leads: the view picker switches Group By to Kanban and back, each drawing its own', async () => {
+      await throughPicker('/leads/view/group_by', [
+        ['Kanban', '/leads/view/kanban', BOARD],
+        ['Group By', '/leads/view/group_by', ROWS],
+      ])
     })
   } finally {
     // ---------------------------------------------------------------- clean up

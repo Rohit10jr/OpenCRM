@@ -153,6 +153,14 @@ describe('tabEntries', () => {
     expect(tabEntries('comments', versions, calls, false).map((e) => e.name)).toEqual(['c1'])
   })
 
+  it('leaves a call\'s and an email\'s own fields alone, as Activities.vue returns before update_activities_details', () => {
+    const call = { activity_type: 'incoming_call', creation: '2026-12-05T00:00:00Z', type: 'Incoming', to: '+15550001' }
+    const email = { activity_type: 'communication', creation: '2026-12-04T00:00:00Z', to: 'a@example.com' }
+    const [shownEmail, shownCall] = tabEntries('activity', [email], [call], false)
+    expect(shownCall).toEqual(call)
+    expect(shownEmail).toEqual(email)
+  })
+
   it('gives each version its words (update_activities_details)', () => {
     const [creation, , changed] = tabEntries('activity', versions, [], false)
     expect(creation.type).toBe('created this lead')
