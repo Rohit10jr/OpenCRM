@@ -401,3 +401,19 @@ given.
 
 **Us:** *Diverge, deliberately* (`react/transport-3` review): React runs no code taken from
 stored data. A row an administrator saves with a web address behaves as in Vue.
+
+## 26. Moving between screens after the access token expires opens the login page
+
+**Where:** `frontend-react/src/router.tsx` (the `authed` route's guard), `src/auth/tokens.ts`
+(`isAuthenticated`); Vue: `stores/session.js` (`user`, `isLoggedIn`), `router.js`.
+
+Both decide "signed in" from the access token's expiry (`getTokenUser`), and both show the
+login page on a reload once the access token has expired (five minutes idle), although the
+refresh token is still valid. They differ inside a tab that stays open. Vue reads the token
+once, when the session store is created (and again on sign-in), so its guard keeps saying
+signed in after the token expires; the next request answers 401 and is refreshed. React's guard
+reads the token on every navigation, so after five idle minutes the first move to another
+screen opens `/login?redirect=…` (seen in a browser with the token's expiry set in the past).
+
+**Us:** *Gap, recorded and not changed* (`react/transport-3` brief: the expiry check matches
+`session.js`). The fix belongs with the decision on refreshing before the guard decides.
