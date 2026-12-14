@@ -17,7 +17,8 @@
  * which backend_v2 answers with a 500: each row here gets a discount, 0 included.
  *
  * Steps: the lead's like button is named Like and Unlike; an .ico is refused as the lead's image
- * and nothing is uploaded; the lead's image is uploaded private;
+ * and nothing is uploaded; the lead's image is uploaded private; the Data tab's Lead Owner shows
+ * the person, as the side panel does;
  * on the lead, two rows with product, quantity, rate and discount: each row's amounts and the
  * totals on screen equal the built-in arithmetic before the save, and after a save and a
  * reload equal the API's stored numbers, which equal the arithmetic to the cent; a quantity
@@ -438,6 +439,15 @@ export async function run(ctx) {
       }
       const fromApi = (await asUser('GET', leadRoute())).message.image
       if (fromApi !== file.file_url) throw new Error(`the lead's image is ${fromApi}, uploaded ${file.file_url}`)
+    })
+
+    await step('the Data tab’s Lead Owner shows the person, as the side panel does (Field.vue’s User)', async () => {
+      await openData(`/leads/${lead}`)
+      const shown = (scope) =>
+        page.$eval(`[data-testid="${scope}"] [data-field="lead_owner"]`, (el) => el.innerText.trim())
+      const [inData, inPanel] = [await shown('data-tab'), await shown('side-panel')]
+      if (!inData || inData !== inPanel) throw new Error(`Data tab "${inData}", side panel "${inPanel}"`)
+      if (!isAdmin && inData.includes(me)) throw new Error(`the Data tab shows the login "${inData}"`)
     })
 
     await step('lead: two product rows; each row’s amounts and the totals on screen equal the arithmetic', async () => {

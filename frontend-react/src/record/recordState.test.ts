@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   anyCallIntegration,
   imageFileError,
+  layoutControlField,
   loadErrorPage,
   loadErrorToast,
   missingMandatory,
@@ -213,5 +214,14 @@ describe('restoreRefusedFields', () => {
   it('a field the record did not have is taken off again; nothing cached answers what was before', () => {
     expect(restoreRefusedFields({ a: 1, b: 2 }, { a: 1 }, { b: 2 })).toEqual({ a: 1 })
     expect(restoreRefusedFields(undefined, { a: 1 }, { a: 2 })).toEqual({ a: 1 })
+  })
+})
+
+describe('layoutControlField', () => {
+  it('draws a Link to User as a user (Deal Owner, Lead Owner on the Data tab); any other field as it is', () => {
+    const owner: PanelField = { fieldname: 'deal_owner', fieldtype: 'Link', label: 'Deal Owner', options: 'User' }
+    expect(layoutControlField(owner)).toEqual({ ...owner, fieldtype: 'User' })
+    const organization: PanelField = { fieldname: 'organization', fieldtype: 'Link', label: 'Organization', options: 'CRM Organization' }
+    expect(layoutControlField(organization)).toBe(organization)
   })
 })

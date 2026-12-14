@@ -269,6 +269,15 @@ export function anyCallIntegration(answer: unknown): boolean {
 }
 
 /**
+ * `Field.vue`'s field parsing (`FieldLayout`: the Data tab, the create modals, Convert to Deal):
+ * a Link to User is drawn as a user, by full name with an avatar, among the CRM users, as the
+ * side panel draws it (`parsePanelField`).
+ */
+export function layoutControlField(field: PanelField): PanelField {
+  return field.fieldtype === 'Link' && field.options === 'User' ? { ...field, fieldtype: 'User' } : field
+}
+
+/**
  * A refused save's rollback (`createDocumentResource`'s `onError`): the fields that save tried to
  * change go back to what they were before it; every other field stays as it is now, so another
  * save sent meanwhile keeps its value on screen.

@@ -1,6 +1,7 @@
 import { SquarePen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FieldInput } from './FieldInput'
+import { layoutControlField } from './recordState'
 import type { LinkActions } from './SidePanel'
 import type { PanelField, PanelSection } from './types'
 
@@ -51,7 +52,7 @@ export function FieldLayoutForm({
                       <div className="flex gap-1">
                         <div className="min-w-0 flex-1 rounded border border-outline-gray-2">
                           <FieldInput
-                            field={field}
+                            field={layoutControlField(field)}
                             value={doc[field.fieldname]}
                             doc={doc}
                             onCommit={(value) => onChange(field.fieldname, value)}
