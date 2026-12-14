@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { addCleanup, pendingCleanups, removeMailLogs, runCleanups } from './cleanup.mjs'
+import { addCleanup, pendingCleanups, removeMailLogs, runCleanups, runOwnCleanups } from './cleanup.mjs'
 
 describe('the clean-up registry', () => {
   it('runs what is registered, newest first, each once, and reports failures', async () => {
@@ -21,6 +21,39 @@ describe('the clean-up registry', () => {
     expect(failures).toEqual(['second: refused'])
     expect(pendingCleanups()).toEqual([])
     expect(await runCleanups(() => {})).toEqual([])
+  })
+})
+
+describe('runOwnCleanups', () => {
+  it('runs a group’s own clean-ups newest first; one that throws does not stop the next and stays registered', async () => {
+    const order = []
+    const other = addCleanup('another group', async () => order.push('other'))
+    const forgets = [
+      addCleanup('the test records', async () => order.push('records')),
+      addCleanup('the layout', async () => {
+        order.push('layout')
+        throw new Error('refused')
+      }),
+      addCleanup('the setting', async () => order.push('setting')),
+    ]
+
+    await expect(runOwnCleanups(forgets)).rejects.toThrow('left changed: the layout (refused)')
+    expect(order).toEqual(['setting', 'layout', 'records'])
+    expect(pendingCleanups()).toEqual(['another group', 'the layout'])
+
+    order.length = 0
+    expect(await runCleanups(() => {})).toEqual(['the layout: refused'])
+    expect(order).toEqual(['layout', 'other'])
+    other()
+  })
+
+  it('passes when every clean-up succeeds, and skips one already forgotten', async () => {
+    const order = []
+    const forgets = [addCleanup('a', async () => order.push('a')), addCleanup('b', async () => order.push('b'))]
+    forgets[1]()
+    await runOwnCleanups(forgets)
+    expect(order).toEqual(['a'])
+    expect(pendingCleanups()).toEqual([])
   })
 })
 

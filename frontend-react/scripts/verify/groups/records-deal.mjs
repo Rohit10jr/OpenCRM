@@ -28,7 +28,7 @@
  * lead shows its SLA section; a missing deal, and the other user's deal for a Sales User.
  */
 import { VERIFY_USERS } from '../config.mjs'
-import { addCleanup } from '../cleanup.mjs'
+import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { LEAD_PREFIX, apiSession } from '../leads-data.mjs'
 import { describeSla, formatTime } from '../../../src/record/sla.ts'
 
@@ -719,11 +719,11 @@ export async function run(ctx) {
     }
   } finally {
     await step('remove the test records, the SLAs and the territory, and put the side panel back', async () => {
-      if (!api) return
-      if (layoutBefore) await api.request('PATCH', LAYOUT, { layout: layoutBefore })
-      await removeOwnRecords(api)
-      for (const forget of forgets) forget()
-      await api.close()
+      try {
+        await runOwnCleanups(forgets)
+      } finally {
+        await api?.close()
+      }
     })
   }
 }

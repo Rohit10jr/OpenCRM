@@ -169,6 +169,7 @@ process.on('exit', () => {
 
 browser = await launchBrowser()
 const sessions = []
+let cleanupFailures = []
 try {
   for (const key of options.users) {
     const user = loadUser(key)
@@ -196,10 +197,21 @@ try {
   // Stopping on a signal closes the browser under the steps; `stop` ends the process.
   if (!isStopping()) throw error
 } finally {
-  if (!isStopping()) await browser.close()
+  if (!isStopping()) {
+    await browser.close()
+    // A group's own last step runs its clean-ups; what one could not undo is still registered
+    // and is tried once more here, so a normal end leaves nothing for the `exit` sweep.
+    const left = pendingCleanups()
+    if (left.length) {
+      console.log(`\nclean-ups still registered (${left.join('; ')}): running them`)
+      cleanupFailures = await runCleanups()
+    }
+  }
 }
 
 // `stop` exits once the clean-ups are done; the report would race it.
 if (isStopping()) await new Promise(() => {})
 
-process.exit(report(sessions, skipped) ? 0 : 1)
+const passed = report(sessions, skipped)
+if (cleanupFailures.length) console.log(`\nleft changed after the run: ${cleanupFailures.join('; ')}`)
+process.exit(passed && !cleanupFailures.length ? 0 : 1)

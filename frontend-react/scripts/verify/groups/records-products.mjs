@@ -30,7 +30,7 @@ import { writeFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { VERIFY_USERS } from '../config.mjs'
-import { addCleanup } from '../cleanup.mjs'
+import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { LEAD_PREFIX, apiSession } from '../leads-data.mjs'
 import { productTotals, rowAmounts } from '../../../src/record/products.ts'
 import { formatCurrency } from '../../../src/lib/numberFormat.ts'
@@ -595,12 +595,11 @@ export async function run(ctx) {
   } finally {
     await step('remove the test records, put the lead’s Data layout and the forecasting setting back', async () => {
       rmSync(imageFile, { force: true })
-      if (!api) return
-      if (forecastingBefore !== null) await api.request('PATCH', SETTINGS, { enable_forecasting: forecastingBefore ? 1 : 0 })
-      if (layoutBefore) await api.request('PATCH', LEAD_LAYOUT, { layout: layoutBefore })
-      await removeOwnRecords(api)
-      for (const forget of forgets) forget()
-      await api.close()
+      try {
+        await runOwnCleanups(forgets)
+      } finally {
+        await api?.close()
+      }
     })
   }
 }

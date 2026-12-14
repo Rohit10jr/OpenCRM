@@ -24,7 +24,7 @@
  * back at the end (DEVIATIONS 17); a lead has no editable Date at all.
  */
 import { VERIFY_USERS } from '../config.mjs'
-import { addCleanup } from '../cleanup.mjs'
+import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { LEAD_PREFIX, apiSession } from '../leads-data.mjs'
 
 export const name = 'records-lead'
@@ -496,11 +496,11 @@ export async function run(ctx) {
     }
   } finally {
     await step('remove the test records and put the side panel back', async () => {
-      if (!api) return
-      if (layoutBefore) await api.request('PATCH', LAYOUT, { layout: layoutBefore })
-      await removeOwnRecords(api)
-      for (const forget of forgets) forget()
-      await api.close()
+      try {
+        await runOwnCleanups(forgets)
+      } finally {
+        await api?.close()
+      }
     })
   }
 }
