@@ -88,6 +88,34 @@ describe('valueControl', () => {
   })
 })
 
+/**
+ * A status is a Link on every list that has one (`CRM Lead Status`, `CRM Deal Status`, as
+ * `meta/filterable-fields/` describes them), so a new Status filter is a typed `like` on the
+ * leads list and on the deals list alike, as `Filter.vue` makes it (`getDefaultOperator` gives
+ * a Link `like`, `getValueControl` a text box for `like`). Only an equality, which the Status
+ * quick filter sets, draws the Link's picker.
+ */
+describe('a new filter on a Link field such as a status', () => {
+  const status = { fieldname: 'status', fieldtype: 'Link', options: 'CRM Deal Status' }
+
+  it('starts as a typed like, with no value', () => {
+    const operator = defaultOperator(status.fieldtype)
+    expect(operator).toBe('like')
+    expect(defaultValue(status)).toBe('')
+    expect(valueControl(status.fieldtype, operator)).toBe('text')
+  })
+
+  it('offers equals, which picks a value from the Link', () => {
+    expect(values('Link')).toEqual(['=', '!=', 'like', 'not like', 'in', 'not in', 'is'])
+    expect(valueControl(status.fieldtype, '=')).toBe('link')
+  })
+
+  it('is a choice only for a Select field', () => {
+    expect(defaultOperator('Select')).toBe('=')
+    expect(valueControl('Select', defaultOperator('Select'))).toBe('select')
+  })
+})
+
 describe('quick filters', () => {
   const email = { label: 'Email', fieldname: 'email', fieldtype: 'Data' }
   const status = { label: 'Status', fieldname: 'status', fieldtype: 'Link' }
