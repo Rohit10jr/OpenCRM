@@ -342,16 +342,21 @@ bundle. As in Vue, a Tasks view with no icon shows the pin.
 
 **Us:** *Diverge, deliberately*, for bundle size.
 
-## 22. A user the directory does not list is not looked up one by one
+## 22. A user the directory does not list is looked up also after the full list arrives
 
-**Where:** `frontend-react/src/list/useLookups.ts` (`useUsers`); Vue: `stores/users.js`
-(`queueResolve`, `crm.api.session.get_user_info`).
+**Where:** `frontend-react/src/list/useLookups.ts` (`useUsers`), `src/list/userInfo.ts`; Vue:
+`stores/users.js` (`getUser`, `queueResolve`, `crm.api.session.get_user_info`).
 
-Both read the directory at start and the full list (`include_all`) when the browser is idle.
-Until the full list arrives, Vue asks `users/info/` for any name it has not seen; React shows the
-name's local part (`ada` for `ada@example.com`), the same stub Vue shows while it waits.
+Both read the directory at start and the full list (`include_all`) when the browser is idle,
+and both ask `users/info/` for a name neither has, batched per tick, at most 200 a call. The
+full list holds every user only for a System Manager (`backend_v2/accounts/directory.py`); for
+a Sales Manager or Sales User it is the CRM users again. Vue stops asking once the full list is
+in, so for those roles an owner or author outside the CRM users who is first shown after that
+keeps the stub (the address's local part) until a reload. React asks for any name the lists do
+not have, once per name, whenever it is first shown.
 
-**Us:** *Gap*: seen only for a name outside the directory in the first seconds after sign-in.
+**Us:** *Diverge: a Vue bug not reproduced* (`react/transport-3` review). Vue's condition
+assumes the full list covers everyone, which holds for a System Manager alone.
 
 ## 23. Sign-out with an expired access token revokes the refresh token it ends with
 

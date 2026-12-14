@@ -240,7 +240,8 @@ export const ROUTES = {
   'crm.api.accept_invitation': { method: 'POST', route: '/api/v1/auth/accept-invitation/' },
   'crm.api.get_user_signature': { method: 'GET', route: '/api/v1/users/signature/' },
   'crm.api.invite_by_email': { method: 'POST', route: '/api/v1/invitations/invite-by-email/' },
-  'crm.api.session.get_user_info': { method: 'GET', route: '/api/v1/users/info/' },
+  // POST: the route takes a list of up to 200 names in the body (PORT_MAP); GET takes one.
+  'crm.api.session.get_user_info': { method: 'POST', route: '/api/v1/users/info/' },
   'crm.api.session.get_users': { method: 'GET', route: '/api/v1/users/directory/' },
   'crm.api.user.add_existing_users': { method: 'POST', route: '/api/v1/users/add-existing/' },
   'crm.api.user.change_password': { method: 'POST', route: '/api/v1/auth/change-password/' },

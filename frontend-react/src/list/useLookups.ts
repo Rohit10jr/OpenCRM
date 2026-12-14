@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { callGet } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { getList } from '@/api/resource'
+import { useUserInfo } from './userInfo'
 
 /**
  * The reference data a list row needs to render: who a user id belongs to, what colour a
@@ -65,6 +66,11 @@ export function useUsers() {
     staleTime: Infinity,
   })
 
+  // `get_user_info` for a name neither list has (`queueResolve`): every name, for a role the
+  // full list does not cover. Vue stops asking once the full list is in, which leaves a name
+  // first shown after that a stub for anyone but a System Manager (VUE_DIVERGENCES.md 22).
+  const info = useUserInfo()
+
   const [allUsers = [], crmUsers = []] = query.data ?? []
   const byName = new Map<string, CrmUser>()
   for (const user of [...allUsers, ...(full.data?.[0] ?? [])]) {
@@ -75,8 +81,16 @@ export function useUsers() {
   }
   // What `getUser` returns before the user is known: the address's local part as the name,
   // as `stores/users.js` does.
-  const getUser = (name?: string | null): CrmUser =>
-    (name && byName.get(name)) || stub(name ?? '')
+  const getUser = (name?: string | null): CrmUser => {
+    if (!name) return stub('')
+    const listed = byName.get(name)
+    if (listed) return listed
+    const looked = info.get(name)
+    if (looked) return { ...stub(name), ...normalizeUser(looked) }
+    // Once the directory has answered: before that, most names are in it.
+    if (query.isSuccess) info.request(name)
+    return stub(name)
+  }
 
   // The list itself, for anything that offers a choice of user rather than resolving one.
   return {
