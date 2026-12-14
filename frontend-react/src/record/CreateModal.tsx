@@ -8,7 +8,7 @@ import { ErrorMessage } from '@/components/ui/input'
 import { keys } from '@/api/queryKeys'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
 import { evaluateDependsOn } from './dependsOn'
-import { FieldInput } from './FieldInput'
+import { FieldLayoutForm } from './FieldLayoutForm'
 import type { PanelField, PanelSection } from './types'
 
 /**
@@ -196,51 +196,13 @@ export function CreateModal({
             {layout.isPending ? (
               <p className="text-base text-ink-gray-4">Loading…</p>
             ) : (
-              sections.map((section) => (
-                <fieldset key={section.name} className="mb-4">
-                  {section.label ? (
-                    <legend className="mb-2 text-sm font-medium text-ink-gray-6">
-                      {section.label}
-                    </legend>
-                  ) : null}
-                  {/* `FieldLayout.vue`: a section's columns side by side, each field's
-                      label above its input. */}
-                  <div
-                    className="grid gap-4"
-                    style={{
-                      gridTemplateColumns: `repeat(${Math.max(1, section.columns?.length ?? 1)}, minmax(0, 1fr))`,
-                    }}
-                  >
-                    {section.columns.map((column) => (
-                      <div key={column.name} className="flex flex-col gap-4">
-                        {column.fields.map((field: PanelField) => (
-                            <div key={field.fieldname} className="flex flex-col gap-1.5" data-field={field.fieldname}>
-                              <label className="truncate text-sm text-ink-gray-5">
-                                {field.label}
-                                {/* `FieldLayout`'s mark on a mandatory field. */}
-                                {(field as PanelField & { reqd?: number }).reqd ? (
-                                  <span className="text-red-500"> *</span>
-                                ) : null}
-                              </label>
-                              <div className="min-w-0 rounded border border-outline-gray-2">
-                                <FieldInput
-                                  field={field}
-                                  value={draft[field.fieldname]}
-                                  onCommit={(value) =>
-                                    setDraft((current) => ({
-                                      ...current,
-                                      [field.fieldname]: value,
-                                    }))
-                                  }
-                                />
-                              </div>
-                            </div>
-                          ))}
-                      </div>
-                    ))}
-                  </div>
-                </fieldset>
-              ))
+              <FieldLayoutForm
+                sections={sections}
+                doc={draft}
+                onChange={(fieldname, value) =>
+                  setDraft((current) => ({ ...current, [fieldname]: value }))
+                }
+              />
             )}
           </div>
 
