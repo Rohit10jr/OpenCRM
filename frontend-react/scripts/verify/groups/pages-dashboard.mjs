@@ -131,6 +131,25 @@ export async function run(ctx) {
       if ((got[key] ?? '') !== (want[key] ?? '')) throw new Error(`the read sent ${key}=${got[key] ?? ''}, not ${want[key] ?? ''} (${JSON.stringify(got)})`)
     }
   }
+  /**
+   * The whole dashboard in one picture: the window as tall as the scroll container's content, so
+   * every item is drawn at the current width; then the window as it was.
+   */
+  const fullShot = async (screen) => {
+    const view = page.viewport()
+    const height = await page.evaluate(() => {
+      const scroll = document.querySelector('[data-testid="dashboard-scroll"]')
+      return Math.ceil(scroll.getBoundingClientRect().top + scroll.scrollHeight)
+    })
+    await page.setViewport({ ...view, height: Math.max(view.height, height) })
+    try {
+      await sleep(800)
+      await shot(page, screen)
+    } finally {
+      await page.setViewport(view)
+      await sleep(300)
+    }
+  }
   const setDate = (selector, value) =>
     page.$eval(
       selector,
@@ -203,7 +222,7 @@ export async function run(ctx) {
       if (label !== 'Last 30 Days') throw new Error(`the period reads "${label}"`)
       const charts = payload.filter((item) => item.type !== 'number_chart' && item.data).length
       console.log(`        ${payload.length} items, ${charts} charts; total leads ${totalLeads(payload)}`)
-      await shot(page, 'dashboard')
+      await fullShot('dashboard')
     })
 
     await step('Last 7 Days, then a custom range ending yesterday: each read sends its dates and the numbers follow', async () => {
@@ -226,7 +245,7 @@ export async function run(ctx) {
       const label = await page.$eval('[data-testid="dashboard-period"]', (el) => el.textContent.trim())
       if (!/ to /.test(label)) throw new Error(`the period reads "${label}"`)
       console.log(`        "${label}": total leads ${totalLeads(payload)}`)
-      await shot(page, 'dashboard-date-range')
+      await fullShot('dashboard-date-range')
     })
 
     if (mayFilter) {
@@ -256,7 +275,7 @@ export async function run(ctx) {
         console.log(`        custom range: ${totalLeads(payload)} leads; last 30 days: ${totalLeads(filtered)} of everyone's ${totalLeads(everyone)}`)
         const shown = await page.$eval('[data-testid="dashboard-user-filter"]', (el) => el.textContent.trim())
         if (!shown) throw new Error('the filter shows no user')
-        await shot(page, 'dashboard-user-filter')
+        await fullShot('dashboard-user-filter')
       })
     } else {
       await step("a Sales User has no user filter, and the backend answers their own figures whatever user asks", async () => {
@@ -265,7 +284,7 @@ export async function run(ctx) {
         const asked = await dashboardFor({ ...last30, user: salesManager })
         if (JSON.stringify(own) !== JSON.stringify(asked)) throw new Error("asking for the Sales Manager's figures changed the answer")
         console.log(`        user=${salesManager} is ignored: the answer is ${user.username}'s own (total leads ${totalLeads(own)})`)
-        await shot(page, 'dashboard-user-filter')
+        await fullShot('dashboard-user-filter')
       })
     }
 
@@ -303,7 +322,7 @@ export async function run(ctx) {
             }
             return out
           })
-          await shot(page, `dashboard-${width}x${height}`)
+          await fullShot(`dashboard-${width}x${height}`)
           if (faults.length) throw new Error(faults.slice(0, 6).join('; '))
         } finally {
           await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 })
@@ -323,7 +342,7 @@ export async function run(ctx) {
         await page.waitForSelector('[data-testid="dashboard-reset"]', { visible: true, timeout: 5000 })
         if (await page.$('[data-testid="dashboard-edit"]')) throw new Error('Edit still shows while editing')
         await sleep(300)
-        await shot(page, 'dashboard-edit')
+        await fullShot('dashboard-edit')
         requests.length = 0
         await page.click('[data-testid="dashboard-reset"]')
         await page.waitForFunction(() => !document.querySelector('[data-testid="dashboard-reset"]') && document.querySelector('[data-testid="dashboard-edit"]'), { timeout: 15000 })
