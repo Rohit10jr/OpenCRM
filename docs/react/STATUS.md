@@ -130,7 +130,7 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 19 | #196 `react/activities-5` | `react/activities-4` | Unit 4: the unit review's fixes | open, CI green |
 | 20 | #197 `react/pages-1` | `react/activities-5` | Unit 5: the Tasks, Notes and Call Logs pages (a row or card opens its dialog, `?open=` links, Call Details with Create Lead), and a fix for switching a list to kanban through the view picker | open, CI green |
 | 21 | #198 `react/pages-2` | `react/pages-1` | Unit 5: notifications (Vue's panel beside the sidebar, the page on a narrow screen, the unread count, opening one on its tab and entry, mark all as read) | open, CI green |
-| 22 | `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | open |
+| 22 | #199 `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | open |
 
 ## What is verified, and as which user
 
