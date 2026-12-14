@@ -399,3 +399,33 @@ the owner).
 - **Why:** Vue and backend_v2 are the reference; the brief named a route and a component by
   names they do not have.
 - **Status:** Done.
+
+## 20. The products table, the probability, and the `records-products` group
+
+- **Date, milestone:** 14 Dec 2026, `react/records-4`.
+- **Plan said:** the brief: a products table with the columns "product, quantity, rate, discount,
+  amount, net amount"; the group adds two rows and checks "the row amounts", saves, reloads and
+  compares with the API, and shows "the backend's refusal for a row without a product (if it
+  refuses)"; the probability follows the status "only when forecasting is enabled in the settings
+  if the script or Vue says so"; the like button's name, the lead's private image, the truncated
+  heads and the empty select's colour, checked by the script where they can be.
+- **Done:** the grid shows the columns `Grid.vue` shows on backend_v2: the child doctype's
+  `in_list_view` fields in the order the meta serves them, which for CRM Products is Rate, then
+  Product (backend_v2 and `backend/` serve the fields in that order; upstream's `field_order` puts
+  Product first). Quantity, discount and the three amounts are in Editing Row, as in Vue, where the
+  group reads each row's amounts. backend_v2 serves no product rate lookup
+  (`get_product_rate_details`, which the shipped script calls when a product is chosen), so the
+  group types each row's Rate and Product Name. backend_v2 answers a row whose Discount % is still
+  the `''` a new row starts with by a 500, so the group sets a discount on every row, 0 included.
+  backend_v2 does not refuse a row without a product: the group saves one, and checks the refusal
+  it does give, a row without Product Name ("Mandatory field error: Product Name"). Neither the
+  Forecasting Script nor Vue reads `enable_forecasting`, and backend_v2 ships the script enabled,
+  so the probability follows the status with forecasting off as well; the group checks both, and
+  with forecasting on also the backend's refusal of a deal with no expected deal value. The lead's
+  stock Data Fields layout has no products: the group adds the table and the two totals for its
+  run and writes the stored layout back (as DEVIATIONS 17). The like button and the lead's image
+  are checked in this group; the truncated heads and the empty select's colour were looked at in a
+  browser while building and are not asserted by any group.
+- **Why:** Vue on backend_v2 is the reference; the brief's column list is upstream's form, and the
+  three backend answers above are reported to the owner (records-4 report).
+- **Status:** Done.
