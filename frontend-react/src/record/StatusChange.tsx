@@ -17,77 +17,50 @@ import { createDocumentModal } from './quickModals'
 
 /**
  * The header's status dropdown (`Lead.vue`, `statusOptions`): the current status with its
- * colour dot, and every status in position order. Choosing one saves it, unless it is a Lost
- * status and the record has no lost reason yet (or "Other" with no notes): then the Lost
- * Reason dialog asks first, and Cancel leaves the status as it was (`setLostReason`).
+ * colour dot, and every status in position order. Choosing one hands it to the screen, which
+ * treats it as any other status change (`statusChange.ts`): a Lost status with no lost reason
+ * asks for one first.
  */
 export function StatusChange({
-  doctype,
   statuses,
   current,
   colour,
-  lostReason,
-  lostNotes,
   onChange,
 }: {
-  doctype: string
   statuses: CrmStatus[]
   current: string
   colour?: string
-  lostReason?: string | null
-  lostNotes?: string | null
   onChange: (patch: Record<string, unknown>) => void
 }) {
   const [open, setOpen] = useState(false)
-  const [losing, setLosing] = useState<string | null>(null)
-
-  function choose(status: CrmStatus) {
-    const explained = (lostReason && lostReason !== 'Other') || (lostReason === 'Other' && lostNotes)
-    if (status.type !== 'Lost' || explained) onChange({ status: status.name })
-    else setLosing(status.name)
-  }
 
   return (
-    <>
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild>
-          <Button variant="subtle" title="Status" data-testid="status-button">
-            <span className={statusDotClass(colour)} />
-            {current}
-            {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto" data-testid="status-menu">
-          {statuses.map((option) => (
-            <DropdownMenuItem key={option.name} onSelect={() => choose(option)}>
-              <span className={statusDotClass(option.color)} />
-              {option.name}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      {losing ? (
-        <LostReasonDialog
-          doctype={doctype}
-          initialReason={lostReason ?? ''}
-          initialNotes={lostNotes ?? ''}
-          onCancel={() => setLosing(null)}
-          onSave={(patch) => {
-            onChange({ status: losing, ...patch })
-            setLosing(null)
-          }}
-        />
-      ) : null}
-    </>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="subtle" title="Status" data-testid="status-button">
+          <span className={statusDotClass(colour)} />
+          {current}
+          {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto" data-testid="status-menu">
+        {statuses.map((option) => (
+          <DropdownMenuItem key={option.name} onSelect={() => onChange({ status: option.name })}>
+            <span className={statusDotClass(option.color)} />
+            {option.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
 /**
  * `LostReasonModal.vue`: a reason from `CRM Lost Reason` (Create New opens New Lost Reason and
- * chooses the new one), notes required for "Other".
+ * chooses the new one), notes required for "Other". Cancel saves nothing, so the status stays as
+ * it was.
  */
-function LostReasonDialog({
+export function LostReasonDialog({
   doctype,
   initialReason,
   initialNotes,

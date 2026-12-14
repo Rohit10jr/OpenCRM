@@ -357,7 +357,8 @@ the owner).
   afterwards, so the group does that through a Lost Reason field and checks the toast and that
   nothing changed. The stock deal side panel has no Select and no Lost Reason: the group adds
   No. of Employees and Lost Reason to `CRM Deal-Side Panel` for its run and writes the stored
-  layout back (as `records-lead` does, DEVIATIONS 17). `Deal.vue` has no rename: the step checks
+  layout back (as `records-lead` does, DEVIATIONS 17). From `react/records-5` it adds Status too,
+  for the step that changes the status from the side panel. `Deal.vue` has no rename: the step checks
   that the title and breadcrumb follow Organization, the deal's title field. The seed has no SLA:
   the group adds one for deals and one for leads, each applying only to its own records (Next
   Step or Job Title `ZZ verify Deal SLA`), and a territory, and removes them. The seed does have
