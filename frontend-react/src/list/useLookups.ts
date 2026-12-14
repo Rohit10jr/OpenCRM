@@ -17,8 +17,12 @@ import { getList } from '@/api/resource'
 
 export type CrmUser = {
   name: string
+  email?: string
   full_name?: string
   user_image?: string
+  /** The user's CRM role, as `users/directory/` gives it: `System Manager`, `Sales Manager`, ... */
+  role?: string | null
+  roles?: string[]
 }
 
 export type CrmStatus = {
@@ -48,15 +52,62 @@ export function useUsers() {
     staleTime: Infinity,
   })
 
-  const [, crmUsers = []] = query.data ?? []
-  const byName = new Map(crmUsers.map((user) => [user.name, user]))
-  // Falls back to the id itself, which is an email address and is what the Vue app shows
-  // before the users resource resolves.
+  // `stores/users.js`, `usersFull`: once the first list is in, the whole list again with
+  // `include_all`, when the browser is idle. Only a System Manager gets more users from it;
+  // the users it adds are the ones a comment, an owner or an email names.
+  const full = useQuery({
+    queryKey: [...keys.users, 'full'],
+    queryFn: async () => {
+      await whenIdle()
+      return callGet<UsersPayload>('crm.api.session.get_users', { include_all: 1 })
+    },
+    enabled: query.isSuccess,
+    staleTime: Infinity,
+  })
+
+  const [allUsers = [], crmUsers = []] = query.data ?? []
+  const byName = new Map<string, CrmUser>()
+  for (const user of [...allUsers, ...(full.data?.[0] ?? [])]) {
+    const named = normalizeUser(user)
+    byName.set(named.name, { ...byName.get(named.name), ...named })
+    // `usersByName[user.email]` for Administrator, whose name is not an address.
+    if (named.name === 'Administrator' && named.email) byName.set(named.email, byName.get(named.name)!)
+  }
+  // What `getUser` returns before the user is known: the address's local part as the name,
+  // as `stores/users.js` does.
   const getUser = (name?: string | null): CrmUser =>
-    (name && byName.get(name)) || { name: name ?? '', full_name: name ?? '' }
+    (name && byName.get(name)) || stub(name ?? '')
 
   // The list itself, for anything that offers a choice of user rather than resolving one.
-  return { users: crmUsers, getUser, isPending: query.isPending }
+  return {
+    users: crmUsers,
+    getUser,
+    isPending: query.isPending,
+    isSuccess: query.isSuccess,
+    /** `isCrmUser`: whether the directory's CRM users include this one. */
+    isCrmUser: (name: string) => crmUsers.some((user) => user.name === name),
+  }
+}
+
+function normalizeUser(user: CrmUser): CrmUser {
+  const name = user.name || user.email || ''
+  const email = user.email || name
+  return { ...user, name, email, full_name: user.full_name?.trim() || name || email }
+}
+
+function stub(name: string): CrmUser {
+  const local = name.split('@')[0]
+  return { name, email: name, full_name: local, user_image: undefined, role: null }
+}
+
+function whenIdle(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => resolve(), { timeout: 5000 })
+    } else {
+      setTimeout(resolve, 2000)
+    }
+  })
 }
 
 /**
