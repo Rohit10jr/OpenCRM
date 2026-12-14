@@ -330,6 +330,8 @@ export async function run(ctx) {
         const after = await total()
         const want = (await listView(list, apiLike(field, value))).total_count
         console.log(`        ${before} rows; ${field} like "${value}": ${after} (the API: ${want})`)
+        // A filter that matches nothing would pass the two checks below on 0 = 0.
+        if (!(want > 0)) throw new Error(`${field} like "${value}" matches no row; the step proves nothing`)
         if (after !== want) throw new Error(`${after} rows, the API counts ${want}`)
         if (!(after < before)) throw new Error('the filter did not narrow the list')
         if (list.key === 'deals') await shot(page, 'deals-list-filtered')
