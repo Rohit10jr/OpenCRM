@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/activities-1` (Unit 4, first of four).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/activities-2` (Unit 4, second of four).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) has its first milestone, the Emails tab (15); tasks, notes and calls on a record are next. Two backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) has the Emails tab (15) and tasks, notes and calls on a record (16); attachments are next, then WhatsApp. Two backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -108,7 +108,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 12 | #188 `react/records-3` | `react/records-2` | Unit 3: the Contact and Organization records (profile head with image or logo, a contact's emails and phone numbers, the Deals and Contacts tabs, the Address form, renaming an organization, delete) | open, CI green |
 | 13 | #189 `react/records-4` | `react/records-3` | Unit 3: the products table on leads and deals with the shipped script's arithmetic built in, a deal's probability following its status, Currency, Float and Percent shown formatted, small fixes from the earlier browser tests | open, CI green |
 | 14 | #190 `react/records-5` | `react/records-4` | Unit 3: the unit review's fixes | open, CI green |
-| 15 | `react/activities-1` | `react/records-5` | Unit 4: the Emails tab on leads and deals (the thread, compose, To/Cc/Bcc, reply and reply all, a saved template, attachments, the signature; an email's body sanitised and framed) | open |
+| 15 | #191 `react/activities-1` | `react/records-5` | Unit 4: the Emails tab on leads and deals (the thread, compose, To/Cc/Bcc, reply and reply all, a saved template, attachments, the signature; an email's body sanitised and framed) | open, CI green |
+| 16 | `react/activities-2` | `react/activities-1` | Unit 4: the Tasks, Notes and Calls tabs on leads and deals; one task, note and call log dialog shared with the list pages; the call detail with its note and task | open |
 
 ## What is verified, and as which user
 
@@ -165,6 +166,11 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `activities-1` | A saved template rendered for the lead and sent; a received email in the thread and the Activity feed; Reply and Reply All prefilled, sent and received; Discard; a closed box keeps its text until a reload | verified | verified | verified |
 | `activities-1` | A hostile received email is inert: no script, handler, `javascript:` link, form or frame survives, the frame allows no script, clicking its link does nothing | verified | verified | verified |
 | `activities-1` | With no outgoing account, Send shows the backend's sentence | verified | verified | verified |
+| `activities-2` | Tasks on a lead and a deal: the empty state; New Task with every field, the row shows them; status changed from the row; Edit Task loads and Update sends only what changed; the backend's refusal for an empty title shows in the dialog; Delete asks first | verified | verified | verified |
+| `activities-2` | A task assigned to someone else notifies them, and its delete is refused with the backend's sentence (recorded upstream bug 62) | verified | verified | verified |
+| `activities-2` | Notes: create with formatted text, edit, delete; hostile HTML stored in a note renders inert | verified | verified | verified |
+| `activities-2` | Calls: Log a Call (an invalid duration shows Vue's message; `1m 5s` is stored as 65), the card, the recording player without fetching anything, the detail, a note and a task added to the call, the call log edited | verified | verified | verified |
+| `activities-2` | The Tasks, Notes and Call Logs pages open the same dialogs; the list pages run again (75 / 71 / 71 steps with this milestone's group) | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -391,6 +397,34 @@ The tester raised these; each was checked against the Vue source or the backend'
 - For Unit 8: Send, Reply and Reply All show to anyone who can read the record (the backend
   asks for read); the template picker's Create shows to every user though only
   Administrator or a System Manager may create a template.
+
+## Found in `activities-2`
+
+- **A note or task added to a call that was logged by hand does not show on the record's
+  own Notes or Tasks tab.** `POST call-logs/<call>/add-task/` succeeds and the call's
+  detail lists the task, but `GET leads/<lead>/activities/` does not: a hand-logged call
+  has the record as its reference and no link row, and the activities answer collects a
+  call's notes and tasks through link rows. `backend/` reads the same (read, not run), so
+  this is the port's behaviour, not new. Nothing was built around it (DEVIATIONS 22). A
+  backend change if you want them listed.
+- Tasks and notes do not appear in a record's all-activity feed, only on their tabs, as in
+  Vue.
+- A stored filter on a user's own list view outlives the session that set it (VUE_DIVERGENCES
+  28). Earlier browser testers had left such filters by clicking a phone-number cell, which
+  made one list check fail for Administrator; the filters were cleared and the list groups
+  of the browser script now start from an unfiltered view. No app fault.
+- One of my own mistakes: a tester reported the invalid-duration message as missing and I
+  sent it to a builder before opening the tester's screenshot, which showed the message.
+  The builder found and fixed the one real difference (the message now clears on focus).
+- Commit `b0b7bc4` does not build alone (a file deletion staged a commit early; `5b00673`
+  puts it right).
+- Not exercised: "Recording not available"; playing a recording (the backend would fetch the
+  recording's address, PE-82; the player loads nothing until played); the call detail's
+  link to the record.
+- Not built here: Make a Call (Unit 7); the Call Logs page still has its own read-only
+  detail dialog (Unit 5); a row click on the Tasks and Notes pages opens nothing yet (Unit 5).
+- For Unit 8: every CRM user may create, edit and delete any task, note or call log
+  (PE-55), and the tabs show every control to every role accordingly.
 
 ## Found for later units
 
