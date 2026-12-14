@@ -139,3 +139,26 @@ describe('listLanding', () => {
     })
   })
 })
+
+describe('sameDialog', () => {
+  /**
+   * Save Changes builds the dialog's state from what is on screen on every render; compared by
+   * object, each reload of the views or the list refilled the fields and lost a typed name.
+   */
+  it('is the same dialog when the state is rebuilt for the same view and mode', async () => {
+    const { sameDialog } = await import('./viewMenu')
+    const open = { mode: 'edit' as const, view: { name: 16, filters: { status: 'New' } } }
+    const rebuilt = { mode: 'edit' as const, view: { name: 16, filters: { status: 'New' } } }
+    expect(sameDialog(open, rebuilt)).toBe(true)
+    expect(sameDialog(null, null)).toBe(true)
+  })
+
+  it('is another dialog when it opens, closes, or turns to another view or mode', async () => {
+    const { sameDialog } = await import('./viewMenu')
+    const edit = { mode: 'edit' as const, view: { name: 16 } }
+    expect(sameDialog(null, edit)).toBe(false)
+    expect(sameDialog(edit, null)).toBe(false)
+    expect(sameDialog(edit, { mode: 'edit', view: { name: 17 } })).toBe(false)
+    expect(sameDialog(edit, { mode: 'duplicate', view: { name: 16 } })).toBe(false)
+  })
+})

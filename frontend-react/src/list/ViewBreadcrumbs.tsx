@@ -42,6 +42,7 @@ import { cn } from '@/lib/utils'
 import {
   currentViewLabel,
   defaultViewOf,
+  sameDialog,
   viewActions,
   viewGroups,
   type MenuView,
@@ -377,8 +378,9 @@ function ViewModal({
   const [label, setLabel] = useState('')
   const [icon, setIcon] = useState('')
   const [shownFor, setShownFor] = useState<ModalState>(null)
-  // Fill the fields each time the dialog opens for a view.
-  if (state !== shownFor) {
+  // Fill the fields each time the dialog opens for a view, not on every render: Save Changes
+  // rebuilds the state from what is on screen each time (`sameDialog`).
+  if (!sameDialog(state, shownFor)) {
     setShownFor(state)
     if (state) {
       setLabel(state.label)

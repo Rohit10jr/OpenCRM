@@ -171,3 +171,16 @@ export function listLanding({
     ? { to: `${basePath}/${named.type || 'list'}`, view: String(named.name) }
     : { to: `${basePath}/list` }
 }
+
+/** What the view dialog is open for: its mode and the view, by name (none for a new view). */
+export type DialogFor = { mode: 'create' | 'edit' | 'duplicate'; view: Record<string, unknown> } | null
+
+/**
+ * Whether the view dialog is still open for the same thing, so the name and icon typed into it
+ * stay. Its state is rebuilt on every render (Save Changes builds it from what is on screen),
+ * so it is compared by mode and view, never by object.
+ */
+export function sameDialog(previous: DialogFor, next: DialogFor): boolean {
+  if (!previous || !next) return previous === next
+  return previous.mode === next.mode && String(previous.view.name ?? '') === String(next.view.name ?? '')
+}
