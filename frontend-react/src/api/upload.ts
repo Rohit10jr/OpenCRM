@@ -16,7 +16,10 @@ export type UploadOptions = {
   doctype?: string
   docname?: string
   fieldname?: string
-  /** `is_private`; frappe-ui's uploaders default to private. */
+  /**
+   * `is_private`. Not given, the file is public ('0'), as `FilesUploadHandler` sends it;
+   * frappe-ui's `FileUploader` defaults to private, so each caller says which it stands for.
+   */
   isPrivate?: boolean
   folder?: string
   /** A web address stored as the file, with no bytes sent ("Link" in the upload dialog). */
