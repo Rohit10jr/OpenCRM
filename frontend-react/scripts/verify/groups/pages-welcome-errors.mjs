@@ -252,7 +252,7 @@ export async function run(ctx) {
       if (!/^\/leads\/view/.test(await path())) throw new Error(`the step went to ${await path()}`)
       if (!(await minimized())) throw new Error('the panel did not minimise')
       await page.waitForFunction(() => !document.querySelector('[role="dialog"]').innerText.includes('Loading…'), { timeout: 10000 })
-      const [first] = await page.$$('xpath/.//div[@role="dialog"]//label[normalize-space(text())="First Name"]/following::input[1]')
+      const first = await page.waitForSelector('xpath/.//div[@role="dialog"]//label[normalize-space(text())="First Name"]/following::input[1]', { timeout: 15000 })
       await first.type(`${tag} lead`)
       await page.keyboard.press('Tab')
       await clickText('[role="dialog"] button', 'Create')
@@ -393,7 +393,7 @@ export async function run(ctx) {
     })
 
     // ---------------------------------------------------------------- error pages
-    await step('/zzz draws Invalid Page inside the layout; its Leads button opens the leads list', async () => {
+    await step('/zzz draws Invalid Page inside the layout, at 600 px too (no banner, no panel); its Leads button opens the leads list', async () => {
       await page.goto(`${BASE}/zzz`, { waitUntil: 'domcontentloaded' })
       await page.waitForSelector('[data-testid="invalid-page"]', { timeout: 20000 })
       if (!(await page.$('aside'))) throw new Error('no sidebar')
@@ -402,6 +402,22 @@ export async function run(ctx) {
       await page.click(`${panel} button[aria-label="Close"]`).catch(() => {})
       await sleep(300)
       await shot(page, 'invalid-page')
+      // Narrow, Vue's mobile layout: the same page, and neither the banner nor the panel.
+      const view = page.viewport()
+      await page.setViewport({ ...view, width: 600, height: 900 })
+      try {
+        await page.goto(`${BASE}/zzz`, { waitUntil: 'domcontentloaded' })
+        await page.waitForSelector('[data-testid="invalid-page"]', { visible: true, timeout: 20000 })
+        await sleep(800)
+        if (await page.$(panel)) throw new Error('the panel opened on a narrow screen')
+        if (await page.$('[data-testid="getting-started-banner"]')) throw new Error('the banner shows on a narrow screen')
+        if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) throw new Error('the page scrolls sideways')
+        await shot(page, 'invalid-page-narrow')
+      } finally {
+        await page.setViewport(view)
+      }
+      await page.goto(`${BASE}/zzz`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('[data-testid="invalid-page"]', { visible: true, timeout: 20000 })
       await clickText('[data-testid="invalid-page"] a', 'Leads')
       await page.waitForFunction(() => location.pathname === '/leads/view/list', { timeout: 15000 })
     })
