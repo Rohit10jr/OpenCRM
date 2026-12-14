@@ -6,8 +6,8 @@ import { taskDueDateCell, taskPriorityCell, taskStatusCell, userCell } from '@/l
 import { ListView } from '@/list/ListView'
 import { TaskCardActions } from '@/list/kanbanCards'
 import { useUsers } from '@/list/useLookups'
-import { CreateModal } from '@/record/CreateModal'
-import { TASK_DEFAULTS, doctypeModal } from '@/record/quickModals'
+import { TaskModal } from '@/record/activityModals'
+import { TASK_DEFAULTS } from '@/record/quickModals'
 
 
 /**
@@ -66,13 +66,7 @@ export function TasksPage() {
         }
       />
       {/* `taskCallbacks.afterInsert` reloads the list; creating invalidates it. */}
-      <CreateModal
-        doctype="CRM Task"
-        title="Task"
-        open={creating}
-        onOpenChange={setCreating}
-        behaviour={doctypeModal('Task', createDefaults)}
-      />
+      <TaskModal open={creating} onOpenChange={setCreating} defaults={createDefaults} />
     </>
   )
 }

@@ -9,8 +9,7 @@ import { Badge, Dialog, DialogContent } from '@/components/ui/primitives'
 import { formatDate } from '@/lib/format'
 import { callDurationCell, callPartyCell, callStatusCell, callTypeCell } from '@/list/Cell'
 import { ListView } from '@/list/ListView'
-import { CreateModal } from '@/record/CreateModal'
-import { doctypeModal } from '@/record/quickModals'
+import { CallLogModal } from '@/record/activityModals'
 import { formatDuration } from '@/telephony/callStatus'
 
 /** `getCallLogDetail`: who called whom, the direction, the length and the status as Vue draws them. */
@@ -21,9 +20,6 @@ const CELL_OVERRIDES = {
   duration: callDurationCell,
   status: callStatusCell,
 }
-
-/** `CallLogs.vue` `createCallLog`: `DoctypeModal` on the call log's Quick Entry layout. */
-const CREATE_CALL_LOG = doctypeModal('Call Log')
 
 /**
  * Call logs (`pages/CallLogs.vue`, `CallLogsListView.vue`).
@@ -57,13 +53,8 @@ export function CallLogsPage() {
         }
       />
       {/* `afterInsert` reloads the list; creating invalidates it. */}
-      <CreateModal
-        doctype="CRM Call Log"
-        title="Call Log"
-        open={creating}
-        onOpenChange={setCreating}
-        behaviour={CREATE_CALL_LOG}
-      />
+      {/* `CallLogs.vue` `createCallLog`: `DoctypeModal` on the call log's Quick Entry layout. */}
+      <CallLogModal open={creating} onOpenChange={setCreating} />
       <CallLogDetail
         name={selected}
         onOpenChange={(open) => !open && setSelected(undefined)}
