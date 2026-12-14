@@ -573,6 +573,12 @@ export const ROUTES = {
     nameFrom: 'name',
     on: LEAD_DEAL,
   },
+  /** The composer's template, rendered for the record: `doc` in the body (PORT_MAP, act-9). */
+  'frappe.email.doctype.email_template.email_template.get_email_template': {
+    method: 'POST',
+    route: '/api/v1/email-templates/<name>/render/',
+    nameFrom: 'template_name',
+  },
   /**
    * frappe-ui's `FileUploader` with no record (`Lead.vue`'s image): a file attached to nothing,
    * `files/upload/` (multipart; `is_private` in the form).

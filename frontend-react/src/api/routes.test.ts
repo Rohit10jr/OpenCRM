@@ -270,6 +270,36 @@ describe('resolveRoute', () => {
     expect(() => resolveRoute('frappe.client.delete/Contact Email', { contact: 'Ann Lee' })).toThrow(RouteError)
   })
 
+  it('sends an email from a lead or a deal with the record in the route and the rest in the body', () => {
+    expect(
+      resolveRoute('frappe.core.doctype.communication.email.make', {
+        doctype: 'CRM Deal',
+        name: 'CRM-DEAL-2026-00001',
+        recipients: 'a@example.com',
+        subject: 'Hi',
+        content: '<p>x</p>',
+        send_email: 1,
+      }),
+    ).toEqual({
+      method: 'POST',
+      url: '/api/v1/deals/CRM-DEAL-2026-00001/send-email/',
+      data: { recipients: 'a@example.com', subject: 'Hi', content: '<p>x</p>', send_email: 1 },
+    })
+  })
+
+  it('renders an email template with its name in the route and the record in the body', () => {
+    expect(
+      resolveRoute('frappe.email.doctype.email_template.email_template.get_email_template', {
+        template_name: 'Follow up/2',
+        doc: { name: 'CRM-LEAD-1', first_name: 'Jane' },
+      }),
+    ).toEqual({
+      method: 'POST',
+      url: '/api/v1/email-templates/Follow%20up/2/render/',
+      data: { doc: { name: 'CRM-LEAD-1', first_name: 'Jane' } },
+    })
+  })
+
   it('renames a record with its type and old name in the route', () => {
     expect(
       resolveRoute('frappe.client.rename_doc', { doctype: 'CRM Organization', old_name: 'Acme', new_name: 'Acme Ltd' }),
