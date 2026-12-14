@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAIL_SEPARATOR, newestEmailedLink, onBase, splitEmails } from './mail.mjs'
+import { MAIL_SEPARATOR, addressesOf, emailsInLog, newestEmailedLink, onBase, parseEmail, splitEmails } from './mail.mjs'
 
 function email(to, body) {
   return [
@@ -70,5 +70,58 @@ describe('onBase', () => {
     expect(onBase('http://localhost:8080/crm/update-password?key=k', 'http://127.0.0.1:5174')).toBe(
       'http://127.0.0.1:5174/crm/update-password?key=k',
     )
+  })
+})
+
+describe('parseEmail', () => {
+  const raw = [
+    'X-Verify-Envelope-To: to@example.com, hidden@example.org',
+    'Content-Type: multipart/mixed; boundary="===outer=="',
+    'MIME-Version: 1.0',
+    'Subject: Re: Pricing',
+    'From: Ada <ada@example.com>',
+    'To: Client <to@example.com>,',
+    ' other@example.org',
+    'Cc: boss@example.org',
+    '',
+    '--===outer==',
+    'Content-Type: multipart/alternative; boundary="===inner=="',
+    '',
+    '--===inner==',
+    'Content-Type: text/plain; charset="utf-8"',
+    'Content-Transfer-Encoding: 7bit',
+    '',
+    'Hello',
+    '--===inner==',
+    'Content-Type: text/html; charset="utf-8"',
+    'Content-Transfer-Encoding: quoted-printable',
+    '',
+    '<p>Hello <strong>there</strong> =E2=80=94 a long line that was=',
+    ' wrapped</p>',
+    '--===inner==--',
+    '',
+    '--===outer==',
+    'Content-Type: text/plain',
+    'Content-Disposition: attachment; filename="note.txt"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from('attached text').toString('base64'),
+    '--===outer==--',
+    '',
+  ].join('\n')
+
+  it('reads the headers, folded lines joined, and every leaf decoded', () => {
+    const email = parseEmail(raw)
+    expect(email.headers.subject).toBe('Re: Pricing')
+    expect(addressesOf(email.headers.to)).toEqual(['to@example.com', 'other@example.org'])
+    expect(addressesOf(email.headers['x-verify-envelope-to'])).toEqual(['to@example.com', 'hidden@example.org'])
+    expect(email.parts.map((part) => part.type)).toEqual(['text/plain', 'text/html', 'text/plain'])
+    expect(email.parts[1].text).toBe('<p>Hello <strong>there</strong> — a long line that was wrapped</p>')
+    expect(email.parts[2]).toEqual({ type: 'text/plain', filename: 'note.txt', text: 'attached text' })
+  })
+
+  it('finds each email of a log', () => {
+    const log = `HTTP POST x\n${raw}${MAIL_SEPARATOR}\n${email('a@example.com', 'x')}`
+    expect(emailsInLog(log).map((e) => e.headers.subject)).toEqual(['Re: Pricing', 'Reset your Open CRM password'])
   })
 })

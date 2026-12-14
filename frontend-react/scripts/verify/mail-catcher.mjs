@@ -7,11 +7,12 @@
  * has no outgoing account (no `EMAIL_HOST`, no saved Email Account). Unless `--mail-log` names
  * where its emails are printed, the group points a temporary Email Account at this catcher for
  * the length of the run (`docs/react/DEVIATIONS.md` entry 9). No authentication, no TLS,
- * nothing relayed.
+ * nothing relayed. Each message is written after a line naming its envelope's recipients
+ * (`X-Verify-Envelope-To`), where a Bcc address is the only trace of it.
  */
 import { appendFileSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
-import { MAIL_SEPARATOR } from './mail.mjs'
+import { ENVELOPE_HEADER, MAIL_SEPARATOR } from './mail.mjs'
 
 export async function startMailCatcher(logFile) {
   writeFileSync(logFile, '')
@@ -20,6 +21,7 @@ export async function startMailCatcher(logFile) {
     let buffer = ''
     let inData = false
     let data = []
+    let envelope = []
     const reply = (line) => socket.write(`${line}\r\n`)
     reply('220 verify-mail-catcher ESMTP')
 
@@ -32,8 +34,9 @@ export async function startMailCatcher(logFile) {
         if (inData) {
           if (line === '.') {
             inData = false
-            appendFileSync(logFile, `${data.join('\n')}\n${MAIL_SEPARATOR}\n`)
+            appendFileSync(logFile, `${ENVELOPE_HEADER}: ${envelope.join(', ')}\n${data.join('\n')}\n${MAIL_SEPARATOR}\n`)
             data = []
+            envelope = []
             reply('250 OK: queued')
           } else {
             // RFC 5321 §4.5.2: a leading dot was doubled by the sender.
@@ -45,7 +48,14 @@ export async function startMailCatcher(logFile) {
         if (verb === 'EHLO') {
           reply('250-verify-mail-catcher')
           reply('250 8BITMIME')
-        } else if (verb === 'HELO' || verb === 'MAIL' || verb === 'RCPT' || verb === 'RSET' || verb === 'NOOP') {
+        } else if (verb === 'RCPT') {
+          const address = /<([^>]*)>/.exec(line)
+          if (address) envelope.push(address[1])
+          reply('250 OK')
+        } else if (verb === 'MAIL' || verb === 'RSET') {
+          envelope = []
+          reply('250 OK')
+        } else if (verb === 'HELO' || verb === 'NOOP') {
           reply('250 OK')
         } else if (verb === 'DATA') {
           inData = true
