@@ -27,7 +27,6 @@ import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
-import { backendShell } from '../backend-shell.mjs'
 import { startMailCatcher } from '../mail-catcher.mjs'
 import { newestEmailedLink, onBase } from '../mail.mjs'
 
@@ -86,68 +85,55 @@ async function adminSession(ctx) {
 // ---------------------------------------------------------------------------------------------
 // Where the emails come from
 
-const CHECK_ACCOUNT = `
-from configuration.models import EmailAccount
-from core import mail
-EmailAccount._default_manager.filter(pk__startswith="Verify mail catcher").delete()
-print("HAS_ACCOUNT" if mail.find_outgoing_account() is not None else "NO_ACCOUNT")
-`
-const ADD_CATCHER_ACCOUNT = `
-import os
-from configuration.models import EmailAccount
-EmailAccount(
-    email_account_name=os.environ["VERIFY_MAIL_ACCOUNT"],
-    email_id="verify-mail-catcher@example.com",
-    enable_outgoing=True,
-    default_outgoing=True,
-    smtp_server="127.0.0.1",
-    smtp_port=int(os.environ["VERIFY_MAIL_PORT"]),
-    use_tls=False,
-    use_imap=False,
-    no_smtp_authentication=True,
-).save(user="Administrator")
-`
-const REMOVE_CATCHER_ACCOUNT = `
-import os
-from configuration.models import EmailAccount
-EmailAccount._default_manager.filter(pk=os.environ["VERIFY_MAIL_ACCOUNT"]).delete()
-`
+const CATCHER_PREFIX = 'Verify mail catcher'
+
+/** Leftover catcher accounts from an interrupted run, removed before a new one is added. */
+async function removeCatcherAccounts(base, token) {
+  const filters = encodeURIComponent(JSON.stringify({ name: ['like', `${CATCHER_PREFIX}%`] }))
+  const rows = await api(base, token, 'GET', `/api/v1/email-accounts/?filters=${filters}&fields=["name"]`)
+  for (const row of rows ?? []) {
+    await api(base, token, 'DELETE', `/api/v1/email-accounts/${encodeURIComponent(row.name)}/`)
+  }
+}
 
 /**
- * The mail logs to read. backend_v2 sends nothing when it has no outgoing account (no
- * `EMAIL_HOST`, no saved Email Account: `core/mail.py`, `find_outgoing_account`); then a
- * temporary Email Account points at the script's own catcher (`mail-catcher.mjs`), whose log is
- * read beside the `--mail-log` files. Answers `stop()` to undo it.
+ * The mail logs to read. With `--mail-log`, those files: backend_v2 prints its emails there
+ * when it sends through Django's console backend (`EMAIL_HOST` set). Without, the script's own
+ * catcher (`mail-catcher.mjs`) and a temporary outgoing Email Account pointing at it, made
+ * through the API as Administrator: backend_v2 sends system mail through the newest default
+ * outgoing account first (`core/mail.py`, `find_outgoing_account`), and with no account at all
+ * it sends nothing. Answers `stop()` to undo it.
  */
-async function openMailSource(ctx) {
-  const logs = [...ctx.mailLogs]
-  const status = backendShell(CHECK_ACCOUNT).split('\n').pop()
-  if (status === 'HAS_ACCOUNT') {
-    if (!logs.length) {
-      throw new Error(
-        'backend_v2 has an outgoing mail account: give --mail-log the files its emails are printed into',
-      )
-    }
-    return { logs, stop: async () => {} }
-  }
+async function openMailSource(ctx, admin) {
+  if (ctx.mailLogs.length) return { logs: [...ctx.mailLogs], stop: async () => {} }
 
+  const { BASE } = ctx
+  await removeCatcherAccounts(BASE, admin.access)
   const logFile = path.join(os.tmpdir(), `verify-mail-${randomBytes(4).toString('hex')}.log`)
   const catcher = await startMailCatcher(logFile)
-  const env = {
-    VERIFY_MAIL_ACCOUNT: `Verify mail catcher ${randomBytes(4).toString('hex')}`,
-    VERIFY_MAIL_PORT: String(catcher.port),
-  }
+  const account = `${CATCHER_PREFIX} ${randomBytes(4).toString('hex')}`
   try {
-    backendShell(ADD_CATCHER_ACCOUNT, env)
+    await api(BASE, admin.access, 'POST', '/api/v1/email-accounts/', {
+      email_account_name: account,
+      email_id: 'verify-mail-catcher@example.com',
+      enable_outgoing: 1,
+      default_outgoing: 1,
+      smtp_server: '127.0.0.1',
+      smtp_port: catcher.port,
+      use_tls: 0,
+      use_imap: 0,
+      no_smtp_authentication: 1,
+    })
   } catch (error) {
     await catcher.close()
+    rmSync(logFile, { force: true })
     throw error
   }
-  console.log(`        no outgoing account: a temporary one sends to the catcher on port ${catcher.port}`)
+  console.log(`        the emails go to the script's mail catcher (port ${catcher.port})`)
   return {
-    logs: [...logs, logFile],
+    logs: [logFile],
     stop: async () => {
-      backendShell(REMOVE_CATCHER_ACCOUNT, env)
+      await api(BASE, admin.access, 'DELETE', `/api/v1/email-accounts/${encodeURIComponent(account)}/`)
       await catcher.close()
       // It holds the run's (now used) keys; nothing reads it afterwards.
       rmSync(logFile, { force: true })
@@ -296,7 +282,7 @@ async function throwawayFlows(ctx) {
 
   await step('set up: an Administrator API session and the mail source', async () => {
     admin = await adminSession(ctx)
-    mail = await openMailSource(ctx)
+    mail = await openMailSource(ctx, admin)
   })
   if (!admin || !mail) return
 

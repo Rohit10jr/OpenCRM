@@ -1,6 +1,6 @@
 /**
  * backend_v2's own Django shell, for the set-up no route can do (`docs/react/DEVIATIONS.md`
- * entries 6 and 9). Values travel in the environment, never on the command line, and nothing
+ * entry 6). Values travel in the environment, never on the command line, and nothing
  * the shell prints is shown unless the code prints it on purpose.
  */
 import { execFileSync } from 'node:child_process'

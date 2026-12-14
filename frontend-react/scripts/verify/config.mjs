@@ -21,8 +21,9 @@ export const USAGE = `usage: npm run verify -- [options]
   --all-users              run the selected groups once per user
   --shots <dir>            where screenshots go (default ${DEFAULT_SHOTS})
   --include-pending        also run groups still marked pending
-  --mail-log <path[,path…]>  where backend_v2's emails are printed, for the passwords group
-                           (repeatable; env CRM_VERIFY_MAIL_LOG, comma-separated)
+  --mail-log <path[,path…]>  where backend_v2 prints its emails, for the passwords group
+                           (repeatable; env CRM_VERIFY_MAIL_LOG, comma-separated); without
+                           it the group catches them with its own SMTP catcher
   --help                   this text
 
 users: ${Object.keys(VERIFY_USERS).join(', ')}`

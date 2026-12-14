@@ -3,10 +3,11 @@
  * 127.0.0.1, appending every message it receives to a mail log in the format `mail.mjs` reads
  * (the message, then a line of 79 dashes, as Django's console backend writes it).
  *
- * The `passwords` group needs the emails backend_v2 sends. When backend_v2 has no outgoing
- * account (no `EMAIL_HOST`, no saved Email Account) it sends nothing at all, so the group
- * points a temporary Email Account at this catcher for the length of the run
- * (`docs/react/DEVIATIONS.md` entry 9). No authentication, no TLS, nothing relayed.
+ * The `passwords` group needs the emails backend_v2 sends, and backend_v2 sends nothing when it
+ * has no outgoing account (no `EMAIL_HOST`, no saved Email Account). Unless `--mail-log` names
+ * where its emails are printed, the group points a temporary Email Account at this catcher for
+ * the length of the run (`docs/react/DEVIATIONS.md` entry 9). No authentication, no TLS,
+ * nothing relayed.
  */
 import { appendFileSync, writeFileSync } from 'node:fs'
 import net from 'node:net'

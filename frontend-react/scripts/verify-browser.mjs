@@ -22,7 +22,8 @@
  *   BASE                       the dev server (default http://127.0.0.1:5174)
  *   CRM_VERIFY_USER            the user key when no --user is given (default administrator)
  *   CRM_VERIFY_MAIL_LOG        files backend_v2's emails are printed into, comma-separated
- *                              (the `passwords` group; `--mail-log` wins over it)
+ *                              (the `passwords` group; `--mail-log` wins over it). Without
+ *                              either, that group catches the emails itself (DEVIATIONS 9)
  *   CRM_ENV_FILE               where the passwords are (default ../backend_v2/.env); the
  *                              process environment wins over the file. Never printed.
  *   PUPPETEER_EXECUTABLE_PATH  the browser to launch, or CHROME_PATH; puppeteer's own
