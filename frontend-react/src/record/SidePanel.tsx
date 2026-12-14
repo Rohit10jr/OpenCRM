@@ -1,113 +1,158 @@
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
-import type { DocRow } from '@/api/types'
+import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { FieldInput } from './FieldInput'
+import { parsePanelField, readOnlyAsText, type ParsedPanelField } from './recordState'
 import type { PanelSection } from './types'
 
 /**
- * The record side panel, rendered from `get_sidepanel_sections`.
+ * The record side panel, `SidePanelLayout.vue`, drawn from `get_sidepanel_sections`: each
+ * section collapsible under its label, a line between the sections shown, each field a label
+ * (a red star when mandatory) beside its control. A field is drawn by the rules
+ * `parsePanelField` holds; a read-only one as its plain value. A change is committed as Vue's
+ * controls commit it (a text field on change, that is on leaving it or Enter; a select, link,
+ * date or check at once) and saved by the page.
  *
- * **Nothing here knows what a deal is.** The layout row in `CRM Fields Layout` decides
- * which sections exist, which fields are in them and in what order; an admin editing that
- * layout changes this panel with no code change, which is the whole point of the endpoint.
- * Contact and Organization screens get their panels from the same component.
- *
- * A section with no `columns` renders its heading and nothing else. The Deal layout's
- * `contacts_section` is exactly that — it carries `contacts` instead
- * (`crm/install.py:200`) and this conversion does not render contacts yet. Dropping the
- * section would hide a heading the Vue app shows; filling it with "nothing here yet"
- * would invent content for a section that has a real body we have not built. An empty
- * heading is the honest middle.
+ * Not here: the Edit button a manager sees on the first section, which opens the side-panel
+ * layout editor (PLAN.md section 5, layout editors).
  */
 export function SidePanel({
   sections,
   doc,
   onFieldChange,
-  isSaving,
   customSections,
 }: {
   sections: PanelSection[]
-  doc: DocRow | undefined
+  doc: Record<string, unknown> | undefined
   onFieldChange: (fieldname: string, value: unknown) => void
-  isSaving?: boolean
   /**
-   * Bodies for sections the layout declares with no columns, keyed by section name.
-   *
-   * The Deal layout's `contacts_section` is the case this exists for: it carries `contacts`
-   * rather than `columns` (`crm/install.py:200`), so there are no fields to render and the
-   * page supplies the body. Keeping it a prop rather than a branch in here means this file
-   * still knows nothing about deals.
+   * Bodies for sections the layout declares with no columns, keyed by section name: the Deal
+   * layout's `contacts_section` carries `contacts` rather than `columns`.
    */
   customSections?: Record<string, React.ReactNode>
 }) {
-  if (!sections.length) {
-    return (
-      <p className="p-5 text-sm text-ink-gray-4">
-        No side panel layout is configured for this doctype.
-      </p>
-    )
-  }
+  const values = doc ?? {}
+  const parsed = sections.map((section) => {
+    const fields = (section.columns?.[0]?.fields ?? []).map((field) => parsePanelField(field, values))
+    const custom = customSections?.[section.name]
+    return {
+      section,
+      fields,
+      custom,
+      visible: Boolean(custom) || section.name === 'contacts_section' || fields.some((field) => field.visible),
+    }
+  })
+  const firstVisible = parsed.findIndex((entry) => entry.visible)
 
   return (
-    <div className="flex flex-col">
-      {sections.map((section) => (
-        <Section key={section.name} section={section}>
-          {customSections?.[section.name] ? (
-            customSections[section.name]
-          ) : section.columns?.length ? (
-            section.columns.map((column) => (
-              <div key={column.name} className="flex flex-col gap-1.5">
-                {column.fields.map((field) => (
-                  <div key={field.fieldname} className="flex items-center gap-2">
-                    <label
-                      className="w-32 shrink-0 truncate text-sm text-ink-gray-5"
-                      htmlFor={`field-${field.fieldname}`}
-                    >
-                      {field.label}
-                    </label>
-                    <div className="min-w-0 flex-1">
-                      <FieldInput
-                        field={field}
-                        value={doc?.[field.fieldname]}
-                        disabled={isSaving}
-                        onCommit={(value) => onFieldChange(field.fieldname, value)}
-                      />
-                    </div>
+    <div className="flex flex-col overflow-y-auto" data-testid="side-panel">
+      {parsed.map(({ section, fields, custom, visible }, index) =>
+        visible ? (
+          <div key={section.name} className="flex flex-col" data-section={section.name}>
+            {index !== firstVisible ? <div className="h-px w-full border-t border-outline-gray-1" /> : null}
+            <div className="p-1 sm:p-3">
+              <Section label={section.label} hideLabel={!section.label} opened={section.opened ?? true}>
+                {custom ?? (
+                  <div className="flex flex-col gap-1.5">
+                    {fields
+                      .filter((field) => field.visible)
+                      .map((field) => (
+                        <FieldRow
+                          key={field.fieldname}
+                          field={field}
+                          value={values[field.fieldname]}
+                          onCommit={(value) => onFieldChange(field.fieldname, value)}
+                        />
+                      ))}
                   </div>
-                ))}
-              </div>
-            ))
-          ) : null}
-        </Section>
-      ))}
+                )}
+              </Section>
+            </div>
+          </div>
+        ) : null,
+      )}
     </div>
   )
 }
 
+const TEXTAREA_TYPES = new Set(['Small Text', 'Text', 'Long Text', 'Code'])
+
+function FieldRow({
+  field,
+  value,
+  onCommit,
+}: {
+  field: ParsedPanelField
+  value: unknown
+  onCommit: (value: unknown) => void
+}) {
+  const textarea = TEXTAREA_TYPES.has(field.fieldtype)
+  const wide = field.fieldtype === 'Button' || field.fieldtype === 'HTML'
+  return (
+    <div
+      className={cn('flex gap-2 px-3 leading-5 first:mt-3', textarea ? 'items-start' : 'items-center')}
+      data-field={field.fieldname}
+    >
+      {wide ? null : (
+        <Tooltip text={field.label}>
+          <div className={cn('flex w-[35%] min-w-20 shrink-0 items-center gap-0.5', textarea && 'pt-[9px]')}>
+            <label className="truncate text-sm text-ink-gray-5" htmlFor={`field-${field.fieldname}`}>
+              {field.label}
+            </label>
+            {field.required ? <span className="text-ink-red-4 text-red-500">*</span> : null}
+          </div>
+        </Tooltip>
+      )}
+      <div className={cn('flex items-center justify-between', wide ? 'w-full' : 'w-[65%]')}>
+        <div className="grid min-h-[28px] flex-1 items-center overflow-hidden text-base">
+          {readOnlyAsText(field) ? (
+            <div className="flex h-7 cursor-pointer items-center px-2 py-1 text-ink-gray-5" data-read-only>
+              <div className="truncate">{value == null ? '' : String(value)}</div>
+            </div>
+          ) : (
+            <FieldInput
+              field={{ ...field, options: field.choices ?? field.options }}
+              value={value}
+              disabled={field.readOnly}
+              onCommit={onCommit}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** `CollapsibleSection.vue`: the label with its chevron on the left toggles the body. */
 function Section({
-  section,
+  label,
+  hideLabel,
+  opened,
   children,
 }: {
-  section: PanelSection
+  label?: string
+  hideLabel?: boolean
+  opened: boolean
   children: React.ReactNode
 }) {
-  // `opened` is the layout's stored default; after that it is the reader's choice.
-  const [open, setOpen] = useState(section.opened ?? true)
-
+  const [open, setOpen] = useState(opened)
   return (
-    <section className={cn('px-4 py-3', !section.hideBorder && 'border-b border-outline-gray-1')}>
-      {section.hideLabel ? null : (
-        <button
-          type="button"
-          onClick={() => setOpen((current) => !current)}
-          className="mb-2 flex w-full items-center gap-1 text-sm font-medium text-ink-gray-6"
-        >
-          <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-90')} />
-          {section.label ?? section.name}
-        </button>
+    <div>
+      {hideLabel ? null : (
+        <div className="flex h-8 items-center justify-between">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((current) => !current)}
+            className="flex max-w-fit cursor-pointer items-center gap-2 px-2 text-base font-semibold text-ink-gray-9"
+          >
+            <ChevronRight className={cn('h-4 w-4 transition-transform', open && 'rotate-90')} />
+            <span>{label || 'Untitled'}</span>
+          </button>
+        </div>
       )}
-      {open ? <div className="flex flex-col gap-3">{children}</div> : null}
-    </section>
+      {open ? children : null}
+    </div>
   )
 }

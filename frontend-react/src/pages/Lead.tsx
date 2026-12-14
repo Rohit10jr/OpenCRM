@@ -1,7 +1,7 @@
 import { useParams } from '@tanstack/react-router'
 import { RecordScreen } from '@/record/RecordScreen'
 
-/** One lead. The fourth record screen, and the second with an activity feed. */
+/** One lead: `pages/Lead.vue`. */
 export function LeadPage() {
   const { leadId } = useParams({ from: '/authed/leads/$leadId' })
 
@@ -14,6 +14,9 @@ export function LeadPage() {
       titleField="lead_name"
       backTo="/leads/view"
       backLabel="Leads"
+      profile
+      ownerField="lead_owner"
+      convertToDeal
     />
   )
 }

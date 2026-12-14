@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { RichTextEditor } from '@/components/RichText'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/primitives'
+import { Avatar, Checkbox } from '@/components/ui/primitives'
+import { useUsers } from '@/list/useLookups'
 import { toLocalInput } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { LinkCombobox } from './LinkCombobox'
@@ -33,14 +34,24 @@ export function FieldInput({
   const readOnly = disabled || Boolean(field.read_only)
 
   switch (field.fieldtype) {
+    // A checkbox, as `SidePanelLayout.vue` and `Field.vue` draw it; a click that leaves the
+    // value as it was sends nothing (`checkChange`).
     case 'Check':
       return (
-        <Switch
+        <Checkbox
+          className="ml-2.5"
           checked={Boolean(value)}
-          onCheckedChange={(checked) => onCommit(checked ? 1 : 0)}
+          onCheckedChange={(checked) => {
+            const next = checked ? 1 : 0
+            if (next !== (value ? 1 : 0)) onCommit(next)
+          }}
           disabled={readOnly}
         />
       )
+
+    // `parsePanelField` turns a Link to User into this: the user's name and avatar.
+    case 'User':
+      return <UserInput field={field} value={value} onCommit={onCommit} disabled={readOnly} />
 
     case 'Select':
       return (
@@ -84,8 +95,15 @@ export function FieldInput({
         <TextLike
           field={field}
           type="number"
-          value={value == null ? '' : String(value)}
-          onCommit={(next) => onCommit(next === '' ? null : Number(next))}
+          value={value == null ? (field.fieldtype === 'Int' ? '0' : '') : String(value)}
+          // `flt` for Float, Currency and Percent: an empty or unreadable entry is 0.
+          onCommit={(next) =>
+            onCommit(
+              field.fieldtype === 'Int'
+                ? next === '' ? null : Number(next)
+                : Number.isFinite(Number(next)) ? Number(next) : 0,
+            )
+          }
           disabled={readOnly}
         />
       )
@@ -254,6 +272,39 @@ function SelectInput({
         </option>
       ))}
     </select>
+  )
+}
+
+/** A Link to User (`SidePanelLayout.vue`'s `User` case): CRM users, shown by name with an avatar. */
+function UserInput({
+  field,
+  value,
+  onCommit,
+  disabled,
+}: {
+  field: PanelField
+  value: unknown
+  onCommit: (value: unknown) => void
+  disabled?: boolean
+}) {
+  const { users, getUser } = useUsers()
+  const person = (name: string) => (
+    <span className="flex items-center gap-1.5">
+      <Avatar image={getUser(name).user_image} label={getUser(name).full_name} size="sm" />
+      <span className="truncate">{getUser(name).full_name}</span>
+    </span>
+  )
+  return (
+    <LinkCombobox
+      doctype="User"
+      value={String(value ?? '')}
+      placeholder={`Select ${field.label}...`}
+      disabled={disabled}
+      onChange={onCommit}
+      filters={{ name: ['in', users.map((user) => user.name)], ignore_user_type: 1 }}
+      renderValue={person}
+      renderOption={person}
+    />
   )
 }
 
