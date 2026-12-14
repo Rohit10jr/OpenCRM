@@ -227,12 +227,11 @@ export function tabEntries(
     tab === 'activity'
       ? [...versions, ...calls]
       : versions.filter((entry) => entry.activity_type === (tab === 'emails' ? 'communication' : 'comment'))
+  // `Activities.vue` returns before `update_activities_details` for a call or an email, so their
+  // own `type` (Incoming or Outgoing) and `to` stay as the backend sent them.
   const detailed = rows.map((entry) => {
     const isCallOrEmail = ['incoming_call', 'outgoing_call', 'communication'].includes(String(entry.activity_type))
-    return {
-      ...entry,
-      ...(isCallOrEmail ? { type: '', value: '', to: '' } : entryWords(entry)),
-    } as TimelineEntry
+    return (isCallOrEmail ? { ...entry } : { ...entry, ...entryWords(entry) }) as TimelineEntry
   })
   return sortByCreation(detailed, newestFirst)
 }

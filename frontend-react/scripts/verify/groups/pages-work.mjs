@@ -384,7 +384,7 @@ export async function run(ctx) {
       await shot(page, 'call-log-create-lead')
     })
 
-    await step('Call Logs: Create Lead makes a lead with the number, links the call to it and opens it', async () => {
+    await step('Call Logs: Create Lead makes a lead with the number, links the call to it and opens it; its Activity tab shows the incoming call', async () => {
       await page.click('[data-testid="call-create-lead"]')
       await page.waitForFunction(() => /^\/leads\/[^/]+$/.test(location.pathname), { timeout: 15000 })
       const made = decodeURIComponent(await page.evaluate(() => location.pathname.split('/').pop()))
@@ -397,6 +397,12 @@ export async function run(ctx) {
       const details = await mine.request('GET', `/api/v1/call-logs/${records.unknownCall}/details/`)
       if (details._lead !== made) throw new Error(`the call now belongs to ${JSON.stringify(details._lead ?? details._deal ?? null)}`)
       await page.waitForFunction((n) => document.body.innerText.includes(n), { timeout: 15000 }, unknownFrom)
+      // The Activity tab names the call's direction as it was: an incoming call (`CallArea.vue`).
+      // The record screen reopens the tab last used, which an earlier group may have left elsewhere.
+      await page.click('[data-tab="activity"]')
+      await page.waitForFunction(() => /Inbound Call|Outbound Call/.test(document.querySelector('[data-testid="timeline"]')?.innerText ?? ''), { timeout: 15000 }).catch(() => {})
+      const timeline = await page.evaluate(() => document.querySelector('[data-testid="timeline"]')?.innerText ?? '(no timeline)')
+      if (!timeline.includes('Inbound Call') || !timeline.includes('has reached out') || timeline.includes('Outbound Call')) throw new Error(`the Activity tab reads "${timeline}"`)
       await sleep(600)
       await shot(page, 'call-log-new-lead')
       console.log(`        lead ${made}: ${lead.first_name}, mobile ${lead.mobile_no}; the call's details name it`)
