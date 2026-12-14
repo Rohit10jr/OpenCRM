@@ -15,6 +15,8 @@
  * has no filter and the backend gives their own figures whatever `user` asks; Administrator
  * changes the stored layout through the API, and Edit → Reset to Default puts the default back,
  * while the Sales Manager and Sales User have no Edit and the backend refuses them the reset.
+ * At 1024x768 and 600x900 every chart stays inside its card, the page does not scroll sideways
+ * and no number card's value is cut.
  * At the end the records are removed and the stored layout is put back exactly as it was.
  */
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
@@ -264,6 +266,41 @@ export async function run(ctx) {
         if (JSON.stringify(own) !== JSON.stringify(asked)) throw new Error("asking for the Sales Manager's figures changed the answer")
         console.log(`        user=${salesManager} is ignored: the answer is ${user.username}'s own (total leads ${totalLeads(own)})`)
         await shot(page, 'dashboard-user-filter')
+      })
+    }
+
+    for (const [width, height] of [[1024, 768], [600, 900]]) {
+      await step(`at ${width}x${height}: every chart inside its card, no sideways scroll, every number whole`, async () => {
+        await page.setViewport({ width, height, deviceScaleFactor: 2 })
+        try {
+          // The grid and each chart measure themselves on resize; give the observers a moment.
+          await sleep(800)
+          await settled()
+          const faults = await page.evaluate(() => {
+            const out = []
+            const scroll = document.querySelector('[data-testid="dashboard-scroll"]')
+            if (scroll.scrollWidth > scroll.clientWidth) out.push(`the page scrolls sideways (${scroll.scrollWidth} > ${scroll.clientWidth})`)
+            for (const item of document.querySelectorAll('[data-testid="dashboard-item"]')) {
+              const box = item.getBoundingClientRect()
+              const parts = item.querySelectorAll('svg *, [data-testid="chart-title"], [data-testid="chart-subtitle"], [data-testid="chart-legend"]')
+              for (const part of parts) {
+                const r = part.getBoundingClientRect()
+                if (!r.width && !r.height) continue
+                if (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1) {
+                  out.push(`${item.dataset.name}: a <${part.tagName.toLowerCase()}> "${(part.textContent || '').slice(0, 20)}" reaches ${Math.round(r.left)}..${Math.round(r.right)} outside ${Math.round(box.left)}..${Math.round(box.right)}`)
+                  break
+                }
+              }
+              const value = item.querySelector('[data-testid="number-value"]')
+              if (value && value.scrollWidth > value.clientWidth) out.push(`${item.dataset.name}: "${value.textContent}" is cut (${value.scrollWidth} > ${value.clientWidth})`)
+            }
+            return out
+          })
+          await shot(page, `dashboard-${width}x${height}`)
+          if (faults.length) throw new Error(faults.slice(0, 6).join('; '))
+        } finally {
+          await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 })
+        }
       })
     }
 
