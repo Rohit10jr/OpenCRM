@@ -87,6 +87,7 @@ describe('parseArgs', () => {
       allUsers: false,
       shots: DEFAULT_SHOTS,
       includePending: false,
+      mailLogs: [],
       help: false,
     })
   })
@@ -117,6 +118,21 @@ describe('parseArgs', () => {
     const options = parseArgs(['--shots', '/tmp/x', '--include-pending'])
     expect(options.shots).toBe('/tmp/x')
     expect(options.includePending).toBe(true)
+  })
+
+  it('collects --mail-log, repeated or comma-separated, over CRM_VERIFY_MAIL_LOG', () => {
+    expect(parseArgs(['--mail-log', 'a.log,b.log', '--mail-log', 'c.log']).mailLogs).toEqual([
+      'a.log',
+      'b.log',
+      'c.log',
+    ])
+    expect(parseArgs([], { CRM_VERIFY_MAIL_LOG: 'x.log, y.log' }).mailLogs).toEqual([
+      'x.log',
+      'y.log',
+    ])
+    expect(parseArgs(['--mail-log', 'a.log'], { CRM_VERIFY_MAIL_LOG: 'x.log' }).mailLogs).toEqual([
+      'a.log',
+    ])
   })
 
   it('refuses unknown arguments, missing values and unknown users', () => {

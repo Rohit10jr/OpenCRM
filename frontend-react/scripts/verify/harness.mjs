@@ -22,7 +22,7 @@ export function launchBrowser() {
  * One user's run: a fresh browser context, so no token or storage carries over from the
  * previous user.
  */
-export async function createSession({ browser, base, user, shotsDir }) {
+export async function createSession({ browser, base, user, shotsDir, userFor, mailLogs = [] }) {
   mkdirSync(shotsDir, { recursive: true })
 
   const context = await browser.createBrowserContext()
@@ -34,6 +34,9 @@ export async function createSession({ browser, base, user, shotsDir }) {
 
   const shot = async (target, screen) =>
     target.screenshot({ path: path.join(shotsDir, shotFileName(screen, user.key)), fullPage: false })
+  /** A screenshot of someone other than the session's user, such as a throwaway account. */
+  const shotAs = async (target, screen, userKey) =>
+    target.screenshot({ path: path.join(shotsDir, shotFileName(screen, userKey)), fullPage: false })
 
   /**
    * WebSocket handshakes, watched through CDP.
@@ -152,6 +155,11 @@ export async function createSession({ browser, base, user, shotsDir }) {
     user,
     step,
     shot,
+    shotAs,
+    /** Another seed user's credentials (`verify-browser.mjs`, `loadUser`), for API set-up. */
+    userFor,
+    /** Files backend_v2's emails may be printed into (`--mail-log`). */
+    mailLogs,
     text,
     totalRows,
     sockets,

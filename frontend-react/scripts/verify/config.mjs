@@ -21,6 +21,8 @@ export const USAGE = `usage: npm run verify -- [options]
   --all-users              run the selected groups once per user
   --shots <dir>            where screenshots go (default ${DEFAULT_SHOTS})
   --include-pending        also run groups still marked pending
+  --mail-log <path[,path…]>  where backend_v2's emails are printed, for the passwords group
+                           (repeatable; env CRM_VERIFY_MAIL_LOG, comma-separated)
   --help                   this text
 
 users: ${Object.keys(VERIFY_USERS).join(', ')}`
@@ -56,8 +58,10 @@ export function parseArgs(argv, env = {}) {
     allUsers: false,
     shots: DEFAULT_SHOTS,
     includePending: false,
+    mailLogs: [],
     help: false,
   }
+  const listOf = (value) => value.split(',').map((s) => s.trim()).filter(Boolean)
   const valueOf = (flag, i) => {
     const value = argv[i + 1]
     if (value === undefined || value.startsWith('--')) throw new Error(`${flag} needs a value`)
@@ -74,6 +78,9 @@ export function parseArgs(argv, env = {}) {
     } else if (arg === '--shots') {
       options.shots = valueOf(arg, i)
       i++
+    } else if (arg === '--mail-log') {
+      options.mailLogs.push(...listOf(valueOf(arg, i)))
+      i++
     } else if (arg === '--all-users') {
       options.allUsers = true
     } else if (arg === '--include-pending') {
@@ -85,6 +92,9 @@ export function parseArgs(argv, env = {}) {
     }
   }
 
+  if (!options.mailLogs.length && env.CRM_VERIFY_MAIL_LOG) {
+    options.mailLogs = listOf(env.CRM_VERIFY_MAIL_LOG)
+  }
   if (options.allUsers) {
     options.users = Object.keys(VERIFY_USERS)
   } else if (!options.users.length) {
