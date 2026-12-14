@@ -7,7 +7,7 @@
  * directory (`verify-mail-….log`); `lists-bulk` a downloads folder there (`verify-downloads-…`). The `lists-leads` group makes leads named `ZZ verify …`
  * (`leads-data.mjs`); the `lists-pages` group makes organizations, contacts, deals, tasks and
  * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`); the
- * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so; `activities-emails` emails and email templates named `ZZ verify Mail …` (`mail-data.mjs`) and its own catcher account; `activities-work` a lead, deal, tasks and notes named `ZZ verify Work …` and call logs numbered `+15550995…` to `+15550997…`; `activities-attachments` a lead and deal named `ZZ verify Att …`, files named `zz-verify-att-…` (`attachments-data.mjs`), a seed user's profile photo among them, and a temporary folder; `activities-whatsapp` a lead, an organization and a deal named `ZZ verify WA …`, files named `zz-verify-wa-…` and WhatsApp messages to or from `+15550998…` (`whatsapp-data.mjs`). Each group removes its own in a `finally`; that does not run
+ * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so; `activities-emails` emails and email templates named `ZZ verify Mail …` (`mail-data.mjs`) and its own catcher account; `activities-work` a lead, deal, tasks and notes named `ZZ verify Work …` and call logs numbered `+15550995…` to `+15550997…`; `activities-attachments` a lead and deal named `ZZ verify Att …`, files named `zz-verify-att-…` (`attachments-data.mjs`), a seed user's profile photo among them, and a temporary folder; `activities-whatsapp` a lead, an organization and a deal named `ZZ verify WA …`, files named `zz-verify-wa-…` and WhatsApp messages to or from `+15550998…` (`whatsapp-data.mjs`); `pages-work` a lead, tasks and notes named `ZZ verify Pages …`, call logs numbered `+15550994…` and a lead made from one of them, whose mobile number is the call's. Each group removes its own in a `finally`; that does not run
  * when the run is interrupted, and a leftover default outgoing account goes on taking the
  * instance's system mail. So:
  *
@@ -24,7 +24,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { backendShell } from './backend-shell.mjs'
 import { LEAD_PREFIX, removeTestLeads } from './leads-data.mjs'
-import { CALL_PREFIX, removeTestRecords } from './pages-data.mjs'
+import { CALL_PREFIX, removeCallLeads, removeTestRecords } from './pages-data.mjs'
 import { VIEW_PREFIX, removeTestViews } from './views-data.mjs'
 import { MAIL_PREFIX, MAIL_SWEEP_SHELL, removeTestMail } from './mail-data.mjs'
 import { FILE_PREFIX, FILES_SWEEP_SHELL, removeTestFiles } from './attachments-data.mjs'
@@ -175,6 +175,8 @@ export async function sweepLeftovers(base, admin) {
     for (const [resource, count] of Object.entries(await removeTestRecords(caller))) {
       if (count) removed.push(`${count} test ${resource}`)
     }
+    const callLeads = await removeCallLeads(caller)
+    if (callLeads) removed.push(`${callLeads} leads made from a ${PREFIX.callLog}… call`)
     const views = await removeTestViews(caller)
     if (views) removed.push(`${views} ${PREFIX.view} views`)
     const testFiles = await removeTestFiles(caller)
@@ -224,6 +226,10 @@ CRMDeal.objects.filter(name__in=deals).delete()
 CRMTask.objects.filter(name__in=tasks).delete()
 FCRMNote.objects.filter(title__startswith="${PREFIX.lead}").delete()
 CRMCallLog.objects.filter(**{"from__startswith": "${PREFIX.callLog}"}).delete()
+call_leads = list(CRMLead.objects.filter(mobile_no__startswith="${PREFIX.callLog}").values_list("name", flat=True))
+CRMNotification.objects.filter(reference_doctype="CRM Lead", reference_name__in=call_leads).delete()
+ToDo.objects.filter(reference_type="CRM Lead", reference_name__in=call_leads).delete()
+CRMLead.objects.filter(name__in=call_leads).delete()
 Contact.objects.filter(first_name__startswith="${PREFIX.lead}").delete()
 CRMOrganization.objects.filter(organization_name__startswith="${PREFIX.lead}").delete()
 from configuration.models import CRMViewSettings
