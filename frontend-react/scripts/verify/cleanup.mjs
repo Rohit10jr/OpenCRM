@@ -7,7 +7,7 @@
  * directory (`verify-mail-….log`); `lists-bulk` a downloads folder there (`verify-downloads-…`). The `lists-leads` group makes leads named `ZZ verify …`
  * (`leads-data.mjs`); the `lists-pages` group makes organizations, contacts, deals, tasks and
  * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`); the
- * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so; `activities-emails` emails and email templates named `ZZ verify Mail …` (`mail-data.mjs`) and its own catcher account; `activities-work` a lead, deal, tasks and notes named `ZZ verify Work …` and call logs numbered `+15550995…` to `+15550997…`; `activities-attachments` a lead and deal named `ZZ verify Att …`, files named `zz-verify-att-…` (`attachments-data.mjs`), a seed user's profile photo among them, and a temporary folder; `activities-whatsapp` a lead, an organization and a deal named `ZZ verify WA …`, files named `zz-verify-wa-…` and WhatsApp messages to or from `+15550998…` (`whatsapp-data.mjs`); `pages-work` a lead, tasks and notes named `ZZ verify Pages …`, call logs numbered `+15550994…` and a lead made from one of them, whose mobile number is the call's. Each group removes its own in a `finally`; that does not run
+ * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so; `activities-emails` emails and email templates named `ZZ verify Mail …` (`mail-data.mjs`) and its own catcher account; `activities-work` a lead, deal, tasks and notes named `ZZ verify Work …` and call logs numbered `+15550995…` to `+15550997…`; `activities-attachments` a lead and deal named `ZZ verify Att …`, files named `zz-verify-att-…` (`attachments-data.mjs`), a seed user's profile photo among them, and a temporary folder; `activities-whatsapp` a lead, an organization and a deal named `ZZ verify WA …`, files named `zz-verify-wa-…` and WhatsApp messages to or from `+15550998…` (`whatsapp-data.mjs`); `pages-work` a lead, tasks and notes named `ZZ verify Pages …`, call logs numbered `+15550994…` and a lead made from one of them, whose mobile number is the call's; `pages-notifications` a lead named `ZZ verify Notif …` with a comment and a task on it, and a notification naming a lead of that name that does not exist (it also marks the signed-in user's notifications read, and sets them unread again in its clean-up). Each group removes its own in a `finally`; that does not run
  * when the run is interrupted, and a leftover default outgoing account goes on taking the
  * instance's system mail. So:
  *
@@ -172,6 +172,11 @@ export async function sweepLeftovers(base, admin) {
     if (messages) removed.push(`${messages} WhatsApp messages of ${PREFIX.whatsappNumber}…`)
     const leads = await removeTestLeads(caller)
     if (leads) removed.push(`${leads} ${PREFIX.lead} leads`)
+    // `pages-notifications` makes one naming a lead that does not exist.
+    for (const row of (await api(base, access, 'GET', `/api/v1/notifications/?${like('reference_name', PREFIX.lead)}`)) ?? []) {
+      await api(base, access, 'DELETE', `/api/v1/notifications/${encodeURIComponent(row.name)}/`)
+      removed.push(`notification ${row.name}`)
+    }
     for (const [resource, count] of Object.entries(await removeTestRecords(caller))) {
       if (count) removed.push(`${count} test ${resource}`)
     }
@@ -211,6 +216,7 @@ from notifications.models import CRMNotification
 from sales.models import CRMLead
 leads = list(CRMLead.objects.filter(first_name__startswith="${PREFIX.lead}").values_list("name", flat=True))
 CRMNotification.objects.filter(reference_doctype="CRM Lead", reference_name__in=leads).delete()
+CRMNotification.objects.filter(reference_name__startswith="${PREFIX.lead}").delete()
 ToDo.objects.filter(reference_type="CRM Lead", reference_name__in=leads).delete()
 CRMLead.objects.filter(name__in=leads).delete()
 from activities.models import CRMCallLog, CRMTask, FCRMNote
