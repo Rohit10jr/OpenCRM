@@ -1051,3 +1051,49 @@ or note made or changed on these pages are not built (entry 34; onboarding is `r
   until its empty initial data is replaced.
 
 **Us:** *Diverge, small* (`react/pages-2`).
+
+## 58. The dashboard: drawn without a chart library, and what that leaves out
+
+**Where:** `frontend-react/src/pages/Dashboard.tsx`, `src/dashboard/` (`DashboardGrid.tsx`,
+`NumberChart.tsx`, `AxisChart.tsx`, `DonutChart.tsx`, `gridLayout.ts`, `scales.ts`, `format.ts`,
+`dateRange.ts`); Vue: `pages/Dashboard.vue`, `components/Dashboard/*`, `utils/dashboard.ts`,
+frappe-ui 1.0.0-rc.2 `experimental/Charts` (ECharts 6.1.0), grid-layout-plus 1.1.1.
+
+Vue's charts are ECharts; React has no chart library and adds none (no new dependency), so the
+number cards, the axis charts (lines on a time axis, bars, bars with a line on a second axis, the
+funnel's horizontal bars) and the donuts are drawn as SVG with the same titles, axis names, number
+formats, legend texts and ECharts' default colours. What a user notices:
+
+* **Hovering shows the browser's own tooltip**, plain text after a short delay: the x (a date as
+  "December 14, 2026") and each series' value, or a slice's value and share. ECharts shows its
+  styled tooltip at once, with the series' colour markers, and a shaded band under the pointer.
+* **Nothing moves**: no drawing animation, no slice that grows under the pointer, no animated
+  resize.
+* **The legend cannot hide a series** by clicking it, and wraps onto a second line where ECharts
+  pages it with arrows.
+* **A time axis runs from the first to the last day in the data** (a grain either side of a single
+  one); ECharts rounds the ends out to its ticks and picks its own tick spacing. Labels follow
+  ECharts' rule (the month at a month's first day, else the day's number). An empty time axis has
+  no labels.
+* **The right-hand axis** (deals by territory and by salesperson) has as many splits as the left,
+  as ECharts' `alignTicks`, but its interval is chosen more simply, so its top can differ.
+* **Category labels that do not fit** are thinned to every n-th; ECharts hides the ones that
+  overlap.
+* **The number card's prefix (the currency symbol) is text**; Vue draws it as HTML.
+* **An item whose data cannot be drawn says why** ("Error: Invalid chart name"), number cards
+  included; Vue's number card throws there.
+* **Edit offers only Reset to Default and Cancel.** Vue's Edit mode is a layout editor (Chart to add
+  an item, drag, resize, remove, Save); that is not built (PLAN §5, layout editors). Who sees Edit
+  and Reset is Vue's rule: a System Manager. Reset asks nothing first, as Vue.
+* **The custom range is two date inputs** in a popover, sent once both are set; Vue's is
+  frappe-ui's range calendar, which also takes a typed range and has a Clear (whose label then
+  reads "Invalid Date to Invalid Date"). A day is read in the browser's time zone; Vue's label reads
+  it as UTC and can show the day before west of UTC.
+* **While the dashboard loads it says "Loading…"**, and a refused read shows the backend's
+  sentence; Vue shows nothing in either case. A refused reset shows its sentence in a toast.
+* **The user filter clears with an × beside it**, not a Clear row under the results.
+* **The header is a plain "Dashboard" title**, not a breadcrumb link, and the page title is not
+  set (entry 37).
+
+**Us:** *Diverge* (`react/pages-3`). A chart library would close the first six; that is the owner's
+decision on a dependency.

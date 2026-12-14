@@ -573,3 +573,20 @@ the owner).
 - **Why:** Vue and the backend as they are; the brief's steps assumed otherwise.
 - **Status:** Done.
 
+
+## 27. The dashboard: no confirmation before Reset, frappe-ui's number format, and the funnel
+
+- **Date, milestone:** 14 Dec 2026, `react/pages-3`.
+- **Plan said:** the brief: "Reset to Default … with Vue's confirmation"; the browser step "Reset to
+  default as Administrator (confirmation, request, result)" and a `dashboard-reset-confirm`
+  screenshot; "use `src/lib/numberFormat.ts`"; chart types "`axis`, `donut`, funnel…".
+- **Done:** `Dashboard.vue` asks nothing before Reset to Default, and offers it only inside Edit
+  mode, to a System Manager (`editing && isAdmin()`). React does the same: Edit, then Reset to
+  Default, which sends the reset at once. The step changes the stored layout through the API first
+  so the reset's effect shows, and the screenshot is `dashboard-edit` (Edit mode with Reset to
+  Default, before it is pressed). The charts write numbers with frappe-ui's own `formatValue`
+  (`en-US`, compact: "1.2K"), not the system number format, so they use a port of that
+  (`src/dashboard/format.ts`). The funnel is not a type of its own: `funnel_conversion` is an
+  `axis_chart` with `swapXY` (horizontal bars, one colour per bar); `FunnelChart` is not used.
+- **Why:** Vue is the reference; the brief described a confirmation Vue does not have.
+- **Status:** Done.
