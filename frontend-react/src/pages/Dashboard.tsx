@@ -36,7 +36,9 @@ import { LinkCombobox } from '@/record/LinkCombobox'
  * The period opens at the last 30 days; a preset or a custom range sends `from_date` and
  * `to_date`, a chosen user `user`. Vue reads the filters when it reloads, and choosing Custom
  * Range clears the period without reloading, so the request's filters (`applied`) are kept
- * apart from what the controls show. The backend answers a Sales User's own figures whatever
+ * apart from what the controls show. Refresh and the user filter reload with the filters as they
+ * now are: with Custom Range chosen and not set, no dates, which the backend reads as the
+ * current month (`resolve_range`), as Vue's reload does. The backend answers a Sales User's own figures whatever
  * `user` says (`resolve_scope`); Vue offers the user filter to a System Manager or Sales
  * Manager only.
  *
@@ -114,7 +116,7 @@ export function DashboardPage() {
         <h1 className="text-lg font-medium text-ink-gray-8">Dashboard</h1>
         <div className="flex items-center gap-2">
           {!editing ? (
-            <Button variant="subtle" data-testid="dashboard-refresh" onClick={() => reload(applied)}>
+            <Button variant="subtle" data-testid="dashboard-refresh" onClick={() => reload({ period, user })}>
               <RefreshCcw className="h-4 w-4" />
               Refresh
             </Button>
