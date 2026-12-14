@@ -9,7 +9,8 @@
  * opens the panel with the three first, newest first, A's name in each and the HTML drawn inert;
  * the mention opens the lead with the comment in view and marks it read, and the count falls by
  * one; the task's assignment opens the lead's Tasks tab; the panel closes on a click outside, on
- * Escape and from its entry; Mark all as read leaves nothing unread; a notification naming a lead
+ * Escape and from its entry; Mark all as read leaves nothing unread, the count and dots gone within
+ * 1.5 s of its answer and the list read a handful of times, not once per notification marked; a notification naming a lead
  * that does not exist opens the error page; on a narrow screen the entry opens the Notifications
  * page. At the end the lead (and with it the comment, the task and the three notifications) and
  * the made-up notification are removed, and B's older notifications that Mark all as read marked
@@ -260,11 +261,44 @@ export async function run(ctx) {
       await panelClosed()
     })
 
-    await step('Mark all as read: no unread dot, no count, nothing unread for the API', async () => {
+    await step('Mark all as read: within 1.5 s of the answer no unread dot and no count, a handful of reloads, nothing unread for the API', async () => {
       await openPanel()
-      await page.click(`${PANEL} [data-testid="mark-all-read"]`)
-      await page.waitForFunction((sel) => ![...document.querySelectorAll(`${sel} [data-testid="notification"]`)].some((el) => el.dataset.read !== 'true'), { timeout: 15000 }, PANEL)
-      await page.waitForFunction(() => !document.querySelector('[data-testid="unread-count"]'), { timeout: 15000 })
+      const unreadBefore = await unreadCount()
+      // The backend saves each notification singly and each save is published, so a burst of
+      // `crm_notification` frames arrives during the POST: the list must not reload once per frame.
+      let inboxReads = 0
+      let answered = null
+      const onRequest = (request) => {
+        if (request.method() === 'GET' && new URL(request.url()).pathname === '/api/v1/notifications/inbox/') inboxReads++
+      }
+      const onResponse = (response) => {
+        if (response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/notifications/mark-as-read/') answered = Date.now()
+      }
+      page.on('request', onRequest)
+      page.on('response', onResponse)
+      let cleared
+      try {
+        await page.click(`${PANEL} [data-testid="mark-all-read"]`)
+        const deadline = Date.now() + 30000
+        while (answered === null && Date.now() < deadline) await sleep(20)
+        if (answered === null) throw new Error('Mark all as read was not answered')
+        await page.waitForFunction(
+          (sel) =>
+            !document.querySelector('[data-testid="unread-count"]') &&
+            ![...document.querySelectorAll(`${sel} [data-testid="notification"]`)].some((el) => el.dataset.read !== 'true'),
+          { timeout: 15000, polling: 25 },
+          PANEL,
+        )
+        cleared = Date.now() - answered
+        // Frames still arriving after the answer may ask for one more read; let them settle.
+        await sleep(1500)
+      } finally {
+        page.off('request', onRequest)
+        page.off('response', onResponse)
+      }
+      console.log(`        ${unreadBefore} unread; the count and dots were gone ${cleared} ms after the answer; ${inboxReads} inbox reads`)
+      if (cleared > 1500) throw new Error(`the count and dots took ${cleared} ms after the answer`)
+      if (inboxReads > 5) throw new Error(`${inboxReads} inbox reads during one Mark all as read`)
       const left = await unreadCount()
       if (left !== 0) throw new Error(`the API still counts ${left} unread`)
       await page.mouse.move(1200, 450)

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
 import { Bell, CircleHelp, Eraser, Loader2, Menu, PanelLeftClose } from 'lucide-react'
 import { NOTIFICATIONS_BUTTON_ID, NotificationsPanel } from '@/components/notifications/NotificationsPanel'
+import { useNotificationsLive } from '@/components/notifications/useNotifications'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { GettingStartedBanner, useOnboardingSetUp } from '@/onboarding/GettingStarted'
@@ -78,6 +79,7 @@ function Shell() {
 
   const boot = useBootValues()
   const unread = useUnreadCount()
+  useNotificationsLive()
   const onboardingUiState = useOnboardingUi()
   useOnboardingSetUp(mobile)
 

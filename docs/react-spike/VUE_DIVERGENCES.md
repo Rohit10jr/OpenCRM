@@ -1038,6 +1038,10 @@ changed on these pages is not built (entry 34); the onboarding steps are ticked 
   React does not (a gap of the record screen, not of this milestone).
 * **The panel shows nothing while the first read is under way**; Vue shows "No New Notifications"
   until its empty initial data is replaced.
+* **Marking as read shows at once when the backend answers**, and a burst of `crm_notification`
+  events reads the list once, a quarter of a second after the burst (at most every 2 s while it
+  lasts). Vue reloads the list for every event, and Mark all as read sends one per unread
+  notification, so its count and dots clear only after the last of those reads.
 
 **Us:** *Diverge, small* (`react/pages-2`).
 
