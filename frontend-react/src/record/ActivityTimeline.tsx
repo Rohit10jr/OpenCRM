@@ -8,6 +8,7 @@ import {
   Handshake,
   Lock,
   Mail,
+  MessageCircle,
   MessageSquare,
   MoreHorizontal,
   Paperclip,
@@ -483,6 +484,7 @@ const EMPTY: Record<string, { title: string; description: string; icon: typeof A
     description: 'No files have been attached yet. Upload files to see them here.',
     icon: Paperclip,
   },
+  whatsapp: { title: 'No WhatsApp Messages Found', description: 'Start a conversation now!', icon: MessageCircle },
 }
 
 /** `ListViews/EmptyState.vue` with the tab's words. */

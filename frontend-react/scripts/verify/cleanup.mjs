@@ -7,7 +7,7 @@
  * directory (`verify-mail-….log`); `lists-bulk` a downloads folder there (`verify-downloads-…`). The `lists-leads` group makes leads named `ZZ verify …`
  * (`leads-data.mjs`); the `lists-pages` group makes organizations, contacts, deals, tasks and
  * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`); the
- * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so; `activities-emails` emails and email templates named `ZZ verify Mail …` (`mail-data.mjs`) and its own catcher account; `activities-work` a lead, deal, tasks and notes named `ZZ verify Work …` and call logs numbered `+15550995…` to `+15550997…`; `activities-attachments` a lead and deal named `ZZ verify Att …`, files named `zz-verify-att-…` (`attachments-data.mjs`), a seed user's profile photo among them, and a temporary folder. Each group removes its own in a `finally`; that does not run
+ * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so; `activities-emails` emails and email templates named `ZZ verify Mail …` (`mail-data.mjs`) and its own catcher account; `activities-work` a lead, deal, tasks and notes named `ZZ verify Work …` and call logs numbered `+15550995…` to `+15550997…`; `activities-attachments` a lead and deal named `ZZ verify Att …`, files named `zz-verify-att-…` (`attachments-data.mjs`), a seed user's profile photo among them, and a temporary folder; `activities-whatsapp` a lead, an organization and a deal named `ZZ verify WA …`, files named `zz-verify-wa-…` and WhatsApp messages to or from `+15550998…` (`whatsapp-data.mjs`). Each group removes its own in a `finally`; that does not run
  * when the run is interrupted, and a leftover default outgoing account goes on taking the
  * instance's system mail. So:
  *
@@ -28,6 +28,7 @@ import { CALL_PREFIX, removeTestRecords } from './pages-data.mjs'
 import { VIEW_PREFIX, removeTestViews } from './views-data.mjs'
 import { MAIL_PREFIX, MAIL_SWEEP_SHELL, removeTestMail } from './mail-data.mjs'
 import { FILE_PREFIX, FILES_SWEEP_SHELL, removeTestFiles } from './attachments-data.mjs'
+import { WA_FILE_PREFIX, WA_NUMBER_PREFIX, WHATSAPP_SWEEP_SHELL, removeTestMessages } from './whatsapp-data.mjs'
 
 export const PREFIX = {
   disabledUser: 'verify-disabled-',
@@ -40,6 +41,8 @@ export const PREFIX = {
   view: VIEW_PREFIX,
   mail: MAIL_PREFIX,
   file: FILE_PREFIX,
+  whatsappFile: WA_FILE_PREFIX,
+  whatsappNumber: WA_NUMBER_PREFIX,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -108,13 +111,13 @@ export async function runCleanups(log = console.log) {
 // ---------------------------------------------------------------------------------------------
 // The sweeps
 
-/** The mail logs a catcher wrote, the folders `lists-bulk` downloads into and the files `activities-attachments` uploads from, in the temp directory. */
+/** The mail logs a catcher wrote, the folders `lists-bulk` downloads into and the files `activities-attachments` and `activities-whatsapp` upload from, in the temp directory. */
 export function removeMailLogs() {
   const dir = os.tmpdir()
   const removed = []
   for (const file of readdirSync(dir)) {
     const mailLog = file.startsWith(PREFIX.mailLog) && file.endsWith('.log')
-    if (mailLog || file.startsWith(PREFIX.downloads) || file.startsWith(PREFIX.file)) {
+    if (mailLog || file.startsWith(PREFIX.downloads) || file.startsWith(PREFIX.file) || file.startsWith(PREFIX.whatsappFile)) {
       rmSync(path.join(dir, file), { recursive: true, force: true })
       removed.push(file)
     }
@@ -165,6 +168,8 @@ export async function sweepLeftovers(base, admin) {
     for (const [kind, count] of Object.entries(mail)) {
       if (count) removed.push(`${count} ${PREFIX.mail} ${kind}`)
     }
+    const messages = await removeTestMessages(caller)
+    if (messages) removed.push(`${messages} WhatsApp messages of ${PREFIX.whatsappNumber}…`)
     const leads = await removeTestLeads(caller)
     if (leads) removed.push(`${leads} ${PREFIX.lead} leads`)
     for (const [resource, count] of Object.entries(await removeTestRecords(caller))) {
@@ -174,6 +179,8 @@ export async function sweepLeftovers(base, admin) {
     if (views) removed.push(`${views} ${PREFIX.view} views`)
     const testFiles = await removeTestFiles(caller)
     if (testFiles) removed.push(`${testFiles} ${PREFIX.file} files`)
+    const whatsappFiles = await removeTestFiles(caller, PREFIX.whatsappFile)
+    if (whatsappFiles) removed.push(`${whatsappFiles} ${PREFIX.whatsappFile} files`)
     for (const prefix of [PREFIX.invitee, PREFIX.disabledUser]) {
       for (const row of (await api(base, access, 'GET', `/api/v1/users/?${like('name', prefix)}`)) ?? []) {
         await api(base, access, 'DELETE', `/api/v1/users/${encodeURIComponent(row.name)}/`)
@@ -228,5 +235,6 @@ export function sweepLeftoversSync() {
   backendShell(MAIL_SWEEP_SHELL)
   backendShell(SWEEP_SHELL)
   backendShell(FILES_SWEEP_SHELL)
+  backendShell(WHATSAPP_SWEEP_SHELL)
   removeMailLogs()
 }

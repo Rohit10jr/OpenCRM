@@ -372,6 +372,7 @@ export function RecordScreen({
                   onReply={(email, replyAll) => composer.current?.reply(email, replyAll)}
                   onSaveData={applyChanges}
                   reloadTimeline={reloadTimeline}
+                  onWhatsApp={whatsappEnabled.data ? () => setTab('whatsapp') : undefined}
                 />
               ) : profile === 'contact' ? (
                 <ContactLists contactId={name} />
@@ -570,6 +571,7 @@ function TabBody({
   onReply,
   onSaveData,
   reloadTimeline,
+  onWhatsApp,
 }: {
   tab: TabId
   doctype: string
@@ -585,12 +587,14 @@ function TabBody({
   onReply: (email: EmailData, replyAll: boolean) => void
   onSaveData: (changes: Record<string, unknown>, onSaved: () => void) => void
   reloadTimeline: () => void
+  /** The New menu's WhatsApp Message, when WhatsApp is enabled: opens the WhatsApp tab. */
+  onWhatsApp?: () => void
 }) {
   if (tab === 'activity' || tab === 'emails' || tab === 'comments') {
     const entries = tabEntries(tab, record.activities, record.calls as never[], record.newestFirst)
     return (
       <>
-        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} />
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} onWhatsApp={onWhatsApp} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <ActivityTimeline
             tab={tab}
@@ -613,7 +617,7 @@ function TabBody({
         : sortByModified((tab === 'tasks' ? record.tasks : record.notes) as Record<string, unknown>[])
     return (
       <>
-        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} />
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} onWhatsApp={onWhatsApp} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {record.activitiesPending ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-2xl font-medium text-ink-gray-4">
@@ -638,7 +642,7 @@ function TabBody({
     const rows = sortByModified(record.attachments as Record<string, unknown>[])
     return (
       <>
-        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} />
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} onWhatsApp={onWhatsApp} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {record.activitiesPending ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-2xl font-medium text-ink-gray-4">
@@ -655,14 +659,15 @@ function TabBody({
       </>
     )
   }
-  return <WhatsAppTab name={name} />
+  return <WhatsAppTab doctype={doctype} name={name} doc={doc} />
 }
 
 /**
  * `ActivityHeader.vue`: the tab's title and its button — New Email, New Comment, Log a Call, New
- * Note, New Task, or on Activity a New menu. The menu offers Email, Comment, Log a Call, Note and
- * Task and Upload Attachment; Vue's Make a Call is the call panel's (Unit 7) and WhatsApp Message
- * the WhatsApp tab's (`react/activities-4`).
+ * Note, New Task, or on Activity a New menu. The menu offers Email, Comment, Log a Call, Note,
+ * Task, Upload Attachment and, when WhatsApp is enabled, WhatsApp Message (the WhatsApp tab);
+ * Vue's Make a Call is the call panel's (Unit 7). The WhatsApp tab draws its own header
+ * (`WhatsAppTab`).
  */
 function ActivityHeader({
   tab,
@@ -670,12 +675,14 @@ function ActivityHeader({
   onNewComment,
   onActivity,
   onUpload,
+  onWhatsApp,
 }: {
   tab: 'activity' | 'emails' | 'comments' | 'calls' | 'tasks' | 'notes' | 'attachments'
   onNewEmail: () => void
   onNewComment: () => void
   onActivity: (kind: 'task' | 'note' | 'call') => void
   onUpload: () => void
+  onWhatsApp?: () => void
 }) {
   const titles = { activity: 'Activity', emails: 'Emails', comments: 'Comments', calls: 'Calls', tasks: 'Tasks', notes: 'Notes', attachments: 'Attachments' }
   const button = (label: string, onClick: () => void) => (
@@ -734,6 +741,12 @@ function ActivityHeader({
               <Paperclip className="h-4 w-4" />
               Upload Attachment
             </DropdownMenuItem>
+            {onWhatsApp ? (
+              <DropdownMenuItem onSelect={onWhatsApp} data-testid="new-whatsapp">
+                <MessageCircle className="h-4 w-4" />
+                WhatsApp Message
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

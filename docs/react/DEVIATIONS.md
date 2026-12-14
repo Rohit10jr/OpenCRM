@@ -509,3 +509,30 @@ the owner).
 - **Why:** backend_v2 and Vue are the reference; the brief's refusal and sidebar did not exist as
   described.
 - **Status:** Done; the missing feed entries are in the milestone report.
+
+## 24. WhatsApp: the tab checked with the enabled answer replaced in the browser, and the `activities-whatsapp` group
+
+- **Date, milestone:** 14 Dec 2026, `react/activities-4`.
+- **Plan said:** the brief: "with WhatsApp reported disabled, the tab is absent (assert, per user).
+  If the conversation can be shown with stored messages while no call can leave (explain how you
+  made sure): messages render in order with their kinds, a reply-quote, a reaction; sending shows
+  what the backend answers"; screenshots `lead-whatsapp-conversation`, `lead-whatsapp-template-picker`,
+  `lead-whatsapp-send-refused`; "day separators"; the template picker's "list and search".
+- **Done:** backend_v2's switch is `ENABLE_WHATSAPP` in the environment (no settings record), off
+  here, and it also decides whether the tab exists. It was not changed. The group checks the tab is
+  absent as backend_v2 reports it, then answers `whatsapp/enabled/` itself inside the browser (CDP
+  `Fetch.fulfillRequest`; no request reaches the backend for it) so the tab is drawn, while every
+  write still goes to backend_v2 and is refused there ("WhatsApp is not enabled for this
+  deployment.", 403). The messages are stored through the `whatsapp-messages/` resource as the user,
+  which the flag does not gate. Nothing can be sent on: backend_v2 has no provider
+  (`integrations/whatsapp.py` stores a row and publishes a local event; nothing on that path imports
+  an HTTP client), and the browser may reach no host but this machine. `WhatsAppArea.vue` draws no
+  day separators, so there are none. Neither backend serves WhatsApp Templates, so the picker's list
+  is empty and a template send cannot be made from the screen; its payload is unit-tested. The old
+  pending `activities` group had no WhatsApp steps and was deleted in `react/activities-2` (22).
+  `deal-whatsapp-conversation` is taken besides the screenshots the brief names.
+- **Why:** turning WhatsApp on is the owner's (the environment is theirs); the browser-side answer
+  draws the tab without changing anything a later send could use.
+- **Status:** Done; a successful send needs the owner's check (the milestone report proposes the
+  task).
+
