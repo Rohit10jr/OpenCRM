@@ -1,0 +1,109 @@
+import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
+import { LockKeyhole } from 'lucide-react'
+import { toast } from 'sonner'
+import { call, errorMessage } from '@/api/client'
+import {
+  canSubmitPasswordChange,
+  changePasswordHint,
+  PASSWORDS_MATCH,
+} from '@/auth/passwordRules'
+import { Button } from '@/components/ui/button'
+import { PasswordInput } from '@/components/ui/input'
+import { Dialog, DialogContent } from '@/components/ui/primitives'
+
+/**
+ * Change your own password, as `frontend/src/components/Modals/ChangePasswordModal.vue`:
+ * `POST /api/v1/auth/change-password/`. backend_v2 answers every refusal in its own words
+ * (`accounts/services.py`, `change_password`): the same password again, a wrong current
+ * password (which counts toward the account's lockout), a weak new one, and the route's limit
+ * of five calls in five minutes. They show as an error toast, as in Vue.
+ *
+ * Not ported: Vue also ticks the `setup_your_password` onboarding step on success; React has
+ * no onboarding checklist yet (Unit 5).
+ */
+export function ChangePasswordDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+
+  const hint = changePasswordHint(current, next, confirm)
+
+  const update = useMutation({
+    mutationFn: () =>
+      call('crm.api.user.change_password', { old_password: current, new_password: next }),
+    onSuccess: () => {
+      toast.success('Password updated successfully')
+      setCurrent('')
+      setNext('')
+      setConfirm('')
+      onOpenChange(false)
+    },
+    onError: (error) => toast.error(errorMessage(error, 'Failed to update password')),
+  })
+
+  const lock = <LockKeyhole className="h-4 w-4 text-ink-gray-4" />
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent title="Change Password">
+        <div className="flex flex-col gap-4">
+          <PasswordInput
+            name="current-password"
+            placeholder="Current Password"
+            autoComplete="current-password"
+            maxLength={50}
+            icon={lock}
+            value={current}
+            onChange={(event) => setCurrent(event.target.value)}
+          />
+          <PasswordInput
+            name="new-password"
+            placeholder="New Password"
+            autoComplete="new-password"
+            maxLength={50}
+            icon={lock}
+            value={next}
+            onChange={(event) => setNext(event.target.value)}
+          />
+          <PasswordInput
+            name="confirm-password"
+            placeholder="Confirm Password"
+            autoComplete="new-password"
+            maxLength={50}
+            icon={lock}
+            value={confirm}
+            onChange={(event) => setConfirm(event.target.value)}
+          />
+        </div>
+        <div className="mt-5 flex items-center justify-between">
+          <div>
+            {hint ? (
+              <p
+                className={
+                  hint === PASSWORDS_MATCH ? 'text-sm text-green-600' : 'text-sm text-red-600'
+                }
+              >
+                {hint}
+              </p>
+            ) : null}
+          </div>
+          <Button
+            variant="solid"
+            disabled={!canSubmitPasswordChange(current, next, confirm)}
+            loading={update.isPending}
+            onClick={() => update.mutate()}
+          >
+            Update
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
