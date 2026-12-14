@@ -1,6 +1,6 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { call, callGet, callLogout, client } from './client'
+import { call, callGet, callLogout, client, downloadFile, errorMessage, filenameFrom } from './client'
 
 /**
  * The client against a fake axios adapter: what goes on the wire for a table entry, and the
@@ -10,7 +10,7 @@ import { call, callGet, callLogout, client } from './client'
  */
 
 type Sent = { method?: string; url?: string; params?: unknown; data?: unknown; auth?: unknown }
-type Reply = { status: number; data: unknown }
+type Reply = { status: number; data: unknown; headers?: Record<string, string> }
 
 let sent: Sent[]
 let replies: ((config: InternalAxiosRequestConfig) => Reply)[]
@@ -26,7 +26,7 @@ function adapter(config: InternalAxiosRequestConfig) {
     auth: config.headers.Authorization,
   })
   const reply = (replies.shift() ?? (() => ({ status: 200, data: { message: null } })))(config)
-  const response = { ...reply, statusText: '', headers: {}, config }
+  const response = { statusText: '', headers: {}, ...reply, config }
   if (reply.status >= 400) {
     return Promise.reject(
       new AxiosError(`status ${reply.status}`, 'ERR_BAD_REQUEST', config, null, response),
@@ -262,5 +262,44 @@ describe('callLogout', () => {
     expect(sent[0].data).toEqual({ refresh: 'refresh-1' })
     expect(sent[1].data).toEqual({ refresh: 'refresh-2' })
     expect(store.get('crm:refresh_token')).toBe('refresh-2')
+  })
+})
+
+describe('downloadFile', () => {
+  it('sends the export as a GET with its inputs, and answers the bytes and the file name', async () => {
+    replies.push(() => ({
+      status: 200,
+      data: new Blob(['"Sr","ID"\n']),
+      headers: { 'content-disposition': 'attachment; filename="CRM Lead.csv"' },
+    }))
+    const { blob, filename } = await downloadFile('frappe.desk.reportview.export_query', {
+      doctype: 'CRM Lead',
+      file_format_type: 'CSV',
+      fields: '["name"]',
+    })
+    expect(filename).toBe('CRM Lead.csv')
+    expect(await blob.text()).toBe('"Sr","ID"\n')
+    expect(sent[0]).toMatchObject({
+      method: 'GET',
+      url: '/api/v1/leads/export/',
+      params: { file_format_type: 'CSV', fields: '["name"]' },
+    })
+  })
+
+  it('reads a refusal’s JSON out of the blob, so its sentence can be shown', async () => {
+    replies.push(() => ({
+      status: 403,
+      data: new Blob([JSON.stringify({ message: 'No permission for CRM Lead' })]),
+    }))
+    const error = await downloadFile('frappe.desk.reportview.export_query', { doctype: 'CRM Lead' }).catch((e) => e)
+    expect(errorMessage(error)).toBe('No permission for CRM Lead')
+  })
+})
+
+describe('filenameFrom', () => {
+  it('reads a quoted or bare file name, and answers null without one', () => {
+    expect(filenameFrom('attachment; filename="CRM Deal.xlsx"')).toBe('CRM Deal.xlsx')
+    expect(filenameFrom('attachment; filename=deals.csv')).toBe('deals.csv')
+    expect(filenameFrom('')).toBeNull()
   })
 })

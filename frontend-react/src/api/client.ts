@@ -185,6 +185,38 @@ export async function callEnvelope<T = unknown>(path: RoutePath, args: Inputs = 
 }
 
 /**
+ * A call that answers a file (the export): its bytes, and the name from its
+ * `Content-Disposition`. A refusal still arrives as the JSON error body, read into the error
+ * so `errorMessage` gives its sentence.
+ */
+export async function downloadFile(
+  path: RoutePath,
+  args: Inputs = {},
+): Promise<{ blob: Blob; filename: string | null }> {
+  const { method, url, params, data } = resolveRoute(path, args)
+  try {
+    const response = await client.request<Blob>({ method, url, params, data, responseType: 'blob' })
+    const disposition = String(response.headers['content-disposition'] ?? '')
+    return { blob: response.data, filename: filenameFrom(disposition) }
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      try {
+        error.response.data = JSON.parse(await error.response.data.text())
+      } catch {
+        error.response.data = undefined
+      }
+    }
+    throw error
+  }
+}
+
+/** The file name in a `Content-Disposition` header, as `ViewControls.vue` reads it. */
+export function filenameFrom(disposition: string): string | null {
+  const match = disposition.match(/filename="?([^";]+)"?/)
+  return match ? match[1] : null
+}
+
+/**
  * The same as `call`. The method comes from the route table either way; the name is kept
  * so the read-only call sites still say they are reads.
  */

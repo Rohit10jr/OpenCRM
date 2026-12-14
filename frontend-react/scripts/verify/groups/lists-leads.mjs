@@ -304,13 +304,17 @@ export async function run(ctx) {
 
     await step(`Customize Quick Filters is ${isSalesUser ? 'not ' : ''}offered (managers only, as Vue)`, async () => {
       await open(LIST)
+      // More Options is everyone's since it holds Export (`react/lists-5`); the item is not.
       const more = await page.$('button[aria-label="More Options"]')
-      if (isSalesUser) {
-        if (more) throw new Error('a Sales User is offered More Options')
-        return
-      }
       if (!more) throw new Error('no More Options')
       await more.click()
+      await page.waitForSelector('[role="menuitem"]', { timeout: 5000 })
+      const items = await page.$$eval('[role="menuitem"]', (els) => els.map((el) => el.innerText.trim()))
+      if (isSalesUser) {
+        if (items.includes('Customize Quick Filters')) throw new Error(`a Sales User is offered ${items.join(', ')}`)
+        await page.keyboard.press('Escape')
+        return
+      }
       await clickText('[role="menuitem"]', 'Customize Quick Filters')
       await page.waitForSelector('[data-testid="quick-filter-editor"] [data-quick-filter-chip]', { timeout: 5000 })
       const chips = await page.$$eval('[data-quick-filter-chip]', (els) => els.map((el) => el.dataset.quickFilterChip))
@@ -352,6 +356,45 @@ export async function run(ctx) {
       await page.reload({ waitUntil: 'domcontentloaded' })
       await settled()
       if ((await headers()).includes('Website')) throw new Error('Website is back after a reload')
+    })
+
+    await step('drag a column to another place in Columns, see the order after a reload, drag it back', async () => {
+      await open(LIST)
+      /** `ColumnSettings.vue`'s drag: the second column dropped on the third's row, and back. */
+      const drag = async (from, to) => {
+        await page.click('[data-testid="columns-button"]')
+        await page.waitForSelector('[data-column-row]', { timeout: 5000 })
+        // In two parts: the row remembers what is dragged on a render, before the drop reads it.
+        const fire = (index, types) =>
+          page.evaluate(
+            (i, kinds) => {
+              const row = document.querySelectorAll('[data-column-row]')[i]
+              window.__dragTransfer ??= new DataTransfer()
+              for (const type of kinds) {
+                row.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.__dragTransfer }))
+              }
+            },
+            index,
+            types,
+          )
+        await fire(from, ['dragstart'])
+        await sleep(200)
+        await fire(to, ['dragover', 'drop'])
+        await fire(from, ['dragend'])
+        await sleep(200)
+        await page.keyboard.press('Escape')
+      }
+      const was = await headers()
+      await drag(1, 2)
+      const moved = [was[0], was[2], was[1], ...was.slice(3)]
+      await page.waitForFunction((want) => [...document.querySelectorAll('table thead th:not([data-filler])')].slice(1).map((th) => th.innerText.trim()).join('|') === want, { timeout: 10000 }, moved.join('|'))
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await settled()
+      if ((await headers()).join('|') !== moved.join('|')) throw new Error(`after a reload: ${(await headers()).join(', ')}`)
+      console.log(`        ${was[1]} after ${was[2]}, kept after a reload`)
+      await drag(2, 1)
+      await page.waitForFunction((want) => [...document.querySelectorAll('table thead th:not([data-filler])')].slice(1).map((th) => th.innerText.trim()).join('|') === want, { timeout: 10000 }, was.join('|'))
+      await settled()
     })
 
     await step('the Like column likes a lead, and its header shows only liked leads', async () => {

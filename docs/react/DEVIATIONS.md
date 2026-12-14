@@ -288,3 +288,29 @@ the owner).
 - **Why:** Vue is the reference; the brief's wording asked for a count and a dialog Vue does not
   have.
 - **Status:** Done.
+
+## 16. Bulk actions and export, and the `lists-bulk` group
+
+- **Date, milestone:** 14 Dec 2026, `react/lists-5`.
+- **Plan said:** the brief: bulk delete, edit, assign and unassign, export, through their routes;
+  the browser group per user on Leads (and Deals for delete); the old pending `lists` group
+  deleted once each of its steps has a live replacement.
+- **Done:** `ListBulkActions.vue` and its dialogs as `src/list/BulkActions.tsx` and
+  `DeleteDialogs.tsx`, the banner as frappe-ui's `ListSelectBanner`, and Export in More Options
+  (`ExportDialog.tsx`). The export file is fetched with the token by a new `downloadFile` in
+  `src/api/client.ts` (no new dependency). The single-record delete dialog with its linked
+  documents (`DeleteLinkedDocDialog`) lives in `src/list/` and is the one Unit 3's record delete
+  can reuse. A queued bulk delete is followed over the existing socket (`useQueuedDelete.ts`),
+  which connects on backend_v2 unchanged. The `lists-bulk` group also checks Convert to Deal,
+  the single delete through its linked notification, the queued delete of twelve, and two
+  refusals: a task an assignment notification names (every user; decided, `UPSTREAM_BUGS.md` 62)
+  and a contact Administrator created (Sales User and Sales Manager; `SECURITY_MODEL.md`,
+  Contact). The brief's one refusal screenshot, `leads-bulk-delete-refused`, is two named for the
+  screen each shows: `tasks-bulk-delete-refused` (every user) and `contacts-bulk-delete-refused`
+  (Sales User and Sales Manager). Downloads go to a `verify-downloads-…` folder
+  in the temp directory (CDP `Browser.setDownloadBehavior`), swept with the mail logs. The old
+  `lists` group's four steps: bulk delete (now `lists-bulk`), the quick filter row and adding and
+  resizing a column (already in `lists-leads`), and reordering a column, which the old step did
+  with arrows the Columns menu no longer has; it is a new `lists-leads` step that drags the row.
+- **Why:** the brief's checks, plus what Vue's bulk menu and delete dialogs offer on these lists.
+- **Status:** Done.

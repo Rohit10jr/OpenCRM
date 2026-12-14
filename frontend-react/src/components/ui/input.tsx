@@ -50,7 +50,6 @@ export const FormControl = React.forwardRef<
 })
 FormControl.displayName = 'FormControl'
 
-/** `frappe-ui`'s `ErrorMessage`, used at 11 sites. */
 /**
  * frappe-ui's `ErrorMessage`: the message as sanitised HTML, one line per line (`whitespace-
  * pre-line`). Backend messages carry markup (`CRM Organization <strong>Acme</strong> already

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
 import { AlertCircle, ChevronDown, FileText, Loader2, type LucideIcon } from 'lucide-react'
@@ -11,7 +11,7 @@ import { isManager } from '@/components/layout/shell'
 import { useAllViews, useSessionUser } from '@/components/layout/useShellData'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { BulkActions } from './BulkActions'
+import { BulkActions, SelectionBanner } from './BulkActions'
 import { Cell, type CellOverride } from './Cell'
 import { KanbanBoard, type KanbanCardSlots } from './KanbanBoard'
 import { loadMoreColumns, parseList } from './kanban'
@@ -28,6 +28,7 @@ import {
 } from './useViewSettings'
 import { ViewBreadcrumbs } from './ViewBreadcrumbs'
 import { ViewControls } from './ViewControls'
+import { useQueuedDelete } from './useQueuedDelete'
 import { listLanding } from './viewMenu'
 import type { ListSearch } from '@/router'
 
@@ -213,6 +214,16 @@ export function ListView({
   const { getStatus } = useStatuses(statusDoctype)
   const queryClient = useQueryClient()
   const [selection, setSelection] = useState<RowSelectionState>({})
+  // Another list, view or view type starts with nothing selected, as Vue's list view does.
+  useEffect(() => setSelection({}), [doctype, viewType, savedViewName])
+  /** `ListBulkActions.vue`'s `reload`: unselect, and reload the list. */
+  const reloadAfterBulk = () => {
+    setSelection({})
+    void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
+  }
+  const followQueuedDelete = useQueuedDelete(() => {
+    void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
+  })
 
   /**
    * Moving a kanban card to another column writes the board's column field on that record:
@@ -334,7 +345,14 @@ export function ListView({
     ? (value: string) => getStatus(value)?.color
     : undefined
 
-  const selectedCount = Object.keys(selection).length
+  // `getRowId` is the document name, so the selection keys *are* the names.
+  const selected = Object.keys(selection)
+  const selectedCount = selected.length
+  /** The rows on screen, every group's in a group-by view: what Select all selects. */
+  const shownNames = (list.viewType === 'group_by' ? list.groups.flatMap((group) => group.rows) : list.rows).map(
+    (row) => String(row.name),
+  )
+  const allSelected = shownNames.length > 0 && shownNames.every((name) => selection[name])
 
   /**
    * A card's title and fields, drawn as the list draws the same values (the pages' `#title` and
@@ -454,94 +472,106 @@ export function ListView({
         onRefresh={() => void list.refetch()}
         canCustomizeQuickFilters={manager}
         hideColumnsButton={hideColumnsButton}
+        exportList={{
+          doctype,
+          columns: list.columns,
+          defaultFilters,
+          filters: list.params.filters ?? {},
+          orderBy: list.params.order_by ?? list.orderBy,
+          pageLength: list.pageLength,
+          totalCount: list.totalCount,
+          selected,
+        }}
       />
 
-      {selectedCount > 0 ? (
-        <div className="flex items-center gap-3 border-b border-outline-gray-1 bg-surface-gray-1 px-5 py-1.5 text-sm text-ink-gray-6">
-          <span>
-            {selectedCount} {selectedCount === 1 ? 'row' : 'rows'} selected
-          </span>
-          <Button variant="ghost" size="sm" onClick={() => setSelection({})}>
-            Clear
-          </Button>
-          {/* `getRowId` is the document name, so the selection keys *are* the ids. */}
-          <BulkActions
-            doctype={doctype}
-            selected={Object.keys(selection)}
-            onDone={() => setSelection({})}
-          />
-        </div>
-      ) : null}
-
-      <div className="min-h-0 flex-1 overflow-auto px-3 sm:px-5" data-testid="list-body">
-        {list.error ? (
-          <Message icon={AlertCircle} text={errorMessage(list.error)} />
-        ) : list.isPending ? (
-          <Message icon={Loader2} text="Loading…" spin />
-        ) : list.viewType === 'kanban' && !(kanbanNeedsCards && list.kanbanGroups.every((group) => !group.data.length)) ? (
-          <KanbanBoard
-            groups={list.kanbanGroups}
-            titleField={list.payload?.title_field || kanbanTitleField}
-            card={kanbanCard}
-            onCardClick={onRowClick}
-            onCardMove={(name, toColumn) => moveCard.mutateAsync({ name, toColumn })}
-            onColumnsChange={(columns) => changeKanban({ kanban_columns: columns })}
-            onLoadMore={loadMoreKanban}
-            onReloadColumns={() => void reloadKanbanColumns()}
-            onNewClick={onKanbanNew ? (column) => onKanbanNew(column, columnField) : undefined}
-          />
-        ) : list.rows.length === 0 || list.viewType === 'kanban' ? (
-          <EmptyState name={title} icon={EmptyIcon} />
-        ) : renderRows && list.viewType === 'list' ? (
-          renderRows(list.rows, () => void list.refetch())
-        ) : list.viewType === 'group_by' ? (
-          <>
-            {/* One shared header, then a headerless table per group. */}
-            <ListTableHeader
-              columns={list.columns}
-              onResize={(columns) => saveColumns({ columns, rows })}
+      {/* The selection banner floats over the foot of the rows, above the footer. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-auto px-3 sm:px-5" data-testid="list-body">
+          {list.error ? (
+            <Message icon={AlertCircle} text={errorMessage(list.error)} />
+          ) : list.isPending ? (
+            <Message icon={Loader2} text="Loading…" spin />
+          ) : list.viewType === 'kanban' && !(kanbanNeedsCards && list.kanbanGroups.every((group) => !group.data.length)) ? (
+            <KanbanBoard
+              groups={list.kanbanGroups}
+              titleField={list.payload?.title_field || kanbanTitleField}
+              card={kanbanCard}
+              onCardClick={onRowClick}
+              onCardMove={(name, toColumn) => moveCard.mutateAsync({ name, toColumn })}
+              onColumnsChange={(columns) => changeKanban({ kanban_columns: columns })}
+              onLoadMore={loadMoreKanban}
+              onReloadColumns={() => void reloadKanbanColumns()}
+              onNewClick={onKanbanNew ? (column) => onKanbanNew(column, columnField) : undefined}
             />
-            {list.groups.map((group) => (
-              <GroupSection
-                key={group.value || '__empty'}
-                group={group}
-                fieldLabel={list.groupLabel}
-                statusDot={list.groupBy === 'status' && Boolean(getStatusColor)}
-                statusColor={getStatusColor?.(group.value)}
-              >
-                <ListTable
-                  rows={group.rows}
-                  columns={list.columns}
-                  selection={selection}
-                  onSelectionChange={setSelection}
-                  onRowClick={onRowClick}
-                  getStatusColor={getStatusColor}
-                  overrides={cellOverrides}
-                  showHeader={false}
-                  onCellFilter={addCellFilter}
-                  onToggleLike={(row, liked) => toggleLike.mutate({ row, liked })}
-                  sessionUser={sessionUser}
-                  likeFilter={likeFilter}
-                />
-              </GroupSection>
-            ))}
-          </>
-        ) : (
-          <ListTable
-            rows={list.rows}
-            columns={list.columns}
-            selection={selection}
-            onSelectionChange={setSelection}
-            onRowClick={onRowClick}
-            getStatusColor={getStatusColor}
-            overrides={cellOverrides}
-            onResize={(columns) => saveColumns({ columns, rows })}
-            onCellFilter={addCellFilter}
-            onToggleLike={(row, liked) => toggleLike.mutate({ row, liked })}
-            sessionUser={sessionUser}
-            likeFilter={likeFilter}
-          />
-        )}
+          ) : list.rows.length === 0 || list.viewType === 'kanban' ? (
+            <EmptyState name={title} icon={EmptyIcon} />
+          ) : renderRows && list.viewType === 'list' ? (
+            renderRows(list.rows, () => void list.refetch())
+          ) : list.viewType === 'group_by' ? (
+            <>
+              {/* One shared header, then a headerless table per group. */}
+              <ListTableHeader
+                columns={list.columns}
+                onResize={(columns) => saveColumns({ columns, rows })}
+              />
+              {list.groups.map((group) => (
+                <GroupSection
+                  key={group.value || '__empty'}
+                  group={group}
+                  fieldLabel={list.groupLabel}
+                  statusDot={list.groupBy === 'status' && Boolean(getStatusColor)}
+                  statusColor={getStatusColor?.(group.value)}
+                >
+                  <ListTable
+                    rows={group.rows}
+                    columns={list.columns}
+                    selection={selection}
+                    onSelectionChange={setSelection}
+                    onRowClick={onRowClick}
+                    getStatusColor={getStatusColor}
+                    overrides={cellOverrides}
+                    showHeader={false}
+                    onCellFilter={addCellFilter}
+                    onToggleLike={(row, liked) => toggleLike.mutate({ row, liked })}
+                    sessionUser={sessionUser}
+                    likeFilter={likeFilter}
+                  />
+                </GroupSection>
+              ))}
+            </>
+          ) : (
+            <ListTable
+              rows={list.rows}
+              columns={list.columns}
+              selection={selection}
+              onSelectionChange={setSelection}
+              onRowClick={onRowClick}
+              getStatusColor={getStatusColor}
+              overrides={cellOverrides}
+              onResize={(columns) => saveColumns({ columns, rows })}
+              onCellFilter={addCellFilter}
+              onToggleLike={(row, liked) => toggleLike.mutate({ row, liked })}
+              sessionUser={sessionUser}
+              likeFilter={likeFilter}
+            />
+          )}
+        </div>
+
+        {list.viewType !== 'kanban' ? (
+          <SelectionBanner
+            count={selectedCount}
+            allSelected={allSelected}
+            onSelectAll={() => setSelection(Object.fromEntries(shownNames.map((name) => [name, true])))}
+            onUnselectAll={() => setSelection({})}
+          >
+            <BulkActions
+              doctype={doctype}
+              selected={selected}
+              onDone={reloadAfterBulk}
+              onQueuedDelete={followQueuedDelete}
+            />
+          </SelectionBanner>
+        ) : null}
       </div>
 
       {list.viewType !== 'kanban' && !list.isPending && list.rows.length ? (
@@ -553,6 +583,7 @@ export function ListView({
           onLoadMore={list.loadMore}
         />
       ) : null}
+
     </div>
   )
 }
