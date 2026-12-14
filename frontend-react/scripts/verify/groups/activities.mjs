@@ -1,4 +1,4 @@
-/** The activity tabs on a deal: emails, calls, tasks, notes. */
+/** The activity tabs on a deal: calls, tasks, notes. The Emails tab is `activities-emails`'s. */
 export const name = 'activities'
 export const pending = 'unit-4'
 export const signedIn = true
@@ -30,18 +30,6 @@ export async function run(ctx) {
     }
     await tab.click()
   }
-
-  await step('the Emails tab shows the thread and the composer', async () => {
-    await openFirstDeal()
-    await openTab('Emails')
-    // The composer's banner names the unserved send endpoint — its presence is the run-5
-    // policy working, not a failure.
-    await page.waitForFunction(
-      () => /Sending email|No emails on this record/.test(document.body.innerText),
-      { timeout: 15000 },
-    )
-    await shot(page, 'deal-emails-tab')
-  })
 
   await step('the Calls tab renders', async () => {
     await openTab('Calls')
