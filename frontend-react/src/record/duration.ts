@@ -57,3 +57,15 @@ export function parseDuration(text: string): number | null {
 
 /** The words under the field when the text is not a duration (`DurationInput.vue`, short form). */
 export const DURATION_ERROR = 'Invalid format. Try: 1h 30m 45s, 1:30:45, 90s'
+
+/**
+ * `DurationInput.vue`'s `commit()` on leaving the box: an empty box clears the field (`null`);
+ * text that is not a duration shows `DURATION_ERROR` and changes nothing (`seconds` absent);
+ * else the seconds. Focusing or typing in the box again clears the message (`handleFocus`,
+ * `handleInput`).
+ */
+export function durationCommit(text: string): { problem: string; seconds?: number | null } {
+  if (!text.trim()) return { problem: '', seconds: null }
+  const seconds = parseDuration(text)
+  return seconds === null ? { problem: DURATION_ERROR } : { problem: '', seconds }
+}

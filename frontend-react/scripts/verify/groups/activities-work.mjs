@@ -462,7 +462,7 @@ export async function run(ctx) {
     })
 
     // -------------------------------------------------------------- Calls
-    await step('Calls: the empty state, then Log a Call; the row shows the call', async () => {
+    await step('Calls: the empty state, then Log a Call (an invalid duration shows Vue\'s message); the row shows the call', async () => {
       await openTab('leads', lead, 'calls')
       const empty = await page.$eval('[data-testid="timeline-empty"]', (el) => el.innerText)
       if (!empty.includes('No Call History')) throw new Error(`empty state "${empty}"`)
@@ -474,7 +474,26 @@ export async function run(ctx) {
       await typeField('from', `${calls}01`)
       await typeField('to', `${calls}02`)
       await selectField('status', 'Completed')
-      await typeField('duration', '1m 5s')
+      // `DurationInput.vue`: text that is not a duration leaves the box as it was, with the
+      // message under it; focusing the box again clears the message.
+      const durationState = () =>
+        page.evaluate(() => {
+          const box = [...document.querySelectorAll('[role="dialog"]')].pop().querySelector('[data-field="duration"]')
+          return { value: box.querySelector('input').value, text: box.innerText }
+        })
+      await typeField('duration', 'abc')
+      const invalid = await durationState()
+      if (invalid.value !== '' || !invalid.text.includes('Invalid format. Try: 1h 30m 45s, 1:30:45, 90s')) {
+        throw new Error(`after "abc" the duration reads ${JSON.stringify(invalid)}`)
+      }
+      const input = await inDialog('duration')
+      await input.click({ count: 3 })
+      const refocused = await durationState()
+      if (refocused.text.includes('Invalid format')) throw new Error('the message stays once the box is focused again')
+      await input.type('1m 5s')
+      await page.keyboard.press('Tab')
+      const valid = await durationState()
+      if (valid.value !== '1m 5s' || valid.text.includes('Invalid format')) throw new Error(`after "1m 5s" the duration reads ${JSON.stringify(valid)}`)
       await submitDialog('Create')
       await dialogClosed('Create Call Log')
       await page.waitForSelector('[data-testid="call-card"]', { timeout: 15000 })

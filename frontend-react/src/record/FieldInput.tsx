@@ -8,7 +8,7 @@ import { toLocalInput } from '@/lib/format'
 import { flt, formattedCurrency, formattedFloat, formattedPercent, type Sysdefaults } from '@/lib/numberFormat'
 import { cn } from '@/lib/utils'
 import { isSearchable } from '@/api/routes'
-import { DURATION_ERROR, formatDuration, parseDuration } from './duration'
+import { durationCommit, formatDuration } from './duration'
 import { LinkCombobox } from './LinkCombobox'
 import type { PanelField, SelectChoice } from './types'
 
@@ -209,6 +209,7 @@ export function FormattedInput({
   placeholder,
   className,
   ariaLabel,
+  onFocus,
 }: {
   display: string
   editing: string
@@ -217,6 +218,7 @@ export function FormattedInput({
   placeholder?: string
   className?: string
   ariaLabel?: string
+  onFocus?: () => void
 }) {
   const [focused, setFocused] = useState(false)
   const [draft, setDraft] = useState(editing)
@@ -237,6 +239,7 @@ export function FormattedInput({
       onFocus={() => {
         setDraft(editing)
         setFocused(true)
+        onFocus?.()
       }}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
@@ -303,14 +306,11 @@ function DurationInput({
         editing={text}
         placeholder={field.placeholder || '1h 30m 45s'}
         disabled={disabled}
+        onFocus={() => setProblem('')}
         onCommit={(typed) => {
-          if (!typed.trim()) {
-            setProblem('')
-            return onCommit(null)
-          }
-          const seconds = parseDuration(typed)
-          setProblem(seconds === null ? DURATION_ERROR : '')
-          if (seconds !== null) onCommit(seconds)
+          const { problem: message, seconds } = durationCommit(typed)
+          setProblem(message)
+          if (seconds !== undefined) onCommit(seconds)
         }}
       />
       {problem ? <p className="mt-1.5 text-xs text-red-600">{problem}</p> : null}
