@@ -20,6 +20,7 @@ import {
   bulkActionsFor,
   bulkEditValue,
   editableFields,
+  failedUpdateMessage,
   selectionText,
   type BulkAction,
 } from './bulkActions'
@@ -183,7 +184,12 @@ function BulkEditDialog({
         action: 'update',
         data: { [field?.fieldname ?? '']: bulkEditValue(field?.fieldtype ?? '', value) },
       }),
-    onSuccess: onDone,
+    onSuccess: (answer) => {
+      // Records the server would not update come back by name; Vue reads no answer.
+      const failed = failedUpdateMessage(answer)
+      if (failed) toast.error('Bulk Operation Failed', { description: failed })
+      onDone()
+    },
     onError: (error) => toast.error(errorMessage(error)),
   })
 

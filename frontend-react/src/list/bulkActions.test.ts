@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bulkActionsFor,
   bulkEditValue,
+  failedUpdateMessage,
   editableFields,
   exportFallbackName,
   exportInputs,
@@ -69,6 +70,17 @@ describe('bulkEditValue', () => {
 
   it('sends a Check’s No as 0: backend_v2 refuses null for a Check, and 0 is what No means', () => {
     expect(bulkEditValue('Check', 'No')).toBe(0)
+  })
+})
+
+describe('the bulk update answer', () => {
+  it('names the records not updated', () => {
+    expect(failedUpdateMessage(['CRM-LEAD-1', 'CRM-LEAD-2'])).toBe('Failed to update 2 documents: CRM-LEAD-1, CRM-LEAD-2')
+  })
+
+  it('has nothing to say when every record was updated, or when the update was queued', () => {
+    expect(failedUpdateMessage([])).toBeNull()
+    expect(failedUpdateMessage(null)).toBeNull()
   })
 })
 

@@ -617,6 +617,10 @@ the user notices a difference:
   or cancel because CRM Task … is linked with CRM Notification …". React shows them in an error
   toast titled "Bulk Operation Failed" (upstream's title for the same outcome). Vue reads no
   answer and closes the dialog as if everything went (`PARITY_EXCEPTIONS.md` PE-40, A-91 F7).
+* **A bulk edit with records the server did not update says so.** The inline answer is the
+  names it did not update (a lead set to a lost status with no lost reason, say); React shows
+  "Failed to update {n} documents: {names}" in a "Bulk Operation Failed" toast. Vue reads no
+  answer and closes the dialog. A queued edit (twenty or more) answers nothing to show.
 * **A queued bulk delete (more than ten) reports its progress and outcome.** The worker sends
   `progress` and `msgprint` over the socket; React shows "Deleting <DocType>" with the count in
   a toast, then the outcome ("Deleted all documents successfully", or the failure), and reloads

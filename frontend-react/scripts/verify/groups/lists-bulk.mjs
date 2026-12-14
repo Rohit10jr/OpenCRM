@@ -289,6 +289,36 @@ export async function run(ctx) {
       }
     })
 
+    await step('Leads: Bulk Edit to a lost status without a reason names each record not updated; none changes', async () => {
+      await open(LEADS_LIST)
+      await select(abc())
+      await bulkAction('Edit')
+      await page.waitForSelector('[data-testid="bulk-edit-dialog"]', { timeout: 5000 })
+      await page.click('[data-testid="bulk-edit-field"]')
+      await page.waitForSelector('[data-field-picker] [data-value="status"]', { timeout: 5000 })
+      await page.click('[data-field-picker] [data-value="status"]')
+      // Status is a Link: search the statuses and pick Junk, a lost one.
+      await page.waitForSelector('[data-testid="bulk-edit-value"] button', { timeout: 5000 })
+      await page.click('[data-testid="bulk-edit-value"] button')
+      await page.waitForSelector('input[placeholder="Search CRM Lead Status…"]', { timeout: 5000 })
+      await page.type('input[placeholder="Search CRM Lead Status…"]', 'Junk')
+      await page.waitForFunction(() => [...document.querySelectorAll('li button')].some((b) => b.innerText.trim().startsWith('Junk')), { timeout: 8000 })
+      await page.evaluate(() => [...document.querySelectorAll('li button')].find((b) => b.innerText.trim().startsWith('Junk')).click())
+      const write = waitFor('POST', '/api/v1/leads/bulk-update/')
+      await clickText('[data-testid="bulk-edit-dialog"] button', 'Update 3 Records')
+      const answer = (await (await write).json()).message
+      if ([...(answer ?? [])].sort().join() !== [...abc()].sort().join()) throw new Error(`answered ${JSON.stringify(answer)}`)
+      await waitForToast('Failed to update 3 documents')
+      const shown = (await toasts()).find((t) => t.includes('Bulk Operation Failed')) ?? ''
+      if (!abc().every((n) => shown.includes(n))) throw new Error(`the toast reads ${shown}`)
+      console.log(`        ${shown.replace(/\n/g, ' / ')}`)
+      for (const n of abc()) {
+        const { message } = await asUser('GET', `/api/v1/leads/${n}/`)
+        if (message?.status !== 'New') throw new Error(`${n} is ${message?.status}`)
+      }
+      await dismissToasts()
+    })
+
     await step('Leads: Assign To assigns the Sales User to all three (API)', async () => {
       await open(LEADS_LIST)
       await select(abc())

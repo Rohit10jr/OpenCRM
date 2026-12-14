@@ -65,6 +65,15 @@ export function failedDeleteMessage(answer: unknown): string | null {
 }
 
 /**
+ * The inline bulk update's answer is the names it did not update (null when queued). Worded as
+ * the bulk delete's outcome is ("Failed to delete {n} documents: {names}").
+ */
+export function failedUpdateMessage(answer: unknown): string | null {
+  if (!Array.isArray(answer) || !answer.length) return null
+  return `Failed to update ${answer.length} documents: ${answer.join(', ')}`
+}
+
+/**
  * `EditValueModal.vue`, `updateValues`: a Check's Yes/No as 1/0, any other empty value as null.
  * Vue's `fieldVal || null` also turns a Check's 0 into null, which backend_v2 refuses for a
  * Check on every record; here "No" is sent as 0 (VUE_DIVERGENCES 39).
