@@ -161,10 +161,14 @@ export async function run(ctx) {
     me = await directoryUser(page)
     if (!me) throw new Error('the users directory has no row for the signed-in user')
     const boot = await apiGet(page, '/api/v1/boot/', 'POST')
+    // Vue's rule: finished once this browser's flag says so, or every stored step is completed.
     const onboarding = await apiGet(page, '/api/v1/onboarding/status/')
     const steps = onboarding?.frappecrm_onboarding_status
-    const onboardingDone =
-      Array.isArray(steps) && steps.length > 0 && steps.every((s) => s.completed || s.skipped)
+    const flagged = await page.evaluate(
+      (user) => localStorage.getItem(`isOnboardingStepsCompletedfrappecrm${user}`) === 'true',
+      me.name,
+    )
+    const onboardingDone = flagged || (Array.isArray(steps) && steps.length > 0 && steps.every((s) => s.completed))
     const expected = expectedEntries({
       role: me.role,
       narrow: false,
