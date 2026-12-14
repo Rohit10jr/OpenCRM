@@ -67,6 +67,7 @@ export function ListView({
   kanbanActions,
   onKanbanNew,
   kanbanNeedsCards = false,
+  onLoaded,
 }: {
   doctype: string
   title: string
@@ -99,6 +100,8 @@ export function ListView({
   onKanbanNew?: (column: string, columnField: string) => void
   /** `Tasks.vue` draws the board only when it has a card, and the empty state otherwise. */
   kanbanNeedsCards?: boolean
+  /** After each load, with the rows and the view type: where a page reads `?open=` (`openFromUrl.ts`). */
+  onLoaded?: (rows: DocRow[], viewType: string) => void
 }) {
   const navigate = useNavigate()
   const search = useSearch({ strict: false }) as ListSearch
@@ -151,6 +154,10 @@ export function ListView({
   })
   const filters = list.filters
   const savedView = list.savedView
+  const loaded = !list.isPending && !list.error
+  useEffect(() => {
+    if (loaded) onLoaded?.(list.rows, list.viewType)
+  }, [loaded, list.rows, list.viewType, onLoaded])
   const settings = useViewSettings({
     doctype,
     viewType: list.viewType,
