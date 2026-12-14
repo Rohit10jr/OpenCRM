@@ -644,7 +644,7 @@ function ListFooter({
 }
 
 /** `EmptyState.vue`, with the page's name. */
-function EmptyState({ name, icon: Icon }: { name: string; icon: LucideIcon }) {
+export function EmptyState({ name, icon: Icon }: { name: string; icon: LucideIcon }) {
   return (
     <div className="flex h-full w-full justify-center" data-testid="list-empty">
       <div className="mt-[20vh] flex w-1/3 flex-col items-center gap-3">

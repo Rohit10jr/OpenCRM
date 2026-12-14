@@ -5,6 +5,7 @@ import { Avatar, Checkbox } from '@/components/ui/primitives'
 import { useUsers } from '@/list/useLookups'
 import { toLocalInput } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { isSearchable } from '@/api/routes'
 import { LinkCombobox } from './LinkCombobox'
 import type { PanelField, SelectChoice } from './types'
 
@@ -332,15 +333,11 @@ function LinkInput({
   disabled?: boolean
   onCreate?: (text: string, close: () => void) => void
 }) {
-  // A Link's `options` is always the target doctype name; the array shape is Select's.
-  const target = typeof field.options === 'string' ? field.options : ''
+  const target = linkSearchTarget(field)
 
-  /**
-   * A Link target this backend does not model falls back to free text, which is what the
-   * value is anyway — a picker that can never return a result is a field the user cannot
-   * fill.
-   */
-  if (!target || UNMODELLED_LINK_TARGETS.has(target)) {
+  // A Link to a record type with no search route falls back to free text, which is what the
+  // value is anyway: a picker that can never return a result is a field the user cannot fill.
+  if (!target) {
     return (
       <TextLike
         field={field}
@@ -365,14 +362,15 @@ function LinkInput({
 }
 
 /**
- * Frappe core doctypes the stock layouts link to and this port deliberately does not
- * model (`PORT_PLAN.md` section 3: *"Link to Frappe's Currency / Address — not
- * modelled"*). All three appear in the stock Quick Entry layout and all three 404.
- *
- * A list rather than a probe only so the console stays clean; the `isError` branch above
- * is what actually makes it safe.
+ * The record type a Link field searches, or null when backend_v2 serves no search for it.
+ * Salutation, Gender, Currency and Address were free text while the first port did not model
+ * them; backend_v2 serves all four with a search route, as Vue's `Link` expects.
  */
-const UNMODELLED_LINK_TARGETS = new Set(['Salutation', 'Gender', 'Currency', 'Address'])
+export function linkSearchTarget(field: Pick<PanelField, 'options'>): string | null {
+  // A Link's `options` is always the target doctype name; the array shape is Select's.
+  const target = typeof field.options === 'string' ? field.options : ''
+  return target && isSearchable(target) ? target : null
+}
 
 const selectClass = cn(
   'h-8 w-full truncate rounded border border-transparent bg-transparent px-2 text-base text-ink-gray-8',

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/input'
 import { keys } from '@/api/queryKeys'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { AddressModal } from './AddressModal'
 import { evaluateDependsOn } from './dependsOn'
 import { FieldLayoutForm } from './FieldLayoutForm'
 import type { PanelField, PanelSection } from './types'
@@ -56,6 +57,11 @@ export type CreateBehaviour = {
   errorText?: (error: unknown) => string
   /** Errors under the form, as Vue's `ErrorMessage`, rather than as a toast; no Cancel. */
   inlineErrors?: boolean
+  /**
+   * The Address field's Create New and Edit open the Address form (`ContactModal.vue`'s and
+   * `OrganizationModal.vue`'s `showAddressModal`); a new address becomes the field's value.
+   */
+  addressActions?: boolean
 }
 
 export function CreateModal({
@@ -85,6 +91,8 @@ export function CreateModal({
 }) {
   const [draft, setDraft] = useState<Record<string, unknown>>(defaults ?? {})
   const [error, setError] = useState<string | null>(null)
+  /** The Address form: closed (undefined), creating (null) or editing an address. */
+  const [address, setAddress] = useState<string | null | undefined>(undefined)
   const { create, update } = useDocMutations(doctype)
   const queryClient = useQueryClient()
   const custom = useMutation({
@@ -198,6 +206,19 @@ export function CreateModal({
             ) : (
               <FieldLayoutForm
                 sections={sections}
+                linkActions={
+                  behaviour?.addressActions
+                    ? {
+                        address: {
+                          create: (_text, close) => {
+                            setAddress(null)
+                            close()
+                          },
+                          edit: (value) => setAddress(value),
+                        },
+                      }
+                    : undefined
+                }
                 doc={draft}
                 onChange={(fieldname, value) =>
                   setDraft((current) => ({ ...current, [fieldname]: value }))
@@ -223,6 +244,15 @@ export function CreateModal({
             </Button>
           </div>
         </form>
+        {/* Inside the dialog, so it stacks over it, and outside the form, so its submit is its own. */}
+        {behaviour?.addressActions ? (
+          <AddressModal
+            open={address !== undefined}
+            onOpenChange={(next) => !next && setAddress(undefined)}
+            name={address ?? null}
+            onCreated={(created) => setDraft((current) => ({ ...current, address: created }))}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )

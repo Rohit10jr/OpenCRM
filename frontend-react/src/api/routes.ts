@@ -186,6 +186,8 @@ export type ServedRoute = {
   readonly on?: readonly DocType[]
   /** The input naming the document; it becomes `<name>` and leaves the inputs. */
   readonly nameFrom?: string
+  /** The input naming a child row of the document; it becomes `<row>` and leaves the inputs. */
+  readonly rowFrom?: string
   /**
    * A reshaped body. `set_value`: `fieldname` and `value` become `{[fieldname]: value}`
    * (`fieldname` may itself be an object of values, as Frappe's `set_value` allows).
@@ -384,6 +386,14 @@ export const ROUTES = {
     nameFrom: 'docname',
     on: LINKED_DOCUMENTS,
   },
+  /** `Organization.vue`'s rename: `new_name` (and `merge`) in the body; answers the new name. */
+  'frappe.client.rename_doc': {
+    method: 'POST',
+    route: '/api/v1/<resource>/<name>/rename/',
+    resourceFrom: 'doctype',
+    nameFrom: 'old_name',
+    on: RECORD_SCREENS,
+  },
   'frappe.desk.like.toggle_like': {
     method: 'POST',
     route: '/api/v1/<resource>/<name>/toggle-like/',
@@ -399,6 +409,43 @@ export const ROUTES = {
   },
 
   // CONTACTS, SALES
+  /** `useContactFields`' `createNew`: the contact in the route; `field` and `value` in the body. */
+  'crm.api.contact.create_new': {
+    method: 'POST',
+    route: '/api/v1/contacts/<name>/create-new-email-or-phone/',
+    nameFrom: 'contact',
+  },
+  /**
+   * `useContactFields`' `editOption` and `deleteOption`: Vue sends `frappe.client.set_value` and
+   * `frappe.client.delete` on the `Contact Email` or `Contact Phone` row; backend_v2 serves them
+   * through the row's contact (PORT_MAP CONTACTS, DECISIONS 60), the value as `{fieldname: value}`.
+   */
+  'frappe.client.set_value/Contact Email': {
+    method: 'PATCH',
+    route: '/api/v1/contacts/<name>/email-ids/<row>/',
+    nameFrom: 'contact',
+    rowFrom: 'name',
+    body: 'set_value',
+  },
+  'frappe.client.delete/Contact Email': {
+    method: 'DELETE',
+    route: '/api/v1/contacts/<name>/email-ids/<row>/',
+    nameFrom: 'contact',
+    rowFrom: 'name',
+  },
+  'frappe.client.set_value/Contact Phone': {
+    method: 'PATCH',
+    route: '/api/v1/contacts/<name>/phone-nos/<row>/',
+    nameFrom: 'contact',
+    rowFrom: 'name',
+    body: 'set_value',
+  },
+  'frappe.client.delete/Contact Phone': {
+    method: 'DELETE',
+    route: '/api/v1/contacts/<name>/phone-nos/<row>/',
+    nameFrom: 'contact',
+    rowFrom: 'name',
+  },
   'crm.api.contact.get_linked_deals': {
     method: 'GET',
     route: '/api/v1/contacts/<name>/linked-deals/',
@@ -705,6 +752,12 @@ export function resolveRoute(path: RoutePath, args: Inputs = {}): ResolvedReques
     const name = take(inputs, entry.nameFrom)
     if (missing(name)) throw new RouteError(`${path} needs \`${entry.nameFrom}\``)
     url = url.replace('<name>', encodeName(String(name)))
+  }
+
+  if (entry.rowFrom) {
+    const row = take(inputs, entry.rowFrom)
+    if (missing(row)) throw new RouteError(`${path} needs \`${entry.rowFrom}\``)
+    url = url.replace('<row>', encodeURIComponent(String(row)))
   }
 
   let body: Inputs | unknown = inputs

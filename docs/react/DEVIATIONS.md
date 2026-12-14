@@ -369,3 +369,33 @@ the owner).
   Administrator's assigning it to them left there.
 - **Why:** Vue is the reference, and the stock layouts and seed lack what the brief's steps need.
 - **Status:** Done.
+
+## 19. The contact and organization records, and the `records-contact-org` group
+
+- **Date, milestone:** 14 Dec 2026, `react/records-3`.
+- **Plan said:** the brief: the contact's emails and phones through `contacts/<name>/create-new/`,
+  `set-as-primary/` and the row routes; the address field and dialog as `AddressModal.vue`; the
+  image uploaded "as Vue sends it"; the old pending `records` group replaced or its steps listed as
+  dropped.
+- **Done:** backend_v2 serves `create_new` as `contacts/<name>/create-new-email-or-phone/`
+  (PORT_MAP CONTACTS), which is used. There is no `AddressModal.vue`: Vue opens `DoctypeModal.vue`
+  on the Address (`showAddressModal`), and React's `AddressModal` is that dialog for an Address,
+  on the record and in New Contact and New Organization. A Link to Address, Salutation, Gender or
+  Currency is now a search (backend_v2 serves all four); it was a text box. The image and logo are
+  sent private (`is_private` 1, folder Home), frappe-ui's `FileUploader` default, which `Contact.vue`
+  and `Organization.vue` do not change; the lead's image (`react/records-1`) is still sent public,
+  which this milestone leaves as it is. The route table can now carry a child row's name
+  (`<row>`), and the address check tries such routes. A contact and an organization lose the like
+  button, the Assign To and the call button React's header had: `Contact.vue` and
+  `Organization.vue` have none of them. `LinkedDeals.tsx`, `RelatedLists.tsx`, `CallButton.tsx`
+  and the side panel's Linked documents list are gone; `LinkedDocs.tsx` is `LikeButton.tsx`.
+  The old `records` group is deleted: its contact and organization "opens with its own panel"
+  steps are `records-contact-org`'s first steps for each (opened by address; opening a row from
+  the Contacts and Organizations lists is `lists-pages`' step), and "an organization shows its
+  deals and contacts" is its Deals and Contacts step. In the group a Sales User's delete of the
+  organization is refused by the backend (a deal of Administrator's the user cannot see still
+  links to it); the other two delete it. The deleted organization's step takes a ninth screenshot
+  for the Sales User, `organization-delete-refused`.
+- **Why:** Vue and backend_v2 are the reference; the brief named a route and a component by
+  names they do not have.
+- **Status:** Done.

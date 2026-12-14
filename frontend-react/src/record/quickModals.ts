@@ -53,6 +53,7 @@ export const contactModal: CreateBehaviour = {
   inlineErrors: true,
   // `insertContact`'s `onError`: the first message.
   errorText: (error) => errorMessages(error)[0] ?? errorMessage(error),
+  addressActions: true,
 }
 
 /** `validateRequiredFields`: the mandatory fields left empty, then the email and the mobile. */
@@ -88,6 +89,7 @@ export const organizationModal: CreateBehaviour = {
   initial: () => ({ no_of_employees: '1-10' }),
   inlineErrors: true,
   errorText: (error) => errorMessages(error)[0] ?? errorMessage(error),
+  addressActions: true,
 }
 
 /**

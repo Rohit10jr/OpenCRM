@@ -42,6 +42,8 @@ const WRITE = process.argv.includes('--write')
 
 /** The sample names each `<name>` is tried with: a plain one, and one with a slash. */
 const SAMPLE_NAMES = ['sample-name', 'R/GA']
+/** The sample child row a `<row>` is tried with. */
+const SAMPLE_ROW = 'row-1'
 
 const failures = []
 const fail = (message) => failures.push(message)
@@ -136,7 +138,10 @@ function sampleUrls(entry) {
       }
     }
   }
-  return urls
+  // A child row's route reads the document's name and then the row's.
+  return urls.map((sample) =>
+    sample.url?.includes('<row>') ? { ...sample, row: SAMPLE_ROW, url: sample.url.replace('<row>', SAMPLE_ROW) } : sample,
+  )
 }
 
 let checkedUrls = 0
@@ -161,7 +166,7 @@ for (const [dottedPath, entry] of Object.entries(ROUTES)) {
     // name matches any text, so a mistyped action (`users/signatur/`) would otherwise pass
     // as a read of a user named `signatur`.
     const captured = route ? Object.values(route.regex.exec(sample.url).groups ?? {}) : []
-    const expected = sample.name ? [sample.name] : []
+    const expected = [sample.name, sample.row].filter(Boolean)
     if (!route) fail(`${where}: ${entry.method} ${sample.url} matches no route backend_v2 serves`)
     else if (JSON.stringify(captured) !== JSON.stringify(expected)) {
       fail(
