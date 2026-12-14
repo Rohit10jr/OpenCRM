@@ -369,6 +369,14 @@ export const ROUTES = {
     nameFrom: 'docname',
     on: LINKED_DOCUMENTS,
   },
+  /** `useDocument`'s permissions (`data/document.js`): `{ permissions: { read, write, delete, … } }`. */
+  'frappe.client.get_doc_permissions': {
+    method: 'GET',
+    route: '/api/v1/<resource>/<name>/permissions/',
+    resourceFrom: 'doctype',
+    nameFrom: 'docname',
+    on: LINKED_DOCUMENTS,
+  },
   'crm.api.doc.remove_linked_doc_reference': {
     method: 'POST',
     route: '/api/v1/<resource>/<name>/linked-documents/',
@@ -492,6 +500,11 @@ export const ROUTES = {
     nameFrom: 'name',
     on: LEAD_DEAL,
   },
+  /**
+   * frappe-ui's `FileUploader` with no record (`Lead.vue`'s image): a file attached to nothing,
+   * `files/upload/` (multipart; `is_private` in the form).
+   */
+  'upload_file/unattached': { method: 'POST', route: '/api/v1/files/upload/' },
   /** Multipart: `doctype` from the form goes into the route; `docname` stays in the form. */
   upload_file: {
     method: 'POST',
