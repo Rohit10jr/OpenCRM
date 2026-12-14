@@ -314,3 +314,31 @@ the owner).
   with arrows the Columns menu no longer has; it is a new `lists-leads` step that drags the row.
 - **Why:** the brief's checks, plus what Vue's bulk menu and delete dialogs offer on these lists.
 - **Status:** Done.
+
+## 17. The lead record: like, rename, the Select and Date steps, and the `records-lead` group
+
+- **Date, milestone:** 14 Dec 2026, `react/records-1`.
+- **Plan said:** the brief: the Lead record as `Lead.vue`, with **like** and **rename**; the
+  browser group edits "a text field, a select, a link (search), a date", checks like/unlike and
+  rename, and takes nine screenshots per user.
+- **Done:** `Lead.vue` has no like button and no rename (likes are a list column in Vue; only
+  `Organization.vue` renames). The like button React already had in the record header is kept,
+  as the brief lists it, and recorded (VUE_DIVERGENCES 40); nothing is built for rename: the
+  group's step checks instead that the title follows First Name, which is how a lead's shown
+  name changes in Vue. The stock lead layouts (side panel, Data Fields) hold no Select and a
+  lead has no editable Date field at all (its dates are SLA fields, read-only). The group adds
+  `no_of_employees` (a Select) to `CRM Lead-Side Panel` through the API for its run and writes
+  the stored layout back at the end (also on Ctrl-C, through a registered clean-up; a process
+  killed outright leaves the field on the layout, and the next run then neither adds nor removes
+  it: it has to be taken off by hand). The Date
+  control is left to `records-2`, where a deal has Expected Closure Date. The group makes its
+  own `ZZ verify Rec …` leads per user (worked, converted, deleted, and one of Administrator's a
+  Sales User must be refused), posts a comment with hostile HTML through the API, and removes
+  only its own records (`ZZ verify Rec …`), not every `ZZ verify` one, since another run may be
+  at work on its own; it does not touch the user's saved views; a tenth screenshot, `lead-not-permitted`, is taken for the
+  Sales User. The old pending `records` group's two lead steps (open, assign) are now in
+  `records-lead`; its contact and organization wait no longer matches a list address
+  (`/…/view/list`).
+- **Why:** Vue is the reference, and the brief's step list asked for fields the stock lead
+  does not have.
+- **Status:** Done.

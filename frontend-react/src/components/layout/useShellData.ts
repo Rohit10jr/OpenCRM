@@ -39,6 +39,8 @@ export type CrmSettings = {
   dropdown_items?: DropdownItem[]
   /** `Exact` swaps a list's relative times and their dates (`timestampCell`). */
   crm_timeline_timestamp_format?: string
+  /** `Newest First` turns the record timeline over (`useTimelinePreferences`). */
+  crm_timeline_sort_order?: string
 }
 
 export function useCrmSettings() {

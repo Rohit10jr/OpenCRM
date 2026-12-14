@@ -1,33 +1,57 @@
+import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { call, callGet } from '@/api/client'
+import { toast } from 'sonner'
+import { call, callEnvelope, callGet } from '@/api/client'
 import { useDoc } from '@/api/hooks'
 import { keys } from '@/api/queryKeys'
+import { useCrmSettings } from '@/components/layout/useShellData'
+import { loadErrorToast, missingMandatory, saveErrorToasts, type MetaField } from './recordState'
 import type { ActivitiesPayload, PanelSection } from './types'
 
 /**
- * Everything one record screen reads and writes.
- *
- * The Vue equivalent is `data/document.js`'s `useDocument` — a `createDocumentResource`
- * plus caches for assignees, permissions and form scripts, ~300 lines with a
- * module-level `documentsCache` keyed by doctype and name. None of that is needed here:
- * TanStack Query *is* the cache, and its key is the doctype and name.
- *
- * **Doctype-agnostic on purpose.** Contact and Organization record screens are the next
- * two callers, and the only thing that differs between them is the doctype string.
+ * Everything one record screen reads and writes: `data/document.js`'s `useDocument` (the
+ * document, its assignees and permissions, the save with its checks and messages) and the
+ * page's side-panel layout and timeline. TanStack Query is the cache, keyed by doctype and
+ * name.
  */
-/** The two doctypes `crm.api.activities.get_activities` resolves (`activities.py:458`). */
+/** The two record types that have a timeline (`<resource>/<name>/activities/`). */
 const DOCTYPES_WITH_ACTIVITIES = new Set(['CRM Deal', 'CRM Lead'])
+
+type DoctypeMeta = { docs?: { name: string; title_field?: string; fields?: MetaField[] }[] }
+
+export type DocPermissions = {
+  read?: boolean
+  write?: boolean
+  delete?: boolean
+  create?: boolean
+}
+
+/** Under `['activities', name]`, which the tabs that add to the timeline invalidate. */
+export const activitiesKey = (doctype: string, name: string) => ['activities', name, doctype] as const
 
 export function useRecord(doctype: string, name: string) {
   const queryClient = useQueryClient()
+  const docKey = keys.doc.one(doctype, name)
 
-  const doc = useDoc(doctype, name)
+  const doc = useDoc(doctype, name, { retry: false })
 
-  /**
-   * The side panel's layout. Cached hard: it is site-wide configuration, identical for
-   * every record of a doctype, and re-fetching it per record would be one request per
-   * navigation for data that changes when an admin edits a settings screen.
-   */
+  // `useDocument`'s `onError`: a missing or refused record is also said in a toast.
+  useEffect(() => {
+    if (!doc.error) return
+    const message = loadErrorToast(doc.error)
+    if (message) toast.error(message)
+  }, [doc.error])
+
+  /** The doctype's fields (`stores/meta.js`): the title field and the mandatory check. */
+  const meta = useQuery({
+    queryKey: ['doctype_meta', doctype],
+    queryFn: () =>
+      callEnvelope<DoctypeMeta>('frappe.desk.form.load.getdoctype', { doctype, with_parent: 1 }),
+    staleTime: Infinity,
+  })
+  const doctypeMeta = meta.data?.docs?.find((row) => row.name === doctype)
+
+  /** The side panel's layout: site-wide configuration, the same for every record of a type. */
   const sections = useQuery({
     queryKey: ['sidepanel', doctype],
     queryFn: () =>
@@ -41,39 +65,65 @@ export function useRecord(doctype: string, name: string) {
   const assignees = useQuery({
     queryKey: ['assignees', doctype, name],
     queryFn: () => callGet<string[]>('crm.api.doc.get_assigned_users', { doctype, name }),
-    enabled: Boolean(name),
+    enabled: Boolean(name) && doc.isSuccess,
   })
 
-  /**
-   * `get_activities` looks the name up as a deal, then as a lead, and 404s otherwise
-   * (`activities.py:454`) — there is no activity feed for a contact or an organization.
-   * Asking anyway produced a 404 per record screen, which is how this was found.
-   */
+  /** `frappe.client.get_doc_permissions`, which decides the Delete button (`canDelete`). */
+  const permissions = useQuery({
+    queryKey: ['permissions', doctype, name],
+    queryFn: () =>
+      callGet<{ permissions: DocPermissions }>('frappe.client.get_doc_permissions', {
+        doctype,
+        docname: name,
+      }),
+    enabled: Boolean(name) && doc.isSuccess,
+  })
+
+  const settings = useCrmSettings()
+  const newestFirst = settings.data?.crm_timeline_sort_order === 'Newest First'
+
   const activities = useQuery({
-    queryKey: ['activities', name],
-    queryFn: () => callGet<ActivitiesPayload>('crm.api.activities.get_activities', { name }),
-    enabled: Boolean(name) && DOCTYPES_WITH_ACTIVITIES.has(doctype),
+    queryKey: activitiesKey(doctype, name),
+    queryFn: () =>
+      callGet<ActivitiesPayload>('crm.api.activities.get_activities', { doctype, name }),
+    enabled: Boolean(name) && DOCTYPES_WITH_ACTIVITIES.has(doctype) && doc.isSuccess,
   })
 
   /**
-   * Save one field.
-   *
-   * `frappe.client.set_value` rather than a `PUT` of the whole document, because that is
-   * what the Vue side panel sends and because a whole-document write would clobber a
-   * field someone else changed while this screen was open.
+   * `document.save.submit`: the changed fields in one `set_value`, after the mandatory check.
+   * The screen shows the new values at once and puts the old ones back if the server refuses,
+   * as `createDocumentResource` does; the toasts are `useDocument`'s.
    */
-  const updateField = useMutation({
-    mutationFn: ({ fieldname, value }: { fieldname: string; value: unknown }) =>
-      call('frappe.client.set_value', { doctype, name, fieldname, value }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: keys.doc.one(doctype, name) })
-      // A status or owner change reorders the list this record was opened from.
+  const save = useMutation({
+    mutationFn: async (changes: Record<string, unknown>) => {
+      const current = (queryClient.getQueryData(docKey) ?? {}) as Record<string, unknown>
+      const missing = missingMandatory(doctypeMeta?.fields ?? [], { ...current, ...changes })
+      if (missing.length) {
+        throw new MandatoryCheck(`Mandatory fields required: ${missing.join(', ')}`)
+      }
+      return call('frappe.client.set_value', { doctype, name, fieldname: changes })
+    },
+    onMutate: async (changes) => {
+      await queryClient.cancelQueries({ queryKey: docKey })
+      const previous = queryClient.getQueryData(docKey)
+      queryClient.setQueryData(docKey, (old: Record<string, unknown> | undefined) =>
+        old ? { ...old, ...changes } : old,
+      )
+      return { previous }
+    },
+    onSuccess: (saved) => {
+      if (saved && typeof saved === 'object') queryClient.setQueryData(docKey, saved)
+      toast.success('Document updated successfully')
+    },
+    onError: (error, _changes, context) => {
+      queryClient.setQueryData(docKey, context?.previous)
+      if (error instanceof MandatoryCheck) toast.error(error.message)
+      else saveErrorToasts(error).forEach((message) => toast.error(message))
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: docKey })
       queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
-      queryClient.invalidateQueries({ queryKey: ['activities', name] })
-      // Assignment is a server-side consequence of some field writes, not only of an
-      // explicit assign — an owner change can rewrite `_assign` — so the header's avatars
-      // have to be refetched too.
-      queryClient.invalidateQueries({ queryKey: ['assignees', doctype, name] })
+      queryClient.invalidateQueries({ queryKey: activitiesKey(doctype, name) })
     },
   })
 
@@ -81,19 +131,28 @@ export function useRecord(doctype: string, name: string) {
     activities.data ?? []
 
   return {
-    doc: doc.data,
+    doc: doc.data as Record<string, unknown> | undefined,
     isPending: doc.isPending,
     error: doc.error,
+    reload: () => doc.refetch(),
+    titleField: doctypeMeta?.title_field,
     sections: sections.data ?? [],
+    reloadSections: () => sections.refetch(),
     assignees: assignees.data ?? [],
+    permissions: permissions.data?.permissions ?? {},
     activities: activityEntries,
     calls,
     notes,
     tasks,
     attachments,
-    activitiesPending: activities.isFetching,
-    /** Whether this doctype has an activity feed at all — see the query above. */
+    activitiesPending: activities.isPending && activities.fetchStatus !== 'idle',
+    reloadActivities: () => activities.refetch(),
+    newestFirst,
+    /** Whether this doctype has a timeline at all. */
     hasActivities: DOCTYPES_WITH_ACTIVITIES.has(doctype),
-    updateField,
+    save,
   }
 }
+
+/** `useDocument`'s `checkMandatory` refusing a save before anything is sent. */
+class MandatoryCheck extends Error {}

@@ -189,6 +189,27 @@ describe('resolveRoute', () => {
     expect(() => resolveRoute('no.such.path')).toThrow(RouteError)
   })
 
+  it('sends the record type of a timeline, which get_activities alone did not carry', () => {
+    expect(resolveRoute('crm.api.activities.get_activities', { doctype: 'CRM Lead', name: 'CRM-LEAD-1' })).toEqual({
+      method: 'GET',
+      url: '/api/v1/leads/CRM-LEAD-1/activities/',
+    })
+    expect(() => resolveRoute('crm.api.activities.get_activities', { name: 'CRM-LEAD-1' })).toThrow(RouteError)
+  })
+
+  it('reads a record’s permissions with its type and name in the route', () => {
+    expect(resolveRoute('frappe.client.get_doc_permissions', { doctype: 'CRM Lead', docname: 'L-1' })).toEqual({
+      method: 'GET',
+      url: '/api/v1/leads/L-1/permissions/',
+    })
+  })
+
+  it('uploads a file attached to nothing to files/upload/', () => {
+    const form = new FormData()
+    form.append('is_private', '0')
+    expect(resolveRoute('upload_file/unattached', form)).toMatchObject({ method: 'POST', url: '/api/v1/files/upload/' })
+  })
+
   it('gives the refresh route', () => {
     expect(routeUrl('token/refresh')).toBe('/api/v1/auth/token/refresh/')
   })

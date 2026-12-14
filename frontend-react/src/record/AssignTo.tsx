@@ -1,157 +1,219 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Check, Plus } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
+import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Avatar, Tooltip } from '@/components/ui/primitives'
+import { Avatar, Popover, PopoverContent, PopoverTrigger, Switch, Tooltip } from '@/components/ui/primitives'
 import { useUsers } from '@/list/useLookups'
-import { cn } from '@/lib/utils'
+import { assignmentDiff, ownerAfterAssignment } from './assignment'
 
 /**
- * Who a record is assigned to, and changing it.
- *
- * The two halves use different endpoints and are not symmetrical:
- *
- *   add     `frappe.desk.form.assign_to.add` — creates a ToDo
- *   remove  `crm.api.doc.remove_assignments` — **cancels** it, rather than deleting
- *
- * That asymmetry is upstream's and is load-bearing: a cancelled ToDo grants no access but
- * keeps the audit trail, where a delete would lose it (`doc.py:266`). Worth knowing before
- * anyone "tidies" the remove path into a delete.
+ * Who a record is assigned to, and changing it: `AssignTo.vue` with `AssignToBody.vue`. The
+ * header shows the assignees (one as an avatar and name, several as overlapping avatars) or an
+ * "Assign To" button; it opens a panel where people are added through a search of the CRM users
+ * (the signed-in user left out: the "Assign To Me" switch is for that) and removed with their
+ * chip's ×. Nothing is sent until the panel closes: then the removed are unassigned
+ * (`remove_assignments`, which cancels their ToDo) and the added assigned (`assign_to.add`),
+ * and on a lead or deal the owner follows (`ownerAfterAssignment`).
  */
 export function AssignTo({
   doctype,
   name,
   assignees,
+  ownerField,
+  owner,
+  onOwnerChange,
 }: {
   doctype: string
   name: string
   assignees: string[]
+  /** `lead_owner` or `deal_owner`; the other record types have no owner to follow. */
+  ownerField?: string
+  owner?: string | null
+  onOwnerChange?: (owner: string) => void
 }) {
   const { users, getUser } = useUsers()
+  const { user: me } = useSession()
   const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<string[]>([])
+  const [picking, setPicking] = useState(false)
   const [search, setSearch] = useState('')
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['assignees', doctype, name] })
-    // `_assign` is a column on the list, so the row's avatars are stale too.
     queryClient.invalidateQueries({ queryKey: ['list', doctype] })
-    // An assignment is a tracked field change, so it also lands in the record's timeline.
     queryClient.invalidateQueries({ queryKey: ['activities', name] })
+    queryClient.invalidateQueries({ queryKey: ['doc', doctype, name] })
   }
 
-  const assign = useMutation({
-    mutationFn: (user: string) =>
-      // `assign_to` is a list even for one user — that is the endpoint's shape, not a
-      // convenience.
-      call('frappe.desk.form.assign_to.add', { doctype, name, assign_to: [user] }),
-    onSuccess: refresh,
-    onError: (error) => toast.error(errorMessage(error, 'Could not assign')),
-  })
+  async function apply(before: string[], after: string[]) {
+    const { added, removed } = assignmentDiff(before, after)
+    if (!added.length && !removed.length) return
+    try {
+      if (removed.length) {
+        await call('crm.api.doc.remove_assignments', { doctype, name, assignees: removed })
+      }
+      if (added.length) {
+        await call('frappe.desk.form.assign_to.add', { doctype, name, assign_to: added })
+      }
+    } catch (error) {
+      toast.error(errorMessage(error))
+      refresh()
+      return
+    }
+    if (ownerField) {
+      const outcome = ownerAfterAssignment({
+        ownerField,
+        owner,
+        removed,
+        assignees: after,
+        nameOf: (user) => getUser(user).full_name || user,
+      })
+      if (outcome.save !== undefined) onOwnerChange?.(outcome.save)
+      if (outcome.message) toast.info(outcome.message)
+    }
+    refresh()
+  }
 
-  const unassign = useMutation({
-    mutationFn: (user: string) =>
-      call('crm.api.doc.remove_assignments', { doctype, name, assignees: [user] }),
-    onSuccess: refresh,
-    onError: (error) => toast.error(errorMessage(error, 'Could not unassign')),
-  })
-
-  const assigned = new Set(assignees)
-  const busy = assign.isPending || unassign.isPending
+  const add = (user: string) => setDraft((current) => (current.includes(user) ? current : [...current, user]))
+  const remove = (user: string) => setDraft((current) => current.filter((name) => name !== user))
 
   const needle = search.trim().toLowerCase()
-  const matching = needle
-    ? users.filter((user) =>
-        `${user.full_name ?? ''} ${user.name}`.toLowerCase().includes(needle),
-      )
-    : users
+  const options = users.filter(
+    (user) =>
+      user.name !== me &&
+      (!needle || `${user.full_name ?? ''} ${user.name}`.toLowerCase().includes(needle)),
+  )
+  const assignedToMe = Boolean(me && draft.includes(me))
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" title="Assigned to" disabled={busy}>
-          {assignees.length ? (
-            <span className="flex -space-x-1">
-              {assignees.slice(0, 3).map((id) => {
-                const user = getUser(id)
-                return (
-                  <Tooltip key={id} text={user.full_name}>
-                    <span>
-                      <Avatar image={user.user_image} label={user.full_name} size="md" />
-                    </span>
-                  </Tooltip>
-                )
-              })}
-            </span>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) {
+          setDraft(assignees)
+        } else {
+          setPicking(false)
+          setSearch('')
+          void apply(assignees, draft)
+        }
+      }}
+    >
+      <PopoverTrigger asChild>
+        <div className="flex items-center" data-testid="assign-to">
+          {assignees.length === 1 ? (
+            <Button variant="subtle" title="Assigned to">
+              <Tooltip text={assignees[0]}>
+                <span className="flex items-center gap-2 text-base">
+                  <Avatar image={getUser(assignees[0]).user_image} label={getUser(assignees[0]).full_name} />
+                  <span className="truncate">{getUser(assignees[0]).full_name}</span>
+                </span>
+              </Tooltip>
+            </Button>
+          ) : assignees.length > 1 ? (
+            <button type="button" title="Assigned to" className="mr-1.5 flex cursor-pointer flex-row-reverse items-center">
+              {[...assignees].reverse().map((assignee) => (
+                <Tooltip key={assignee} text={assignee}>
+                  <span data-name={assignee}>
+                    <Avatar
+                      className="-mr-1.5 ring-2 ring-white transition hover:z-10 hover:scale-110"
+                      image={getUser(assignee).user_image}
+                      label={getUser(assignee).full_name}
+                    />
+                  </span>
+                </Tooltip>
+              ))}
+            </button>
           ) : (
-            <>
-              <Plus className="h-4 w-4" />
-              Assign
-            </>
+            <Button variant="subtle" title="Assigned to">
+              Assign To
+            </Button>
           )}
-        </Button>
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
-        <DropdownMenuLabel>Assign to</DropdownMenuLabel>
-
-        {/*
-          Filtered in the browser, not through `search_link` the way the Link picker is.
-          `get_users` returns the CRM users — tens, not thousands — and they are already
-          fetched and cached for every avatar on screen. Searching the server for a list we
-          are holding would be a round trip to answer a question we can answer.
-
-          `onKeyDown` stops Radix's typeahead stealing the keystrokes: a menu treats letters
-          as jump-to-item, which would move focus off the input mid-word.
-        */}
-        {users.length > 8 ? (
-          <div className="px-1.5 pb-1.5">
-            <Input
-              autoFocus
-              value={search}
-              placeholder="Search people…"
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => event.stopPropagation()}
-            />
+        </div>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="flex w-[min(470px,calc(100vw-1rem))] flex-col gap-2 p-3"
+        data-testid="assign-to-panel"
+      >
+        <div className="text-base text-ink-gray-5">Assign To</div>
+        <div
+          role="button"
+          tabIndex={0}
+          data-testid="assignees"
+          onClick={() => setPicking((current) => !current)}
+          className="flex min-h-12 w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg bg-surface-gray-2 p-1.5 pb-5"
+        >
+          {draft.map((assignee) => (
+            <Tooltip key={assignee} text={assignee}>
+              <div
+                className="flex cursor-pointer items-center rounded-full border border-outline-gray-1 bg-surface-white p-0.5 text-sm text-ink-gray-6"
+                data-assignee={assignee}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <Avatar image={getUser(assignee).user_image} label={getUser(assignee).full_name} size="sm" />
+                <div className="ml-1">{getUser(assignee).full_name}</div>
+                <Button
+                  variant="ghost"
+                  className="m-1 h-4 w-4 rounded-full p-0"
+                  aria-label={`Remove ${assignee}`}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    remove(assignee)
+                  }}
+                >
+                  <X className="h-3 w-3 text-ink-gray-6" />
+                </Button>
+              </div>
+            </Tooltip>
+          ))}
+        </div>
+        {picking ? (
+          <div className="rounded border border-outline-gray-2 p-1.5" data-testid="assign-picker">
+            <Input autoFocus value={search} placeholder="John Doe" onChange={(event) => setSearch(event.target.value)} />
+            <ul className="mt-1.5 max-h-56 overflow-y-auto">
+              {options.map((user) => (
+                <li key={user.name}>
+                  <button
+                    type="button"
+                    data-user={user.name}
+                    onClick={() => {
+                      add(user.name)
+                      setPicking(false)
+                      setSearch('')
+                    }}
+                    className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-base text-ink-gray-9 hover:bg-surface-gray-2"
+                  >
+                    <Avatar image={user.user_image} label={user.full_name} size="sm" />
+                    <Tooltip text={user.name}>
+                      <span className="truncate">{user.full_name || user.name}</span>
+                    </Tooltip>
+                  </button>
+                </li>
+              ))}
+              {options.length === 0 ? <li className="px-2 py-1.5 text-sm text-ink-gray-4">No results found</li> : null}
+            </ul>
           </div>
         ) : null}
-
-        {matching.map((user) => {
-          const isAssigned = assigned.has(user.name)
-          return (
-            <button
-              key={user.name}
-              type="button"
-              disabled={busy}
-              // Not a DropdownMenuCheckboxItem: assigning several people in a row is the
-              // normal case, and Radix closes the menu on select.
-              onClick={() =>
-                isAssigned ? unassign.mutate(user.name) : assign.mutate(user.name)
-              }
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-base text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
-            >
-              <Avatar image={user.user_image} label={user.full_name} size="sm" />
-              <span className="flex-1 truncate">{user.full_name || user.name}</span>
-              <Check
-                className={cn('h-4 w-4 shrink-0', isAssigned ? 'opacity-100' : 'opacity-0')}
-              />
-            </button>
-          )
-        })}
-        {matching.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-ink-gray-4">
-            {users.length ? 'Nobody matches that.' : 'No CRM users to assign to.'}
-          </p>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <div className="flex items-center justify-between gap-2">
+          <div
+            className="cursor-pointer select-none text-base text-ink-gray-5"
+            onClick={() => me && (assignedToMe ? remove(me) : add(me))}
+          >
+            Assign To Me
+          </div>
+          <Switch
+            checked={assignedToMe}
+            aria-label="Assign To Me"
+            onCheckedChange={(checked) => me && (checked ? add(me) : remove(me))}
+          />
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }

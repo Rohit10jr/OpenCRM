@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
-import { EditorContent, useEditor } from '@tiptap/react'
+import { useEffect, useRef, useState } from 'react'
+import { EditorContent, Node, mergeAttributes, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Bold, Italic, List, ListOrdered, Strikethrough } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { matchMention, type MentionItem } from './mentions'
 
 /**
  * The TipTap editor itself, in its own module **so that TipTap is its own chunk**.
@@ -15,28 +16,128 @@ import { cn } from '@/lib/utils'
  * Nothing but the editor belongs in here. `RichTextView` in particular must not — it is
  * needed to *render* a timeline that may contain no editor at all.
  */
+
+/**
+ * frappe-ui's mention node (`molecules/editor/extensions/mention`), written here on TipTap's
+ * own `Node` because the package's mention extension is not a dependency of this app: an
+ * inline atom stored as `<span class="mention" data-type="mention" data-id="<user>"
+ * data-label="<name>">@<name></span>`, the markup the backend reads to notify the user
+ * (`backend_v2/activities/comments.py`, `extract_mentions`).
+ */
+const Mention = Node.create({
+  name: 'mention',
+  group: 'inline',
+  inline: true,
+  selectable: true,
+  atom: true,
+  addAttributes() {
+    return {
+      id: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-id'),
+        renderHTML: (attributes) => (attributes.id ? { 'data-id': attributes.id } : {}),
+      },
+      label: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-label'),
+        renderHTML: (attributes) => (attributes.label ? { 'data-label': attributes.label } : {}),
+      },
+    }
+  },
+  parseHTML() {
+    return [{ tag: 'span[data-type="mention"]' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return [
+      'span',
+      mergeAttributes(HTMLAttributes, { class: 'mention', 'data-type': 'mention' }),
+      `@${HTMLAttributes['data-label'] || HTMLAttributes['data-id'] || ''}`,
+    ]
+  },
+  renderText({ node }) {
+    return `@${node.attrs.label || node.attrs.id || ''}`
+  },
+})
+
+type Suggestion = { query: string; from: number; to: number; index: number }
+
 export default function RichTextEditorImpl({
   value,
   placeholder,
   disabled,
   onChange,
   className,
+  mentions,
+  toolbarEnd,
 }: {
   value: string
   placeholder?: string
   disabled?: boolean
   onChange: (html: string) => void
   className?: string
+  /** Who `@` offers; no list, no mentions. */
+  mentions?: MentionItem[]
+  /** Controls drawn at the end of the toolbar (the comment box's attach button). */
+  toolbarEnd?: React.ReactNode
 }) {
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
+  // The key handler is registered once with the editor; it reads the current state from here.
+  const live = useRef<{ suggestion: Suggestion | null; options: MentionItem[]; pick: (item: MentionItem) => void }>({
+    suggestion: null,
+    options: [],
+    pick: () => {},
+  })
+
+  // Read through a ref: the editor keeps the handlers it was made with, and the users arrive later.
+  const mentionsRef = useRef(mentions)
+  mentionsRef.current = mentions
+
+  const findSuggestion = (instance: Editor) => {
+    if (!mentionsRef.current?.length) return setSuggestion(null)
+    const { $from, empty } = instance.state.selection
+    if (!empty) return setSuggestion(null)
+    const before = $from.parent.textBetween(Math.max(0, $from.parentOffset - 60), $from.parentOffset, undefined, '￼')
+    const query = matchMention(before)
+    if (query === null) return setSuggestion(null)
+    setSuggestion((current) => ({
+      query,
+      from: $from.pos - query.length - 1,
+      to: $from.pos,
+      index: current && current.query === query ? current.index : 0,
+    }))
+  }
+
   const editor = useEditor({
-    extensions: [StarterKit],
+    extensions: mentions ? [StarterKit, Mention] : [StarterKit],
     content: value,
     editable: !disabled,
-    onUpdate: ({ editor: instance }) => onChange(instance.getHTML()),
+    onUpdate: ({ editor: instance }) => {
+      onChange(instance.getHTML())
+      findSuggestion(instance)
+    },
+    onSelectionUpdate: ({ editor: instance }) => findSuggestion(instance),
     editorProps: {
       attributes: {
         class:
           'prose prose-sm max-w-none min-h-24 px-2 py-1.5 focus:outline-none text-ink-gray-8',
+      },
+      handleKeyDown: (_view, event) => {
+        const { suggestion: open, options, pick } = live.current
+        if (!open || !options.length) return false
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          const step = event.key === 'ArrowDown' ? 1 : -1
+          setSuggestion({ ...open, index: (open.index + step + options.length) % options.length })
+          return true
+        }
+        if (event.key === 'Enter' || event.key === 'Tab') {
+          pick(options[open.index] ?? options[0])
+          return true
+        }
+        if (event.key === 'Escape') {
+          setSuggestion(null)
+          return true
+        }
+        return false
       },
     },
   })
@@ -50,10 +151,29 @@ export default function RichTextEditorImpl({
     }
   }, [editor, value])
 
+  const options = suggestion
+    ? (mentions ?? [])
+        .filter((item) => `${item.label} ${item.value}`.toLowerCase().includes(suggestion.query.toLowerCase()))
+        .slice(0, 10)
+    : []
+  const pick = (item: MentionItem) => {
+    if (!editor || !suggestion) return
+    editor
+      .chain()
+      .focus()
+      .insertContentAt({ from: suggestion.from, to: suggestion.to }, [
+        { type: 'mention', attrs: { id: item.value, label: item.label } },
+        { type: 'text', text: ' ' },
+      ])
+      .run()
+    setSuggestion(null)
+  }
+  live.current = { suggestion, options, pick }
+
   if (!editor) return null
 
   return (
-    <div className={cn('rounded border border-outline-gray-2 bg-surface-white', className)}>
+    <div className={cn('relative rounded border border-outline-gray-2 bg-surface-white', className)}>
       <div className="flex items-center gap-0.5 border-b border-outline-gray-1 px-1 py-1">
         <ToolbarButton
           label="Bold"
@@ -85,6 +205,7 @@ export default function RichTextEditorImpl({
           active={editor.isActive('orderedList')}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         />
+        {toolbarEnd}
       </div>
 
       {editor.isEmpty && placeholder ? (
@@ -93,6 +214,34 @@ export default function RichTextEditorImpl({
         </p>
       ) : null}
       <EditorContent editor={editor} />
+      {suggestion && options.length ? (
+        <ul
+          role="listbox"
+          data-testid="mention-list"
+          className="absolute bottom-full left-2 z-50 mb-1 max-h-60 w-64 overflow-y-auto rounded-lg border border-outline-gray-1 bg-surface-white p-1 shadow-lg"
+        >
+          {options.map((item, index) => (
+            <li key={item.value}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={index === suggestion.index}
+                data-mention={item.value}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  pick(item)
+                }}
+                className={cn(
+                  'flex w-full flex-col rounded px-2 py-1 text-left text-base text-ink-gray-8 hover:bg-surface-gray-2',
+                  index === suggestion.index && 'bg-surface-gray-2',
+                )}
+              >
+                <span className="truncate">{item.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   )
 }

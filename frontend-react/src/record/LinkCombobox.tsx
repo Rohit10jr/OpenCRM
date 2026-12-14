@@ -25,6 +25,9 @@ export function LinkCombobox({
   placeholder,
   disabled,
   onChange,
+  renderValue,
+  renderOption,
+  filters,
 }: {
   /** The target doctype — a Link field's `options`. */
   doctype: string
@@ -32,6 +35,12 @@ export function LinkCombobox({
   placeholder?: string
   disabled?: boolean
   onChange: (value: string | null) => void
+  /** How the chosen value is drawn (a user's name and avatar, rather than the address). */
+  renderValue?: (value: string) => React.ReactNode
+  /** How a result is drawn, likewise. */
+  renderOption?: (value: string) => React.ReactNode
+  /** The Link's `filters` (`link_filters`), sent with the search as Vue's `Link` sends them. */
+  filters?: Record<string, unknown>
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -45,12 +54,13 @@ export function LinkCombobox({
   }, [search])
 
   const results = useQuery({
-    queryKey: ['search_link', doctype, debounced],
+    queryKey: ['search_link', doctype, debounced, filters ?? null],
     queryFn: () =>
       callGet<{ value: string; description: string }[]>('frappe.desk.search.search_link', {
         doctype,
         txt: debounced,
         page_length: 10,
+        ...(filters ? { filters } : {}),
       }),
     enabled: open && Boolean(doctype),
     // Results for a given search term do not change while a popover is open.
@@ -85,7 +95,9 @@ export function LinkCombobox({
               value ? 'text-ink-gray-8' : 'text-ink-gray-4',
             )}
           >
-            <span className="flex-1 truncate">{value || placeholder || 'Select…'}</span>
+            <span className="flex-1 truncate">
+              {value ? (renderValue ? renderValue(value) : value) : placeholder || 'Select…'}
+            </span>
           </button>
         </PopoverTrigger>
 
@@ -126,7 +138,7 @@ export function LinkCombobox({
                 className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-base text-ink-gray-7 hover:bg-surface-gray-2"
               >
                 <span className="min-w-0 flex-1 truncate">
-                  {row.value}
+                  {renderOption ? renderOption(row.value) : row.value}
                   {row.description ? (
                     <span className="ml-2 text-sm text-ink-gray-4">{row.description}</span>
                   ) : null}
