@@ -405,6 +405,9 @@ export function ListView({
             ...viewFields(list.savedView ?? list.standard),
             ...onScreen,
             type: list.viewType,
+            // A board's column field goes with it, as `view.value` carries it (`status` by
+            // default): a kanban view stored without one has no columns.
+            ...(list.viewType === 'kanban' ? { column_field: columnField } : {}),
             ...(kanban.change ?? {}),
             ...(pendingColumns
               ? {
