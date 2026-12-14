@@ -304,7 +304,7 @@ export function RecordScreen({
                 onImage={(image) => saveFields({ image })}
               />
             ) : null}
-            {doc.sla_status || !profile ? <SlaSection doc={doc} onUpdateField={(field, value) => saveFields({ [field]: value })} /> : null}
+            {doc.sla_status ? <SlaSection doc={doc} onUpdateField={(field, value) => saveFields({ [field]: value })} /> : null}
             {asideTop}
             <SidePanel
               sections={record.sections}
