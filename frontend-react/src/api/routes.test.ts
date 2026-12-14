@@ -300,6 +300,20 @@ describe('resolveRoute', () => {
     })
   })
 
+  it('reads a call log’s details, and adds a note or a task to it, with the call in the route', () => {
+    expect(resolveRoute('crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log', { name: 'be4a0f4a' })).toEqual({
+      method: 'GET',
+      url: '/api/v1/call-logs/be4a0f4a/details/',
+    })
+    expect(
+      resolveRoute('crm.integrations.api.add_task_to_call_log', { call_sid: 'be4a0f4a', task: { name: 7, title: 'T' } }),
+    ).toEqual({
+      method: 'POST',
+      url: '/api/v1/call-logs/be4a0f4a/add-task/',
+      data: { task: { name: 7, title: 'T' } },
+    })
+  })
+
   it('renames a record with its type and old name in the route', () => {
     expect(
       resolveRoute('frappe.client.rename_doc', { doctype: 'CRM Organization', old_name: 'Acme', new_name: 'Acme Ltd' }),

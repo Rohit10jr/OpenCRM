@@ -627,6 +627,12 @@ export const ROUTES = {
     method: 'GET',
     route: '/api/v1/whatsapp/installed/',
   },
+  /** `CallArea.vue` and `CallLogDetailModal.vue`: the call with its lead or deal, notes, tasks and recording path. */
+  'crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log': {
+    method: 'GET',
+    route: '/api/v1/call-logs/<name>/details/',
+    nameFrom: 'name',
+  },
   'crm.integrations.api.add_note_to_call_log': {
     method: 'POST',
     route: '/api/v1/call-logs/<name>/add-note/',
