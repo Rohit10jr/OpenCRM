@@ -5,8 +5,10 @@
  * More and the page sizes, opening a lead, and Create Lead with its errors.
  *
  * Its data is made through the API as Administrator (`leads-data.mjs`) and removed at the
- * end, and at the start of the next run when this one stops early. Columns are saved on the
- * user's own standard view; the group puts that view back as it found it.
+ * end, and at the start of the next run when this one stops early. Columns, and a filter or
+ * sort chosen on the list (not one the address carries), are saved on the user's own standard
+ * view; the group starts it from no filter, the default sort and the default columns, leaves it
+ * so after each step, and puts it back as it found it.
  */
 import { VERIFY_USERS } from '../config.mjs'
 import { addCleanup } from '../cleanup.mjs'
@@ -137,18 +139,28 @@ export async function run(ctx) {
     console.log(`        ${all.length} leads made; this user should see ${expected.length}`)
   })
 
-  // The user's standard view of the leads list, which the column steps write; put back at
-  // the end (or removed, when there was none).
+  // The user's standard view of the leads list, which the filter, sort and column steps write;
+  // put back at the end (or removed, when there was none).
   let standardBefore = null
   await step('note the user’s own standard view of the leads list', async () => {
     await open(LIST)
     const views = await apiAsUser('GET', `/api/v1/views/?doctype=${encodeURIComponent('CRM Lead')}`)
     standardBefore =
       views.find((view) => view.is_standard && view.dt === 'CRM Lead' && (view.type || 'list') === 'list') ?? null
-    if (standardBefore && JSON.parse(standardBefore.columns || '[]').length) {
-      // Start from the default columns, so the header check reads what the doctype gives.
+    if (standardBefore) {
+      // Start from the default columns, no filter and the default sort, so the steps read what
+      // the doctype gives.
       await apiAsUser('POST', STANDARD_VIEW_ROUTE, {
-        view: { ...standardBefore, name: undefined, doctype: 'CRM Lead', columns: '', rows: '', load_default_columns: true },
+        view: {
+          ...standardBefore,
+          name: undefined,
+          doctype: 'CRM Lead',
+          columns: '',
+          rows: '',
+          load_default_columns: true,
+          filters: {},
+          order_by: '',
+        },
       })
     }
     console.log(`        ${standardBefore ? `view ${standardBefore.name}` : 'none'}`)
@@ -226,6 +238,12 @@ export async function run(ctx) {
       await page.click('[data-testid="sort-button"]')
       await clickText('[data-testid="sort-popover"] button', 'Clear Sort')
       await page.waitForFunction(() => !new URLSearchParams(location.search).get('order_by'), { timeout: 8000 })
+      // The sort was saved with the filters on screen, the address's among them: clear those
+      // too, so the list opens as it did.
+      const cleared = page.waitForResponse((r) => r.url().includes(STANDARD_VIEW_ROUTE) && r.request().method() === 'POST', { timeout: 10000 })
+      await page.click('button[aria-label="Clear All Filters"]')
+      await cleared
+      await settled()
     })
 
     // ---------------------------------------------------------------- filters

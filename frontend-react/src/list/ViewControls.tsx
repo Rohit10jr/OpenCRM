@@ -1,33 +1,29 @@
 import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
-import { LayoutGrid, List as ListIcon, MoreHorizontal, RefreshCw, Rows3, SlidersHorizontal } from 'lucide-react'
-import type { DocField, Filters, ListColumn, SavedView, ViewType } from '@/api/types'
+import { ChevronDown, MoreHorizontal, RefreshCw, Rows3, SlidersHorizontal } from 'lucide-react'
+import type { DocField, ListColumn, SavedView, ViewType } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { ColumnMenu } from './ColumnMenu'
+import { FieldPicker } from './FieldPicker'
 import { FilterControl } from './FilterEditor'
 import { KanbanSettings } from './KanbanSettings'
 import { QuickFilterBar, QuickFilterEditor, useQuickFilters } from './QuickFilters'
 import { SortControl } from './SortControl'
-import type { ColumnChange } from './useColumnSettings'
 import { useFilterableFields, useGroupByFields, useSortOptions } from './useFieldOptions'
 import type { ListFilter } from './useListView'
-import { ViewPicker } from './ViewPicker'
+import type { ColumnChange } from './useViewSettings'
 
 /**
  * The list toolbar, `ViewControls.vue`'s wide layout: the quick filters on the left; on the
- * right Refresh, Group By (group-by view), Filter, Sort (not on kanban), Kanban Settings or
- * Columns, and More Options. Sort and filter options come from the curated
+ * right Save Changes and Cancel (a saved view changed on screen), Refresh, Group By (group-by
+ * view), Filter, Sort (not on kanban), Kanban Settings or Columns, and More Options. Sort and filter options come from the curated
  * `sort_options` and `get_filterable_fields`; the column candidates from the doctype's meta.
  */
 export function ViewControls({
@@ -38,7 +34,11 @@ export function ViewControls({
   orderBy,
   onOrderByChange,
   groupBy,
+  groupByLabel,
   onGroupByChange,
+  viewChanged = false,
+  onSaveChanges,
+  onCancelChanges,
   views,
   savedViewName,
   fields,
@@ -61,8 +61,17 @@ export function ViewControls({
   onFiltersChange: (filters: ListFilter[]) => void
   orderBy: string
   onOrderByChange: (orderBy: string | undefined) => void
-  groupBy?: string
+  groupBy: string
+  /** The group-by field's label, as the list answered it. */
+  groupByLabel?: string
   onGroupByChange: (fieldname: string) => void
+  /**
+   * A saved view changed on screen and the user may save it (`viewUpdated && route.query.view
+   * && (!view.public || isManager())`): Save Changes and Cancel.
+   */
+  viewChanged?: boolean
+  onSaveChanges?: () => void
+  onCancelChanges?: () => void
   views: SavedView[]
   savedViewName?: string
   /** Field metadata from the payload — the kanban card's candidates. */
@@ -109,6 +118,16 @@ export function ViewControls({
       />
       <div className="h-6 border-l border-outline-gray-2" />
       <div className="flex items-center gap-2">
+        {viewChanged ? (
+          <div className="flex items-center gap-2 border-r border-outline-gray-2 pr-2" data-testid="view-changed">
+            <Button variant="subtle" onClick={onCancelChanges}>
+              Cancel
+            </Button>
+            <Button variant="subtle" onClick={onSaveChanges}>
+              Save Changes
+            </Button>
+          </div>
+        ) : null}
         <Tooltip text="Refresh">
           <Button
             variant="subtle"
@@ -123,24 +142,22 @@ export function ViewControls({
         </Tooltip>
 
         {viewType === 'group_by' ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="subtle">
+          // `GroupBy.vue`: the field grouped on, and the others to choose from.
+          <FieldPicker
+            options={groupByFields
+              .filter((field) => field.fieldname !== groupBy)
+              .map((field) => ({ label: field.label ?? field.fieldname, value: field.fieldname }))}
+            onSelect={(option) => onGroupByChange(option.value)}
+            align="end"
+            trigger={
+              <Button variant="subtle" data-testid="group-by-button">
                 <Rows3 className="h-4 w-4" />
-                Group By
+                {/* The label the list answered, as `GroupBy.vue` reads `group_by_field`. */}
+                {`Group By: ${groupByLabel ?? groupByFields.find((field) => field.fieldname === groupBy)?.label ?? groupBy}`}
+                <ChevronDown className="h-4 w-4" />
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
-              <DropdownMenuLabel>Group rows by</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={groupBy ?? 'owner'} onValueChange={onGroupByChange}>
-                {groupByFields.map((field) => (
-                  <DropdownMenuRadioItem key={field.fieldname} value={field.fieldname}>
-                    {field.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            }
+          />
         ) : null}
 
         <FilterControl fields={filterableFields} filters={filters} onChange={onFiltersChange} />
@@ -188,76 +205,6 @@ export function ViewControls({
           </DropdownMenu>
         ) : null}
       </div>
-    </div>
-  )
-}
-
-/**
- * The view switch and the saved views, at the left of the header where Vue's breadcrumbs
- * (`ViewBreadcrumbs.vue`) put them. Saved views are `react/lists-3`'s.
- */
-export function ViewSwitch({
-  doctype,
-  basePath,
-  allowed,
-  viewType,
-  views,
-  savedViewName,
-  onSelectView,
-  onDeleteView,
-  savedFilters,
-  orderBy,
-  canSave,
-}: {
-  doctype: string
-  basePath: string
-  allowed: ViewType[]
-  viewType: ViewType
-  views: SavedView[]
-  savedViewName?: string
-  onSelectView: (name?: string) => void
-  onDeleteView: (name: string) => void
-  savedFilters: Filters
-  orderBy: string
-  canSave: boolean
-}) {
-  const labels: Record<ViewType, { label: string; icon: typeof ListIcon }> = {
-    list: { label: 'List', icon: ListIcon },
-    group_by: { label: 'Group By', icon: Rows3 },
-    kanban: { label: 'Kanban', icon: LayoutGrid },
-  }
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex items-center gap-1">
-        {allowed.map((type) => {
-          const { label, icon: Icon } = labels[type]
-          return (
-            <Link
-              key={type}
-              to={type === 'list' ? basePath : `${basePath}/$viewType`}
-              params={{ viewType: type }}
-              className={cn(
-                'flex items-center gap-1.5 rounded px-2 py-1 text-base text-ink-gray-6 hover:bg-surface-gray-2',
-                viewType === type && 'bg-surface-gray-3 font-medium text-ink-gray-8',
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </Link>
-          )
-        })}
-      </div>
-      <ViewPicker
-        doctype={doctype}
-        views={views}
-        current={savedViewName}
-        viewType={viewType}
-        filters={savedFilters}
-        orderBy={orderBy}
-        onSelect={onSelectView}
-        onDeleted={onDeleteView}
-        canSave={canSave}
-      />
     </div>
   )
 }

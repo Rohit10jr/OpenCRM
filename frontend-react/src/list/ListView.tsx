@@ -1,29 +1,29 @@
 import { useState } from 'react'
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
-import { AlertCircle, FileText, Loader2, type LucideIcon } from 'lucide-react'
+import { AlertCircle, ChevronDown, FileText, Loader2, type LucideIcon } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import type { DocRow, Filters, ViewType } from '@/api/types'
 import { isManager } from '@/components/layout/shell'
-import { useSessionUser } from '@/components/layout/useShellData'
+import { useAllViews, useSessionUser } from '@/components/layout/useShellData'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { BulkActions } from './BulkActions'
 import type { CellOverride } from './Cell'
 import { KanbanBoard } from './KanbanBoard'
 import { ListTable, ListTableHeader } from './ListTable'
-import { standardView, useColumnSettings, type ColumnChange } from './useColumnSettings'
 import { STANDARD_FIELDS, useDoctypeFields } from './useFieldOptions'
-import { useListView, type ListFilter } from './useListView'
+import { DEFAULT_ORDER_BY, toFilterDict, useListView, type ListFilter, type RowGroup } from './useListView'
+import { statusDotClass } from './statusColor'
 import { useStatuses } from './useLookups'
-import { ViewControls, ViewSwitch } from './ViewControls'
+import { useViewSettings, type ColumnChange, type ViewChange } from './useViewSettings'
+import { ViewBreadcrumbs } from './ViewBreadcrumbs'
+import { ViewControls } from './ViewControls'
+import { listLanding } from './viewMenu'
 import type { ListSearch } from '@/router'
-
-/** A stable empty array: a fresh `[]` per render would change the query key every time. */
-const EMPTY_FILTERS: ListFilter[] = []
 
 /** `ListFooter`'s page sizes. */
 const PAGE_SIZES = [20, 50, 100]
@@ -56,6 +56,7 @@ export function ListView({
   emptyIcon: EmptyIcon = FileText,
   renderRows,
   hideColumnsButton = false,
+  defaultViewName,
 }: {
   doctype: string
   title: string
@@ -80,14 +81,20 @@ export function ListView({
   renderRows?: (rows: DocRow[], reload: () => void) => React.ReactNode
   /** `ViewControls.vue`'s `hideColumnsButton` (the Notes page). */
   hideColumnsButton?: boolean
+  /** `ViewControls.vue`'s `defaultViewName`: the standard view's name ("Notes View"). */
+  defaultViewName?: string
 }) {
   const navigate = useNavigate()
   const search = useSearch({ strict: false }) as ListSearch
-  const filters = search.filters ?? EMPTY_FILTERS
   const { user, name: sessionUser } = useSessionUser()
+  const manager = isManager(user.role ?? null)
+  const allViews = useAllViews()
+  /** Columns changed on a public saved view, kept until Save Changes (`updateColumns`). */
+  const [pendingColumns, setPendingColumns] = useState<ColumnChange>()
 
   /**
-   * Filters and sort live in the URL, so changing one is a navigation.
+   * Filters, sort and the group-by field are in the URL as well as on the view, so changing
+   * one is a navigation.
    *
    * `replace: true` — a filter is a refinement of the current view, not a place. Pushing
    * each keystroke-committed filter onto the history stack would make Back mean "undo my
@@ -100,18 +107,78 @@ export function ListView({
       replace: true,
     })
   }
-  const setFilters = (next: ListFilter[]) => setSearch({ filters: next.length ? next : undefined })
 
   const list = useListView({
     doctype,
     viewType,
     savedViewName,
     defaultFilters,
-    filters,
-    // Undefined when the user has not chosen, so the saved view's sort wins.
+    // Undefined when the URL names none, so the view's own apply.
+    filters: search.filters,
     orderBy: search.order_by,
     groupBy: search.group_by,
+    pendingColumns,
   })
+  const filters = list.filters
+  const savedView = list.savedView
+  const settings = useViewSettings({
+    doctype,
+    viewType: list.viewType,
+    view: savedView,
+    standard: list.standard,
+  })
+
+  /**
+   * The view as the list shows it (`view.value`): what a standard-view write, Create View and
+   * Save Changes send.
+   */
+  const onScreen: ViewChange & { route_name: string } = {
+    filters: toFilterDict(filters),
+    order_by: list.orderBy,
+    group_by_field: list.groupBy,
+    route_name: title,
+  }
+
+  /**
+   * With no saved view, a change is the user's own: it is written to their standard view of
+   * this list (`createOrUpdateStandardView`), which the list reopens with. With a saved view
+   * it stays on screen until Save Changes (`viewUpdated`).
+   */
+  const writeStandard = (change: ViewChange) => {
+    if (savedViewName) return
+    settings.saveStandard.mutate({ ...onScreen, ...change })
+  }
+  const setFilters = (next: ListFilter[]) => {
+    if (savedViewName) {
+      setSearch({ filters: next })
+      return
+    }
+    setSearch({ filters: next.length ? next : undefined })
+    writeStandard({ filters: toFilterDict(next) })
+  }
+  const setOrderBy = (next: string | undefined) => {
+    // On a saved view an unset sort would fall back to the view's.
+    setSearch({ order_by: next ?? (savedViewName ? DEFAULT_ORDER_BY : undefined) })
+    writeStandard({ order_by: next ?? '' })
+  }
+  const setGroupBy = (next: string) => {
+    setSearch({ group_by: next })
+    writeStandard({ group_by_field: next })
+  }
+
+  /** The URL's changes to a saved view, dropped: Cancel, or after Save Changes. */
+  const dropChanges = () => {
+    setPendingColumns(undefined)
+    setSearch({ filters: undefined, order_by: undefined, group_by: undefined })
+  }
+  const viewChanged =
+    Boolean(savedViewName && savedView) &&
+    (search.filters !== undefined ||
+      search.order_by !== undefined ||
+      search.group_by !== undefined ||
+      pendingColumns !== undefined)
+  const canSaveView = Boolean(savedView && (!savedView.public || manager))
+  const [savingView, setSavingView] = useState(false)
   const { getStatus } = useStatuses(statusDoctype)
   const queryClient = useQueryClient()
   const [selection, setSelection] = useState<RowSelectionState>({})
@@ -135,15 +202,19 @@ export function ListView({
     },
   })
 
-  // Columns are saved on the named view, or on the user's standard view of this list type.
-  const savedView = list.views.find((view) => String(view.name) === String(savedViewName))
-  const columnSettings = useColumnSettings({
-    doctype,
-    viewType: list.viewType,
-    view: savedView,
-    standard: standardView(list.views, doctype, list.viewType),
-  })
-  const saveColumns = (change: ColumnChange) => columnSettings.save.mutate(change)
+  /**
+   * `updateColumns`: on the user's standard view, or on the saved view with what is on screen
+   * (`persistCustomView`); a public view's columns wait for Save Changes.
+   */
+  const saveColumns = (change: ColumnChange) => {
+    if (!savedViewName) {
+      settings.saveStandard.mutate({ ...onScreen, ...change })
+    } else if (savedView?.public) {
+      setPendingColumns(change)
+    } else if (savedView) {
+      settings.saveView.mutate({ ...onScreen, ...change }, { onSuccess: dropChanges })
+    }
+  }
   const rows = list.payload?.rows ?? []
   const doctypeFields = useDoctypeFields(doctype)
 
@@ -179,31 +250,56 @@ export function ListView({
 
   const selectedCount = Object.keys(selection).length
 
+  // `router.js`: a list opened without a view type goes to the user's default for it.
+  if (!savedViewName && !list.viewsPending && !allViews.isPending) {
+    const landing = listLanding({
+      views: list.views,
+      allViews: allViews.data ?? [],
+      routeName: title,
+      doctype,
+      viewType,
+      basePath,
+    })
+    if (landing) {
+      return (
+        <Navigate
+          to={landing.to}
+          search={{ ...search, ...(landing.view ? { view: landing.view } : {}) }}
+          replace
+        />
+      )
+    }
+  }
+
   return (
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center gap-2 border-b border-outline-gray-1 px-5 py-2.5">
-        <h1 className="text-lg font-semibold text-ink-gray-8">{title}</h1>
-        <ViewSwitch
+        <ViewBreadcrumbs
+          title={title}
           doctype={doctype}
           basePath={basePath}
-          allowed={allowedViews}
+          allowedViews={allowedViews}
+          defaultViewName={defaultViewName}
           viewType={list.viewType}
           views={list.views}
+          savedView={savedView}
           savedViewName={savedViewName}
-          // Selecting a view drops the ad-hoc filters, because the view carries its own and
-          // `getParams()` reads them from the view — keeping both would silently AND a
-          // saved view with whatever the user last typed.
-          onSelectView={(name) =>
-            setSearch({ view: name, filters: undefined, order_by: undefined })
-          }
-          // The picker owns the mutation; this only has to keep the URL honest when the view
-          // that just went away is the one the URL names.
-          onDeleteView={(name) => {
-            if (String(name) === String(savedViewName)) setSearch({ view: undefined })
+          onScreen={{
+            ...viewFields(list.savedView ?? list.standard),
+            ...onScreen,
+            type: list.viewType,
+            ...(pendingColumns
+              ? {
+                  columns: pendingColumns.isDefault ? '' : pendingColumns.columns,
+                  rows: pendingColumns.isDefault ? '' : pendingColumns.rows,
+                  load_default_columns: Boolean(pendingColumns.isDefault),
+                }
+              : {}),
           }}
-          savedFilters={list.params.filters ?? {}}
-          orderBy={list.orderBy}
-          canSave={filters.length > 0}
+          isManager={manager}
+          editing={savingView}
+          onEditingClose={() => setSavingView(false)}
+          onSaved={dropChanges}
         />
         <div className="ml-auto flex items-center gap-2">{headerActions}</div>
       </header>
@@ -214,9 +310,15 @@ export function ListView({
         filters={filters}
         onFiltersChange={setFilters}
         orderBy={list.orderBy}
-        onOrderByChange={(next) => setSearch({ order_by: next })}
-        groupBy={search.group_by}
-        onGroupByChange={(next) => setSearch({ group_by: next })}
+        onOrderByChange={setOrderBy}
+        groupBy={list.groupBy}
+        groupByLabel={
+          typeof list.payload?.group_by_field === 'object' ? list.payload.group_by_field?.label : undefined
+        }
+        onGroupByChange={setGroupBy}
+        viewChanged={viewChanged && canSaveView}
+        onSaveChanges={() => setSavingView(true)}
+        onCancelChanges={dropChanges}
         views={list.views}
         savedViewName={savedViewName}
         fields={list.fields}
@@ -229,10 +331,10 @@ export function ListView({
         isDefault={list.isDefault}
         columnCandidates={[...doctypeFields, ...STANDARD_FIELDS]}
         onColumnsChange={saveColumns}
-        savingColumns={columnSettings.save.isPending}
+        savingColumns={settings.saveStandard.isPending || settings.saveView.isPending}
         isFetching={list.isFetching}
         onRefresh={() => void list.refetch()}
-        canCustomizeQuickFilters={isManager(user.role ?? null)}
+        canCustomizeQuickFilters={manager}
         hideColumnsButton={hideColumnsButton}
       />
 
@@ -285,11 +387,13 @@ export function ListView({
               onResize={(columns) => saveColumns({ columns, rows })}
             />
             {list.groups.map((group) => (
-              <section key={group.value || '__empty'}>
-                <h2 className="bg-surface-gray-1 px-4 py-1.5 text-sm font-medium text-ink-gray-6">
-                  {group.label}
-                  <span className="ml-2 text-ink-gray-4">{group.rows.length}</span>
-                </h2>
+              <GroupSection
+                key={group.value || '__empty'}
+                group={group}
+                fieldLabel={list.groupLabel}
+                statusDot={list.groupBy === 'status' && Boolean(getStatusColor)}
+                statusColor={getStatusColor?.(group.value)}
+              >
                 <ListTable
                   rows={group.rows}
                   columns={list.columns}
@@ -304,7 +408,7 @@ export function ListView({
                   sessionUser={sessionUser}
                   likeFilter={likeFilter}
                 />
-              </section>
+              </GroupSection>
             ))}
           </>
         ) : (
@@ -425,5 +529,63 @@ function Message({
       <Icon className={spin ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
       <span className="text-base">{text}</span>
     </div>
+  )
+}
+
+/** A stored view's own settings, carried into a new view or a save (`view.value`). */
+function viewFields(view: { [key: string]: unknown } | undefined): Record<string, unknown> {
+  if (!view) return {}
+  const out: Record<string, unknown> = {}
+  for (const key of ['icon', 'column_field', 'title_field', 'kanban_columns', 'kanban_fields', 'columns', 'rows', 'load_default_columns']) {
+    if (view[key] !== undefined && view[key] !== null) out[key] = view[key]
+  }
+  return out
+}
+
+/**
+ * One group of a group-by view (frappe-ui's `ListGroupHeader` and `ListGroupRows` as
+ * `ListRows.vue` fills them): a toggle that collapses it, then "<field> - <value>", a status's
+ * dot before its value and "Empty" for no value; then its rows.
+ */
+function GroupSection({
+  group,
+  fieldLabel,
+  statusDot,
+  statusColor,
+  children,
+}: {
+  group: RowGroup
+  fieldLabel: string
+  /** Grouped by status: each group's value has its colour's dot. */
+  statusDot: boolean
+  statusColor?: string
+  children: React.ReactNode
+}) {
+  const [collapsed, setCollapsed] = useState(false)
+  return (
+    <section data-group={group.value} data-collapsed={collapsed || undefined}>
+      <div className="flex items-center">
+        <button
+          type="button"
+          aria-label={collapsed ? 'Expand group' : 'Collapse group'}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(!collapsed)}
+          className="me-[11px] ms-[3px] rounded p-1 hover:bg-surface-gray-2"
+        >
+          <ChevronDown
+            className={cn('h-4 w-4 text-ink-gray-6 transition-transform duration-200', collapsed && '-rotate-90')}
+          />
+        </button>
+        <h2 className="my-2 flex items-center gap-2 text-base font-medium text-ink-gray-8">
+          <span>{fieldLabel} -</span>
+          <span className="flex items-center gap-1">
+            {statusDot ? <span data-status-color={statusColor ?? 'gray'} className={statusDotClass(statusColor)} /> : null}
+            {group.value ? <span>{group.value}</span> : <span className="text-ink-gray-4">Empty</span>}
+          </span>
+        </h2>
+      </div>
+      <div className="mx-2 h-px border-t border-outline-gray-1" />
+      {collapsed ? null : <div className="mb-5 mt-2">{children}</div>}
+    </section>
   )
 }

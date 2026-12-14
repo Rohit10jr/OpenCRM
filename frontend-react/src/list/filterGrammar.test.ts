@@ -3,6 +3,7 @@ import {
   applyQuickFilter,
   defaultOperator,
   defaultValue,
+  fromFilterDict,
   operatorsFor,
   quickFilterValue,
   valueAfterOperatorChange,
@@ -85,6 +86,66 @@ describe('valueControl', () => {
     expect(valueControl('Date', '>')).toBe('date')
     expect(valueControl('Datetime', '=')).toBe('datetime')
     expect(valueControl('Date', 'is')).toBe('is')
+  })
+})
+
+/**
+ * A status is a Link on every list that has one (`CRM Lead Status`, `CRM Deal Status`, as
+ * `meta/filterable-fields/` describes them), so a new Status filter is a typed `like` on the
+ * leads list and on the deals list alike, as `Filter.vue` makes it (`getDefaultOperator` gives
+ * a Link `like`, `getValueControl` a text box for `like`). Only an equality, which the Status
+ * quick filter sets, draws the Link's picker.
+ */
+describe('a new filter on a Link field such as a status', () => {
+  const status = { fieldname: 'status', fieldtype: 'Link', options: 'CRM Deal Status' }
+
+  it('starts as a typed like, with no value', () => {
+    const operator = defaultOperator(status.fieldtype)
+    expect(operator).toBe('like')
+    expect(defaultValue(status)).toBe('')
+    expect(valueControl(status.fieldtype, operator)).toBe('text')
+  })
+
+  it('offers equals, which picks a value from the Link', () => {
+    expect(values('Link')).toEqual(['=', '!=', 'like', 'not like', 'in', 'not in', 'is'])
+    expect(valueControl(status.fieldtype, '=')).toBe('link')
+  })
+
+  it('is a choice only for a Select field', () => {
+    expect(defaultOperator('Select')).toBe('=')
+    expect(valueControl('Select', defaultOperator('Select'))).toBe('select')
+  })
+})
+
+/** `convertFilters`: a stored view's filters as the editor's rows. */
+describe('fromFilterDict', () => {
+  it('reads equalities, operators in any case, lists and ranges', () => {
+    expect(
+      fromFilterDict({
+        status: 'Open',
+        converted: false,
+        lead_name: ['LIKE', '%acme%'],
+        source: ['in', ['Campaign', 'Advertisement']],
+        creation: ['between', ['2026-01-01', '2026-02-01']],
+        email: ['is', 'set'],
+      }),
+    ).toEqual([
+      { fieldname: 'status', operator: '=', value: 'Open' },
+      { fieldname: 'converted', operator: '=', value: 'No' },
+      { fieldname: 'lead_name', operator: 'like', value: '%acme%' },
+      { fieldname: 'source', operator: 'in', value: 'Campaign, Advertisement' },
+      { fieldname: 'creation', operator: 'between', value: '2026-01-01,2026-02-01' },
+      { fieldname: 'email', operator: 'is', value: 'set' },
+    ])
+  })
+
+  it('reads the list-of-tuples form, and nothing from a shape it does not know', () => {
+    expect(fromFilterDict([['status', '=', 'Open']])).toEqual([
+      { fieldname: 'status', operator: '=', value: 'Open' },
+    ])
+    expect(fromFilterDict({ odd: { a: 1 } })).toEqual([])
+    expect(fromFilterDict('nonsense')).toEqual([])
+    expect(fromFilterDict(undefined)).toEqual([])
   })
 })
 

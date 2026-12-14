@@ -244,3 +244,26 @@ the owner).
 - **Why:** the brief's checks, on data the security model gives each user something to see; a
   call log can only be marked by its numbers.
 - **Status:** Done.
+
+## 14. Saved views as Vue has them: Set As Default, group counts, and the `lists-views` group
+
+- **Date, milestone:** 14 Dec 2026, `react/lists-3`.
+- **Plan said:** the brief: create, rename, duplicate, pin, publish, set as default and delete a
+  view; Group By's "grouped sections with their counts and collapse"; per user on Leads and
+  Deals, set as default then `/` lands on it, then unset; the standard view's changes stored
+  per user.
+- **Done:** as `ViewControls.vue` has them. **Set As Default** is offered on the standard views
+  (List, Kanban, Group By) only, as Vue's `viewActions` offers it; Vue has no way to make a saved
+  view the default or to unset a default, so the group sets Group By as the default, checks that
+  `/` lands on it, and makes the List the default again. **Group By's sections** show no count,
+  as frappe-ui's `ListGroupHeader` shows none; the group checks each section's rows against the
+  API's rows. A filter, sort, group-by field or column change on a standard list is saved on the
+  user's standard view, as Vue saves it (VUE_DIVERGENCES 28), so the `lists-leads` group now also
+  starts that view from no filter and the default sort and clears the filter its sort step saves,
+  and the `lists-pages` group clears what its sort and filter steps save and puts the user's
+  views back at the end (`scripts/verify/views-data.mjs`). The public view the Sales User's run
+  checks is made public by Administrator through the API, since the users run one after another.
+  The Rename the brief names is Vue's Edit (name and icon). `useColumnSettings.ts` became
+  `useViewSettings.ts`: it now writes filters, sort and group-by as well as columns.
+- **Why:** Vue is the reference; the brief's wording asked for more than Vue has in two places.
+- **Status:** Done.

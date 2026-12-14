@@ -7,11 +7,14 @@
  * the backend's words.
  *
  * Its data is made through the API as Administrator (`pages-data.mjs`) and removed at the
- * end, and at the start of the next run when this one stops early.
+ * end, and at the start of the next run when this one stops early. A sort or filter chosen on a
+ * list is saved on the user's standard view of it: each step that chooses one clears it again,
+ * and the user's views are put back at the end as they were (`views-data.mjs`).
  */
 import { VERIFY_USERS } from '../config.mjs'
 import { addCleanup } from '../cleanup.mjs'
 import { apiSession } from '../leads-data.mjs'
+import { restoreViews, snapshotViews } from '../views-data.mjs'
 import {
   CALL_PREFIX,
   PREFIX,
@@ -174,6 +177,29 @@ export async function run(ctx) {
     await page.waitForSelector(option, { timeout: 5000 })
     await page.click(option)
   }
+  /**
+   * Clear the filters and the sort the user's standard view of a list holds, through the
+   * toolbar (each clearing is saved), so the list opens as it did.
+   */
+  const resetList = async (path) => {
+    await open(path)
+    const saved = () =>
+      page.waitForResponse((r) => r.url().includes('/view-settings/standard-view/') && r.request().method() === 'POST', { timeout: 10000 })
+    if (await page.$('button[aria-label="Clear All Filters"]')) {
+      const done = saved()
+      await page.click('button[aria-label="Clear All Filters"]')
+      await done
+      await settled()
+    }
+    if (await page.$('button[aria-label="Ascending"], button[aria-label="Descending"]')) {
+      await page.click('[data-testid="sort-button"]')
+      const done = saved()
+      await clickText('[data-testid="sort-popover"] button', 'Clear Sort')
+      await done
+      await settled()
+    }
+  }
+
   /** `list-view` as this user, as the list asks for it. */
   const listView = (list, filters, orderBy) =>
     apiAsUser(
@@ -199,6 +225,14 @@ export async function run(ctx) {
     })
     made = await createTestRecords(api, OWNERS)
     console.log(`        ${Object.entries(made).map(([kind, rows]) => `${rows.length} ${kind}`).join(', ')}`)
+  })
+
+  let viewsBefore = null
+  await step('note the user’s views', async () => {
+    await open('/deals/view/list')
+    const request = async (method, route, body) => apiAsUser(method, route, body)
+    viewsBefore = await snapshotViews(request, user.username)
+    console.log(`        ${viewsBefore.size} views`)
   })
 
   try {
@@ -274,6 +308,7 @@ export async function run(ctx) {
         const want = answer.data.map((row) => String(row.name))
         if (JSON.stringify(names) !== JSON.stringify(want)) throw new Error(`order ${names.join(', ')}; the API: ${want.join(', ')}`)
         console.log(`        first row ${names[0]}`)
+        await resetList(list.path)
       })
 
       // -------------------------------------------------------------- filter
@@ -303,6 +338,7 @@ export async function run(ctx) {
         await settled()
         if ((await page.evaluate(() => location.search)) !== url) throw new Error('the URL changed on reload')
         if ((await total()) !== after) throw new Error(`after a reload: ${await total()} rows`)
+        await resetList(list.path)
       })
 
       // -------------------------------------------------------------- open
@@ -481,6 +517,12 @@ export async function run(ctx) {
     }, { expect: [{ status: 417, path: '/api/v1/call-logs/' }] })
   } finally {
     // ---------------------------------------------------------------- clean up
+    await step('put the user’s views back', async () => {
+      if (!viewsBefore) return
+      const request = async (method, route, body) => apiAsUser(method, route, body)
+      const done = await restoreViews(request, user.username, viewsBefore)
+      console.log(`        ${done.length ? done.join('; ') : 'nothing to put back'}`)
+    })
     await step('remove the lists-pages test records (API, Administrator)', async () => {
       const cleaner = api ?? (await apiSession(BASE, admin))
       try {

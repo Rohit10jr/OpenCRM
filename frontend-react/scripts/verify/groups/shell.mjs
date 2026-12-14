@@ -209,7 +209,7 @@ export async function run(ctx) {
   })
 
   await step('the narrow sidebar is a drawer with the narrow entries', async () => {
-    await page.setViewport({ width: 390, height: 844 })
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
     try {
       await page.waitForSelector('button[aria-label="Open menu"]', { visible: true, timeout: 5000 })
       await page.waitForFunction(() => document.querySelector('aside').getBoundingClientRect().right <= 0, {
@@ -232,7 +232,7 @@ export async function run(ctx) {
         timeout: 10000,
       })
     } finally {
-      await page.setViewport({ width: 1440, height: 900 })
+      await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 })
     }
   })
 

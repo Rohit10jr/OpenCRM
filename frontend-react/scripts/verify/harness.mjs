@@ -36,7 +36,8 @@ export async function createSession({ browser, base, user, shotsDir, userFor, ma
 
   const context = await browser.createBrowserContext()
   const page = await context.newPage()
-  await page.setViewport({ width: 1440, height: 900 })
+  // Twice the pixels, so the screenshots read sharply; the layout is still 1440 by 900.
+  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 })
 
   const problems = []
   const results = { passed: 0, failed: 0 }

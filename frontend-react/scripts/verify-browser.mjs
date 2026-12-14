@@ -62,6 +62,7 @@ import * as auth from './verify/groups/auth.mjs'
 import * as passwords from './verify/groups/passwords.mjs'
 import * as listsLeads from './verify/groups/lists-leads.mjs'
 import * as listsPages from './verify/groups/lists-pages.mjs'
+import * as listsViews from './verify/groups/lists-views.mjs'
 import * as lists from './verify/groups/lists.mjs'
 import * as records from './verify/groups/records.mjs'
 import * as realtime from './verify/groups/realtime.mjs'
@@ -72,7 +73,7 @@ import * as shell from './verify/groups/shell.mjs'
 import * as signOut from './verify/groups/sign-out.mjs'
 
 // The order a run follows. `realtime` must come after `records`, whose screens open the socket.
-const GROUPS = [setup, auth, passwords, listsLeads, listsPages, lists, records, realtime, activities, pages, settings, shell, signOut]
+const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, lists, records, realtime, activities, pages, settings, shell, signOut]
 
 let options
 let selection
