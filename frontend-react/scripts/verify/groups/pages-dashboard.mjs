@@ -291,6 +291,13 @@ export async function run(ctx) {
                   break
                 }
               }
+              // Within a chart: the two axis titles apart, and no two labels of one kind on each other.
+              const overlap = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+              for (const kind of ['[data-testid="axis-y-title"], [data-testid="axis-y2-title"]', '[data-testid="axis-x-label"]', '[data-testid="axis-y-label"]']) {
+                const texts = [...item.querySelectorAll(kind)].map((el) => ({ text: el.textContent, box: el.getBoundingClientRect() }))
+                const clash = texts.flatMap((a, i) => texts.slice(i + 1).filter((b) => overlap(a.box, b.box)).map((b) => `"${a.text}" and "${b.text}"`))
+                if (clash.length) out.push(`${item.dataset.name}: ${clash[0]} overlap`)
+              }
               const value = item.querySelector('[data-testid="number-value"]')
               if (value && value.scrollWidth > value.clientWidth) out.push(`${item.dataset.name}: "${value.textContent}" is cut (${value.scrollWidth} > ${value.clientWidth})`)
             }
