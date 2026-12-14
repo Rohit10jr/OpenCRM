@@ -8,6 +8,7 @@ import {
   missingMandatory,
   parsePanelField,
   readOnlyAsText,
+  restoreRefusedFields,
   safeWebsiteUrl,
   saveErrorToasts,
   startCase,
@@ -183,5 +184,32 @@ describe('imageFileError', () => {
     expect(imageFileError('a.b.webp')).toBe('')
     expect(imageFileError('notes.pdf')).toBe('Only image files are allowed')
     expect(imageFileError('noextension')).toBe('Only image files are allowed')
+  })
+})
+
+describe('restoreRefusedFields', () => {
+  it('two overlapping saves, the first refused: only its field goes back, the second keeps its value', () => {
+    const saved = { name: 'CRM-LEAD-1', first_name: 'Ada', website: 'old.example.com', status: 'New' }
+    // What `onMutate` does: each save remembers the cache as it was, then shows its change.
+    const first = { website: 'refused.example.com' }
+    const beforeFirst = saved
+    let cache: Record<string, unknown> | undefined = { ...saved, ...first }
+    const second = { status: 'Contacted' }
+    cache = { ...cache, ...second }
+
+    cache = restoreRefusedFields(cache, beforeFirst, first)
+    expect(cache).toEqual({ ...saved, status: 'Contacted' })
+  })
+
+  it('the second refused after the first went through: only the second’s field goes back', () => {
+    const saved = { first_name: 'Ada', website: 'old.example.com', status: 'New' }
+    const beforeSecond = { ...saved, website: 'new.example.com' }
+    const cache = { ...beforeSecond, status: 'Contacted' }
+    expect(restoreRefusedFields(cache, beforeSecond, { status: 'Contacted' })).toEqual(beforeSecond)
+  })
+
+  it('a field the record did not have is taken off again; nothing cached answers what was before', () => {
+    expect(restoreRefusedFields({ a: 1, b: 2 }, { a: 1 }, { b: 2 })).toEqual({ a: 1 })
+    expect(restoreRefusedFields(undefined, { a: 1 }, { a: 2 })).toEqual({ a: 1 })
   })
 })
