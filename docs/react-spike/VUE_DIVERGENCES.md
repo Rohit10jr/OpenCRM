@@ -387,3 +387,17 @@ instead of showing the message.
 
 **Us:** *Diverge: a Vue bug not reproduced* (`react/transport-3` review). No other route in
 backend_v2 answers 401 with another exc_type.
+
+## 25. The user menu opens only web addresses
+
+**Where:** `frontend-react/src/components/layout/shell.ts` (`isOpenableRoute`), `UserMenu.tsx`;
+Vue: `components/UserDropdown.vue` (`window.open(_item.route, …)` and
+`window.location.href = app.route`).
+
+A custom row of `FCRM Settings.dropdown_items` and an entry of the Apps list open their route
+only when it is an `http:` or `https:` address or one relative to the app; a route with any
+other scheme (`javascript:`, `data:`, ...) does nothing when chosen. Vue opens the route as
+given.
+
+**Us:** *Diverge, deliberately* (`react/transport-3` review): React runs no code taken from
+stored data. A row an administrator saves with a web address behaves as in Vue.

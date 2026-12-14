@@ -23,7 +23,7 @@ import {
 import { cn } from '@/lib/utils'
 import { AboutDialog } from './AboutDialog'
 import { BrandLogo } from './CRMLogo'
-import { appMenuEntries, userMenuGroups, type MenuEntry } from './shell'
+import { appMenuEntries, isOpenableRoute, userMenuGroups, type MenuEntry } from './shell'
 import {
   useApps,
   useBootValues,
@@ -76,7 +76,7 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
         void logout()
         break
       case 'link':
-        window.open(entry.route, entry.newWindow ? '_blank' : '')
+        if (isOpenableRoute(entry.route)) window.open(entry.route, entry.newWindow ? '_blank' : '')
         break
       default:
         break
@@ -173,7 +173,7 @@ function AppsSubmenu({
             <DropdownMenuItem
               key={app.name}
               onSelect={() => {
-                window.location.href = app.route
+                if (isOpenableRoute(app.route)) window.location.href = app.route
               }}
             >
               {app.logo ? (

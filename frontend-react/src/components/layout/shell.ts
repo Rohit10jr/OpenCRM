@@ -271,6 +271,22 @@ export function userMenuGroups(
   return groups.filter((group) => group.length)
 }
 
+/**
+ * Whether a menu row's route may be opened: an `http:` or `https:` address, or one relative to
+ * this app. The routes come from `FCRM Settings.dropdown_items` and `desk/apps/`, data an
+ * administrator can edit, so any other scheme (`javascript:`, `data:`, ...) is ignored. Vue opens
+ * them as given (VUE_DIVERGENCES.md 25).
+ */
+export function isOpenableRoute(route: string | undefined | null): boolean {
+  if (!route || !route.trim()) return false
+  try {
+    const { protocol } = new URL(route, 'http://this-app.invalid/')
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 export type AppEntry = { name: string; title: string; route: string; logo?: string }
 
 /** The Apps submenu: the Desk entry, then every app `desk/apps/` lists but this one. */

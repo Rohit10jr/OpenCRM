@@ -4,6 +4,7 @@ import {
   appMenuEntries,
   homeLanding,
   isEmoji,
+  isOpenableRoute,
   isManager,
   onboardingCompleted,
   sidebarFooter,
@@ -255,4 +256,25 @@ describe('unreadLabel', () => {
   ])('%i is "%s"', (count, expected) => {
     expect(unreadLabel(count)).toBe(expected)
   })
+})
+
+describe('isOpenableRoute (user-menu links and apps)', () => {
+  it.each(['https://frappe.io/crm', 'http://example.com/x', '/desk', '/app/todo?x=1', 'help'])(
+    'opens %j',
+    (route) => expect(isOpenableRoute(route)).toBe(true),
+  )
+
+  it.each([
+    'javascript:alert(1)',
+    ' JavaScript:alert(1)',
+    'java\tscript:alert(1)',
+    'data:text/html,<b>x</b>',
+    'vbscript:x',
+    'file:///etc/passwd',
+    'mailto:a@example.com',
+    '',
+    '   ',
+    undefined,
+    null,
+  ])('ignores %j', (route) => expect(isOpenableRoute(route)).toBe(false))
 })
