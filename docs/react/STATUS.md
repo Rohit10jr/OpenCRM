@@ -607,8 +607,8 @@ The tester raised these; each was checked against the Vue source or the backend'
   thinned differently, and the three below. If you would rather have ECharts itself, that
   is a dependency for you to agree to.
 - **Edit offers Reset to Default and Cancel only.** Vue's Edit is a layout editor (add a
-  chart, drag, resize, save). It is not built: it needs a grid-layout library, which is a
-  new dependency. Recorded in VUE_DIVERGENCES 58 and DEVIATIONS 27. A layout saved from
+  chart, drag, resize, save). It is not built, as PLAN §5 says of layout editors. Recorded
+  in VUE_DIVERGENCES 58 and DEVIATIONS 27. A layout saved from
   the Vue app or through the API is drawn as saved.
 - On a narrow screen React differs from Vue on purpose in three places, each recorded: a
   number card's value shrinks to fit where Vue cuts it ("0 da"); a chart takes its card's
