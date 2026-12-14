@@ -17,6 +17,21 @@ const REFRESH_PATH = '/api/v1/auth/token/refresh/'
 const ACCESS_KEY = 'crm:access_token'
 const REFRESH_KEY = 'crm:refresh_token'
 
+/**
+ * The screen opened with an expired access token, and the requests it makes on its first
+ * visit, each refused once before the replay. Not visited earlier in this group, so its
+ * requests are not already cached.
+ */
+const EXPIRED_TOKEN_SCREEN = '/contacts/view'
+const EXPIRED_TOKEN_REFUSED = [
+  '/api/v1/contacts/list-view/',
+  '/api/v1/views/',
+  '/api/v1/meta/filterable-fields/',
+  '/api/v1/meta/quick-filters/',
+  '/api/v1/meta/sort-options/',
+  '/api/v1/meta/group-by-fields/',
+]
+
 /** The refusals run once per run, not per user: each wrong attempt counts toward the lockout. */
 let refusalsDone = false
 
@@ -225,6 +240,85 @@ export async function run(ctx) {
       await shot(page, 'after-token-refresh')
     },
     { expect: replayed.map((p) => ({ status: 401, path: p })) },
+  )
+
+  // An access token past its `exp`, in a tab that is signed in: the guard lets the move to
+  // another screen through, as Vue's does (its session store decides "signed in" once, at
+  // load, and on sign-in), and the screen's first request answers 401 and is refreshed. The
+  // signature no longer matches the rebuilt payload; backend_v2 answers 401 either way.
+  await step(
+    'an expired access token does not send the user to login on navigation',
+    async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      const before = await storedTokens(page)
+
+      await page.evaluate((key) => {
+        const [header, payload, signature] = localStorage.getItem(key).split('.')
+        const decode = (part) => JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')))
+        const encode = (value) =>
+          btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        const claims = decode(payload)
+        claims.exp = Math.floor(Date.now() / 1000) - 60
+        localStorage.setItem(key, `${header}.${encode(claims)}.${signature}`)
+      }, ACCESS_KEY)
+
+      const seen = []
+      const paths = []
+      const onResponse = (response) => {
+        const url = new URL(response.url())
+        if (url.pathname.startsWith('/api/')) {
+          seen.push({ method: response.request().method(), path: url.pathname, status: response.status() })
+        }
+      }
+      const onNavigated = (frame) => {
+        if (frame === page.mainFrame()) paths.push(new URL(frame.url()).pathname)
+      }
+      page.on('response', onResponse)
+      page.on('framenavigated', onNavigated)
+      try {
+        await page.click(`aside a[href="${EXPIRED_TOKEN_SCREEN}"]`)
+        // Ends early on the login page, so the check below names where the tab went.
+        await page.waitForFunction(
+          (key, old) =>
+            location.pathname.startsWith('/login') ||
+            (localStorage.getItem(key) && localStorage.getItem(key) !== old),
+          { timeout: 15000 },
+          REFRESH_KEY,
+          before.refresh,
+        )
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+      } finally {
+        page.off('response', onResponse)
+        page.off('framenavigated', onNavigated)
+      }
+
+      const where = await page.evaluate(() => location.pathname)
+      if (where !== EXPIRED_TOKEN_SCREEN) throw new Error(`the tab is at ${where}`)
+      if (paths.some((p) => p.startsWith('/login'))) {
+        throw new Error(`the tab passed through the login page: ${paths.join(' -> ')}`)
+      }
+      const refreshes = seen.filter((r) => r.path === REFRESH_PATH)
+      if (refreshes.length !== 1 || refreshes[0].status !== 200) {
+        throw new Error(`expected one refresh answered 200, saw ${JSON.stringify(refreshes)}`)
+      }
+      const refused = seen.filter((r) => r.status === 401)
+      if (!refused.length) throw new Error('no request was refused with 401')
+      for (const r of refused) {
+        const at = seen.indexOf(r)
+        const replay = seen.slice(at + 1).find((s) => s.path === r.path && s.method === r.method)
+        if (!replay || replay.status >= 400) {
+          throw new Error(`${r.method} ${r.path} was not replayed successfully`)
+        }
+      }
+      const failed = seen.filter((r) => r.status >= 400 && r.status !== 401)
+      if (failed.length) throw new Error(`requests failed: ${JSON.stringify(failed)}`)
+      await shellShowsUser(page)
+      console.log(
+        `        at ${where}; ${refused.length} refused, 1 refresh, replayed: ${refused.map((r) => r.path).join(', ')}`,
+      )
+      await shot(page, 'after-expired-token-navigation')
+    },
+    { expect: EXPIRED_TOKEN_REFUSED.map((p) => ({ status: 401, path: p })) },
   )
 
   let oldRefresh = null
