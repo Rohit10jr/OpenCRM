@@ -43,6 +43,7 @@ import { CallLogModal, NoteModal, TaskModal } from './activityModals'
 import { callTabEntries, sortByModified } from './activityTabs'
 import { AssignTo } from './AssignTo'
 import { Attachments } from './Attachments'
+import { FilesUploader } from './FilesUploader'
 import { CallsTab } from './CallsTab'
 import { CommentBox } from './CommentBox'
 import { AddressModal } from './AddressModal'
@@ -160,6 +161,7 @@ export function RecordScreen({
   const [showDelete, setShowDelete] = useState(false)
   const [box, setBox] = useState<'email' | 'comment' | null>(null)
   const [activityModal, setActivityModal] = useState<ActivityModal>(null)
+  const [showFilesUploader, setShowFilesUploader] = useState(false)
   const composer = useRef<EmailComposerHandle>(null)
   const [newOrganization, setNewOrganization] = useState<string | null>(null)
   /** `showAddressModal`: closed (undefined), creating (null) or editing an address. */
@@ -366,6 +368,7 @@ export function RecordScreen({
                   onNewEmail={() => setBox('email')}
                   onNewComment={() => setBox('comment')}
                   onActivity={(kind, open) => setActivityModal({ kind, name: open ? String(open.name) : null })}
+                  onUpload={() => setShowFilesUploader(true)}
                   onReply={(email, replyAll) => composer.current?.reply(email, replyAll)}
                   onSaveData={applyChanges}
                   reloadTimeline={reloadTimeline}
@@ -424,7 +427,7 @@ export function RecordScreen({
                   if (tab !== 'emails' && tab !== 'comments' && tab !== 'activity') setTab('emails')
                   setBox('email')
                 }}
-                onAttach={() => setTab('attachments')}
+                onAttach={() => setShowFilesUploader(true)}
                 onDelete={() => setShowDelete(true)}
                 onImage={(image) => saveFields({ image })}
               />
@@ -487,6 +490,16 @@ export function RecordScreen({
             defaults={reference}
             onInserted={() => afterActivity('call')}
             onUpdated={() => afterActivity('call')}
+          />
+          <FilesUploader
+            open={showFilesUploader}
+            onOpenChange={setShowFilesUploader}
+            doctype={doctype}
+            docname={name}
+            onAfter={() => {
+              reloadTimeline()
+              setTab('attachments')
+            }}
           />
         </>
       ) : null}
@@ -553,6 +566,7 @@ function TabBody({
   onNewEmail,
   onNewComment,
   onActivity,
+  onUpload,
   onReply,
   onSaveData,
   reloadTimeline,
@@ -566,6 +580,8 @@ function TabBody({
   onNewComment: () => void
   /** Opens the task, note or call log dialog: a new one, or the row given. */
   onActivity: (kind: 'task' | 'note' | 'call', open?: Record<string, unknown>) => void
+  /** Opens the upload dialog (`showFilesUploader`). */
+  onUpload: () => void
   onReply: (email: EmailData, replyAll: boolean) => void
   onSaveData: (changes: Record<string, unknown>, onSaved: () => void) => void
   reloadTimeline: () => void
@@ -574,7 +590,7 @@ function TabBody({
     const entries = tabEntries(tab, record.activities, record.calls as never[], record.newestFirst)
     return (
       <>
-        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} />
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <ActivityTimeline
             tab={tab}
@@ -597,7 +613,7 @@ function TabBody({
         : sortByModified((tab === 'tasks' ? record.tasks : record.notes) as Record<string, unknown>[])
     return (
       <>
-        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} />
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {record.activitiesPending ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-2xl font-medium text-ink-gray-4">
@@ -618,28 +634,50 @@ function TabBody({
       </>
     )
   }
-  if (tab === 'attachments') return <Attachments name={name} rows={record.attachments} />
+  if (tab === 'attachments') {
+    const rows = sortByModified(record.attachments as Record<string, unknown>[])
+    return (
+      <>
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} />
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {record.activitiesPending ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-2xl font-medium text-ink-gray-4">
+              <span>Loading...</span>
+            </div>
+          ) : !rows.length ? (
+            <EmptyState tab={tab} />
+          ) : (
+            <div className="px-3 pb-3 sm:px-10 sm:pb-5">
+              <Attachments doctype={doctype} name={name} rows={rows} onChanged={reloadTimeline} />
+            </div>
+          )}
+        </div>
+      </>
+    )
+  }
   return <WhatsAppTab name={name} />
 }
 
 /**
  * `ActivityHeader.vue`: the tab's title and its button — New Email, New Comment, Log a Call, New
  * Note, New Task, or on Activity a New menu. The menu offers Email, Comment, Log a Call, Note and
- * Task; Vue's Make a Call is the call panel's (Unit 7), Upload Attachment the Attachments tab's
- * (`react/activities-3`) and WhatsApp Message the WhatsApp tab's (`react/activities-4`).
+ * Task and Upload Attachment; Vue's Make a Call is the call panel's (Unit 7) and WhatsApp Message
+ * the WhatsApp tab's (`react/activities-4`).
  */
 function ActivityHeader({
   tab,
   onNewEmail,
   onNewComment,
   onActivity,
+  onUpload,
 }: {
-  tab: 'activity' | 'emails' | 'comments' | 'calls' | 'tasks' | 'notes'
+  tab: 'activity' | 'emails' | 'comments' | 'calls' | 'tasks' | 'notes' | 'attachments'
   onNewEmail: () => void
   onNewComment: () => void
   onActivity: (kind: 'task' | 'note' | 'call') => void
+  onUpload: () => void
 }) {
-  const titles = { activity: 'Activity', emails: 'Emails', comments: 'Comments', calls: 'Calls', tasks: 'Tasks', notes: 'Notes' }
+  const titles = { activity: 'Activity', emails: 'Emails', comments: 'Comments', calls: 'Calls', tasks: 'Tasks', notes: 'Notes', attachments: 'Attachments' }
   const button = (label: string, onClick: () => void) => (
     <Button variant="solid" onClick={onClick} data-testid="tab-new">
       <Plus className="h-4 w-4" />
@@ -660,6 +698,8 @@ function ActivityHeader({
         button('New Note', () => onActivity('note'))
       ) : tab === 'tasks' ? (
         button('New Task', () => onActivity('task'))
+      ) : tab === 'attachments' ? (
+        button('Upload Attachment', onUpload)
       ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -689,6 +729,10 @@ function ActivityHeader({
             <DropdownMenuItem onSelect={() => onActivity('task')}>
               <SquareCheck className="h-4 w-4" />
               Task
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onUpload}>
+              <Paperclip className="h-4 w-4" />
+              Upload Attachment
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

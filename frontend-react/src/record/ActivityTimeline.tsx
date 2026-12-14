@@ -485,6 +485,11 @@ const EMPTY: Record<string, { title: string; description: string; icon: typeof A
     description: 'Nothing to do at the moment. Start organizing by adding one here.',
     icon: SquareCheck,
   },
+  attachments: {
+    title: 'No Attachments Found',
+    description: 'No files have been attached yet. Upload files to see them here.',
+    icon: Paperclip,
+  },
 }
 
 /** `ListViews/EmptyState.vue` with the tab's words. */

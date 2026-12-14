@@ -1,148 +1,170 @@
-import { useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Trash2, Upload } from 'lucide-react'
+import { useState } from 'react'
+import { FileAudio, FileText, FileVideo, Lock, LockOpen, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
-import { MissingEndpoint } from '@/components/MissingEndpoint'
 import { Button } from '@/components/ui/button'
-import { timeAgo } from '@/lib/format'
+import { Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
+import { TimelineTimestamp } from './ActivityTimeline'
+import { attachmentIcon, convertSize, fileExtension, isImage, safeFileUrl } from './attachments'
+
+const ICONS = { audio: FileAudio, video: FileVideo, text: FileText }
+
+type Confirm = { kind: 'privacy' | 'delete'; row: Record<string, unknown> } | null
 
 /**
- * Files on a record.
+ * `AttachmentArea.vue`: each file with its preview (an image, drawn as an `<img>` only) or its
+ * kind's icon, its name and size, when it was added, and Make Public / Make Private and Delete
+ * Attachment, each after a confirmation. A click opens the file in a new tab (a private one
+ * loads through the file cookie, `auth/tokens.ts`).
  *
- * Listing comes from `get_activities`. Adding and deleting have routes in backend_v2
- * (`<resource>/upload/`, `<resource>/<name>/delete-attachment/`), which need the record
- * type in the address; neither call here names it yet, so both are refused before a
- * request is sent until Unit 4 moves them.
- *
- * Kept as a real multipart POST rather than a disabled button, on this run's instruction:
- * the failure is the information. When an upload route lands, this component should work
- * unchanged.
+ * Privacy is the File's own `is_private` (`frappe.client.set_value`); the delete is the record's
+ * `delete-attachment/` with the file's address, as the Unit 4 brief settles.
  */
 export function Attachments({
+  doctype,
   name,
   rows,
+  onChanged,
 }: {
-  /** The record's name — attachments are keyed to it. */
+  doctype: string
   name: string
   rows: Record<string, unknown>[]
+  onChanged: () => void
 }) {
-  const queryClient = useQueryClient()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = useState(false)
+  const [confirm, setConfirm] = useState<Confirm>(null)
+  const [busy, setBusy] = useState(false)
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['activities', name] })
+  async function run() {
+    if (!confirm) return
+    const { kind, row } = confirm
+    setBusy(true)
+    try {
+      if (kind === 'privacy') {
+        await call('frappe.client.set_value', {
+          doctype: 'File',
+          name: String(row.name),
+          fieldname: { is_private: !row.is_private },
+        })
+      } else {
+        await call('crm.api.delete_attachment', { doctype, docname: name, file_url: String(row.file_url ?? '') })
+      }
+      onChanged()
+      setConfirm(null)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
 
-  const upload = useMutation({
-    mutationFn: async (file: File) => {
-      const form = new FormData()
-      form.append('file', file)
-      form.append('is_private', '1')
-      form.append('attached_to_name', name)
-      // `POST <resource>/upload/` takes the record type from the form's `doctype`, which
-      // this form does not carry yet, so the route table refuses it without a request
-      // (Unit 4). The browser sets the multipart boundary itself, so no Content-Type here.
-      return call('upload_file', form)
-    },
-    onSuccess: () => {
-      toast.success('File attached')
-      refresh()
-    },
-    onError: (error) => toast.error(errorMessage(error, 'Could not attach the file')),
-  })
-
-  const remove = useMutation({
-    mutationFn: (fileName: string) =>
-      call('crm.api.delete_attachment', { filename: fileName }),
-    onSuccess: () => {
-      toast.success('Attachment removed')
-      refresh()
-    },
-    onError: (error) => toast.error(errorMessage(error, 'Could not remove the attachment')),
-  })
+  const changeTo = confirm?.row.is_private ? 'public' : 'private'
 
   return (
-    <div className="p-5">
-      <MissingEndpoint className="mb-4" what="Uploading a file" path="upload_file" />
-
-      <div
-        onDragOver={(event) => {
-          event.preventDefault()
-          setDragging(true)
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault()
-          setDragging(false)
-          const file = event.dataTransfer.files?.[0]
-          if (file) upload.mutate(file)
-        }}
-        className={cn(
-          'mb-4 flex flex-col items-center gap-2 rounded-lg border-2 border-dashed p-6 text-center',
-          dragging ? 'border-ink-gray-5 bg-surface-gray-1' : 'border-outline-gray-2',
-        )}
-      >
-        <Upload className="h-5 w-5 text-ink-gray-4" />
-        <p className="text-base text-ink-gray-6">Drop a file here, or</p>
-        <Button
-          variant="subtle"
-          size="sm"
-          loading={upload.isPending}
-          onClick={() => inputRef.current?.click()}
-        >
-          Choose a file
-        </Button>
-        <input
-          ref={inputRef}
-          type="file"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) upload.mutate(file)
-            // Reset, so choosing the same file twice fires twice.
-            event.target.value = ''
-          }}
-        />
-      </div>
-
-      {rows.length === 0 ? (
-        <p className="text-base text-ink-gray-4">No attachments.</p>
-      ) : (
-        <ul className="divide-y divide-outline-gray-1 border-y border-outline-gray-1">
-          {rows.map((row, index) => (
-            <li key={String(row.name ?? index)} className="flex items-center gap-3 py-2.5">
-              <div className="min-w-0 flex-1">
-                {row.file_url ? (
-                  <a
-                    href={String(row.file_url)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="truncate text-base text-ink-gray-8 hover:underline"
-                  >
-                    {String(row.file_name ?? row.name)}
-                  </a>
-                ) : (
-                  <span className="truncate text-base text-ink-gray-8">
-                    {String(row.file_name ?? row.name)}
-                  </span>
-                )}
-                {row.creation ? (
-                  <div className="text-sm text-ink-gray-4">{timeAgo(row.creation)}</div>
-                ) : null}
+    <div data-testid="attachment-area">
+      {rows.map((row, index) => {
+        const extension = fileExtension(row.file_name)
+        const url = safeFileUrl(row.file_url)
+        const image = isImage(extension) && url
+        const Icon = ICONS[attachmentIcon(extension)]
+        return (
+          <div key={String(row.name ?? index)}>
+            <div
+              role="link"
+              tabIndex={0}
+              data-attachment={String(row.name)}
+              data-private={row.is_private ? '1' : '0'}
+              className="flex cursor-pointer justify-between gap-2 rounded p-2.5 text-base hover:bg-surface-gray-1"
+              onClick={() => url && window.open(url, '_blank', 'noopener')}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && url) window.open(url, '_blank', 'noopener')
+              }}
+            >
+              <div className="flex min-w-0 gap-2">
+                <div
+                  className={cn(
+                    'flex size-11 shrink-0 items-center justify-center overflow-hidden rounded bg-surface-white',
+                    !image && 'border border-outline-gray-2',
+                  )}
+                  data-testid="attachment-thumb"
+                >
+                  {image ? (
+                    <img className="size-full object-cover" src={url} alt={String(row.file_name ?? '')} />
+                  ) : (
+                    <Icon className="size-4 text-ink-gray-7" />
+                  )}
+                </div>
+                <div className="flex min-w-0 flex-col justify-center gap-1">
+                  <div className="truncate text-base text-ink-gray-8" data-testid="attachment-name">
+                    {String(row.file_name ?? '')}
+                  </div>
+                  <div className="mb-1 text-sm text-ink-gray-5" data-testid="attachment-size">
+                    {convertSize(row.file_size)}
+                  </div>
+                </div>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                title="Remove"
-                onClick={() => remove.mutate(String(row.name))}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+              <div className="flex shrink-0 flex-col items-end gap-2">
+                <TimelineTimestamp date={row.creation} />
+                <div className="flex gap-1">
+                  <Tooltip text={row.is_private ? 'Make Public' : 'Make Private'}>
+                    <Button
+                      size="icon"
+                      className="size-5"
+                      aria-label={row.is_private ? 'Make Public' : 'Make Private'}
+                      data-testid="attachment-privacy"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setConfirm({ kind: 'privacy', row })
+                      }}
+                    >
+                      {row.is_private ? <Lock className="size-3 text-ink-gray-7" /> : <LockOpen className="size-3 text-ink-gray-7" />}
+                    </Button>
+                  </Tooltip>
+                  <Tooltip text="Delete Attachment">
+                    <Button
+                      size="icon"
+                      className="size-5"
+                      aria-label="Delete Attachment"
+                      data-testid="attachment-delete"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setConfirm({ kind: 'delete', row })
+                      }}
+                    >
+                      <Trash2 className="size-3 text-ink-gray-7" />
+                    </Button>
+                  </Tooltip>
+                </div>
+              </div>
+            </div>
+            {index < rows.length - 1 ? <div className="mx-2 h-px border-t border-outline-gray-2" /> : null}
+          </div>
+        )
+      })}
+
+      <Dialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+        <DialogContent
+          title={confirm?.kind === 'delete' ? 'Delete Attachment' : `Make attachment ${changeTo}`}
+          aria-describedby={undefined}
+          data-testid="attachment-confirm"
+        >
+          <p className="text-base text-ink-gray-6">
+            {confirm?.kind === 'delete'
+              ? 'Are you sure you want to delete this attachment?'
+              : `Are you sure you want to make this attachment ${changeTo}?`}
+          </p>
+          <div className="mt-5 flex justify-end">
+            <Button
+              variant={confirm?.kind === 'delete' ? 'danger' : 'solid'}
+              loading={busy}
+              onClick={() => void run()}
+              data-testid="attachment-confirm-button"
+            >
+              {confirm?.kind === 'delete' ? 'Delete' : `Make ${changeTo}`}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
