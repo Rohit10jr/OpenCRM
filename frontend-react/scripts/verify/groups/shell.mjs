@@ -88,7 +88,36 @@ export async function run(ctx) {
       })
     }
   }
+  // The page's own requests, to tell when it is idle. Puppeteer's `waitForNetworkIdle` was
+  // tried and, about one run in four, never settled with nothing open and nothing started
+  // after the last read; this counts the same events itself.
+  const inFlight = new Set()
+  const started = []
+  let lastActivity = Date.now()
+  const onRequest = (request) => {
+    inFlight.add(request)
+    started.push(request.url().replace(/^https?:\/\/[^/]+/, '').slice(0, 100))
+    lastActivity = Date.now()
+  }
+  const onDone = (request) => {
+    inFlight.delete(request)
+    lastActivity = Date.now()
+  }
+  /** No request open and none started for `idleTime` ms. */
+  const waitForIdle = async (idleTime, timeout) => {
+    const deadline = Date.now() + timeout
+    while (inFlight.size || Date.now() - lastActivity < idleTime) {
+      if (Date.now() > deadline) {
+        const open = [...inFlight].map((r) => r.url()).join(', ') || 'none'
+        throw new Error(`not idle after ${timeout} ms; open: ${open}; last: ${started.slice(-3).join(' | ')}`)
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
   page.on('response', onResponse)
+  page.on('request', onRequest)
+  page.on('requestfinished', onDone)
+  page.on('requestfailed', onDone)
   try {
     if (ctx.signedIn) {
       await step('open the app at / (already signed in)', async () => {
@@ -102,10 +131,18 @@ export async function run(ctx) {
       await page.waitForSelector('aside [data-sidebar-entry="Notifications"]', { timeout: 15000 })
       // The full users list is fetched when the browser is idle (`stores/users.js`), so idle
       // means after it.
-      await page.waitForNetworkIdle({ idleTime: 2500, timeout: 30000 })
+      const deadline = Date.now() + 30000
+      while (!seen.some((r) => r.path === '/api/v1/users/directory/' && r.query.includes('include_all'))) {
+        if (Date.now() > deadline) throw new Error('the full users list was never read')
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      await waitForIdle(2500, 30000)
     })
   } finally {
     page.off('response', onResponse)
+    page.off('request', onRequest)
+    page.off('requestfinished', onDone)
+    page.off('requestfailed', onDone)
   }
 
   await step('list the requests the shell made', async () => {
