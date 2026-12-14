@@ -825,7 +825,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   forms and their fields, frames, objects, `base`, `link` and `meta`; frames the rest in a
   sandbox that allows no script and no form; and gives the frame a policy that allows no script
   and no remote stylesheet. Images still load, as in Vue. A form in an email shows only its text.
-* **A link in an email opens in a new tab.** In Vue it opens inside the email's frame.
+* **A link in an email opens in a new tab**, an SVG link included (SVG 1.1's `xlink:href` is
+  removed; SVG 2's `href` is kept). In Vue it opens inside the email's frame.
 * **The frame's text uses a small stylesheet of its own** (font, links, quotes, images); Vue frames
   the app's whole stylesheet.
 * **A reply is sent from the user's own address** (or the From chosen). Vue's Reply sets the From
