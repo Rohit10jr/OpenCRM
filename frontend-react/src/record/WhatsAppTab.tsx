@@ -1,111 +1,123 @@
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Send } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { timeAgo } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { EmptyState } from './ActivityTimeline'
+import { WhatsAppArea } from './WhatsAppArea'
+import { WhatsAppBox, type WhatsAppBoxHandle, type WhatsAppSend } from './WhatsAppBox'
+import { WhatsappTemplateSelectorModal } from './WhatsappTemplateSelectorModal'
+import {
+  messagePayload,
+  reactionPayload,
+  sortByCreation,
+  templatePayload,
+  type WhatsAppMessage,
+} from './whatsapp'
+
+const oldestFirst = (rows: WhatsAppMessage[] | null) => sortByCreation(rows ?? [])
 
 /**
- * WhatsApp messages against a record.
+ * The WhatsApp tab of a lead or a deal, as `Activities.vue` puts it together: `ActivityHeader.vue`'s
+ * title with Send Template and New Message, the conversation (`WhatsAppArea.vue`, a deal's after
+ * its lead's, oldest first) or the empty state, the box under it (`WhatsAppBox.vue`), and the
+ * template picker. Every send, template and reaction goes to the record's own type and reloads
+ * the conversation when the backend takes it; a refusal shows the backend's sentence. A message
+ * arriving from outside reaches an open tab through the `whatsapp_message` event (Unit 7).
  *
- * **Served, contrary to what runs 2 and 3 assumed.** `crm.api.whatsapp.get_whatsapp_messages`,
- * `create_whatsapp_message`, `send_whatsapp_template` and `react_on_whatsapp_message` are
- * all whitelisted. The tab only appears when `is_whatsapp_enabled` says so, which is what
- * the Vue app does — the underlying config lives in the `frappe_whatsapp` app, not the CRM.
- *
- * Reactions and template sends are not built. The message list and a free-text send are the
- * useful core; templates need a picker over a doctype this port does not model, and a
- * reaction needs an emoji picker. Both are in the run report.
+ * backend_v2 stores what is sent and sends nothing on (INTEGRATIONS §3.5): there is no provider.
  */
-export function WhatsAppTab({ name }: { name: string }) {
+export function WhatsAppTab({ doctype, name, doc }: { doctype: string; name: string; doc: Record<string, unknown> }) {
   const queryClient = useQueryClient()
-  const [text, setText] = useState('')
+  const box = useRef<WhatsAppBoxHandle>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const [reply, setReply] = useState<WhatsAppMessage | null>(null)
+  const [showTemplates, setShowTemplates] = useState(false)
+  const record = { doctype, name, mobileNo: doc.mobile_no }
+  const queryKey = ['whatsapp', doctype, name]
 
   const messages = useQuery({
-    queryKey: ['whatsapp', name],
+    queryKey,
     queryFn: () =>
-      callGet<Record<string, unknown>[]>('crm.api.whatsapp.get_whatsapp_messages', {
-        reference_doctype: 'CRM Lead',
-        reference_name: name,
-      }),
-    retry: false,
+      callGet<WhatsAppMessage[]>('crm.api.whatsapp.get_whatsapp_messages', { reference_doctype: doctype, reference_name: name }),
+    select: oldestFirst,
   })
+  const reload = () => queryClient.invalidateQueries({ queryKey })
 
-  const send = useMutation({
-    mutationFn: () =>
-      call('crm.api.whatsapp.create_whatsapp_message', {
-        reference_doctype: 'CRM Lead',
-        reference_name: name,
-        message: text,
-      }),
-    onSuccess: () => {
-      setText('')
-      queryClient.invalidateQueries({ queryKey: ['whatsapp', name] })
-    },
-    onError: (error) => toast.error(errorMessage(error, 'Could not send the message')),
-  })
+  // `scroll()` after each load: the newest message in view.
+  useEffect(() => {
+    const element = scroller.current
+    if (element && messages.data?.length) element.scrollTop = element.scrollHeight
+  }, [messages.data])
+
+  async function send(message: WhatsAppSend) {
+    try {
+      await call('crm.api.whatsapp.create_whatsapp_message', messagePayload(record, message))
+      void reload()
+      return true
+    } catch (error) {
+      toast.error(errorMessage(error, 'Failed to send WhatsApp message'))
+      return false
+    }
+  }
+
+  function sendTemplate(template: string) {
+    setShowTemplates(false)
+    call('crm.api.whatsapp.send_whatsapp_template', templatePayload(record, template))
+      .then(() => reload())
+      .catch((error) => toast.error(errorMessage(error, 'Failed to send WhatsApp template')))
+  }
+
+  function react(message: WhatsAppMessage, emoji: string) {
+    call('crm.api.whatsapp.react_on_whatsapp_message', reactionPayload(message.name, emoji))
+      .then(() => reload())
+      .catch((error) => toast.error(errorMessage(error, 'Failed to add reaction to the message')))
+  }
 
   const rows = messages.data ?? []
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-auto p-5">
+    <>
+      <div className="mx-3 my-3 flex items-center justify-between sm:mx-10 sm:mb-4 sm:mt-8">
+        <div className="flex h-8 items-center text-2xl font-semibold text-ink-gray-8">WhatsApp</div>
+        <div className="flex shrink-0 gap-2">
+          <Button onClick={() => setShowTemplates(true)} data-testid="whatsapp-send-template">
+            Send Template
+          </Button>
+          <Button variant="solid" onClick={() => box.current?.show()} data-testid="tab-new">
+            <Plus className="h-4 w-4" />
+            New Message
+          </Button>
+        </div>
+      </div>
+      <div ref={scroller} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {messages.isPending ? (
-          <p className="text-base text-ink-gray-4">Loading…</p>
-        ) : messages.isError ? (
-          <p className="text-base text-ink-gray-4">
-            WhatsApp is not available on this backend.
-          </p>
-        ) : rows.length === 0 ? (
-          <p className="text-base text-ink-gray-4">No WhatsApp messages yet.</p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-2xl font-medium text-ink-gray-4">
+            <span>Loading...</span>
+          </div>
+        ) : rows.length ? (
+          <WhatsAppArea
+            messages={rows}
+            onReply={(message) => {
+              setReply(message)
+              box.current?.show()
+            }}
+            onReact={react}
+          />
         ) : (
-          <ul className="flex flex-col gap-2">
-            {rows.map((row, index) => {
-              const outgoing = String(row.type ?? '').toLowerCase() === 'outgoing'
-              return (
-                <li
-                  key={String(row.name ?? index)}
-                  className={cn('flex', outgoing ? 'justify-end' : 'justify-start')}
-                >
-                  <div
-                    className={cn(
-                      'max-w-[70%] rounded-lg px-3 py-2 text-base',
-                      outgoing
-                        ? 'bg-green-100 text-ink-gray-8'
-                        : 'bg-surface-gray-2 text-ink-gray-8',
-                    )}
-                  >
-                    <p className="whitespace-pre-wrap">{String(row.message ?? '')}</p>
-                    <p className="mt-0.5 text-sm text-ink-gray-4">{timeAgo(row.creation)}</p>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+          <>
+            <EmptyState tab="whatsapp" />
+            {messages.isError ? (
+              <p className="pb-4 text-center text-base text-ink-gray-5" data-testid="whatsapp-error">
+                {errorMessage(messages.error)}
+              </p>
+            ) : null}
+          </>
         )}
       </div>
-
-      <form
-        className="flex items-end gap-2 border-t border-outline-gray-1 p-3"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (text.trim()) send.mutate()
-        }}
-      >
-        <textarea
-          rows={2}
-          value={text}
-          placeholder="Send a WhatsApp message…"
-          onChange={(event) => setText(event.target.value)}
-          className="min-h-16 flex-1 resize-y rounded border border-outline-gray-2 px-2 py-1.5 text-base focus:outline-none focus:ring-2 focus:ring-ink-gray-4"
-        />
-        <Button type="submit" variant="solid" loading={send.isPending} disabled={!text.trim()}>
-          <Send className="h-4 w-4" />
-          Send
-        </Button>
-      </form>
-    </div>
+      <WhatsAppBox ref={box} reply={reply} onClearReply={() => setReply(null)} send={send} />
+      <WhatsappTemplateSelectorModal open={showTemplates} doctype={doctype} onOpenChange={setShowTemplates} onSend={sendTemplate} />
+    </>
   )
 }
