@@ -140,6 +140,13 @@ export async function run(ctx) {
   let api = null
   let before = null
   let downloads = null
+  /** The browser's download folder is set for this context below; put back when the group ends, as the page serves every later group. */
+  let browserCdp = null
+  const resetDownloads = async () => {
+    await browserCdp?.send('Browser.setDownloadBehavior', { behavior: 'default', browserContextId: page.browserContext().id }).catch(() => {})
+    await browserCdp?.detach().catch(() => {})
+    browserCdp = null
+  }
   const forgets = []
   const leads = {}
   const deals = []
@@ -207,7 +214,7 @@ export async function run(ctx) {
 
     downloads = mkdtempSync(path.join(os.tmpdir(), PREFIX.downloads))
     forgets.push(addCleanup('the lists-bulk downloads', () => rmSync(downloads, { recursive: true, force: true })))
-    const browserCdp = await page.browser().target().createCDPSession()
+    browserCdp = await page.browser().target().createCDPSession()
     await browserCdp.send('Browser.setDownloadBehavior', {
       behavior: 'allow',
       downloadPath: downloads,
@@ -577,6 +584,7 @@ export async function run(ctx) {
       } finally {
         await cleaner.close()
       }
+      await resetDownloads()
       if (downloads) rmSync(downloads, { recursive: true, force: true })
       forgets.forEach((forget) => forget())
     })
