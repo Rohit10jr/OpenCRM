@@ -1083,6 +1083,11 @@ formats, legend texts and ECharts' default colours. What a user notices:
 * **A number card's value shrinks to fit its card** (Vue's 24 px while it fits); Vue keeps 20
   columns down to a 480 px grid and cuts a value too wide with an ellipsis ("0 da" at 600 px). The
   prefix sits right against the number, without Vue's small gap.
+* **Axis titles that do not fit their row are cut with an ellipsis**, the full title in a tooltip.
+  ECharts draws the left and right titles of deals by territory and by salesperson at the axes'
+  ends whatever the width, so on a narrow card they print over each other.
+* **A time axis counts its ticks from the first day with data**, so that day keeps its label when
+  ticks thin; ECharts chooses its own.
 * **A chart takes its card's width at any size.** Vue's chart keeps ECharts.vue's minimum of 300 px
   (400 px from the md breakpoint) and runs past a narrower card.
 * **An item whose data cannot be drawn says why** ("Error: Invalid chart name"), number cards
