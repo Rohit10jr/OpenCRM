@@ -69,6 +69,13 @@ describe('time axes', () => {
     expect(months.map((t) => t.label)).toContain('Jun')
   })
 
+  it('keeps the tick of the first day with data when ticks thin', () => {
+    const extent = timeExtent(['2026-12-14'], 'day')!
+    expect(timeTicks(extent, 140).map((t) => t.label)).toEqual(['13', '15'])
+    expect(timeTicks(extent, 140, 'day', 70, day('2026-12-14')).map((t) => t.label)).toEqual(['14'])
+    expect(timeTicks(extent, 700, 'day', 70, day('2026-12-14')).map((t) => t.label)).toEqual(['13', '14', '15'])
+  })
+
   it('ticks only months for a month grain', () => {
     expect(timeTicks([day('2026-11-01'), day('2027-01-01')], 800, 'month').map((t) => t.label)).toEqual(['Nov', 'Dec', '2027'])
   })

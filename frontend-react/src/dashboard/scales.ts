@@ -160,8 +160,10 @@ export function timeExtent(days: unknown[], grain: string): [number, number] | n
  * default: a year's first tick is the year, a month's first the month ("Dec"), any other day
  * its number.
  */
-export function timeTicks(extent: [number, number], length: number, grain = 'day', spacing = 70): TimeTick[] {
+export function timeTicks(extent: [number, number], length: number, grain = 'day', spacing = 70, anchor?: number): TimeTick[] {
   const [min, max] = extent
+  // The steps count from the first day with data, so that day keeps its tick when they thin.
+  const from = new Date(anchor ?? min)
   const most = Math.max(1, Math.floor(length / spacing))
   const spanDays = (max - min) / DAY
   const ticks: TimeTick[] = []
@@ -172,16 +174,18 @@ export function timeTicks(extent: [number, number], length: number, grain = 'day
   }
   const dayStep = grain === 'month' ? undefined : [1, 2, 3, 7, 14].find((step) => Math.floor(spanDays / step) + 1 <= most)
   if (dayStep) {
-    const start = new Date(min)
-    for (let date = new Date(start.getFullYear(), start.getMonth(), start.getDate()); date.getTime() <= max; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + dayStep)) {
+    let first = new Date(from.getFullYear(), from.getMonth(), from.getDate())
+    while (new Date(first.getFullYear(), first.getMonth(), first.getDate() - dayStep).getTime() >= min) first = new Date(first.getFullYear(), first.getMonth(), first.getDate() - dayStep)
+    for (let date = first; date.getTime() <= max; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + dayStep)) {
       if (date.getTime() >= min) ticks.push({ time: date.getTime(), ...label(date) })
     }
     return ticks
   }
   const spanMonths = spanDays / 30.44
   const monthStep = [1, 2, 3, 6, 12].find((step) => Math.floor(spanMonths / step) + 1 <= most) ?? Math.ceil(spanMonths / most / 12) * 12
-  const start = new Date(min)
-  for (let date = new Date(start.getFullYear(), start.getMonth(), 1); date.getTime() <= max; date = new Date(date.getFullYear(), date.getMonth() + monthStep, 1)) {
+  let first = new Date(from.getFullYear(), from.getMonth(), 1)
+  while (new Date(first.getFullYear(), first.getMonth() - monthStep, 1).getTime() >= min) first = new Date(first.getFullYear(), first.getMonth() - monthStep, 1)
+  for (let date = first; date.getTime() <= max; date = new Date(date.getFullYear(), date.getMonth() + monthStep, 1)) {
     if (date.getTime() >= min) ticks.push({ time: date.getTime(), ...label(date) })
   }
   return ticks

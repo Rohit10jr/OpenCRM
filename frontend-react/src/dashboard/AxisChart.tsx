@@ -98,6 +98,7 @@ function Plot({ config, width, height }: { config: AxisChartConfig; width: numbe
   const time = config.xAxis.type === 'time'
   const extent = time ? timeExtent(rows.map((row) => row[key]), config.xAxis.timeGrain ?? 'day') : null
   const band = bands(rows.length, plotW)
+  const firstDay = time ? Math.min(...rows.map((row) => parseDay(row[key])?.getTime() ?? Infinity)) : Infinity
   const xAt = (row: Record<string, unknown>, index: number) => {
     if (time) {
       const day = parseDay(row[key])
@@ -158,7 +159,7 @@ function Plot({ config, width, height }: { config: AxisChartConfig; width: numbe
   // The x labels: every category that fits (every n-th when they do not), or the time ticks.
   const xLabels: ReactNode[] = []
   if (time && extent) {
-    for (const tick of timeTicks(extent, plotW, config.xAxis.timeGrain ?? 'day')) {
+    for (const tick of timeTicks(extent, plotW, config.xAxis.timeGrain ?? 'day', 70, Number.isFinite(firstDay) ? firstDay : undefined)) {
       const at = leftPad + scaleTime(tick.time, extent, plotW)
       // A label at either end is kept inside the chart (ECharts moves it in the same way).
       const half = textWidth(tick.label) / 2
