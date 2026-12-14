@@ -37,14 +37,25 @@ export async function waitForShellUser(page, fullName, timeout = 15000) {
   )
 }
 
-/** Open the user menu and return its rows' labels, in order. */
+const menuRows = (page) =>
+  page.$$eval('[role="menu"] [role="menuitem"]', (items) => items.map((item) => item.innerText.trim()))
+
+/**
+ * Open the user menu and return its rows' labels, in order.
+ *
+ * The rows are `FCRM Settings.dropdown_items`, so a menu opened before the settings arrive is
+ * open and empty, and fills in when they do (Vue's `UserDropdown.vue` does the same). Reading
+ * it as soon as it opened read no rows most times right after a page load; this waits for them.
+ */
 export async function openUserMenu(page) {
   await page.waitForSelector(USER_MENU, { timeout: 10000 })
   await page.click(USER_MENU)
   await page.waitForSelector('[role="menu"]', { timeout: 5000 })
-  return page.$$eval('[role="menu"] [role="menuitem"]', (items) =>
-    items.map((item) => item.innerText.trim()),
+  await page.waitForFunction(
+    () => document.querySelectorAll('[role="menu"] [role="menuitem"]').length > 0,
+    { timeout: 15000 },
   )
+  return menuRows(page)
 }
 
 /** Close the user menu without choosing anything. */
@@ -53,15 +64,19 @@ export async function closeUserMenu(page) {
   await page.waitForFunction(() => !document.querySelector('[role="menu"]'), { timeout: 5000 })
 }
 
-/** Sign out the way a user does: the user menu's Log out row. */
+/** Sign out the way a user does: the user menu's Log out row, once the menu shows it. */
 export async function signOutThroughMenu(page) {
   await openUserMenu(page)
-  const items = await page.$$('[role="menu"] [role="menuitem"]')
-  for (const item of items) {
-    if ((await item.evaluate((el) => el.innerText.trim())) === 'Log out') {
-      await item.click()
-      return
-    }
-  }
-  throw new Error('the user menu has no Log out row')
+  const row = await page
+    .waitForFunction(
+      () =>
+        [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find(
+          (item) => item.innerText.trim() === 'Log out',
+        ),
+      { timeout: 15000 },
+    )
+    .catch(async () => {
+      throw new Error(`the user menu has no Log out row (rows: ${JSON.stringify(await menuRows(page))})`)
+    })
+  await row.asElement().click()
 }
