@@ -95,3 +95,49 @@ describe('standardView', () => {
     expect(standardView([other], 'CRM Lead', 'list')).toBeUndefined()
   })
 })
+
+describe('a board’s settings', () => {
+  const kanban: SavedView = {
+    name: '9',
+    dt: 'CRM Lead',
+    type: 'kanban',
+    is_standard: true,
+    column_field: 'status',
+    title_field: 'lead_name',
+    kanban_fields: '["email"]',
+    kanban_columns: '[{"name": "New"}]',
+    filters: '{"status": "New"}',
+  }
+
+  it('writes what changed and carries the rest of the board over', () => {
+    const payload = viewPayload('CRM Lead', 'kanban', kanban, { kanban_columns: [{ name: 'New', order: ['1'] }] })
+    expect(payload).toMatchObject({
+      type: 'kanban',
+      column_field: 'status',
+      title_field: 'lead_name',
+      kanban_fields: '["email"]',
+      kanban_columns: [{ name: 'New', order: ['1'] }],
+      filters: '{"status": "New"}',
+    })
+  })
+
+  it('sends no columns after the column field changes, so the server builds them again', () => {
+    const payload = viewPayload('CRM Lead', 'kanban', kanban, { column_field: 'source', kanban_columns: '' })
+    expect(payload).toMatchObject({ column_field: 'source', kanban_columns: '' })
+  })
+
+  it('is stored in the views cache as the views answer it, JSON text', () => {
+    const [view] = withStandardChange([kanban], 'CRM Lead', 'kanban', {
+      title_field: 'email',
+      kanban_fields: ['organization', 'email'],
+      kanban_columns: [{ name: 'New', color: 'red' }],
+    })
+    expect(view).toMatchObject({
+      title_field: 'email',
+      kanban_fields: '["organization","email"]',
+      kanban_columns: '[{"name":"New","color":"red"}]',
+    })
+    const [cleared] = withStandardChange([kanban], 'CRM Lead', 'kanban', { kanban_columns: '' })
+    expect(cleared.kanban_columns).toBe('')
+  })
+})

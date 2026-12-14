@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, MoreHorizontal, RefreshCw, Rows3, SlidersHorizontal } from 'lucide-react'
-import type { DocField, ListColumn, SavedView, ViewType } from '@/api/types'
+import type { DocField, ListColumn, ViewType } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -18,7 +18,7 @@ import { QuickFilterBar, QuickFilterEditor, useQuickFilters } from './QuickFilte
 import { SortControl } from './SortControl'
 import { useFilterableFields, useGroupByFields, useSortOptions } from './useFieldOptions'
 import type { ListFilter } from './useListView'
-import type { ColumnChange } from './useViewSettings'
+import type { ColumnChange, KanbanChange } from './useViewSettings'
 
 /**
  * The list toolbar, `ViewControls.vue`'s wide layout: the quick filters on the left; on the
@@ -39,11 +39,10 @@ export function ViewControls({
   viewChanged = false,
   onSaveChanges,
   onCancelChanges,
-  views,
-  savedViewName,
-  fields,
   columnField,
+  titleField,
   cardFields,
+  onKanbanApply,
   columns,
   rows,
   isDefault,
@@ -72,12 +71,11 @@ export function ViewControls({
   viewChanged?: boolean
   onSaveChanges?: () => void
   onCancelChanges?: () => void
-  views: SavedView[]
-  savedViewName?: string
-  /** Field metadata from the payload — the kanban card's candidates. */
-  fields: DocField[]
+  /** The board's settings as the list answered them, and Kanban Settings' Apply. */
   columnField?: string
+  titleField?: string
   cardFields: string[]
+  onKanbanApply: (change: Required<Pick<KanbanChange, 'column_field' | 'title_field' | 'kanban_fields'>>) => void
   columns: ListColumn[]
   rows: string[]
   isDefault: boolean
@@ -169,10 +167,10 @@ export function ViewControls({
         {viewType === 'kanban' ? (
           <KanbanSettings
             doctype={doctype}
-            view={views.find((view) => String(view.name) === String(savedViewName))}
-            fields={fields}
             columnField={columnField}
+            titleField={titleField}
             cardFields={cardFields}
+            onApply={onKanbanApply}
           />
         ) : hideColumnsButton ? null : (
           <ColumnMenu

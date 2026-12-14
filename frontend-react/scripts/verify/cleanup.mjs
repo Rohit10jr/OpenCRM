@@ -7,7 +7,7 @@
  * directory (`verify-mail-….log`). The `lists-leads` group makes leads named `ZZ verify …`
  * (`leads-data.mjs`); the `lists-pages` group makes organizations, contacts, deals, tasks and
  * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`); the
- * `lists-views` group makes saved views named `ZZ verify …` (`views-data.mjs`). Each group removes its own in a `finally`; that does not run
+ * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so. Each group removes its own in a `finally`; that does not run
  * when the run is interrupted, and a leftover default outgoing account goes on taking the
  * instance's system mail. So:
  *

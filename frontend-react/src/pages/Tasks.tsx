@@ -4,12 +4,11 @@ import { Mail, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { taskDueDateCell, taskPriorityCell, taskStatusCell, userCell } from '@/list/Cell'
 import { ListView } from '@/list/ListView'
+import { TaskCardActions } from '@/list/kanbanCards'
 import { useUsers } from '@/list/useLookups'
 import { CreateModal } from '@/record/CreateModal'
 import { TASK_DEFAULTS, doctypeModal } from '@/record/quickModals'
 
-/** `Tasks.vue`'s Create: `DoctypeModal` with Backlog and Low to start with. */
-const CREATE_TASK = doctypeModal('Task', TASK_DEFAULTS)
 
 /**
  * Tasks (`pages/Tasks.vue`, `TasksListView.vue`). Offers kanban (`Tasks.vue:27`).
@@ -23,6 +22,15 @@ export function TasksPage() {
   const { view } = useSearch({ strict: false })
   const { getUser } = useUsers()
   const [creating, setCreating] = useState(false)
+  /**
+   * `createTask`: `DoctypeModal` with Backlog and Low to start with, and from a kanban
+   * column's "+" that column's value of the column field.
+   */
+  const [createDefaults, setCreateDefaults] = useState<Record<string, unknown>>(TASK_DEFAULTS)
+  const startCreate = (defaults: Record<string, unknown> = {}) => {
+    setCreateDefaults({ ...TASK_DEFAULTS, ...defaults })
+    setCreating(true)
+  }
 
   const cellOverrides = useMemo(
     () => ({
@@ -47,8 +55,11 @@ export function TasksPage() {
         cellOverrides={cellOverrides}
         // `Tasks.vue` passes `Email2Icon` to its empty state.
         emptyIcon={Mail}
+        kanbanNeedsCards
+        kanbanActions={(row, reload) => <TaskCardActions row={row} reload={reload} />}
+        onKanbanNew={(column, columnField) => startCreate({ [columnField]: column })}
         headerActions={
-          <Button variant="solid" size="md" onClick={() => setCreating(true)}>
+          <Button variant="solid" size="md" onClick={() => startCreate()}>
             <Plus className="h-4 w-4" />
             Create
           </Button>
@@ -60,7 +71,7 @@ export function TasksPage() {
         title="Task"
         open={creating}
         onOpenChange={setCreating}
-        behaviour={CREATE_TASK}
+        behaviour={doctypeModal('Task', createDefaults)}
       />
     </>
   )

@@ -267,3 +267,24 @@ the owner).
   `useViewSettings.ts`: it now writes filters, sort and group-by as well as columns.
 - **Why:** Vue is the reference; the brief's wording asked for more than Vue has in two places.
 - **Status:** Done.
+
+## 15. Kanban: no column counts, no lost reason dialog, and the `lists-kanban` group
+
+- **Date, milestone:** 14 Dec 2026, `react/lists-4`.
+- **Plan said:** the brief: "the columns from the column field with their colours and counts";
+  in the browser group, "counts equal to the API's" and a `deals-kanban-lost-reason` screenshot
+  if Vue has a lost reason dialog on the board.
+- **Done:** as `KanbanView.vue` draws it, a column shows its colour and name and no count (the
+  count React drew before is gone); the group checks each column's cards, in order, and its Load
+  More against the API's answer to the same user. Vue's board opens no lost reason dialog: a deal
+  dropped in Lost is refused by the server, so the group asserts the refusal, the message and the
+  card back in its column, and its screenshot is `deals-kanban-lost-refused` (VUE_DIVERGENCES
+  38). The drags are real mouse presses, moves and releases. The group makes its own leads, an
+  organization and deals (one record of each owned by another user, to show who sees what),
+  restores Kanban Settings through the dialog, checks Save Changes on a saved kanban view, and
+  puts the user's views back at the end. Its three steps in the pending `lists` group are gone.
+  A kanban view created from the board now carries its column field, as Vue's `view.value` does:
+  `create-view/` stores a kanban view without one with no columns.
+- **Why:** Vue is the reference; the brief's wording asked for a count and a dialog Vue does not
+  have.
+- **Status:** Done.

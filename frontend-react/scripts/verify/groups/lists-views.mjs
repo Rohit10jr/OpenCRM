@@ -261,6 +261,18 @@ export async function run(ctx) {
       }),
     )
     console.log(`        ${before.size} views of this user noted`)
+    // The steps read the leads list as the doctype gives it: a filter or sort an earlier session
+    // left on the user's standard list is set aside here and written back at the end.
+    const standard = [...before.values()].find(
+      (view) => view.is_standard && view.dt === 'CRM Lead' && (view.type || 'list') === 'list',
+    )
+    if (standard && (standard.filters !== '{}' || standard.order_by !== 'modified desc')) {
+      await asUser('POST', '/api/v1/view-settings/standard-view/', {
+        view: { ...standard, name: undefined, doctype: 'CRM Lead', filters: {}, order_by: '' },
+      })
+      await open(`${LEADS}/list`)
+      console.log('        the standard leads list started without its stored filter and sort')
+    }
   })
 
   let publicView = null

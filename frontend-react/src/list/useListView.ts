@@ -3,13 +3,14 @@ import { useGetData } from '@/api/hooks'
 import type {
   Filters,
   GetDataParams,
+  KanbanColumn,
   GetDataResponse,
   KanbanGroup,
   DocRow,
   ViewType,
 } from '@/api/types'
 import { fromFilterDict } from './filterGrammar'
-import type { ColumnChange } from './useViewSettings'
+import type { ColumnChange, KanbanChange } from './useViewSettings'
 import { standardView } from './useViewSettings'
 import { useViews, viewParams } from './useViews'
 
@@ -76,6 +77,16 @@ export type UseListViewOptions = {
    * request until Save Changes), sent in place of the view's.
    */
   pendingColumns?: ColumnChange
+  /**
+   * A board's settings changed on a saved view and not saved yet (`updateKanbanSettings` puts
+   * them in the request until Save Changes), sent in place of the view's.
+   */
+  kanbanChange?: KanbanChange
+  /**
+   * A board's columns for this visit only: Load More's page lengths (`loadMoreKanban`) and
+   * the columns Reload Columns answered. Sent in place of the view's; never marks it changed.
+   */
+  localColumns?: KanbanColumn[]
 }
 
 const DEFAULT_PAGE_LENGTH = 20
@@ -92,6 +103,8 @@ export function useListView({
   orderBy,
   groupBy,
   pendingColumns,
+  kanbanChange,
+  localColumns,
 }: UseListViewOptions) {
   const [pageLength, setPageLength] = useState(DEFAULT_PAGE_LENGTH)
   /**
@@ -125,6 +138,14 @@ export function useListView({
       ? { columns: saved.columns, rows: saved.rows }
       : {}
 
+  // A board's settings: what is changed on screen, else the view's (`getParams()`), and the
+  // columns of this visit over both. An empty `kanban_columns` is sent as none.
+  const titleField = kanbanChange?.title_field ?? saved.titleField
+  const kanbanColumnField = kanbanChange?.column_field ?? saved.columnField ?? columnField
+  const changedColumns = kanbanChange && 'kanban_columns' in kanbanChange ? kanbanChange.kanban_columns || undefined : saved.kanbanColumns
+  const kanbanColumns = localColumns ?? changedColumns
+  const kanbanFields = kanbanChange?.kanban_fields ?? saved.kanbanFields
+
   const params = useMemo<GetDataParams>(
     () => ({
       doctype,
@@ -145,18 +166,14 @@ export function useListView({
       // (`doc.py:258`). Sending them is the whole point of resolving the view here.
       ...(sentColumns.columns ? { columns: sentColumns.columns as GetDataParams['columns'] } : {}),
       ...(sentColumns.rows ? { rows: sentColumns.rows as GetDataParams['rows'] } : {}),
-      ...(saved.titleField ? { title_field: saved.titleField } : {}),
+      ...(titleField ? { title_field: titleField } : {}),
       // Only in kanban mode: `_kanban` uses it to build the columns, and sending it for a
       // list view would put a `column_field` the list does not use into the query key.
       ...(currentViewType === 'kanban'
         ? {
-            column_field: saved.columnField ?? columnField,
-            ...(saved.kanbanColumns
-              ? { kanban_columns: saved.kanbanColumns as GetDataParams['kanban_columns'] }
-              : {}),
-            ...(saved.kanbanFields
-              ? { kanban_fields: saved.kanbanFields as GetDataParams['kanban_fields'] }
-              : {}),
+            column_field: kanbanColumnField,
+            ...(kanbanColumns ? { kanban_columns: kanbanColumns as GetDataParams['kanban_columns'] } : {}),
+            ...(kanbanFields ? { kanban_fields: kanbanFields as GetDataParams['kanban_fields'] } : {}),
           }
         : {}),
       page_length: pageLength,
@@ -172,7 +189,10 @@ export function useListView({
       sentColumns.columns,
       sentColumns.rows,
       currentViewType,
-      columnField,
+      titleField,
+      kanbanColumnField,
+      kanbanColumns,
+      kanbanFields,
       effectiveGroupBy,
       pageLength,
       pageLengthCount,

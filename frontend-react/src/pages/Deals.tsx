@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/primitives'
 import { mobileCell, organizationCell, userCell } from '@/list/Cell'
 import { ListView } from '@/list/ListView'
+import { useActivityCardActions } from '@/list/kanbanCards'
 import { useOrganizations, useStatuses, useUsers } from '@/list/useLookups'
 import { CreateModal, type CreateBehaviour } from '@/record/CreateModal'
 import {
@@ -35,6 +36,15 @@ export function DealsPage() {
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   const [choices, setChoices] = useState<DealChoices>({ existingOrganization: false, existingContact: false })
+  /** What a kanban column's "+" starts the deal with: its value of the column field. */
+  const [createDefaults, setCreateDefaults] = useState<Record<string, unknown>>({})
+  const cards = useActivityCardActions('CRM Deal')
+  const startCreate = (defaults: Record<string, unknown>) => {
+    // A fresh `DealModal` each time: both switches off.
+    setChoices({ existingOrganization: false, existingContact: false })
+    setCreateDefaults(defaults)
+    setCreating(true)
+  }
 
   const cellOverrides = useMemo(
     () => ({
@@ -47,7 +57,10 @@ export function DealsPage() {
 
   const behaviour: CreateBehaviour = {
     heading: 'Create Deal',
-    initial: () => initialDeal(getUser(sessionUser).name || sessionUser, statuses[0]?.name),
+    initial: () => ({
+      ...initialDeal(getUser(sessionUser).name || sessionUser, statuses[0]?.name),
+      ...createDefaults,
+    }),
     top: (
       <>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -106,16 +119,10 @@ export function DealsPage() {
         onRowClick={(row) => navigate({ to: '/deals/$dealId', params: { dealId: row.name } })}
         cellOverrides={cellOverrides}
         emptyIcon={Briefcase}
+        kanbanActions={cards.actions}
+        onKanbanNew={(column, columnField) => startCreate({ [columnField]: column })}
         headerActions={
-          <Button
-            variant="solid"
-            size="md"
-            onClick={() => {
-              // A fresh `DealModal` each time: both switches off.
-              setChoices({ existingOrganization: false, existingContact: false })
-              setCreating(true)
-            }}
-          >
+          <Button variant="solid" size="md" onClick={() => startCreate({})}>
             <Plus className="h-4 w-4" />
             Create
           </Button>
@@ -130,6 +137,7 @@ export function DealsPage() {
         // `DealModal.vue` opens the new deal.
         onCreated={(dealId) => navigate({ to: '/deals/$dealId', params: { dealId } })}
       />
+      {cards.modals}
     </>
   )
 }
