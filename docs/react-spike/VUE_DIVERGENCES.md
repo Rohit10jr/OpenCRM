@@ -518,11 +518,8 @@ priority's name; nothing reads it.
 **Where:** `frontend-react/src/pages/` (`Deals`, `Contacts`, `Organizations`, `Tasks`, `Notes`,
 `CallLogs`), `src/record/CreateModal.tsx`; Vue: the same pages, their list views and modals.
 
-* **A task, a note or a call log does not open its dialog for editing.** Vue opens a task's row
-  and a note's card in `DoctypeModal` to edit it, and a call log's row in
-  `CallLogDetailModal` with its notes and tasks. React opens nothing for a task or a note, and
-  for a call log the reading dialog it already had, without its notes and tasks (Unit 5). The
-  `?open=<name>` address that opens one is not read either.
+* A task's row and card, a note's card and a call log's row open their dialogs, and `?open=<name>`
+  is read, since `react/pages-1` (entry 56).
 * **The create modals** have no Edit Fields Layout button (PLAN.md section 5); the Deal's status
   Select shows no colour dot; creating a deal, task or note does not tick its onboarding step
   (Unit 5). Address on a new contact or organization is a text box, not Vue's picker with
@@ -899,9 +896,7 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   Unit 7's. The Calls tab's button is Log a Call alone, as Vue's is with no integration.
 * **Edit Fields Layout** in the task, note and call log dialogs (Vue's pencil, for a manager): the
   Quick Entry layout editor is Unit 6's.
-* **Create Lead** in the call's detail, for a call that belongs to no lead or deal: on a record's
-  tab every call belongs to it; the Call Logs page, whose rows can have none, is Unit 5's (its row
-  still opens its own read-only dialog until then).
+* Create Lead in the call's detail is built since `react/pages-1` (entry 56).
 * The onboarding steps and telemetry Vue records on a new task, note or call log.
 
 **Us:** *Gap.* Sizes are in the `react/activities-2` report.
@@ -1007,3 +1002,27 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 * The telemetry Vue records on a send, a reaction, a template and an upload.
 
 **Us:** *Gap.* Sizes are in the `react/activities-4` report.
+
+## 56. The Tasks, Notes and Call Logs pages: what React does that Vue does not
+
+**Where:** `frontend-react/src/pages/Tasks.tsx`, `Notes.tsx`, `CallLogs.tsx`, `src/list/openFromUrl.ts`,
+`src/record/CallLogDetailModal.tsx`; Vue: `pages/Tasks.vue`, `Notes.vue`, `CallLogs.vue`,
+`Modals/CallLogDetailModal.vue`.
+
+* **A refused note delete on the Notes page shows the backend's sentence in a toast.** Vue's
+  `deleteNote` has no catch, so a refusal says nothing and the card stays. A delete that succeeds
+  says nothing in both, as `Notes.vue` (a record's Notes tab says "Note deleted", as `NoteArea.vue`).
+* **`?open=<name>` leaves the rest of the address.** Vue's `history.replaceState` drops the whole
+  query from the address bar while the screen keeps the view and filters it was opened with; React
+  takes `open` out and keeps the rest, so the address still says what the screen shows. A task's
+  name is used as given; Vue reads it with `parseInt`.
+* **Create Lead shows once the call has been read, and waits while the lead is made.** Vue's button
+  shows while the call loads (a press then sends no call) and can be pressed twice, making two leads.
+* **Create Lead sends no lead details.** Vue first runs a form script's `onCreateLead`, which may
+  fill them; React runs no stored script (rule 22), so the backend's defaults apply: the call's
+  `from` as the mobile number and "Lead from call <number>" as the first name.
+* **Editing a call log from Call Details also reloads the Call Logs list**; Vue reloads only the
+  detail, so its row shows the old values until the list reloads.
+
+**Us:** *Diverge, small* (`react/pages-1`). The telemetry and onboarding steps Vue records on a task
+or note made or changed on these pages are not built (entry 34; onboarding is `react/pages-4`).
