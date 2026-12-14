@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
 import { Bell, CircleHelp, Eraser, ListChecks, Loader2, Menu, PanelLeftClose } from 'lucide-react'
 import { NOTIFICATIONS_BUTTON_ID, NotificationsPanel } from '@/components/notifications/NotificationsPanel'
 import { Button } from '@/components/ui/button'
@@ -38,10 +38,12 @@ import {
  * the same tree becomes that drawer below Tailwind's `sm` (640px) (VUE_DIVERGENCES.md 17).
  */
 export function AppLayout() {
-  const { directory, isCrmUser } = useSessionUser()
-  // `router.js`: the guard waits for the users directory, then a signed-in user it does not
-  // list as a CRM user sees Not Permitted, outside the layout, whatever the address. Nothing
-  // of the shell (nor its reads) before that.
+  const { name, directory, isCrmUser } = useSessionUser()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // `router.js`: the guard waits for the users directory, then sends a signed-in user it does
+  // not list as a CRM user to Not Permitted, whatever the address. `App.vue` draws that page
+  // outside the layout, for everyone who reaches it. Nothing of the shell (nor its reads)
+  // before that.
   const gate = shellGate(directory, isCrmUser)
   if (gate === 'loading') {
     return (
@@ -54,9 +56,14 @@ export function AppLayout() {
       </div>
     )
   }
-  if (gate === 'denied') return <NotPermittedPage />
+  // Only a signed-in user is sent on: while signing out there is nobody, and the page is
+  // already on its way to the login screen.
+  if (gate === 'denied' && name && pathname !== NOT_PERMITTED) return <Navigate to={NOT_PERMITTED} replace />
+  if (gate === 'denied' || pathname === NOT_PERMITTED) return <NotPermittedPage />
   return <Shell />
 }
+
+const NOT_PERMITTED = '/not-permitted'
 
 function Shell() {
   const { user } = useSessionUser()
