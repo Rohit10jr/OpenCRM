@@ -27,7 +27,9 @@ describe('the clean-up registry', () => {
 describe('removeMailLogs', () => {
   const saved = process.env.TMPDIR
   afterEach(() => {
-    process.env.TMPDIR = saved
+    // Assigning undefined would store the text "undefined"; CI has no TMPDIR.
+    if (saved === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = saved
   })
 
   it('removes the catcher’s logs from the temp directory and nothing else', () => {
