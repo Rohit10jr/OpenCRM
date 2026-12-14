@@ -45,6 +45,10 @@ export const LazyUsers = lazyRouteComponent(
   () => import('@/pages/settings/Users'),
   'UsersSettingsPage',
 )
+export const LazyInviteUser = lazyRouteComponent(
+  () => import('@/pages/settings/InviteUser'),
+  'InviteUserSettingsPage',
+)
 export const LazyTelephony = lazyRouteComponent(
   () => import('@/pages/settings/Telephony'),
   'TelephonySettingsPage',
