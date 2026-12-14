@@ -48,6 +48,7 @@ export const EMAIL_HOSTILE_SAMPLES = [
   '<a href="data:text/html,<script>window.__zzMailXss=1</script>">x</a>',
   '<svg onload="window.__zzMailXss=1"><script>window.__zzMailXss=1</script></svg>',
   '<svg><a xlink:href="javascript:window.__zzMailXss=1"><text>x</text></a></svg>',
+  '<svg><a xlink:href="https://evil.example.org/"><text>x</text></a><a href="https://evil.example.org/"><text>y</text></a></svg>',
   '<iframe src="javascript:window.__zzMailXss=1"></iframe><iframe srcdoc="<script>parent.__zzMailXss=1</script>"></iframe>',
   '<object data="javascript:window.__zzMailXss=1"></object><embed src="javascript:window.__zzMailXss=1">',
   '<form action="https://evil.example.org/"><input name="p" type="password"><button formaction="https://evil.example.org/">Go</button></form>',
@@ -562,7 +563,8 @@ export async function run(ctx) {
                 if (name.startsWith('on')) bad.push(name)
                 if (['href', 'src', 'xlink:href', 'action', 'formaction', 'data'].includes(name) && /^(javascript|vbscript|data:text\/html)/.test(value)) bad.push(`${name}=${value}`)
               }
-              if (el.hasAttribute('href') && (el.getAttribute('target') !== '_blank' || !/noopener/.test(el.getAttribute('rel') ?? ''))) bad.push('link opens in the frame')
+              const link = el.hasAttribute('href') || el.hasAttribute('xlink:href')
+              if (link && (el.getAttribute('target') !== '_blank' || !/noopener/.test(el.getAttribute('rel') ?? ''))) bad.push(`link opens in the frame: ${el.outerHTML}`)
             }
             return { sample, bad }
           })
