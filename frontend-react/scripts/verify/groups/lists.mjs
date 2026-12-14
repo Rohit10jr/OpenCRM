@@ -1,4 +1,8 @@
-/** The list engine: deals, leads and the other list screens, views, toolbar. */
+/**
+ * The list engine's old steps, written for the old backend and pending until each Unit 2
+ * milestone moves its area into a live group: the leads list is `lists-leads`; deals, the
+ * other list screens, saved views, kanban and bulk actions are still here.
+ */
 export const name = 'lists'
 export const pending = 'unit-2'
 export const signedIn = true
@@ -158,16 +162,6 @@ export async function run(ctx) {
     console.log(`        ${plan.cardText}: ${plan.fromColumn} -> ${plan.toColumn}`)
     if (!landed) throw new Error(`the card is not in ${plan.toColumn} after a reload`)
     await shot(page, 'deals-kanban-drag')
-  })
-
-  console.log('leads')
-  await step('leads list loads rows', async () => {
-    await page.goto(`${BASE}/leads/view`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    const rows = await page.$$eval('table tbody tr', (trs) => trs.length)
-    if (rows === 0) throw new Error('table rendered with no rows')
-    console.log(`        ${rows} rows`)
-    await shot(page, 'leads-list')
   })
 
   console.log('the other five list screens')

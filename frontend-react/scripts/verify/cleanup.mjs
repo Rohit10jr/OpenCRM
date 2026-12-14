@@ -4,7 +4,8 @@
  * The `auth` and `passwords` groups make throwaway things: a disabled account
  * (`verify-disabled-…`), an invited account and its invitation (`verify-invitee-…`), a
  * temporary default outgoing Email Account (`Verify mail catcher …`) and a mail log in the temp
- * directory (`verify-mail-….log`). Each group removes its own in a `finally`; that does not run
+ * directory (`verify-mail-….log`). The `lists-leads` group makes leads named `ZZ verify …`
+ * (`leads-data.mjs`). Each group removes its own in a `finally`; that does not run
  * when the run is interrupted, and a leftover default outgoing account goes on taking the
  * instance's system mail. So:
  *
@@ -20,12 +21,14 @@ import { readdirSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { backendShell } from './backend-shell.mjs'
+import { LEAD_PREFIX, removeTestLeads } from './leads-data.mjs'
 
 export const PREFIX = {
   disabledUser: 'verify-disabled-',
   invitee: 'verify-invitee-',
   catcherAccount: 'Verify mail catcher',
   mailLog: 'verify-mail-',
+  lead: LEAD_PREFIX,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -81,10 +84,11 @@ export function removeMailLogs() {
   return removed
 }
 
-async function api(base, token, method, route) {
+async function api(base, token, method, route, body) {
   const response = await fetch(`${base}${route}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
   })
   const json = await response.json().catch(() => null)
   if (!response.ok) throw new Error(`${method} ${route} answered ${response.status}: ${json?.message ?? ''}`)
@@ -118,6 +122,8 @@ export async function sweepLeftovers(base, admin) {
       await api(base, access, 'DELETE', `/api/v1/invitations/${encodeURIComponent(row.name)}/`)
       removed.push(`invitation ${row.name}`)
     }
+    const leads = await removeTestLeads({ request: (method, route, body) => api(base, access, method, route, body) })
+    if (leads) removed.push(`${leads} ${PREFIX.lead} leads`)
     for (const prefix of [PREFIX.invitee, PREFIX.disabledUser]) {
       for (const row of (await api(base, access, 'GET', `/api/v1/users/?${like('name', prefix)}`)) ?? []) {
         await api(base, access, 'DELETE', `/api/v1/users/${encodeURIComponent(row.name)}/`)
@@ -141,6 +147,13 @@ EmailAccount.objects.filter(name__startswith="${PREFIX.catcherAccount}").delete(
 CRMInvitation.objects.filter(email__startswith="${PREFIX.invitee}").delete()
 User.objects.filter(name__startswith="${PREFIX.invitee}").delete()
 User.objects.filter(name__startswith="${PREFIX.disabledUser}").delete()
+from activities.models import ToDo
+from notifications.models import CRMNotification
+from sales.models import CRMLead
+leads = list(CRMLead.objects.filter(first_name__startswith="${PREFIX.lead}").values_list("name", flat=True))
+CRMNotification.objects.filter(reference_doctype="CRM Lead", reference_name__in=leads).delete()
+ToDo.objects.filter(reference_type="CRM Lead", reference_name__in=leads).delete()
+CRMLead.objects.filter(name__in=leads).delete()
 `
 
 /** The same sweep, synchronously through backend_v2's shell, for the `exit` path. */
