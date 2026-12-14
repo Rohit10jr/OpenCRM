@@ -131,7 +131,7 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 20 | #197 `react/pages-1` | `react/activities-5` | Unit 5: the Tasks, Notes and Call Logs pages (a row or card opens its dialog, `?open=` links, Call Details with Create Lead), and a fix for switching a list to kanban through the view picker | open, CI green |
 | 21 | #198 `react/pages-2` | `react/pages-1` | Unit 5: notifications (Vue's panel beside the sidebar, the page on a narrow screen, the unread count, opening one on its tab and entry, mark all as read) | open, CI green |
 | 22 | #199 `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | open |
-| 23 | `react/pages-4` | `react/pages-3` | Unit 5: the getting-started checklist and Help (Vue's panel, banner and help centre), Vue's Invalid Page inside the shell, `/not-permitted`, the `/leads`-style addresses, `/welcome` as Vue's page | open |
+| 23 | #200 `react/pages-4` | `react/pages-3` | Unit 5: the getting-started checklist and Help (Vue's panel, banner and help centre), Vue's Invalid Page inside the shell, `/not-permitted`, the `/leads`-style addresses, `/welcome` as Vue's page | open |
 
 ## What is verified, and as which user
 
