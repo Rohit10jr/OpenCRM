@@ -378,6 +378,11 @@ export const ROUTES = {
     route: '/api/v1/deals/<name>/contacts/',
     nameFrom: 'name',
   },
+  /** `DealModal.vue`'s create: `doc` in the body; answers the new deal's name. */
+  'crm.fcrm.doctype.crm_deal.crm_deal.create_deal': {
+    method: 'POST',
+    route: '/api/v1/deals/create-with-contact/',
+  },
   'crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal': {
     method: 'POST',
     route: '/api/v1/leads/<name>/convert-to-deal/',
