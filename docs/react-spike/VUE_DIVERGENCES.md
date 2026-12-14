@@ -125,8 +125,8 @@ context, the recipient list, the activity feed it writes into — already exists
 **Where:** `frontend/src/components/Activities/AttachmentArea.vue`, `composables/useAttachments.js`
 
 `crm.api.delete_attachment` and `crm.api.get_file_uploader_defaults` are whitelisted.
-**Frappe's `upload_file` is not**, and `config/urls.py` routes only `/api/resource/*` and
-`/api/method/*` — there is no upload route at all.
+**Frappe's `upload_file` is not**, and the old backend's `config/urls.py` routes only its
+resource and method paths — there is no upload route at all.
 
 **Us:** *Blocked, same shape as entry 7.* The Attachments tab lists what
 `get_activities` returns and offers no way to add one.
