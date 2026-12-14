@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ArrowUpRight, ChevronRight } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, SquarePen } from 'lucide-react'
 import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { FieldInput } from './FieldInput'
 import { parsePanelField, readOnlyAsText, type ParsedPanelField } from './recordState'
-import type { PanelSection } from './types'
+import type { PanelField, PanelSection } from './types'
 
 /**
  * The record side panel, `SidePanelLayout.vue`, drawn from `get_sidepanel_sections`: each
@@ -23,6 +23,8 @@ export function SidePanel({
   onFieldChange,
   customSections,
   linkActions,
+  mapField,
+  controls,
 }: {
   sections: PanelSection[]
   doc: Record<string, unknown> | undefined
@@ -38,10 +40,16 @@ export function SidePanel({
    * and an arrow that opens the linked record.
    */
   linkActions?: Record<string, LinkActions>
+  /** A field as the page draws it (`Contact.vue`'s `parsedSections`), before the panel's rules. */
+  mapField?: (field: PanelField) => PanelField
+  /** A control the page draws itself for a field, by fieldname (a contact's `Dropdown` fields). */
+  controls?: Record<string, (field: ParsedPanelField) => React.ReactNode>
 }) {
   const values = doc ?? {}
   const parsed = sections.map((section) => {
-    const fields = (section.columns?.[0]?.fields ?? []).map((field) => parsePanelField(field, values))
+    const fields = (section.columns?.[0]?.fields ?? []).map((field) =>
+      parsePanelField(mapField ? mapField(field) : field, values),
+    )
     const custom = customSections?.[section.name]
     return {
       section,
@@ -76,6 +84,7 @@ export function SidePanel({
                           value={values[field.fieldname]}
                           onCommit={(value) => onFieldChange(field.fieldname, value)}
                           actions={linkActions?.[field.fieldname]}
+                          control={controls?.[field.fieldname]}
                         />
                       ))}
                   </div>
@@ -92,6 +101,8 @@ export function SidePanel({
 export type LinkActions = {
   create?: (text: string, close: () => void) => void
   open?: (value: string) => void
+  /** `field.edit`: a pencil beside a set value, which opens it for editing (an address). */
+  edit?: (value: string) => void
 }
 
 const TEXTAREA_TYPES = new Set(['Small Text', 'Text', 'Long Text', 'Code'])
@@ -101,11 +112,13 @@ function FieldRow({
   value,
   onCommit,
   actions,
+  control,
 }: {
   field: ParsedPanelField
   value: unknown
   onCommit: (value: unknown) => void
   actions?: LinkActions
+  control?: (field: ParsedPanelField) => React.ReactNode
 }) {
   const isLink = field.fieldtype === 'Link'
   const textarea = TEXTAREA_TYPES.has(field.fieldtype)
@@ -127,7 +140,9 @@ function FieldRow({
       )}
       <div className={cn('flex items-center justify-between', wide ? 'w-full' : 'w-[65%]')}>
         <div className="grid min-h-[28px] flex-1 items-center overflow-hidden text-base">
-          {readOnlyAsText(field) ? (
+          {control ? (
+            control(field)
+          ) : readOnlyAsText(field) ? (
             <div className="flex h-7 cursor-pointer items-center px-2 py-1 text-ink-gray-5" data-read-only>
               <div className="truncate">{value == null ? '' : String(value)}</div>
             </div>
@@ -141,20 +156,36 @@ function FieldRow({
             />
           )}
         </div>
-        {isLink && actions?.open && value ? (
-          <div className="ml-1">
-            <button
-              type="button"
-              aria-label={`Open ${field.label}`}
-              data-testid={`open-${field.fieldname}`}
-              onClick={(event) => {
-                event.stopPropagation()
-                actions.open?.(String(value))
-              }}
-              className="text-ink-gray-5 hover:text-ink-gray-8"
-            >
-              <ArrowUpRight className="h-4 w-4 shrink-0" />
-            </button>
+        {isLink && (actions?.open || actions?.edit) && value ? (
+          <div className="ml-1 flex items-center">
+            {actions.open ? (
+              <button
+                type="button"
+                aria-label={`Open ${field.label}`}
+                data-testid={`open-${field.fieldname}`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  actions.open?.(String(value))
+                }}
+                className="text-ink-gray-5 hover:text-ink-gray-8"
+              >
+                <ArrowUpRight className="h-4 w-4 shrink-0" />
+              </button>
+            ) : null}
+            {actions.edit ? (
+              <button
+                type="button"
+                aria-label={`Edit ${field.label}`}
+                data-testid={`edit-${field.fieldname}`}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  actions.edit?.(String(value))
+                }}
+                className="text-ink-gray-5 hover:text-ink-gray-8"
+              >
+                <SquarePen className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
