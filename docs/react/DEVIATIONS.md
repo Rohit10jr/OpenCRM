@@ -216,3 +216,31 @@ the owner).
   the harness's `totalRows` reads the footer.
 - **Why:** the brief's data could not page for the Sales User with fewer of their own leads.
 - **Status:** Done.
+
+## 13. The `lists-pages` group: its data, its filter step, and a task's notifications
+
+- **Date, milestone:** 14 Dec 2026, `react/lists-2`.
+- **Plan said:** the brief: set up `ZZ verify …` deals (with organizations and contacts),
+  contacts, organizations, tasks, notes and call logs through the API, some owned by or
+  assigned to each seed user; per list and user, the rows, the default headers, one sort, one
+  filter in the URL surviving a reload, open a row, create through the modal with one refusal;
+  everything created removed.
+- **Done:** 6 organizations, 6 contacts, 9 deals on them (3 owned by each user, made through
+  `deals/create-with-contact/` as Create Deal does), 6 tasks assigned in turn to each user, 4
+  notes and 4 call logs (received by or placed by each user). A call log has no name to choose,
+  so the test ones are those whose numbers start `+1555099`. The rows are checked against the
+  API as the user and, by document name, against the security model: only deals are row-ruled
+  (`backend_v2/sales/permissions.py`), so a Sales User sees 3 of the 9 test deals and none of
+  the others; every CRM user lists every contact, organization, task, note and call log
+  (`crm_role_list_rule`), which the step asserts. The filter step starts from the whole list,
+  because the filter editor offers no second filter on a field already filtered. Tasks and
+  notes open no row (their dialogs are Unit 5), so the open step runs on deals, contacts,
+  organizations and call logs. Notes is checked as cards (title, author, time, no Columns).
+  The removal deletes a test task's assignment notifications first, as Administrator, then
+  bulk-deletes the task: `POST /api/v1/tasks/bulk-delete/` with `delete_linked` refuses a task
+  whose notification names it in `notification_type_doc` (reported in the milestone report).
+  The start-of-run sweeps (`cleanup.mjs`) remove the six kinds too. The deals, the other five
+  lists and creating a deal are no longer in the pending `lists` group.
+- **Why:** the brief's checks, on data the security model gives each user something to see; a
+  call log can only be marked by its numbers.
+- **Status:** Done.

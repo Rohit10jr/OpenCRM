@@ -1,4 +1,4 @@
-import { Heart, Phone } from 'lucide-react'
+import { Calendar, Clock, Heart, Phone, PhoneIncoming, PhoneOutgoing } from 'lucide-react'
 import type { DocRow, ListColumn } from '@/api/types'
 import { useCrmSettings } from '@/components/layout/useShellData'
 import { Avatar, Badge, Checkbox, Tooltip } from '@/components/ui/primitives'
@@ -9,8 +9,18 @@ import {
   formatPercent,
   parseAssignees,
 } from '@/lib/format'
-import { RESPONSE_COLUMNS, responseCell, slaBadge, timestampCell, website } from './cellValues'
-import { useUsers, type CrmUser } from './useLookups'
+import {
+  RESPONSE_COLUMNS,
+  callStatus,
+  formatDuration,
+  responseCell,
+  slaBadge,
+  taskDueDate,
+  timestampCell,
+  website,
+} from './cellValues'
+import { TaskPriorityIcon, TaskStatusIcon } from './taskIcons'
+import { useUsers, type CrmOrganization, type CrmUser } from './useLookups'
 import { statusDotClass } from './statusColor'
 
 /**
@@ -197,6 +207,9 @@ export function Cell({
               {formatCurrency(value, (row.currency as string) || undefined)}
             </span>,
           )
+    case 'Duration':
+      // `getLabel`: a Duration column reads `1m 15s`.
+      return value == null || value === '' ? null : clickable(formatDuration(value))
     case 'Float':
       return value == null || value === ''
         ? null
@@ -330,6 +343,158 @@ export const leadNameCell: CellOverride = (row, column, onValueClick) => {
       >
         {String(value)}
       </span>
+    </span>
+  )
+}
+
+/**
+ * The avatar-and-name cell the record lists share (`ListRowItem`'s prefix slot): an image (or
+ * the label's initial) before the value, the value filtering the list on a click.
+ */
+function avatarCell(
+  value: unknown,
+  image: string | null | undefined,
+  label: string,
+  onValueClick?: (event: React.MouseEvent, value: unknown) => void,
+  filterValue: unknown = value,
+) {
+  return (
+    <span className="flex items-center gap-2 truncate">
+      <Avatar image={image || undefined} label={label} size="sm" />
+      <span
+        className="truncate"
+        onClick={onValueClick ? (event) => onValueClick(event, filterValue) : undefined}
+      >
+        {String(value)}
+      </span>
+    </span>
+  )
+}
+
+/**
+ * An organization's name with its logo from the organizations directory: `organization` on a
+ * deal (`Deals.vue`), `company_name` on a contact (`Contacts.vue`).
+ */
+export function organizationCell(
+  getOrganization: (name?: string | null) => CrmOrganization | undefined,
+): CellOverride {
+  return (row, column, onValueClick) => {
+    const value = row[column.key]
+    if (!value) return null
+    return avatarCell(value, getOrganization(String(value))?.organization_logo, String(value), onValueClick)
+  }
+}
+
+/** `organization_name` on Organizations: the row's own logo (`Organizations.vue`). */
+export const organizationNameCell: CellOverride = (row, column, onValueClick) => {
+  const value = row[column.key]
+  if (!value) return null
+  return avatarCell(value, row.organization_logo as string, String(value), onValueClick)
+}
+
+/** `full_name` on Contacts: the contact's image, or the name's initial (`Contacts.vue`). */
+export const contactNameCell: CellOverride = (row, column, onValueClick) => {
+  const value = row[column.key]
+  if (!value) return null
+  return avatarCell(value, row.image as string, String(value), onValueClick)
+}
+
+/** A task's `status`: its mark, then the status (`TasksListView.vue`). */
+export const taskStatusCell: CellOverride = (row, column, onValueClick) => {
+  const value = row[column.key]
+  if (!value) return null
+  return (
+    <span className="flex items-center gap-2 truncate">
+      <TaskStatusIcon status={String(value)} />
+      <span className="truncate" onClick={onValueClick ? (event) => onValueClick(event, value) : undefined}>
+        {String(value)}
+      </span>
+    </span>
+  )
+}
+
+/** A task's `priority`: its dot, then the priority. */
+export const taskPriorityCell: CellOverride = (row, column, onValueClick) => {
+  const value = row[column.key]
+  if (!value) return null
+  return (
+    <span className="flex items-center gap-2 truncate">
+      <TaskPriorityIcon priority={String(value)} />
+      <span className="truncate" onClick={onValueClick ? (event) => onValueClick(event, value) : undefined}>
+        {String(value)}
+      </span>
+    </span>
+  )
+}
+
+/**
+ * A task's `due_date`: a calendar, then `D MMM, hh:mm a`, with the long date on hover. Vue
+ * draws it outside `ListRowItem`, so a click opens the task rather than filtering.
+ */
+export const taskDueDateCell: CellOverride = (row, column) => {
+  const due = taskDueDate(row[column.key])
+  if (!due.shown) return null
+  return (
+    <Tooltip text={due.tooltip}>
+      <span className="flex items-center gap-2 truncate">
+        <Calendar className="h-4 w-4 shrink-0 text-ink-gray-6" />
+        <span className="truncate">{due.shown}</span>
+      </span>
+    </Tooltip>
+  )
+}
+
+/**
+ * A call's `caller` or `receiver`: the person or contact the backend resolved
+ * (`_caller`, `_receiver`: a label and an image), as `getCallLogDetail` does. A click filters
+ * on the stored value; Vue filters on the label, which matches no row (VUE_DIVERGENCES 32).
+ */
+export const callPartyCell: CellOverride = (row, column, onValueClick) => {
+  const party = row[`_${column.key}`] as { label?: string; image?: string | null } | undefined
+  if (!party?.label) return null
+  return avatarCell(party.label, party.image, party.label, onValueClick, row[column.key])
+}
+
+/** A call's `type`: an incoming or outgoing phone, then the type. */
+export const callTypeCell: CellOverride = (row, column, onValueClick) => {
+  const value = row[column.key]
+  if (!value) return null
+  const Icon = value === 'Incoming' ? PhoneIncoming : PhoneOutgoing
+  return (
+    <span className="flex items-center gap-2 truncate">
+      <Icon className="h-3 w-3 shrink-0" />
+      <span className="truncate" onClick={onValueClick ? (event) => onValueClick(event, value) : undefined}>
+        {String(value)}
+      </span>
+    </span>
+  )
+}
+
+/** A call's `duration`: a clock, then the backend's `_duration` (`1m 15s`); it filters on nothing. */
+export const callDurationCell: CellOverride = (row) => {
+  const shown = row._duration ? String(row._duration) : ''
+  return (
+    <span className="flex items-center gap-2 truncate">
+      <Clock className="h-3 w-3 shrink-0" />
+      {shown ? <span className="truncate">{shown}</span> : null}
+    </span>
+  )
+}
+
+/**
+ * A call's `status`: a badge in the status's colour, with Vue's words ("Declined", "Missed
+ * Call"). A click filters on the stored status; Vue filters on the words (VUE_DIVERGENCES 32).
+ */
+export const callStatusCell: CellOverride = (row, column, onValueClick) => {
+  const value = row[column.key]
+  const status = callStatus(value, row.type)
+  return (
+    <span
+      className="truncate"
+      data-call-status={String(value ?? '')}
+      onClick={onValueClick && value ? (event) => onValueClick(event, value) : undefined}
+    >
+      <Badge label={status.label} theme={status.theme} />
     </span>
   )
 }

@@ -14,6 +14,7 @@ import { Cell, type CellOverride } from './Cell'
 import { cellFilter } from './cellValues'
 import type { ListFilter } from './useListView'
 import { useColumnResize } from './useColumnResize'
+import { SELECT_WIDTH, tableWidth, trackWidth } from './columnWidths'
 
 /**
  * The list table.
@@ -23,7 +24,11 @@ import { useColumnResize } from './useColumnResize'
  * `enableSorting: false` by implication: sorting a page of 20 rows out of 900 would sort
  * the wrong thing.
  *
- * Column widths come from the payload (`"16rem"`), so the table matches the saved view.
+ * Column widths come from the payload (`"16rem"`), so the table matches the saved view. They
+ * are sized as frappe-ui's `ListView` sizes its grid (`getGridTemplateColumns`): each
+ * column's content is exactly its width, with a 1rem gap between columns; columns never
+ * stretch to fill the screen (a filler column takes what is left), and a list wider than the
+ * screen scrolls sideways (`overflow-x-auto` on the list body).
  */
 export function ListTable({
   rows,
@@ -138,7 +143,7 @@ export function ListTable({
   const resize = useColumnResize(columns, onResize ?? (() => {}))
 
   return (
-    <table className="w-full table-fixed border-collapse text-base">
+    <table className="table-fixed border-collapse text-base" style={tableWidth(columns, resize.widthOf)}>
       <ColumnWidths columns={columns} widthOf={resize.widthOf} />
       <thead className={showHeader ? 'sticky top-0 z-10 bg-surface-white' : 'hidden'}>
         {table.getHeaderGroups().map((group) => (
@@ -147,7 +152,7 @@ export function ListTable({
               <th
                 key={header.id}
                 className={cn(
-                  'relative truncate px-3 py-2 text-left text-sm font-medium text-ink-gray-5',
+                  'relative truncate px-2 py-2 text-left text-sm font-medium text-ink-gray-5',
                   index === headers.length - 1 && index > 0 && 'text-right',
                 )}
               >
@@ -158,6 +163,7 @@ export function ListTable({
                 ) : null}
               </th>
             ))}
+            <th aria-hidden data-filler />
           </tr>
         ))}
       </thead>
@@ -177,7 +183,7 @@ export function ListTable({
               <td
                 key={cell.id}
                 className={cn(
-                  'truncate px-3 py-2 text-ink-gray-7',
+                  'truncate px-2 py-2 text-ink-gray-7',
                   // `Leads.vue` aligns the last column right.
                   index === cells.length - 1 && index > 0 && 'text-right [&>.flex]:justify-end',
                 )}
@@ -185,6 +191,7 @@ export function ListTable({
                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
               </td>
             ))}
+            <td aria-hidden />
           </tr>
         ))}
       </tbody>
@@ -209,7 +216,7 @@ export function ListTableHeader({
   const resize = useColumnResize(columns, onResize ?? (() => {}))
 
   return (
-    <table className="w-full table-fixed border-collapse text-base">
+    <table className="table-fixed border-collapse text-base" style={tableWidth(columns, resize.widthOf)}>
       <ColumnWidths columns={columns} widthOf={resize.widthOf} />
       <thead className="sticky top-0 z-10 bg-surface-white">
         <tr className="border-b border-outline-gray-1">
@@ -218,12 +225,13 @@ export function ListTableHeader({
           {columns.map((column) => (
             <th
               key={column.key}
-              className="relative truncate px-3 py-2 text-left text-sm font-medium text-ink-gray-5"
+              className="relative truncate px-2 py-2 text-left text-sm font-medium text-ink-gray-5"
             >
               {column.label}
               {onResize ? <ResizeHandle onPointerDown={(e) => resize.start(column.key, e)} /> : null}
             </th>
           ))}
+          <th aria-hidden data-filler />
         </tr>
       </thead>
     </table>
@@ -244,11 +252,13 @@ function ColumnWidths({
 }) {
   return (
     <colgroup>
-      <col style={{ width: '2.5rem' }} />
+      <col style={{ width: SELECT_WIDTH }} />
       {columns.map((column) => {
         const width = widthOf ? widthOf(column) : column.width
-        return <col key={column.key} style={width ? { width } : undefined} />
+        return <col key={column.key} style={width ? { width: trackWidth(width) } : undefined} />
       })}
+      {/* The filler: whatever the screen has beyond the columns. */}
+      <col />
     </colgroup>
   )
 }

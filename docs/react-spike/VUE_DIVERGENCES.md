@@ -463,3 +463,67 @@ which while a response is due is its tooltip, the due date (`Dec 15, 2026 …`),
 matches no lead. React filters on the stored status (`First Response Due`).
 
 **Us:** *Diverge: a Vue bug not reproduced* (`react/lists-1`). Nothing else reads the filter.
+
+## 31. A form reads only the plain `depends_on` comparisons
+
+**Where:** `frontend-react/src/record/dependsOn.ts`, `CreateModal.tsx`; Vue:
+`utils/expressions.js` (`evaluateDependsOnValue`), `FieldLayout/Field.vue`.
+
+A field with a `depends_on` is drawn only while it holds. Vue runs an `eval:` expression as
+JavaScript. React runs no code taken from stored data, so it reads `doc.<field>` compared with
+`==`, `===`, `!=` or `!==` to a quoted string, a number, `true`, `false` or `null`, a bare
+`doc.<field>` or `!doc.<field>`, and a plain fieldname; any other expression shows the field, as
+Vue does when an expression fails. The stock layouts use only these (the call log's Caller shows
+on an outgoing call, Call Received By on an incoming one). An administrator's layout with a
+longer expression shows its field where Vue might hide it.
+
+**Us:** *Diverge, deliberately* (`react/lists-2`): React runs no code from the database.
+
+## 32. Clicking a call's caller, receiver or status filters on the stored value
+
+**Where:** `frontend-react/src/list/Cell.tsx` (`callPartyCell`, `callStatusCell`); Vue:
+`CallLogsListView.vue`, `utils/callLog.js` (`getCallLogDetail`), `ViewControls.vue`
+(`applyFilter`).
+
+Clicking a value in a list filters on it. Vue's call log cells are objects, and `applyFilter`
+filters on their `label`: the caller's or receiver's display name (`Ada`, `Unknown`) and the
+status's words (`Declined` for Busy, `Missed Call`), none of which is a stored value, so the
+filter matches no call. React filters on the stored value (the user id, `Busy`).
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/lists-2`), as 30. Nothing else reads the
+filter.
+
+## 33. A task's priority shows its coloured dot
+
+**Where:** `frontend-react/src/list/taskIcons.tsx`; Vue: `components/Icons/TaskPriorityIcon.vue`.
+
+Vue's priority mark binds `:class="({ 'bg-red-500': … }, $attrs.class)"`: the comma operator
+throws the colour object away and keeps only the class the caller passes. The tasks list passes
+none, so the dot has no colour and shows nothing before High, Medium or Low. React draws the
+dot the component's colours mean: red for High, yellow for Medium, grey for Low.
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/lists-2`). It is a mark beside the
+priority's name; nothing reads it.
+
+## 34. What the other six lists do not have yet
+
+**Where:** `frontend-react/src/pages/` (`Deals`, `Contacts`, `Organizations`, `Tasks`, `Notes`,
+`CallLogs`), `src/record/CreateModal.tsx`; Vue: the same pages, their list views and modals.
+
+* **A task, a note or a call log does not open its dialog for editing.** Vue opens a task's row
+  and a note's card in `DoctypeModal` to edit it, and a call log's row in
+  `CallLogDetailModal` with its notes and tasks. React opens nothing for a task or a note, and
+  for a call log the reading dialog it already had, without its notes and tasks (Unit 5). The
+  `?open=<name>` address that opens one is not read either.
+* **The create modals** have no Edit Fields Layout button (PLAN.md section 5); the Deal's status
+  Select shows no colour dot; creating a deal, task or note does not tick its onboarding step
+  (Unit 5). Address on a new contact or organization is a text box, not Vue's picker with
+  create and edit through the Address form; Salutation and Gender are text boxes, not pickers.
+  A call's Duration is a number of seconds, not Vue's duration input.
+* **Cells:** a Rating column shows its number, not Vue's stars; a task's description column is
+  its text, not the rendered rich text.
+* **Custom list actions** (`CustomActions`, from a form script's `listActions`) are not shown:
+  React runs no stored form scripts (PLAN.md section 6).
+* Kanban, group by, saved views and bulk actions on these lists are `react/lists-3` to `-5`.
+
+**Us:** *Gap.* Sizes are in the `react/lists-2` report.

@@ -105,6 +105,28 @@ export function errorMessage(error: unknown, fallback = 'Something went wrong'):
 }
 
 /**
+ * Every message behind a failed request, as frappe-ui's `error.messages`: each item of
+ * `_server_messages`, else the plain `message`. Empty when there is none.
+ */
+export function errorMessages(error: unknown): string[] {
+  if (!axios.isAxiosError(error)) return []
+  const body = error.response?.data as FrappeErrorBody | undefined
+  if (!body) return []
+  if (body._server_messages) {
+    try {
+      const outer = JSON.parse(body._server_messages) as string[]
+      const messages = outer
+        .map((item) => (JSON.parse(item) as { message?: string })?.message)
+        .filter((message): message is string => Boolean(message))
+      if (messages.length) return messages
+    } catch {
+      // Malformed envelope — fall through to the plain message.
+    }
+  }
+  return body.message ? [body.message] : []
+}
+
+/**
  * The guest routes the auth screens call, sent without a token and never refreshed on a 401.
  * backend_v2 authenticates before it reads any input, guest routes included (API_CONTRACT
  * §5), so a stale token left in storage would turn a reset or invitation link into a 401,

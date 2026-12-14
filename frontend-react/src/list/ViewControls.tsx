@@ -53,6 +53,7 @@ export function ViewControls({
   isFetching,
   onRefresh,
   canCustomizeQuickFilters,
+  hideColumnsButton = false,
 }: {
   doctype: string
   viewType: ViewType
@@ -78,6 +79,8 @@ export function ViewControls({
   onRefresh: () => void
   /** `isManager()`: Customize Quick Filters is offered to managers only. */
   canCustomizeQuickFilters: boolean
+  /** `options.hideColumnsButton`: the Notes page offers no Columns. */
+  hideColumnsButton?: boolean
 }) {
   const sortOptions = useSortOptions(doctype)
   const filterableFields = useFilterableFields(doctype)
@@ -154,7 +157,7 @@ export function ViewControls({
             columnField={columnField}
             cardFields={cardFields}
           />
-        ) : (
+        ) : hideColumnsButton ? null : (
           <ColumnMenu
             columns={columns}
             rows={rows}

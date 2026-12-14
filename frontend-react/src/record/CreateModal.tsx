@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { callGet, errorMessage } from '@/api/client'
 import { useDocMutations } from '@/api/hooks'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/input'
+import { keys } from '@/api/queryKeys'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { evaluateDependsOn } from './dependsOn'
 import { FieldInput } from './FieldInput'
 import type { PanelField, PanelSection } from './types'
 
@@ -18,13 +20,10 @@ import type { PanelField, PanelSection } from './types'
  * layout is stored. So this knows nothing about deals or leads either, and `FieldInput`
  * does the per-fieldtype work it already does for the panel.
  *
- * **One divergence from Vue, deliberate and worth knowing.** `DealModal.vue:184` posts to
- * `crm.fcrm.doctype.crm_deal.crm_deal.create_deal`, which **this backend does not serve** —
- * it is in `test_phase3_endpoints.py`'s out-of-scope list, and `conversion.py`'s
- * `create_deal` is the lead-conversion helper, a different thing. So this posts to
- * the record type's own collection route (`createDoc`), which does serve it. What is lost is
- * whatever that controller method did beyond an insert; nothing in the port depends on it
- * today, and it is in the run report.
+ * What each record type's Vue modal adds around the form (its checks, messages, defaults,
+ * the route it posts to) comes in as a `CreateBehaviour` (`leadModal.ts`, `dealModal.ts`,
+ * `quickModals.ts`). A Deal is created through `deals/create-with-contact/`, as
+ * `DealModal.vue` posts to `create_deal`.
  */
 
 type LayoutTab = { name: string; sections: PanelSection[] }
@@ -38,12 +37,23 @@ export type CreateBehaviour = {
   heading?: string
   /** The draft a new record starts with, computed when the dialog opens. */
   initial?: () => Record<string, unknown>
-  /** The first problem with the draft, shown before anything is sent; `null` sends it. */
-  validate?: (doc: Record<string, unknown>) => string | null
+  /**
+   * The first problem with the draft, shown before anything is sent; `null` sends it. `fields`
+   * are the form's fields as drawn (after `mapField`), for a check on the mandatory ones.
+   */
+  validate?: (doc: Record<string, unknown>, fields: PanelField[]) => string | null
   /** The record as sent. */
   prepare?: (doc: Record<string, unknown>) => Record<string, unknown>
   /** A field as the form draws it (the lead's status becomes a Select of the statuses). */
   mapField?: (field: PanelField) => PanelField
+  /** A section as the form draws it: the Deal's switches show and hide sections. */
+  mapSection?: (section: PanelSection) => PanelSection
+  /** What the form shows above its fields (the Deal's "Choose Existing" switches). */
+  top?: React.ReactNode
+  /** Sends the record and answers its name; by default the record type's own create route. */
+  submit?: (doc: Record<string, unknown>) => Promise<string>
+  /** The words a refusal is shown in; by default the backend's first message. */
+  errorText?: (error: unknown) => string
   /** Errors under the form, as Vue's `ErrorMessage`, rather than as a toast; no Cancel. */
   inlineErrors?: boolean
 }
@@ -76,6 +86,14 @@ export function CreateModal({
   const [draft, setDraft] = useState<Record<string, unknown>>(defaults ?? {})
   const [error, setError] = useState<string | null>(null)
   const { create, update } = useDocMutations(doctype)
+  const queryClient = useQueryClient()
+  const custom = useMutation({
+    mutationFn: (doc: Record<string, unknown>) => (behaviour?.submit as (doc: Record<string, unknown>) => Promise<string>)(doc),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
+      queryClient.invalidateQueries({ queryKey: keys.doc.all })
+    },
+  })
   const editing = Boolean(editName)
 
   // Re-seed whenever the dialog opens, not on mount: the same modal instance is reused for
@@ -105,7 +123,19 @@ export function CreateModal({
   // gap, so they stay hidden here too.
   const sections = (layout.data ?? [])
     .flatMap((tab) => tab.sections ?? [])
+    .map((section) => behaviour?.mapSection?.(section) ?? section)
     .filter((section) => !(section as { hidden?: boolean }).hidden)
+    .map((section) => ({
+      ...section,
+      columns: (section.columns ?? []).map((column) => ({
+        ...column,
+        // `Field.vue`: a field whose `depends_on` is false is not drawn (`dependsOn.ts`).
+        fields: column.fields
+          .map((field: PanelField) => behaviour?.mapField?.(field) ?? field)
+          .filter((field) => evaluateDependsOn((field as PanelField & { depends_on?: string }).depends_on, draft)),
+      })),
+    }))
+  const shownFields = sections.flatMap((section) => section.columns.flatMap((column) => column.fields))
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -126,23 +156,31 @@ export function CreateModal({
     }
 
     setError(null)
-    const problem = behaviour?.validate?.(draft) ?? null
+    const problem = behaviour?.validate?.(draft, shownFields) ?? null
     if (problem) {
       setError(problem)
       return
     }
-    create.mutate(behaviour?.prepare ? behaviour.prepare(draft) : draft, {
-      onSuccess: (created) => {
-        const name = String((created as { name?: string })?.name ?? '')
+    const doc = behaviour?.prepare ? behaviour.prepare(draft) : draft
+    const callbacks = {
+      onSuccess: (name: string) => {
         if (!behaviour?.inlineErrors) toast.success(`${title} created`)
         setDraft({})
         onOpenChange(false)
         if (name) onCreated?.(name)
       },
-      onError: (failure) =>
+      onError: (failure: unknown) =>
         behaviour?.inlineErrors
-          ? setError(errorMessage(failure))
+          ? setError(behaviour.errorText ? behaviour.errorText(failure) : errorMessage(failure))
           : toast.error(errorMessage(failure, `Could not create the ${title}`)),
+    }
+    if (behaviour?.submit) {
+      custom.mutate(doc, { onSuccess: (name) => callbacks.onSuccess(String(name ?? '')), onError: callbacks.onError })
+      return
+    }
+    create.mutate(doc, {
+      onSuccess: (created) => callbacks.onSuccess(String((created as { name?: string })?.name ?? '')),
+      onError: callbacks.onError,
     })
   }
 
@@ -153,6 +191,7 @@ export function CreateModal({
         className="max-w-3xl"
       >
         <form className="flex flex-col gap-4" onSubmit={submit}>
+          {behaviour?.top}
           <div className="max-h-[60vh] overflow-y-auto pr-1">
             {layout.isPending ? (
               <p className="text-base text-ink-gray-4">Loading…</p>
@@ -172,11 +211,9 @@ export function CreateModal({
                       gridTemplateColumns: `repeat(${Math.max(1, section.columns?.length ?? 1)}, minmax(0, 1fr))`,
                     }}
                   >
-                    {(section.columns ?? []).map((column) => (
+                    {section.columns.map((column) => (
                       <div key={column.name} className="flex flex-col gap-4">
-                        {column.fields
-                          .map((field: PanelField) => behaviour?.mapField?.(field) ?? field)
-                          .map((field: PanelField) => (
+                        {column.fields.map((field: PanelField) => (
                             <div key={field.fieldname} className="flex flex-col gap-1.5" data-field={field.fieldname}>
                               <label className="truncate text-sm text-ink-gray-5">
                                 {field.label}
@@ -218,7 +255,7 @@ export function CreateModal({
             <Button
               type="submit"
               variant="solid"
-              loading={create.isPending || update.isPending}
+              loading={create.isPending || update.isPending || custom.isPending}
             >
               {editing ? 'Save' : 'Create'}
             </Button>

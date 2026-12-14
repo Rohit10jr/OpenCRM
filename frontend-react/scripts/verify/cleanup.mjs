@@ -5,7 +5,8 @@
  * (`verify-disabled-…`), an invited account and its invitation (`verify-invitee-…`), a
  * temporary default outgoing Email Account (`Verify mail catcher …`) and a mail log in the temp
  * directory (`verify-mail-….log`). The `lists-leads` group makes leads named `ZZ verify …`
- * (`leads-data.mjs`). Each group removes its own in a `finally`; that does not run
+ * (`leads-data.mjs`); the `lists-pages` group makes organizations, contacts, deals, tasks and
+ * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`). Each group removes its own in a `finally`; that does not run
  * when the run is interrupted, and a leftover default outgoing account goes on taking the
  * instance's system mail. So:
  *
@@ -22,6 +23,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { backendShell } from './backend-shell.mjs'
 import { LEAD_PREFIX, removeTestLeads } from './leads-data.mjs'
+import { CALL_PREFIX, removeTestRecords } from './pages-data.mjs'
 
 export const PREFIX = {
   disabledUser: 'verify-disabled-',
@@ -29,6 +31,7 @@ export const PREFIX = {
   catcherAccount: 'Verify mail catcher',
   mailLog: 'verify-mail-',
   lead: LEAD_PREFIX,
+  callLog: CALL_PREFIX,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -122,8 +125,12 @@ export async function sweepLeftovers(base, admin) {
       await api(base, access, 'DELETE', `/api/v1/invitations/${encodeURIComponent(row.name)}/`)
       removed.push(`invitation ${row.name}`)
     }
-    const leads = await removeTestLeads({ request: (method, route, body) => api(base, access, method, route, body) })
+    const caller = { request: (method, route, body) => api(base, access, method, route, body) }
+    const leads = await removeTestLeads(caller)
     if (leads) removed.push(`${leads} ${PREFIX.lead} leads`)
+    for (const [resource, count] of Object.entries(await removeTestRecords(caller))) {
+      if (count) removed.push(`${count} test ${resource}`)
+    }
     for (const prefix of [PREFIX.invitee, PREFIX.disabledUser]) {
       for (const row of (await api(base, access, 'GET', `/api/v1/users/?${like('name', prefix)}`)) ?? []) {
         await api(base, access, 'DELETE', `/api/v1/users/${encodeURIComponent(row.name)}/`)
@@ -154,6 +161,21 @@ leads = list(CRMLead.objects.filter(first_name__startswith="${PREFIX.lead}").val
 CRMNotification.objects.filter(reference_doctype="CRM Lead", reference_name__in=leads).delete()
 ToDo.objects.filter(reference_type="CRM Lead", reference_name__in=leads).delete()
 CRMLead.objects.filter(name__in=leads).delete()
+from activities.models import CRMCallLog, CRMTask, FCRMNote
+from contacts.models import Contact, CRMOrganization
+from sales.models import CRMDeal
+deals = list(CRMDeal.objects.filter(organization__organization_name__startswith="${PREFIX.lead}").values_list("name", flat=True))
+tasks = [str(n) for n in CRMTask.objects.filter(title__startswith="${PREFIX.lead}").values_list("name", flat=True)]
+for doctype, names in (("CRM Deal", deals), ("CRM Task", tasks)):
+    CRMNotification.objects.filter(reference_doctype=doctype, reference_name__in=names).delete()
+    ToDo.objects.filter(reference_type=doctype, reference_name__in=names).delete()
+CRMNotification.objects.filter(notification_type_doctype="CRM Task", notification_type_doc__in=tasks).delete()
+CRMDeal.objects.filter(name__in=deals).delete()
+CRMTask.objects.filter(name__in=tasks).delete()
+FCRMNote.objects.filter(title__startswith="${PREFIX.lead}").delete()
+CRMCallLog.objects.filter(**{"from__startswith": "${PREFIX.callLog}"}).delete()
+Contact.objects.filter(first_name__startswith="${PREFIX.lead}").delete()
+CRMOrganization.objects.filter(organization_name__startswith="${PREFIX.lead}").delete()
 `
 
 /** The same sweep, synchronously through backend_v2's shell, for the `exit` path. */
