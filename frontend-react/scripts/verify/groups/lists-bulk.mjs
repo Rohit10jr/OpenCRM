@@ -535,7 +535,7 @@ export async function run(ctx) {
         resource: 'tasks',
         names: tasks,
         sentence: /^Cannot delete or cancel because CRM Task \S+ is linked with CRM Notification /,
-        screenshot: isAdmin ? 'leads-bulk-delete-refused' : null,
+        screenshot: 'tasks-bulk-delete-refused',
       })
     })
 
@@ -546,7 +546,7 @@ export async function run(ctx) {
           resource: 'contacts',
           names: contacts,
           sentence: /^No permission to delete Contact /,
-          screenshot: 'leads-bulk-delete-refused',
+          screenshot: 'contacts-bulk-delete-refused',
         })
       })
     }

@@ -305,8 +305,9 @@ the owner).
   the single delete through its linked notification, the queued delete of twelve, and two
   refusals: a task an assignment notification names (every user; decided, `UPSTREAM_BUGS.md` 62)
   and a contact Administrator created (Sales User and Sales Manager; `SECURITY_MODEL.md`,
-  Contact). The refusal screenshot `leads-bulk-delete-refused` is therefore of Contacts for
-  those two users and of Tasks for Administrator. Downloads go to a `verify-downloads-…` folder
+  Contact). The brief's one refusal screenshot, `leads-bulk-delete-refused`, is two named for the
+  screen each shows: `tasks-bulk-delete-refused` (every user) and `contacts-bulk-delete-refused`
+  (Sales User and Sales Manager). Downloads go to a `verify-downloads-…` folder
   in the temp directory (CDP `Browser.setDownloadBehavior`), swept with the mail logs. The old
   `lists` group's four steps: bulk delete (now `lists-bulk`), the quick filter row and adding and
   resizing a column (already in `lists-leads`), and reordering a column, which the old step did
