@@ -162,3 +162,24 @@ the owner).
 - **Why:** the brief asked for the environment not to be reconfigured; this needs no change to
   it or to backend_v2, and every request it makes is one the API serves to Administrator.
 - **Status:** Done; the owner may prefer the alternative.
+
+## 10. The shell group signs in itself, and checks the narrow sidebar at 390px
+
+- **Date, milestone:** 14 Dec 2026, `react/transport-3`.
+- **Plan said:** un-pend the `shell` group (entry 2): per user, the sidebar's entries, the user
+  menu, the collapsed sidebar, the narrow sidebar, and no failed request or console error between
+  sign-in and an idle shell.
+- **Done:** the group is not `signedIn`; it signs in through the form itself (`signsIn`, which
+  makes the run read the password) with a response watch already on, so the request list it
+  prints starts at the login answer. When an earlier group left the session signed in, it opens
+  `/` instead. The narrow check runs at 390px rather than the old 640px: the drawer now starts
+  below 640px, as Vue's mobile layout does (VUE_DIVERGENCES.md 17), so 640px is a wide screen.
+  Its screenshot is `shell-narrow` (it was `mobile-drawer`). The group also uploads a one-pixel
+  private file as the signed-in user (`POST /api/v1/files/upload/`), loads it as an image, checks
+  it is refused without the cookie, and deletes it. The `auth` and `sign-out` groups now sign out
+  through the user menu's Log out row and check the user's full name in the menu, since the
+  sign-out icon button and the bare user id are gone.
+- **Why:** the brief asks for every request after sign-in; the harness's sign-in step ends when
+  the sidebar is drawn, before the shell has settled. The landing page (the leads list) made no
+  failing request, so no failure is declared.
+- **Status:** Done.

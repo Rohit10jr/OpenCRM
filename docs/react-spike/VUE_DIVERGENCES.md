@@ -269,3 +269,86 @@ the dialog be opened from that step, because React has no onboarding checklist. 
 dialog shows an error as a toast, as Vue does.
 
 **Us:** *Gap.* The Profile screen is Unit 6's and the onboarding checklist Unit 5's.
+
+## 17. One layout: the narrow sidebar is a drawer of the same tree
+
+**Where:** `frontend-react/src/components/layout/AppLayout.tsx`; Vue: `App.vue` (`Layout`),
+`components/Layouts/DesktopLayout.vue`, `MobileLayout.vue`, `components/Mobile/MobileSidebar.vue`,
+`MobileAppHeader.vue`.
+
+Vue picks `MobileLayout` once, when the page loads, if the window is narrower than 640px; its
+drawer holds `AppSidebar` with `mobile` set (no Dashboard, no footer, never collapsed). React
+has one layout and switches at the same 640px as the window is resized: below it the same
+sidebar opens as a drawer from a menu button, with the same entries Vue's mobile sidebar shows.
+The narrow header holds only the menu button, as `MobileAppHeader.vue` does. The boot values
+(`POST /api/v1/boot/`) are read once the shell is up, not before the app mounts as `main.js`
+does; nothing on the sign-in pages reads them.
+
+**Us:** *Diverge, deliberately* (`docs/react/PLAN.md` §5: one responsive layout instead of a
+separate mobile one).
+
+## 18. Settings opens as pages, not a dialog
+
+**Where:** `frontend-react/src/components/layout/UserMenu.tsx`, `src/router.tsx`
+(`settingsRoute`); Vue: `UserDropdown.vue` (`showSettings`), `components/Settings/Settings.vue`.
+
+The user menu's Settings row opens `/settings/profile`, a page with its own address, where Vue
+opens the settings dialog over the current screen. The row shows for every role, as in Vue.
+Vue's dialog hides some sections from users who are not managers (System Configuration, User
+Management, Email Accounts, Automation & Rules, Customization) and Defaults from all but
+admins; the React settings pages do not yet.
+
+**Us:** *Diverge, deliberately* for the pages (a settings screen can be linked and reloaded);
+*gap* for the sections by role, which are Unit 6's.
+
+## 19. Notifications opens the Notifications page on a wide screen too
+
+**Where:** `frontend-react/src/components/layout/AppLayout.tsx`; Vue: `AppSidebar.vue`
+(`onNotificationsClick`), `components/Notifications.vue`.
+
+On a wide screen Vue's Notifications row toggles a panel beside the sidebar; only the mobile
+sidebar routes to the Notifications page. React's row opens the page at every width. The unread
+count beside it is Vue's (compact, `1.2K`), with the dot on the bell when the sidebar is
+collapsed.
+
+**Us:** *Gap.* The notifications screens are Unit 5's.
+
+## 20. Getting started and Help open the welcome checklist
+
+**Where:** `frontend-react/src/components/layout/AppLayout.tsx` (`FooterRow`),
+`src/components/layout/shell.ts` (`onboardingCompleted`); Vue: `AppSidebar.vue`
+(`GettingStartedBanner`, `HelpModal`, `useOnboarding`).
+
+Vue's footer shows frappe-ui's getting-started banner while the onboarding steps are open and a
+Help row once they are done; both open frappe-ui's onboarding and help panel. React shows a
+"Getting started" row (the banner's own wording is the framework's, not in this repository) or
+"Help" by the same rule, and both open `/welcome`. Whether the steps are done is read from
+`onboarding/status/` (`frappecrm_onboarding_status`, every step of the user's checklist completed
+or skipped); frappe-ui's own rule is not in this repository, so that reading is ours. The
+persona wizard Vue opens for an administrator before the first screen is not built (`PLAN.md`
+§5: left out on purpose), so React makes neither of its two reads.
+
+**Us:** *Gap.* The welcome checklist and help are Unit 5's.
+
+## 21. Sidebar icons are this app's set; a saved view's named icon shows its list's icon
+
+**Where:** `frontend-react/src/components/layout/SidebarRow.tsx`, `SidebarViews.tsx`; Vue:
+`AppSidebar.vue` (`getIcon`), `components/Icon.vue`.
+
+The sidebar draws lucide-react icons where Vue draws its own icon components. A saved view's
+icon is shown when it is an emoji; an icon stored by name (a lucide sprite name in Vue) is drawn
+as its list's icon instead, because loading any named icon would ship every icon in the
+bundle. As in Vue, a Tasks view with no icon shows the pin.
+
+**Us:** *Diverge, deliberately*, for bundle size.
+
+## 22. A user the directory does not list is not looked up one by one
+
+**Where:** `frontend-react/src/list/useLookups.ts` (`useUsers`); Vue: `stores/users.js`
+(`queueResolve`, `crm.api.session.get_user_info`).
+
+Both read the directory at start and the full list (`include_all`) when the browser is idle.
+Until the full list arrives, Vue asks `users/info/` for any name it has not seen; React shows the
+name's local part (`ada` for `ada@example.com`), the same stub Vue shows while it waits.
+
+**Us:** *Gap*: seen only for a name outside the directory in the first seconds after sign-in.
