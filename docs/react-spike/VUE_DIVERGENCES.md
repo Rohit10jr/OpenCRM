@@ -129,15 +129,12 @@ backend_v2 serves the send (`POST leads/<name>/send-email/`, `POST deals/<name>/
 PORT_MAP, act-9). The composer sends through it as Vue's `CommunicationArea.vue` does; what still
 differs is entry 48, what is not built is entry 49.
 
-## 8. Attachments can be listed and deleted, but not uploaded
-
-**Where:** `frontend/src/components/Activities/AttachmentArea.vue`, `composables/useAttachments.js`
+## 8. ~~Attachments can be listed and deleted, but not uploaded~~ — CLOSED in `react/activities-3`
 
 backend_v2 serves the upload (`POST <resource>/upload/`, multipart) and the delete
-(`POST <resource>/<name>/delete-attachment/`). The comment box and the email composer upload
-through it (`react/records-5`, `react/activities-1`). **Still true:** the Attachments tab's own
-upload and delete name no record type, so the route table refuses them before a request is sent;
-`react/activities-3` moves them.
+(`POST <resource>/<name>/delete-attachment/`). The Attachments tab, its upload dialog, the profile
+photo and pictures pasted into a comment or an email use them; what still differs is entry 52, what
+is not built is entry 53.
 
 ## 9. ~~Sort and filter options come from `fields`~~ — CLOSED in run 3
 
@@ -670,9 +667,8 @@ the user is told, not what is sent; nothing reads Vue's silence.
   stored scripts (PLAN.md section 6).
 * The Edit buttons a manager sees on the side panel, the Data tab and Convert to Deal, which open
   the layout editors (PLAN.md section 5).
-* Attach a File opens the Attachments tab rather than the upload dialog; the New menu offers
-  Email and Comment only (Log a Call, Make a Call, Note, Task, Upload Attachment and WhatsApp
-  Message are the activity tabs', Unit 4); a call in the timeline is one line, not `CallArea`.
+* The New menu has no Make a Call (Unit 7) or WhatsApp Message (`react/activities-4`); Attach a
+  File and Upload Attachment open the upload dialog since `react/activities-3`.
 * The comment box's emoji picker and its fuller toolbar (headings, tables, links).
 * No stored draft of an unsent comment: Vue keeps the comment box's text in the browser's
   storage (`useStorage('commentBoxContent-…')`), so it comes back after a reload and stays after
@@ -712,8 +708,7 @@ Vue: `pages/Deal.vue`, `components/SLASection.vue`.
 **Where:** `frontend-react/src/record/`; Vue: `pages/Deal.vue` and what it uses.
 
 * Everything 41 lists for the lead that the deal shares: the view crumb and page title, form-script
-  actions and statuses, the layout editors' Edit buttons, Attach a File opening the upload dialog,
-  the New menu's other entries, the emoji picker, the rarer side-panel controls, the
+  actions and statuses, the layout editors' Edit buttons, the New menu's other entries, the emoji picker, the rarer side-panel controls, the
   unsaved-changes warning.
 * The side panel's width cannot be dragged (`Resizer`).
 * The products table and the probability that follows the status: built in `react/records-4`
@@ -855,9 +850,9 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 
 **Where:** `frontend-react/src/record/`; Vue: the files of 48.
 
-* The emoji picker, and the fuller toolbar (headings, links, tables, images pasted into the
-  text and uploaded).
-* Pasting or dropping an image into the email's text (Vue uploads it to the record).
+* The emoji picker, and the fuller toolbar (headings, links, tables, inserting an image or a
+  video from the toolbar). A picture pasted or dropped into the text is uploaded since
+  `react/activities-3` (52, 53).
 * An image or text attachment opens in a dialog in both; React decides by the file's extension
   (no `mime` package), so a file named without one opens in a new tab.
 
@@ -900,8 +895,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 * **Make a Call** in the Calls tab's button and the Activity tab's New menu (Vue's
   `MultiActionButton` and `makeCall`, shown when a call integration is enabled): the call panel is
   Unit 7's. The Calls tab's button is Log a Call alone, as Vue's is with no integration.
-* **Upload Attachment** and **WhatsApp Message** in the Activity tab's New menu: `react/activities-3`
-  and `react/activities-4`.
+* **WhatsApp Message** in the Activity tab's New menu: `react/activities-4`. (Upload Attachment is
+  there since `react/activities-3`.)
 * **Edit Fields Layout** in the task, note and call log dialogs (Vue's pencil, for a manager): the
   Quick Entry layout editor is Unit 6's.
 * **Create Lead** in the call's detail, for a call that belongs to no lead or deal: on a record's
@@ -910,3 +905,56 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 * The onboarding steps and telemetry Vue records on a new task, note or call log.
 
 **Us:** *Gap.* Sizes are in the `react/activities-2` report.
+
+## 52. The Attachments tab and the uploads: what React does that Vue does not
+
+**Where:** `frontend-react/src/record/Attachments.tsx`, `FilesUploader.tsx`, `attachments.ts`,
+`AttachmentItem.tsx`, `src/api/upload.ts`, `components/RichTextEditorImpl.tsx`,
+`pages/settings/Profile.tsx`; Vue: `Activities/AttachmentArea.vue`, `FilesUploader/FilesUploader.vue`,
+`FilesUploaderArea.vue`, `filesUploaderHandler.ts`, `components/editor/config.ts`,
+`Settings/Profile/ProfileSettings.vue`.
+
+* **An image attachment shows its preview, and an audio or video file its icon, by the file's
+  name.** `AttachmentArea.vue` reads `file_type`, which neither backend sends with a record's
+  attachments, so Vue on backend_v2 shows every attachment with the text icon and no preview.
+  React reads the extension from the name, which is what upstream's `file_type` holds. A preview
+  is always an `<img>`, an SVG included, so nothing in a file runs.
+* **Delete Attachment goes through the record's `delete-attachment/`** with the file's address, as
+  the Unit 4 brief settles. Vue deletes the File itself (`frappe.client.delete`). What a user can
+  notice: on a deal, a file that came from its lead is listed (the deal's list includes the lead's
+  files) but Delete leaves it there, because the route deletes only the files attached to the deal;
+  Vue deletes it. The backend also writes no "Attachment Removed" comment this way; no screen shows
+  those comments.
+* **A refused privacy change or delete shows the backend's sentence in a toast**, and the dialog
+  stays open. Vue's dialog action has no catch: the dialog stays open and nothing is said.
+* **A link stays in the dialog until the backend answers, and a refusal shows under the field**
+  ("URL must start with http:// or https://"). Vue closes the dialog before sending, so a refused
+  link vanishes without a word.
+* **With several files, the dialog waits for every one.** A refused file stays with its sentence,
+  the others are attached and leave the list. Vue closes the dialog when the last-listed file
+  finishes, so a refusal of another one is never seen.
+* **A camera that cannot start says why** in a toast (the browser's message); Vue's promise fails
+  silently.
+* **A picture pasted or dropped into a comment or an email** is put in the text once it is
+  uploaded; frappe-ui shows a placeholder with its progress meanwhile. A refusal shows the
+  backend's sentence.
+* **The Profile page reads the user's own record** (`users/<name>/`), as Vue does; a refused photo
+  change shows the backend's sentence alone, where Vue writes the error's type before it.
+
+**Us:** *Diverge, small* (`react/activities-3`).
+
+## 53. What the Attachments tab and the uploads do not have yet
+
+**Where:** the files of 52.
+
+* **The activity feed's attachment entries** ("added", "removed"): neither backend sends
+  `attachment_log` entries, so the feed shows none; React draws them as Vue does when they come.
+  Reported to the owner (`react/activities-3` report).
+* In the text editors: a video or any other file dropped into the text (frappe-ui has nodes for
+  them), and an image's size, alignment and caption.
+* The brand logo and favicon uploads on the Brand settings page (`BrandSettings.vue`'s
+  `ImageUploader`): the page still takes addresses, under its old banner (Unit 6).
+* Data import's upload: data import is a large missing feature (PLAN.md section 5); its banner stays.
+
+**Us:** *Gap.* Sizes are in the `react/activities-3` report.
+
