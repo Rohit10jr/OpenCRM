@@ -24,7 +24,7 @@ export function App() {
       <SessionProvider>
         <SocketProvider>
         <TooltipProvider delayDuration={300}>
-          {/* The router's auth guard reads token storage directly (`isAuthenticated`),
+          {/* The router's auth guard reads the tokens module directly (`isAuthenticated`),
               so it needs nothing from React here. */}
           <RouterProvider router={router} />
           <Toaster position="bottom-right" />

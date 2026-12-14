@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 
 /**
@@ -10,13 +11,26 @@ import { Button } from '@/components/ui/button'
  * on splitting it — which would have pulled Welcome back into the entry chunk.
  */
 
-/** `/not-permitted` — the guard sends people here rather than to a blank screen. */
+/**
+ * `pages/NotPermitted.vue`: a signed-in user who is not a CRM user, and `/not-permitted`. Its
+ * one button signs out, so someone else can sign in.
+ */
 export function NotPermittedPage() {
+  const { logout } = useSession()
   return (
-    <Centered
-      title="Not permitted"
-      body="You do not have access to that record. If you think you should, ask whoever administers this workspace."
-    />
+    <div className="flex min-h-screen flex-col items-center justify-center bg-surface-gray-1">
+      <div className="max-w-md text-center">
+        <h1 className="text-4xl font-semibold text-ink-gray-5">Access Denied</h1>
+        <div className="my-[15px] w-full border-t border-outline-gray-1" />
+        <p className="text-base text-ink-gray-4">
+          You do not have enough permissions to access Open CRM. Please contact your
+          administrator if you believe this is an error.
+        </p>
+        <Button className="mt-5 w-full" variant="solid" onClick={() => void logout()}>
+          Login with Different Account
+        </Button>
+      </div>
+    </div>
   )
 }
 

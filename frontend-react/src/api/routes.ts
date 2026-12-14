@@ -240,7 +240,8 @@ export const ROUTES = {
   'crm.api.accept_invitation': { method: 'POST', route: '/api/v1/auth/accept-invitation/' },
   'crm.api.get_user_signature': { method: 'GET', route: '/api/v1/users/signature/' },
   'crm.api.invite_by_email': { method: 'POST', route: '/api/v1/invitations/invite-by-email/' },
-  'crm.api.session.get_user_info': { method: 'GET', route: '/api/v1/users/info/' },
+  // POST: the route takes a list of up to 200 names in the body (PORT_MAP); GET takes one.
+  'crm.api.session.get_user_info': { method: 'POST', route: '/api/v1/users/info/' },
   'crm.api.session.get_users': { method: 'GET', route: '/api/v1/users/directory/' },
   'crm.api.user.add_existing_users': { method: 'POST', route: '/api/v1/users/add-existing/' },
   'crm.api.user.change_password': { method: 'POST', route: '/api/v1/auth/change-password/' },
@@ -279,6 +280,11 @@ export const ROUTES = {
     route: '/api/v1/meta/quick-filters/update/',
   },
   'crm.api.views.get_views': { method: 'GET', route: '/api/v1/views/' },
+  'crm.demo.api.clear_demo_data': { method: 'POST', route: '/api/v1/demo/clear/' },
+  /** The boot values (`frontend/JWT_PATCH.md`, the third deviation). */
+  'crm.www.crm.get_context_for_dev': { method: 'POST', route: '/api/v1/boot/' },
+  'frappe.apps.get_apps': { method: 'GET', route: '/api/v1/desk/apps/' },
+  'frappe.onboarding.get_onboarding_status': { method: 'GET', route: '/api/v1/onboarding/status/' },
   'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout': {
     method: 'GET',
     route: '/api/v1/fields-layouts/layout/',

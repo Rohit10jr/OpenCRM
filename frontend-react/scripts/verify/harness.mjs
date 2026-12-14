@@ -5,6 +5,7 @@
 import puppeteer from 'puppeteer'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { isStopping } from './cleanup.mjs'
 import { matchesExpectation, shotFileName } from './config.mjs'
 
 /**
@@ -15,7 +16,15 @@ import { matchesExpectation, shotFileName } from './config.mjs'
 export function launchBrowser() {
   const executablePath =
     process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROME_PATH || undefined
-  return puppeteer.launch({ headless: true, executablePath, args: ['--no-sandbox'] })
+  // Puppeteer's own signal handlers kill the browser and exit at once; the run's handlers
+  // (`verify-browser.mjs`) clean up first and close the browser themselves.
+  return puppeteer.launch({
+    headless: true,
+    executablePath,
+    args: ['--no-sandbox'],
+    handleSIGINT: false,
+    handleSIGTERM: false,
+  })
 }
 
 /**
@@ -119,6 +128,11 @@ export async function createSession({ browser, base, user, shotsDir, userFor, ma
    * (`[{ status, path }]`); those do not fail the run. Any other failed request still does.
    */
   const step = async (label, fn, { expect = [] } = {}) => {
+    // Stopping on a signal: the run's clean-ups are removing what the steps made.
+    if (isStopping()) {
+      console.log(`  skip  ${label} — the run is stopping`)
+      return
+    }
     currentStep = label
     currentExpect = expect
     try {

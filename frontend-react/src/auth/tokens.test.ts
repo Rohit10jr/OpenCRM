@@ -94,3 +94,104 @@ describe('the private-file cookie', () => {
     expect(cookieWrites).toEqual([])
   })
 })
+
+/**
+ * Who the route guard sees, decided as `frontend/src/stores/session.js` decides `user`: from
+ * the access token when first asked, then only on sign-in and sign-out. Each test loads the
+ * module afresh, as a page load does.
+ */
+describe('the session decision', () => {
+  const NOW = Date.UTC(2026, 11, 14, 12, 0, 0)
+
+  function jwt(claims: Record<string, unknown>): string {
+    const part = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '')
+    return `${part({ alg: 'HS256', typ: 'JWT' })}.${part(claims)}.signature`
+  }
+
+  /** An access token for `user` that expires `seconds` from now (negative: already expired). */
+  function access(user: string, seconds: number): string {
+    return jwt({ user_id: user, exp: Math.floor(NOW / 1000) + seconds })
+  }
+
+  async function freshModule() {
+    vi.resetModules()
+    return import('./tokens')
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is signed in at load with a valid access token', async () => {
+    store.set('crm:access_token', access('ada@example.com', 300))
+    const tokens = await freshModule()
+    expect(tokens.isAuthenticated()).toBe(true)
+    expect(tokens.getSessionUser()).toBe('ada@example.com')
+  })
+
+  it('stays signed in when the access token expires in an open tab', async () => {
+    store.set('crm:access_token', access('ada@example.com', 300))
+    store.set('crm:refresh_token', 'r1')
+    const tokens = await freshModule()
+    expect(tokens.isAuthenticated()).toBe(true)
+
+    vi.setSystemTime(NOW + 10 * 60 * 1000)
+    // The guard lets the navigation through; the screen's first request refreshes.
+    expect(tokens.isAuthenticated()).toBe(true)
+    expect(tokens.getSessionUser()).toBe('ada@example.com')
+  })
+
+  it('is nobody at load when the access token has already expired', async () => {
+    store.set('crm:access_token', access('ada@example.com', -1))
+    store.set('crm:refresh_token', 'r1')
+    const tokens = await freshModule()
+    expect(tokens.isAuthenticated()).toBe(false)
+  })
+
+  it('is nobody at load with a Guest token or no token', async () => {
+    store.set('crm:access_token', access('Guest', 300))
+    expect((await freshModule()).isAuthenticated()).toBe(false)
+    store.clear()
+    expect((await freshModule()).isAuthenticated()).toBe(false)
+  })
+
+  it('sees the user in the same call that stores the tokens at sign-in', async () => {
+    const tokens = await freshModule()
+    expect(tokens.isAuthenticated()).toBe(false)
+    tokens.setTokens({ access: access('grace@example.com', 300), refresh: 'r1' })
+    expect(tokens.isAuthenticated()).toBe(true)
+    expect(tokens.getSessionUser()).toBe('grace@example.com')
+  })
+
+  it('sees nobody once the tokens are cleared (sign-out, or a failed refresh)', async () => {
+    store.set('crm:access_token', access('ada@example.com', 300))
+    store.set('crm:refresh_token', 'r1')
+    const tokens = await freshModule()
+    expect(tokens.isAuthenticated()).toBe(true)
+    tokens.clearTokens()
+    expect(tokens.isAuthenticated()).toBe(false)
+  })
+
+  it('stays signed in after an expired token is refreshed', async () => {
+    store.set('crm:access_token', access('ada@example.com', 300))
+    store.set('crm:refresh_token', 'r1')
+    const tokens = await freshModule()
+    tokens.getSessionUser()
+    vi.setSystemTime(NOW + 10 * 60 * 1000)
+    const renewed = jwt({ user_id: 'ada@example.com', exp: Math.floor(NOW / 1000) + 900 })
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ message: { access: renewed, refresh: 'r2' } }), {
+          status: 200,
+        }),
+      ),
+    )
+    expect(await tokens.refreshAccessToken()).toBe(true)
+    expect(tokens.getSessionUser()).toBe('ada@example.com')
+  })
+})

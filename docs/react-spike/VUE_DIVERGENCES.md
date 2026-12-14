@@ -269,3 +269,137 @@ the dialog be opened from that step, because React has no onboarding checklist. 
 dialog shows an error as a toast, as Vue does.
 
 **Us:** *Gap.* The Profile screen is Unit 6's and the onboarding checklist Unit 5's.
+
+## 17. One layout: the narrow sidebar is a drawer of the same tree
+
+**Where:** `frontend-react/src/components/layout/AppLayout.tsx`; Vue: `App.vue` (`Layout`),
+`components/Layouts/DesktopLayout.vue`, `MobileLayout.vue`, `components/Mobile/MobileSidebar.vue`,
+`MobileAppHeader.vue`.
+
+Vue picks `MobileLayout` once, when the page loads, if the window is narrower than 640px; its
+drawer holds `AppSidebar` with `mobile` set (no Dashboard, no footer, never collapsed). React
+has one layout and switches at the same 640px as the window is resized: below it the same
+sidebar opens as a drawer from a menu button, with the same entries Vue's mobile sidebar shows.
+The narrow header holds only the menu button, as `MobileAppHeader.vue` does. The boot values
+(`POST /api/v1/boot/`) are read once the shell is up, not before the app mounts as `main.js`
+does; nothing on the sign-in pages reads them.
+
+**Us:** *Diverge, deliberately* (`docs/react/PLAN.md` §5: one responsive layout instead of a
+separate mobile one).
+
+## 18. Settings opens as pages, not a dialog
+
+**Where:** `frontend-react/src/components/layout/UserMenu.tsx`, `src/router.tsx`
+(`settingsRoute`); Vue: `UserDropdown.vue` (`showSettings`), `components/Settings/Settings.vue`.
+
+The user menu's Settings row opens `/settings/profile`, a page with its own address, where Vue
+opens the settings dialog over the current screen. The row shows for every role, as in Vue.
+Vue's dialog hides some sections from users who are not managers (System Configuration, User
+Management, Email Accounts, Automation & Rules, Customization) and Defaults from all but
+admins; the React settings pages do not yet.
+
+**Us:** *Diverge, deliberately* for the pages (a settings screen can be linked and reloaded);
+*gap* for the sections by role, which are Unit 6's.
+
+## 19. Notifications opens the Notifications page on a wide screen too
+
+**Where:** `frontend-react/src/components/layout/AppLayout.tsx`; Vue: `AppSidebar.vue`
+(`onNotificationsClick`), `components/Notifications.vue`.
+
+On a wide screen Vue's Notifications row toggles a panel beside the sidebar; only the mobile
+sidebar routes to the Notifications page. React's row opens the page at every width. The unread
+count beside it is Vue's (compact, `1.2K`), with the dot on the bell when the sidebar is
+collapsed.
+
+**Us:** *Gap.* The notifications screens are Unit 5's.
+
+## 20. Getting started and Help open the welcome checklist
+
+**Where:** `frontend-react/src/components/layout/AppLayout.tsx` (`FooterRow`),
+`src/components/layout/shell.ts` (`onboardingCompleted`); Vue: `AppSidebar.vue`
+(`GettingStartedBanner`, `HelpModal`, `useOnboarding`).
+
+Vue's footer shows frappe-ui's getting-started banner while the onboarding steps are open and a
+Help row once they are done; both open frappe-ui's onboarding and help panel. React shows a
+"Getting started" row (the banner's own wording is the framework's, not in this repository) or
+"Help" by the same rule, and both open `/welcome`. Whether the steps are done is read from
+`onboarding/status/` (`frappecrm_onboarding_status`, every step of the user's checklist completed
+or skipped); frappe-ui's own rule is not in this repository, so that reading is ours. The
+persona wizard Vue opens for an administrator before the first screen is not built (`PLAN.md`
+§5: left out on purpose), so React makes neither of its two reads.
+
+**Us:** *Gap.* The welcome checklist and help are Unit 5's.
+
+## 21. Sidebar icons are this app's set; a saved view's named icon shows its list's icon
+
+**Where:** `frontend-react/src/components/layout/SidebarRow.tsx`, `SidebarViews.tsx`; Vue:
+`AppSidebar.vue` (`getIcon`), `components/Icon.vue`.
+
+The sidebar draws lucide-react icons where Vue draws its own icon components. A saved view's
+icon is shown when it is an emoji; an icon stored by name (a lucide sprite name in Vue) is drawn
+as its list's icon instead, because loading any named icon would ship every icon in the
+bundle. As in Vue, a Tasks view with no icon shows the pin.
+
+**Us:** *Diverge, deliberately*, for bundle size.
+
+## 22. A user the directory does not list is looked up also after the full list arrives
+
+**Where:** `frontend-react/src/list/useLookups.ts` (`useUsers`), `src/list/userInfo.ts`; Vue:
+`stores/users.js` (`getUser`, `queueResolve`, `crm.api.session.get_user_info`).
+
+Both read the directory at start and the full list (`include_all`) when the browser is idle,
+and both ask `users/info/` for a name neither has, batched per tick, at most 200 a call. The
+full list holds every user only for a System Manager (`backend_v2/accounts/directory.py`); for
+a Sales Manager or Sales User it is the CRM users again. Vue stops asking once the full list is
+in, so for those roles an owner or author outside the CRM users who is first shown after that
+keeps the stub (the address's local part) until a reload. React asks for any name the lists do
+not have, once per name, whenever it is first shown.
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/transport-3` review). Vue's condition
+assumes the full list covers everyone, which holds for a System Manager alone.
+
+## 23. Sign-out with an expired access token revokes the refresh token it ends with
+
+**Where:** `frontend-react/src/api/client.ts` (`callLogout`), `src/auth/session.tsx`; Vue:
+`stores/session.js` (`logout`, `makeParams`), `auth/jwtRequest.js`.
+
+Signing out sends the refresh token so the backend blacklists it. With an expired access token
+the call is refused with 401, the client refreshes (the backend blacklists the old refresh token
+and issues a new one) and sends the call again. Vue sends again the body it built first, with
+the old token, so the new refresh token stays valid after sign-out. React writes the body when
+the request goes out, so the second call carries the new token and it is the one blacklisted.
+Nothing a user sees changes: both end on the login page.
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/transport-3` review). Nothing reads the
+token left valid.
+
+## 24. A 401 that is not about the token is not refreshed and sent again
+
+**Where:** `frontend-react/src/api/client.ts` (`isAuthError`); Vue: `auth/jwtRequest.js`, which
+refreshes on every 401.
+
+A request refused with 401 is refreshed and sent once more only when the body's exc_type is
+`AuthenticationError`, or there is no exc_type. `update_password` with a wrong current password
+answers 401 `WrongPassword` (`backend_v2/accounts/front_door.py`): React shows its message
+after one attempt. Vue refreshes and sends it again, so one wrong attempt counts twice toward
+the login lockout and the hourly limit, and when the refresh fails it moves to the login page
+instead of showing the message.
+
+**Us:** *Diverge: a Vue bug not reproduced* (`react/transport-3` review). No other route in
+backend_v2 answers 401 with another exc_type.
+
+## 25. The user menu opens only web addresses
+
+**Where:** `frontend-react/src/components/layout/shell.ts` (`isOpenableRoute`), `UserMenu.tsx`;
+Vue: `components/UserDropdown.vue` (`window.open(_item.route, …)` and
+`window.location.href = app.route`).
+
+A custom row of `FCRM Settings.dropdown_items` and an entry of the Apps list open their route
+only when it is an `http:` or `https:` address or one relative to the app; a route with any
+other scheme (`javascript:`, `data:`, ...) does nothing when chosen. Vue opens the route as
+given.
+
+**Us:** *Diverge, deliberately* (`react/transport-3` review): React runs no code taken from
+stored data. A row an administrator saves with a web address behaves as in Vue.
+
+## 26. (removed: React now decides "signed in" as Vue's session store does — from the token at load, then on sign-in and sign-out only — so an access token that expires in an open tab is refreshed, not sent to login; `src/auth/tokens.ts` `getSessionUser`)
