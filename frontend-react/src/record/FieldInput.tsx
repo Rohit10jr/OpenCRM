@@ -374,7 +374,9 @@ function SelectInput({
       value={String(value ?? '')}
       disabled={disabled}
       onChange={(e) => onCommit(e.target.value)}
-      className={selectClass}
+      // An empty select reads as its placeholder, in the placeholder's colour, as the other
+      // empty fields do.
+      className={cn(selectClass, value == null || value === '' ? 'text-ink-gray-4' : 'text-ink-gray-8')}
     >
       {/* The stored value can be empty even when no choice is; without this the select
           would display the first choice for a field that is genuinely unset. */}
@@ -382,7 +384,7 @@ function SelectInput({
         <option value="">{field.placeholder ?? '—'}</option>
       )}
       {choices.map((choice) => (
-        <option key={choice.value} value={choice.value}>
+        <option key={choice.value} value={choice.value} className="text-ink-gray-8">
           {choice.label || '—'}
         </option>
       ))}
@@ -484,6 +486,6 @@ export function linkSearchTarget(field: Pick<PanelField, 'options'>): string | n
 }
 
 const selectClass = cn(
-  'h-8 w-full truncate rounded border border-transparent bg-transparent px-2 text-base text-ink-gray-8',
+  'h-8 w-full truncate rounded border border-transparent bg-transparent px-2 text-base',
   'hover:border-outline-gray-2 focus:border-outline-gray-2 focus:outline-none disabled:opacity-50',
 )

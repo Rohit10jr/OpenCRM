@@ -53,7 +53,7 @@ import { withStatusProbability } from './forecasting'
 import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
-import { ContactProfile, OrganizationProfile } from './RecordProfiles'
+import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
 import { LinkedRecords, NoteRow, TaskRow } from './LinkedRecords'
 import { anyCallIntegration, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
 import { SidePanel, type LinkActions } from './SidePanel'
@@ -749,13 +749,11 @@ function RecordProfile({
       toast.error('Only image files are allowed')
       return
     }
-    const form = new FormData()
-    form.append('file', file, file.name)
-    form.append('is_private', '0')
     setUploading(true)
     try {
-      const uploaded = await call<{ file_url?: string }>('upload_file/unattached', form)
-      if (uploaded?.file_url) onImage(uploaded.file_url)
+      // `Lead.vue`'s `FileUploader` changes nothing: private, folder Home, as on a contact.
+      const url = await uploadProfileImage(file)
+      if (url) onImage(url)
     } catch (error) {
       toast.error(errorMessage(error))
     } finally {
