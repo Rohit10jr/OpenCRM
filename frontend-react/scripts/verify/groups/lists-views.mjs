@@ -3,14 +3,17 @@
  * (`react/lists-3`).
  *
  * On Leads: a view made from a filter and a sort is in the dropdown and opens with its rows
- * after a reload; Edit renames it; Duplicate copies it; Pin puts it in the sidebar's Pinned
+ * after a reload; a change shows Save Changes and Cancel, Cancel drops it, and Save Changes
+ * (the Edit View dialog, as Vue's) writes it with one call, leaving the address naming the view
+ * alone; Edit renames it; Duplicate copies it; Pin puts it in the sidebar's Pinned
  * Views and Unpin takes it out; Set As Default on a standard view makes `/` land on it, and the
  * List is made the default again; Delete asks first, as Vue does. Make Public is offered to
  * managers only (`isManager()`): a manager makes their view public and private again, and in
  * the Sales User's run a view Administrator made public (through the API) is in their Public
  * Views with Duplicate alone, while the server refuses them `public/`. A sort chosen on the
  * standard list is the user's: it is there when the list opens again and not on another
- * user's list. Group By groups the rows by status, with sections as the API's rows give them,
+ * user's list. As the Sales Manager, on a public view a column change waits for Save Changes,
+ * which writes it with a filter. Group By groups the rows by status, with sections as the API's rows give them,
  * and a section collapses. On Deals: a view made from a filter and a sort.
  *
  * Leads and deals are made through the API as Administrator and removed at the end. The user's
@@ -174,6 +177,43 @@ export async function run(ctx) {
     await page.keyboard.press('Escape')
     await settled()
   }
+  /** Set the Status quick filter (a Link picker) to a status. */
+  const quickStatus = async (status) => {
+    await page.click('[data-quick-filter="status"] button')
+    await page.waitForFunction((value) => [...document.querySelectorAll('li button')].some((b) => b.innerText.trim() === value), { timeout: 8000 }, status)
+    await clickText('li button', status)
+    await page.waitForFunction((value) => (new URLSearchParams(location.search).get('filters') || '').includes(value), { timeout: 8000 }, status)
+    await settled()
+  }
+  /**
+   * Save Changes, as Vue's `saveView`: the bar's button opens the Edit View dialog with what is
+   * on screen, and its Save Changes writes the view. Answers the writes made meanwhile.
+   */
+  const saveChanges = async () => {
+    const writes = []
+    const onResponse = (response) => {
+      const url = new URL(response.url())
+      if (url.pathname.startsWith('/api/') && response.request().method() !== 'GET' && !url.pathname.startsWith('/api/v1/auth/')) {
+        writes.push({ method: response.request().method(), path: url.pathname, status: response.status() })
+      }
+    }
+    page.on('response', onResponse)
+    try {
+      await clickText('[data-testid="view-changed"] button', 'Save Changes')
+      await page.waitForSelector('[data-testid="view-modal"]', { timeout: 5000 })
+      if ((await modalTitle()) !== 'Edit View') throw new Error(`the dialog reads ${await modalTitle()}`)
+      if (writes.length) throw new Error(`the bar's button wrote: ${JSON.stringify(writes)}`)
+      await clickText('[data-testid="view-modal"] button', 'Save Changes')
+      await page.waitForFunction(() => !document.querySelector('[data-testid="view-modal"]') && !document.querySelector('[data-testid="view-changed"]'), { timeout: 10000 })
+      await settled()
+    } finally {
+      page.off('response', onResponse)
+    }
+    return writes
+  }
+  const onlyViewInAddress = () =>
+    page.evaluate(() => [...new URLSearchParams(location.search).keys()].join(','))
+
   /** Create View from the dropdown; answers the new view's name. */
   const createView = async (label) => {
     await openMenu()
@@ -224,6 +264,8 @@ export async function run(ctx) {
   })
 
   let publicView = null
+  /** The Sales Manager's public view for Save Changes; public, so owned by no one. */
+  let publicSaved = null
   try {
     // ---------------------------------------------------------------- create, reload
     let made = null
@@ -277,6 +319,32 @@ export async function run(ctx) {
       await settled()
       const stored = (await myViews('CRM Lead')).find((view) => String(view.name) === made)
       if (stored.order_by !== 'lead_name asc') throw new Error(`the view's sort became ${stored.order_by}`)
+    })
+
+    await step('Save Changes writes a changed filter to the view, which then opens with it', async () => {
+      await quickStatus('New')
+      await page.waitForSelector('[data-testid="view-changed"]', { timeout: 8000 })
+      const writes = await saveChanges()
+      console.log(`        writes: ${writes.map((w) => `${w.method} ${w.path} ${w.status}`).join('; ')}`)
+      if (writes.length !== 1 || writes[0].path !== '/api/v1/view-settings/update-view/' || writes[0].status !== 200) {
+        throw new Error(`expected one update-view answered 200, saw ${JSON.stringify(writes)}`)
+      }
+      // Vue's address names the view alone; the changes are the view's now.
+      if ((await onlyViewInAddress()) !== 'view') throw new Error(`the address keeps ${await onlyViewInAddress()}`)
+      const stored = (await myViews('CRM Lead')).find((view) => String(view.name) === made)
+      const filters = JSON.parse(stored.filters)
+      if (filters.status !== 'New' || !filters.lead_name || stored.order_by !== 'lead_name asc') {
+        throw new Error(`stored filters ${stored.filters}, sort ${stored.order_by}`)
+      }
+      await open(`${LEADS}/list?view=${made}`)
+      const answer = await asUser(
+        'GET',
+        `/api/v1/leads/list-view/?filters=${q(filters)}&order_by=${q('lead_name asc')}&default_filters=${q({ converted: 0 })}`,
+      )
+      const got = await shownNames()
+      if (JSON.stringify(got) !== JSON.stringify(answer.data.map((row) => row.name))) throw new Error(`rows ${got.join(', ')}`)
+      if (await page.$('[data-testid="view-changed"]')) throw new Error('the reopened view shows the bar')
+      console.log(`        reopened from ?view= alone: ${got.length} rows, all New`)
     })
 
     // ---------------------------------------------------------------- rename, duplicate
@@ -370,6 +438,50 @@ export async function run(ctx) {
         console.log(`        actions: ${actions.join(', ')}; public/ answered ${answer.status}`)
         if (answer.status !== 403) throw new Error(`public/ answered ${answer.status}`)
       }, { expect: [{ status: 403, path: `/api/v1/view-settings/${made}/public/` }] })
+    }
+
+    if (user.key === 'sales-manager') {
+      await step('on a public view, a column change and a filter wait for Save Changes, which writes both', async () => {
+        const created = await asUser('POST', '/api/v1/view-settings/create-view/', {
+          view: { doctype: 'CRM Lead', label: `${VIEW_PREFIX} public save ${user.key}`, type: 'list', route_name: 'Leads', filters: { lead_name: ['like', `%${LEAD_PREFIX}%`] } },
+        })
+        publicSaved = String(created.name)
+        await asUser('POST', `/api/v1/view-settings/${publicSaved}/public/`, { value: true })
+        await open(`${LEADS}/list?view=${publicSaved}`)
+        const before = []
+        const onResponse = (response) => {
+          if (response.request().method() !== 'GET' && response.url().includes('/view-settings/')) before.push(new URL(response.url()).pathname)
+        }
+        page.on('response', onResponse)
+        try {
+          await page.click('[data-testid="columns-button"]')
+          await clickText('[data-testid="columns-popover"] button', 'Add Column')
+          await pickField('website')
+          await page.waitForFunction(() => [...document.querySelectorAll('table thead th')].some((th) => th.innerText.trim() === 'Website'), { timeout: 10000 })
+          await page.keyboard.press('Escape')
+          await page.waitForSelector('[data-testid="view-changed"]', { timeout: 8000 })
+          await sleep(800)
+        } finally {
+          page.off('response', onResponse)
+        }
+        if (before.length) throw new Error(`the column change wrote at once: ${before.join(', ')}`)
+        await quickStatus('New')
+        const writes = await saveChanges()
+        console.log(`        writes: ${writes.map((w) => `${w.method} ${w.path} ${w.status}`).join('; ')}`)
+        if (writes.length !== 1 || writes[0].path !== '/api/v1/view-settings/update-view/' || writes[0].status !== 200) {
+          throw new Error(`expected one update-view answered 200, saw ${JSON.stringify(writes)}`)
+        }
+        if ((await onlyViewInAddress()) !== 'view') throw new Error(`the address keeps ${await onlyViewInAddress()}`)
+        const stored = (await asUser('GET', '/api/v1/views/?doctype=CRM%20Lead')).find((view) => String(view.name) === publicSaved)
+        const columns = JSON.parse(stored.columns).map((column) => column.key)
+        if (!stored.public || JSON.parse(stored.filters).status !== 'New' || !columns.includes('website')) {
+          throw new Error(`stored: public ${stored.public}, filters ${stored.filters}, columns ${columns.join(', ')}`)
+        }
+        await open(`${LEADS}/list?view=${publicSaved}`)
+        const headers = await page.$$eval('table thead th', (ths) => ths.map((th) => th.innerText.trim()))
+        if (!headers.includes('Website')) throw new Error('the reopened view has no Website column')
+        await shot(page, 'leads-public-view-saved')
+      })
     }
 
     // ---------------------------------------------------------------- default
@@ -506,7 +618,9 @@ export async function run(ctx) {
   } finally {
     // ---------------------------------------------------------------- clean up
     await step('put the user’s views back, and remove the test records', async () => {
-      if (publicView) await api.request('DELETE', `/api/v1/view-settings/${publicView}/`).catch(() => {})
+      for (const name of [publicView, publicSaved]) {
+        if (name) await api.request('DELETE', `/api/v1/view-settings/${name}/`).catch(() => {})
+      }
       const self = await apiSession(BASE, user)
       try {
         const done = before ? await restoreViews(self.request, user.username, before) : []

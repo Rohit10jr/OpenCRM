@@ -61,6 +61,17 @@ export async function restoreViews(request, username, before) {
       done.push(`restored ${was.label} (${was.dt}, ${was.type})`)
     }
   }
+  // Setting a default clears the user's others: a saved view that was the default is made it
+  // again (a standard one was written back above with its flag).
+  const now = await listViews(request)
+  for (const was of before.values()) {
+    if (!was.is_default || was.is_standard) continue
+    const current = now.find((view) => String(view.name) === String(was.name))
+    if (current && !current.is_default) {
+      await request('POST', '/api/v1/view-settings/set-as-default/', { name: was.name })
+      done.push(`made ${was.label} the default again`)
+    }
+  }
   return done
 }
 
