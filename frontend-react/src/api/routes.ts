@@ -279,6 +279,11 @@ export const ROUTES = {
     route: '/api/v1/meta/quick-filters/update/',
   },
   'crm.api.views.get_views': { method: 'GET', route: '/api/v1/views/' },
+  'crm.demo.api.clear_demo_data': { method: 'POST', route: '/api/v1/demo/clear/' },
+  /** The boot values (`frontend/JWT_PATCH.md`, the third deviation). */
+  'crm.www.crm.get_context_for_dev': { method: 'POST', route: '/api/v1/boot/' },
+  'frappe.apps.get_apps': { method: 'GET', route: '/api/v1/desk/apps/' },
+  'frappe.onboarding.get_onboarding_status': { method: 'GET', route: '/api/v1/onboarding/status/' },
   'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout': {
     method: 'GET',
     route: '/api/v1/fields-layouts/layout/',
