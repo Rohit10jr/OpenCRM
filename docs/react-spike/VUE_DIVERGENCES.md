@@ -652,3 +652,45 @@ the user notices a difference:
 **Us:** *Diverge: Vue bugs and silences not reproduced* (`react/lists-5`). Each concerns what
 the user is told, not what is sent; nothing reads Vue's silence.
 
+
+## 40. The lead record: what React shows that Vue does not
+
+**Where:** `frontend-react/src/record/RecordScreen.tsx`, `AssignTo.tsx`, `CommentBox.tsx`,
+`components/RichTextEditorImpl.tsx`; Vue: `pages/Lead.vue`, `AssignTo.vue`, `AssignToBody.vue`,
+`CommunicationArea.vue`, `CommentBox.vue`.
+
+* **A like button in the header.** Vue's lead has none (a like is a list column); the brief for
+  `react/records-1` lists it, so React keeps the one it had (DEVIATIONS 17).
+* **The tab is written into the address with replace**, so Back leaves the record rather than
+  stepping through the tabs; Vue pushes each tab.
+* **Assign To's list of people** opens inside the panel, from the CRM users React already holds;
+  Vue's opens a second popover searching the same users on the server.
+* **Adding an assignee to a lead with no owner** shows Vue's message, and the owner on screen
+  is the one the server set (it makes the new assignee the owner, `sales/signals.py`); Vue sets
+  it on screen only.
+* **The @ list** shows names only (Vue's shows avatars) and offers the CRM users the directory
+  returns, the disabled ones left out as Vue does.
+* **Make a Call** places the call through Exotel's route, as React's other call buttons do; Vue's
+  `makeCall` chooses the calling medium (Unit 7).
+
+**Us:** *Diverge, small* (`react/records-1`).
+
+## 41. What the lead record does not have yet
+
+**Where:** `frontend-react/src/record/`; Vue: `pages/Lead.vue` and what it uses.
+
+* The view crumb in the breadcrumb (a record opened from a saved view); the page title.
+* Form-script actions and statuses (`CustomActions`, `setupCustomizations`): React runs no
+  stored scripts (PLAN.md section 6).
+* The Edit buttons a manager sees on the side panel, the Data tab and Convert to Deal, which open
+  the layout editors (PLAN.md section 5).
+* Attach a File opens the Attachments tab rather than the upload dialog; the New menu offers
+  Email and Comment only (Log a Call, Make a Call, Note, Task, Upload Attachment and WhatsApp
+  Message are the activity tabs', Unit 4); a call in the timeline is one line, not `CallArea`.
+* The comment box's emoji picker and its fuller toolbar (headings, tables, links).
+* Side-panel controls for Dynamic Link, Time, Password, Duration, Rating, Button, Attach,
+  HTML, Geolocation and the Dropdown control (none is on the stock lead layouts); the status
+  colour in Convert to Deal's Status.
+* The unsaved-changes warning, and scrolling the timeline to its newest entry.
+
+**Us:** *Gap.* Sizes are in the `react/records-1` report.
