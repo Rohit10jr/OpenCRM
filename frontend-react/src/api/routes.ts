@@ -652,6 +652,12 @@ export const ROUTES = {
     route: '/api/v1/call-logs/<name>/details/',
     nameFrom: 'name',
   },
+  /** `CallLogDetailModal.vue`'s Create Lead: the call's name in the route, `lead_details` in the body. */
+  'crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log': {
+    method: 'POST',
+    route: '/api/v1/call-logs/<name>/create-lead/',
+    nameFrom: 'call_log',
+  },
   'crm.integrations.api.add_note_to_call_log': {
     method: 'POST',
     route: '/api/v1/call-logs/<name>/add-note/',
