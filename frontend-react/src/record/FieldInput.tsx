@@ -8,6 +8,7 @@ import { toLocalInput } from '@/lib/format'
 import { flt, formattedCurrency, formattedFloat, formattedPercent, type Sysdefaults } from '@/lib/numberFormat'
 import { cn } from '@/lib/utils'
 import { isSearchable } from '@/api/routes'
+import { DURATION_ERROR, formatDuration, parseDuration } from './duration'
 import { LinkCombobox } from './LinkCombobox'
 import type { PanelField, SelectChoice } from './types'
 
@@ -104,6 +105,9 @@ export function FieldInput({
       return (
         <FormattedNumber field={field} value={value} doc={doc} onCommit={onCommit} disabled={readOnly} />
       )
+
+    case 'Duration':
+      return <DurationInput field={field} value={value} onCommit={onCommit} disabled={readOnly} />
 
     case 'Int':
       return (
@@ -272,6 +276,45 @@ function FormattedNumber({
       disabled={disabled}
       onCommit={(typed) => onCommit(flt(typed, defaults))}
     />
+  )
+}
+
+/**
+ * `DurationInput.vue`: the seconds shown as `1h 30m 45s`, typed in any of its forms; an empty box
+ * clears the field; text that is not a duration is not committed and says so under the box.
+ */
+function DurationInput({
+  field,
+  value,
+  onCommit,
+  disabled,
+}: {
+  field: PanelField
+  value: unknown
+  onCommit: (value: unknown) => void
+  disabled?: boolean
+}) {
+  const [problem, setProblem] = useState('')
+  const text = formatDuration(value)
+  return (
+    <div>
+      <FormattedInput
+        display={text}
+        editing={text}
+        placeholder={field.placeholder || '1h 30m 45s'}
+        disabled={disabled}
+        onCommit={(typed) => {
+          if (!typed.trim()) {
+            setProblem('')
+            return onCommit(null)
+          }
+          const seconds = parseDuration(typed)
+          setProblem(seconds === null ? DURATION_ERROR : '')
+          if (seconds !== null) onCommit(seconds)
+        }}
+      />
+      {problem ? <p className="mt-1.5 text-xs text-red-600">{problem}</p> : null}
+    </div>
   )
 }
 
