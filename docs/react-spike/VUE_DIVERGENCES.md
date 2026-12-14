@@ -467,9 +467,9 @@ backend_v2 answers unordered until the next load. The router writes a view's nam
 **Where:** `frontend-react/src/list/`, `src/pages/Leads.tsx`; Vue: `ViewControls.vue`,
 `pages/Leads.vue`, `LeadsListView.vue`, `Modals/LeadModal.vue`.
 
-* **More Options** holds only Customize Quick Filters (for managers). Vue also offers Export
-  (everyone, not on kanban; `react/lists-5`) and Import (System Managers; data import is a large
-  missing feature, PLAN.md section 5). A Sales User therefore sees no More Options button.
+* **More Options** holds Export (everyone, not on kanban, not on Notes) and Customize Quick
+  Filters (managers), as Vue's (since `react/lists-5`). Vue also offers Import (System Managers);
+  data import is a large missing feature (PLAN.md section 5), so React does not.
 * **Create Lead** has no Edit Fields Layout button (layout editors, PLAN.md section 5), its
   status Select shows no colour dot, and creating a lead does not mark the onboarding step
   `create_first_lead` (Unit 5).
@@ -549,7 +549,7 @@ priority's name; nothing reads it.
   its text, not the rendered rich text.
 * **Custom list actions** (`CustomActions`, from a form script's `listActions`) are not shown:
   React runs no stored form scripts (PLAN.md section 6).
-* Bulk actions on these lists are `react/lists-5`; kanban (Tasks) is entry 5.
+* Bulk actions are built (`react/lists-5`, entry 39); kanban (Tasks) is entry 5.
 
 **Us:** *Gap.* Sizes are in the `react/lists-2` report.
 
@@ -601,4 +601,46 @@ the record moved when it did not. Vue's board does not open the record screen's 
 dialog either. React shows the server's message and puts the card back in its column.
 
 **Us:** *Diverge: a Vue bug not reproduced* (`react/lists-4`). Nothing reads the misplaced card.
+
+## 39. Bulk actions: what React shows that Vue does not
+
+**Where:** `frontend-react/src/list/BulkActions.tsx`, `DeleteDialogs.tsx`, `useQueuedDelete.ts`,
+`ViewControls.tsx`; Vue: `components/ListBulkActions.vue`, `BulkDeleteLinkedDocModal.vue`,
+`DeleteLinkedDocModal.vue`, `Modals/AssignmentModal.vue`, `Modals/EditValueModal.vue`,
+`ViewControls.vue`.
+
+The banner, the actions each list offers, their dialogs, wording and requests are Vue's. Where
+the user notices a difference:
+
+* **A bulk delete with refused items says so.** The answer lists each item that was not
+  deleted with its own refusal (PE-40): "No permission to delete Contact …", or "Cannot delete
+  or cancel because CRM Task … is linked with CRM Notification …". React shows them in an error
+  toast titled "Bulk Operation Failed" (upstream's title for the same outcome). Vue reads no
+  answer and closes the dialog as if everything went (`PARITY_EXCEPTIONS.md` PE-40, A-91 F7).
+* **A queued bulk delete (more than ten) reports its progress and outcome.** The worker sends
+  `progress` and `msgprint` over the socket; React shows "Deleting <DocType>" with the count in
+  a toast, then the outcome ("Deleted all documents successfully", or the failure), and reloads
+  the list. Vue listens to neither and reloads once when the request is answered, before the
+  worker has deleted anything, so the rows stay until the next reload.
+* **A refusal of any other bulk call, of the single delete, of the unlink, or of an export is
+  shown** in a toast with the backend's sentence; Vue's calls have no error handler and show
+  nothing (the single delete's dialog stays open).
+* **Assign To starts empty.** Vue keeps the users chosen in the dialog the last time it was used
+  on that list and shows them again as already assigned, so choosing one of them again sends
+  nothing. React's dialog starts with no one each time.
+* **The single delete's Delete waits for the linked documents to load**; Vue's is clickable
+  at once and, for a record something links to, answers 417 with nothing shown.
+* **A linked document's open link** goes to `/deals/<name>` for a deal (Vue builds `/crm//` for a
+  deal, a Vue bug) and is not offered for a notification (Vue opens it in Frappe's desk, which
+  this app does not have).
+* **Convert to Deal on several leads** shows one "Converted Successfully" per lead, as Vue does,
+  and reloads once after all have answered (Vue reloads and closes after the first).
+* **More Options for a Sales User on Notes** is not shown: it would hold nothing. Vue shows the
+  button with an empty menu.
+* **Bulk Edit's field list** comes from `get_fields` as Vue's; its value control is a native
+  select, number, date or text input (Vue's frappe-ui controls), a Link picker, or the rich-text
+  editor. A Check's "No" is sent as null, as Vue's `fieldVal || null` sends it.
+
+**Us:** *Diverge: Vue bugs and silences not reproduced* (`react/lists-5`). Each concerns what
+the user is told, not what is sent; nothing reads Vue's silence.
 
