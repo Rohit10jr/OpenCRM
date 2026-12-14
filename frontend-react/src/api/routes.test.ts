@@ -314,6 +314,48 @@ describe('resolveRoute', () => {
     })
   })
 
+  it('sends a WhatsApp message, a template and a reaction with the record or message in the route', () => {
+    expect(
+      resolveRoute('crm.api.whatsapp.get_whatsapp_messages', { reference_doctype: 'CRM Deal', reference_name: 'CRM-DEAL-2026-00001' }),
+    ).toEqual({ method: 'GET', url: '/api/v1/deals/CRM-DEAL-2026-00001/whatsapp-messages/' })
+    expect(
+      resolveRoute('crm.api.whatsapp.create_whatsapp_message', {
+        reference_doctype: 'CRM Lead',
+        reference_name: 'CRM-LEAD-2026-00001',
+        message: 'Hi',
+        to: '+15550100',
+        attach: '',
+        reply_to: '',
+        content_type: 'text',
+      }),
+    ).toEqual({
+      method: 'POST',
+      url: '/api/v1/leads/CRM-LEAD-2026-00001/whatsapp-messages/',
+      data: { message: 'Hi', to: '+15550100', attach: '', reply_to: '', content_type: 'text' },
+    })
+    expect(
+      resolveRoute('crm.api.whatsapp.send_whatsapp_template', {
+        reference_doctype: 'CRM Deal',
+        reference_name: 'CRM-DEAL-2026-00001',
+        to: '+15550100',
+        template: 'welcome',
+      }),
+    ).toEqual({
+      method: 'POST',
+      url: '/api/v1/deals/CRM-DEAL-2026-00001/whatsapp-template/',
+      data: { to: '+15550100', template: 'welcome' },
+    })
+    expect(resolveRoute('crm.api.whatsapp.react_on_whatsapp_message', { emoji: '👍', reply_to_name: 'a1b2c3d4e5' })).toEqual({
+      method: 'POST',
+      url: '/api/v1/whatsapp-messages/a1b2c3d4e5/react/',
+      data: { emoji: '👍' },
+    })
+  })
+
+  it('refuses the WhatsApp templates list without a request: neither backend serves it', () => {
+    expect(() => resolveRoute('frappe.client.get_list', { doctype: 'WhatsApp Templates' })).toThrow(/not served/)
+  })
+
   it('renames a record with its type and old name in the route', () => {
     expect(
       resolveRoute('frappe.client.rename_doc', { doctype: 'CRM Organization', old_name: 'Acme', new_name: 'Acme Ltd' }),

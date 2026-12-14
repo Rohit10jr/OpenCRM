@@ -92,6 +92,9 @@ export const RESOURCES = {
   'Failed Lead Sync Log': { segment: 'failed-lead-sync-logs', kind: 'collection' },
   'Lead Sync Source': { segment: 'lead-sync-sources', kind: 'collection' },
   'WhatsApp Message': { segment: 'whatsapp-messages', kind: 'collection' },
+  'WhatsApp Templates': {
+    unserved: 'not ported in backend/ or backend_v2: it is frappe_whatsapp\'s (INTEGRATIONS §3.5, PE-68)',
+  },
   // SHARED_ACTIONS: search_link's `DocType` case (`GET /api/v1/doctypes/search/`)
   DocType: { segment: 'doctypes', kind: 'search' },
 } as const satisfies Record<string, ResourceInfo>
@@ -625,6 +628,20 @@ export const ROUTES = {
     on: LEAD_DEAL,
   },
   'crm.api.whatsapp.is_whatsapp_enabled': { method: 'GET', route: '/api/v1/whatsapp/enabled/' },
+  /** `reply_to_name` goes into the route; `emoji` stays in the body (PE-86). */
+  'crm.api.whatsapp.react_on_whatsapp_message': {
+    method: 'POST',
+    route: '/api/v1/whatsapp-messages/<name>/react/',
+    nameFrom: 'reply_to_name',
+  },
+  /** `template` and `to` in the body (PE-86). */
+  'crm.api.whatsapp.send_whatsapp_template': {
+    method: 'POST',
+    route: '/api/v1/<resource>/<name>/whatsapp-template/',
+    resourceFrom: 'reference_doctype',
+    nameFrom: 'reference_name',
+    on: LEAD_DEAL,
+  },
   'crm.api.whatsapp.is_whatsapp_installed': {
     method: 'GET',
     route: '/api/v1/whatsapp/installed/',
