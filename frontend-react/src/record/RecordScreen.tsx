@@ -21,6 +21,7 @@ import {
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
 import { useDoc } from '@/api/hooks'
+import { keys } from '@/api/queryKeys'
 import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 import {
@@ -37,17 +38,21 @@ import { useDocSubscription } from '@/realtime/useSocket'
 import { ActivityTimeline, useTimelineReload } from './ActivityTimeline'
 import { AssignTo } from './AssignTo'
 import { Attachments } from './Attachments'
-import { CallButton } from './CallButton'
 import { CallsTab } from './CallsTab'
 import { CommentBox } from './CommentBox'
+import { AddressModal } from './AddressModal'
+import { contactPanelField } from './contactFields'
+import { ContactRows } from './ContactRows'
 import { DealContactsAdd, DealContactsList, useDealContacts } from './ContactsSection'
 import { CreateModal } from './CreateModal'
 import { ConvertToDealModal } from './ConvertToDealModal'
 import { DataTab } from './DataTab'
 import { EmailComposer } from './EmailComposer'
 import { ErrorPage } from './ErrorPage'
-import { LikeButton, LinkedDocs } from './LinkedDocs'
+import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
+import { ContactLists, OrganizationLists } from './RecordLists'
+import { ContactProfile, OrganizationProfile } from './RecordProfiles'
 import { LinkedRecords, NoteRow, TaskRow } from './LinkedRecords'
 import { anyCallIntegration, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
 import { SidePanel, type LinkActions } from './SidePanel'
@@ -57,9 +62,10 @@ import { useRecord } from './useRecord'
 import { WhatsAppTab } from './WhatsAppTab'
 
 /**
- * A record screen: header, tabs, side panel. `pages/Lead.vue` and `pages/Deal.vue` are the
- * reference for the lead and the deal (`profile`); Contact and Organization still pass what
- * they had before Unit 3 and are brought to their Vue pages by the next milestone.
+ * A record screen: header, tabs, side panel. `pages/Lead.vue`, `Deal.vue`, `Contact.vue` and
+ * `Organization.vue` are the reference for each (`profile`). A contact and an organization have no
+ * timeline: their side panel comes first, beside the lists of their deals (and an organization's
+ * contacts), and their header holds the breadcrumb alone.
  */
 
 type TabId =
@@ -113,8 +119,6 @@ export function RecordScreen({
   titleField,
   backTo,
   backLabel,
-  asideTop,
-  body,
   profile,
   ownerField,
   convertToDeal,
@@ -127,15 +131,11 @@ export function RecordScreen({
   titleField?: string
   backTo: string
   backLabel: string
-  /** Rendered at the top of the side panel (a contact's deals, say). */
-  asideTop?: React.ReactNode
-  /** What to show instead of the tabs on a doctype with no timeline. */
-  body?: React.ReactNode
   /**
-   * The side panel's head as `Lead.vue` or `Deal.vue` draws it: the name bar, the image (a
-   * deal's is its organization's logo), the title, the actions.
+   * The side panel's head as `Lead.vue`, `Deal.vue`, `Contact.vue` or `Organization.vue` draws
+   * it: the image (a deal's is its organization's logo), the title, the actions.
    */
-  profile?: 'lead' | 'deal'
+  profile: 'lead' | 'deal' | 'contact' | 'organization'
   /** `lead_owner` or `deal_owner`: the owner field the assignment follows. */
   ownerField?: string
   /** The header's Convert to Deal (`Lead.vue`). */
@@ -151,8 +151,11 @@ export function RecordScreen({
   const [showDelete, setShowDelete] = useState(false)
   const [box, setBox] = useState<'email' | 'comment' | null>(null)
   const [newOrganization, setNewOrganization] = useState<string | null>(null)
+  /** `showAddressModal`: closed (undefined), creating (null) or editing an address. */
+  const [address, setAddress] = useState<string | null | undefined>(undefined)
   const queryClient = useQueryClient()
   const isDeal = doctype === 'CRM Deal'
+  const sideFirst = profile === 'contact' || profile === 'organization'
 
   const whatsappEnabled = useQuery({
     queryKey: ['whatsapp-enabled'],
@@ -170,9 +173,10 @@ export function RecordScreen({
   const doc = record.doc
 
   /** `updateField` / `beforeStatusChange`: the change saved, then the panel reloaded after a status change. */
-  function saveFields(changes: Record<string, unknown>) {
+  function saveFields(changes: Record<string, unknown>, onSaved?: () => void) {
     record.save.mutate(changes, {
       onSuccess: () => {
+        onSaved?.()
         if (Object.hasOwn(changes, 'status')) void record.reloadSections()
         // `reloadResources`: the owner's change reassigns the record on the server.
         if (ownerField && Object.hasOwn(changes, ownerField)) {
@@ -182,8 +186,37 @@ export function RecordScreen({
     })
   }
 
+  /**
+   * `Organization.vue`'s `beforeFieldChange`: a new Organization Name renames the organization
+   * (its name is that field) and opens it under the new name; any other field is saved.
+   */
+  function changeField(fieldname: string, value: unknown) {
+    if (profile === 'organization' && fieldname === 'organization_name') {
+      const newName = String(value ?? '')
+      void call<string>('frappe.client.rename_doc', { doctype, old_name: name, new_name: newName })
+        .then(() => {
+          void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
+          void navigate({ to: '/organizations/$organizationId', params: { organizationId: newName } })
+        })
+        .catch((error) => toast.error(errorMessage(error)))
+      return
+    }
+    saveFields({ [fieldname]: value })
+  }
+
   /** `Deal.vue`'s `getParsedSections`: Organization offers Create New and opens the organization. */
-  const linkActions: Record<string, LinkActions> | undefined = isDeal
+  const linkActions: Record<string, LinkActions> | undefined = sideFirst
+    ? {
+        // `showAddressModal`: Create New opens an empty Address form, the pencil the address.
+        address: {
+          create: (_text, close) => {
+            setAddress(null)
+            close()
+          },
+          edit: (value) => setAddress(value),
+        },
+      }
+    : isDeal
     ? {
         organization: {
           create: (text, close) => {
@@ -213,10 +246,9 @@ export function RecordScreen({
           <span className="truncate font-semibold text-ink-gray-8">{title}</span>
         </nav>
 
-        {doc && !errorPage ? (
+        {doc && !errorPage && !sideFirst ? (
           <div className="ml-auto flex items-center gap-2">
             <LikeButton doctype={doctype} name={name} likedBy={doc._liked_by} currentUser={sessionUser} />
-            {!profile ? <CallButton phone={doc.mobile_no ?? doc.phone} /> : null}
             <AssignTo
               doctype={doctype}
               name={name}
@@ -254,7 +286,7 @@ export function RecordScreen({
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className={cn('flex min-w-0 flex-1 flex-col', sideFirst && 'order-last')}>
             {tabs.length ? (
               <div
                 role="tablist"
@@ -292,13 +324,11 @@ export function RecordScreen({
                   onSaveData={saveFields}
                   reloadTimeline={reloadTimeline}
                 />
-              ) : (
-                (body ?? (
-                  <div className="flex h-full items-center justify-center p-10 text-base text-ink-gray-4">
-                    This doctype has no activity feed. Edit its fields in the panel.
-                  </div>
-                ))
-              )}
+              ) : profile === 'contact' ? (
+                <ContactLists contactId={name} />
+              ) : profile === 'organization' ? (
+                <OrganizationLists organizationId={name} logo={(doc.organization_logo as string | null) ?? null} />
+              ) : null}
             </div>
 
             {record.hasActivities && (tab === 'activity' || tab === 'emails' || tab === 'comments') ? (
@@ -313,10 +343,29 @@ export function RecordScreen({
           </div>
 
           <aside
-            className="flex shrink-0 flex-col border-t border-outline-gray-1 xl:w-[352px] xl:overflow-y-auto xl:border-l xl:border-t-0"
+            className={cn(
+              'flex shrink-0 flex-col border-outline-gray-1 xl:w-[352px] xl:overflow-y-auto',
+              sideFirst ? 'border-b xl:border-b-0 xl:border-r' : 'border-t xl:border-l xl:border-t-0',
+            )}
             data-testid="record-aside"
           >
-            {profile ? (
+            {profile === 'contact' ? (
+              <ContactProfile
+                doc={doc}
+                canDelete={Boolean(record.permissions.delete)}
+                onDelete={() => setShowDelete(true)}
+                // `changeContactImage`: saved, then its own message.
+                onImage={(image) => saveFields({ image }, () => toast.success('Contact image updated'))}
+              />
+            ) : profile === 'organization' ? (
+              <OrganizationProfile
+                doc={doc}
+                name={name}
+                canDelete={Boolean(record.permissions.delete)}
+                onDelete={() => setShowDelete(true)}
+                onImage={(logo) => saveFields({ organization_logo: logo || null })}
+              />
+            ) : (
               <RecordProfile
                 variant={profile}
                 name={name}
@@ -331,14 +380,26 @@ export function RecordScreen({
                 onDelete={() => setShowDelete(true)}
                 onImage={(image) => saveFields({ image })}
               />
-            ) : null}
+            )}
             {doc.sla_status ? <SlaSection doc={doc} onUpdateField={(field, value) => saveFields({ [field]: value })} /> : null}
-            {asideTop}
             <SidePanel
               sections={record.sections}
               doc={doc}
-              onFieldChange={(fieldname, value) => saveFields({ [fieldname]: value })}
+              onFieldChange={changeField}
               linkActions={linkActions}
+              mapField={profile === 'contact' ? contactPanelField : undefined}
+              controls={
+                profile === 'contact'
+                  ? {
+                      email_id: (field) => (
+                        <ContactRows kind="email" field={field} contact={name} doc={doc} reload={record.reload} />
+                      ),
+                      mobile_no: (field) => (
+                        <ContactRows kind="phone" field={field} contact={name} doc={doc} reload={record.reload} />
+                      ),
+                    }
+                  : undefined
+              }
               customSections={
                 isDeal
                   ? {
@@ -350,7 +411,6 @@ export function RecordScreen({
                   : undefined
               }
             />
-            {profile ? null : <LinkedDocs doctype={doctype} name={name} />}
           </aside>
         </div>
       )}
@@ -370,6 +430,15 @@ export function RecordScreen({
       ) : null}
       {convertToDeal && doc ? (
         <ConvertToDealModal lead={doc} open={showConvert} onOpenChange={setShowConvert} />
+      ) : null}
+      {sideFirst ? (
+        <AddressModal
+          open={address !== undefined}
+          onOpenChange={(open) => !open && setAddress(undefined)}
+          name={address ?? null}
+          // `afterInsert`: the new address is the record's.
+          onCreated={(created) => saveFields({ address: created })}
+        />
       ) : null}
       {profile ? (
         <DeleteLinkedDocDialog

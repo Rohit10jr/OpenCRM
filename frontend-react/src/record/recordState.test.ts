@@ -2,6 +2,7 @@ import { AxiosError, AxiosHeaders } from 'axios'
 import { describe, expect, it } from 'vitest'
 import {
   anyCallIntegration,
+  imageFileError,
   loadErrorPage,
   loadErrorToast,
   missingMandatory,
@@ -173,5 +174,14 @@ describe('small helpers', () => {
     expect(anyCallIntegration({ integrations: { twilio: false, exotel: false } })).toBe(false)
     expect(anyCallIntegration({ integrations: { twilio: false, exotel: true } })).toBe(true)
     expect(anyCallIntegration(undefined)).toBe(false)
+  })
+})
+
+describe('imageFileError', () => {
+  it('takes Vue’s image extensions, in any case', () => {
+    expect(imageFileError('logo.PNG')).toBe('')
+    expect(imageFileError('a.b.webp')).toBe('')
+    expect(imageFileError('notes.pdf')).toBe('Only image files are allowed')
+    expect(imageFileError('noextension')).toBe('Only image files are allowed')
   })
 })

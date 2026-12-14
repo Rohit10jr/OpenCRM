@@ -267,3 +267,9 @@ export function anyCallIntegration(answer: unknown): boolean {
   const integrations = (answer as { integrations?: Record<string, unknown> } | null)?.integrations
   return Boolean(integrations && Object.values(integrations).some(Boolean))
 }
+
+/** `validateIsImageFile` (`utils/index.js`, `isImage`): the message for a file that is not an image, else ''. */
+export function imageFileError(fileName: string): string {
+  const extension = fileName.split('.').pop()?.toLowerCase() ?? ''
+  return ['png', 'jpg', 'jpeg', 'gif', 'svg', 'bmp', 'webp'].includes(extension) ? '' : 'Only image files are allowed'
+}
