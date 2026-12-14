@@ -34,6 +34,8 @@ import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { formatDate, timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useUsers } from '@/list/useLookups'
+import { AttachmentItem } from './AttachmentItem'
+import { safeFileUrl } from './attachments'
 import { CallArea, CallMark } from './CallsTab'
 import { EmailEntry } from './EmailEntry'
 import type { EmailData } from './emailReply'
@@ -301,8 +303,8 @@ function AttachmentLog({ entry }: { entry: TimelineEntry }) {
         <div className="inline-flex flex-wrap items-center gap-1.5 font-medium text-ink-gray-8">
           <span className="font-medium">{getUser(entry.owner).full_name}</span>
           <span className="text-ink-gray-5">{data.type}</span>
-          {data.file_url ? (
-            <a href={data.file_url} target="_blank" rel="noreferrer">
+          {safeFileUrl(data.file_url) ? (
+            <a href={safeFileUrl(data.file_url)} target="_blank" rel="noreferrer">
               <span>{data.file_name}</span>
             </a>
           ) : (
@@ -438,16 +440,7 @@ function CommentArea({ activity, onChanged }: { activity: TimelineEntry; onChang
             {attachments.length ? (
               <div className="mt-2 flex flex-wrap gap-2">
                 {attachments.map((file) => (
-                  <a
-                    key={file.file_url}
-                    href={file.file_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1 rounded border border-outline-gray-2 bg-surface-white px-2 py-1 text-sm text-ink-gray-7"
-                  >
-                    <Paperclip className="h-3.5 w-3.5" />
-                    {file.file_name}
-                  </a>
+                  <AttachmentItem key={file.file_url} label={String(file.file_name ?? '')} url={file.file_url} />
                 ))}
               </div>
             ) : null}
