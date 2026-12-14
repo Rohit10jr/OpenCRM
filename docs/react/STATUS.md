@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/activities-4` (Unit 4 built; its review is next).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/activities-5` (Unit 4 complete and reviewed).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab. Its review is next. Three backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) is next. Three backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -126,7 +126,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 15 | #191 `react/activities-1` | `react/records-5` | Unit 4: the Emails tab on leads and deals (the thread, compose, To/Cc/Bcc, reply and reply all, a saved template, attachments, the signature; an email's body sanitised and framed) | open, CI green |
 | 16 | #192 `react/activities-2` | `react/activities-1` | Unit 4: the Tasks, Notes and Calls tabs on leads and deals; one task, note and call log dialog shared with the list pages; the call detail with its note and task | open, CI green |
 | 17 | #193 `react/activities-3` | `react/activities-2` | Unit 4: the Attachments tab and the upload dialog (device, link, camera), private and public files, the profile photo, pictures pasted into a comment or an email, one upload function for every screen | open, CI green |
-| 18 | `react/activities-4` | `react/activities-3` | Unit 4: the WhatsApp tab on leads and deals (the conversation, text, reply, reaction, image / document / video, the template picker) | open |
+| 18 | #195 `react/activities-4` | `react/activities-3` | Unit 4: the WhatsApp tab on leads and deals (the conversation, text, reply, reaction, image / document / video, the template picker) | open, CI green |
+| 19 | `react/activities-5` | `react/activities-4` | Unit 4: the unit review's fixes | open |
 
 ## What is verified, and as which user
 
@@ -194,6 +195,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `activities-4` | WhatsApp switched off (how the backend ships): no WhatsApp tab on a lead or a deal and no entry in the New menu | verified | verified | verified |
 | `activities-4` | WhatsApp switched on for one local run: a text sent with Enter is stored and drawn (formatting kept, script dropped); Reply quotes the original and the quote scrolls to it; a reaction, and a second one replacing it; an image and a document uploaded and drawn; an incoming message with hostile HTML drawn inert on the other side; a deal lists its lead's messages and sends through its own route; the template picker shows "No Templates Found" | verified | verified | verified |
 | `activities-4` | All of Unit 4's browser groups in one run at the last commit, WhatsApp off (83 / 79 / 79 steps) | verified | verified | verified |
+| `activities-5` | An SVG-style link in an email is no longer a link and clicking it leaves the frame where it was; a stored web link gets an icon and nothing is fetched for it; no FROM row for a user without email accounts; the same file attached twice gives two chips, one removable; ordinary requests still work after the groups that block some | verified | verified | verified |
+| `activities-5` | All of Unit 4's browser groups again at the last commit (83 / 79 / 79 steps) | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -312,6 +315,44 @@ Two things for you from the review:
 
 It agreed with rounding the totals as a stop-gap (Needs your decision 2b). It did not check:
 the browser runs and screenshots, the SLA times across time zones, the Unit 4 tabs.
+
+## The Unit 4 review
+
+A fresh reviewer read the unit's whole diff (47 commits) against the Vue source and the
+backend's view code, ran the checks, and tried the email sanitiser in a headless browser.
+**No must-fix finding.** It confirmed, with the code on both sides: every route the unit
+added or newly uses; the upload form and its handling of a refused file; the shared create
+and edit dialog; the duration rules; the WhatsApp payloads and the enabled gate; that every
+place server data reaches the page as HTML, a frame, a link or a media address is sanitised
+or limited to safe addresses; the commits' authorship and wording.
+
+Fixed in pull request 19 (`react/activities-5`) and re-tested in a browser as the three
+users: an SVG-style link in an email was not given the new-tab target the other links get
+(it is now not a link at all); two browser-script groups left their request blocking on for
+later groups; no FROM row for a user whose only email account is their own address, as Vue;
+the WhatsApp reply quote drawn as Vue draws it; a stored web link is no longer fetched to
+draw a preview; small tidying.
+
+Two things for you from the review. Both are how the backend answers, the same in `backend/`,
+and Vue would behave the same on it:
+
+- **The send-email route takes the message's From from the request.** React sends the
+  signed-in user's own address or the email account they chose. The route itself accepts
+  the `sender` it is given from anyone who may read the record, unless the outgoing account
+  is set to always use its own address. Limiting it to the caller's own addresses and
+  accounts would be a backend change; say if you want it proposed.
+- **A file sent in a WhatsApp message is readable by its sender and Administrator only.**
+  It is uploaded private and attached to nothing (as Vue's uploader does), and the message
+  type declares no attachment field, so the file is never attached to the message; other
+  users on the record would see a broken image. Read from the code, not tried with two
+  users.
+
+Also noted, as in Vue: remote images in an email load when it is shown, and in the composer
+when it is quoted in a reply.
+
+It did not check: the browser runs and screenshots, the recipient field's keyboard
+behaviour, the camera and drag and drop, the call detail's layout against Vue's line by
+line, the backend's tests.
 
 ## Notes on this run
 
@@ -494,6 +535,16 @@ The tester raised these; each was checked against the Vue source or the backend'
   yours to agree to), day separators (Vue's tab has none).
 - For Unit 8: the tab and its controls show to anyone who can open the record; the backend
   asks for a CRM role and read on the record. Send Template always shows.
+
+## Found in `activities-5`
+
+- A tester's own script printed a local sign-in token (inside a websocket address) into its
+  tool output once. It is a short-lived token of this throwaway environment, signed with a
+  key generated here; nothing was written to the repository.
+- The browser script's `lists-bulk` group sets a download folder and does not reset it
+  (found by the builder, not yet changed).
+- A Sales User's call-log list included calls logged on other users' leads: call logs are
+  open to every CRM role (PE-55), so this is the model, noted for Unit 8.
 
 ## Found for later units
 

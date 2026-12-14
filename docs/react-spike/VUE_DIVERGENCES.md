@@ -825,7 +825,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   forms and their fields, frames, objects, `base`, `link` and `meta`; frames the rest in a
   sandbox that allows no script and no form; and gives the frame a policy that allows no script
   and no remote stylesheet. Images still load, as in Vue. A form in an email shows only its text.
-* **A link in an email opens in a new tab.** In Vue it opens inside the email's frame.
+* **A link in an email opens in a new tab**, an SVG link included (SVG 1.1's `xlink:href` is
+  removed; SVG 2's `href` is kept). In Vue it opens inside the email's frame.
 * **The frame's text uses a small stylesheet of its own** (font, links, quotes, images); Vue frames
   the app's whole stylesheet.
 * **A reply is sent from the user's own address** (or the From chosen). Vue's Reply sets the From
@@ -917,7 +918,9 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   name.** `AttachmentArea.vue` reads `file_type`, which neither backend sends with a record's
   attachments, so Vue on backend_v2 shows every attachment with the text icon and no preview.
   React reads the extension from the name, which is what upstream's `file_type` holds. A preview
-  is always an `<img>`, an SVG included, so nothing in a file runs.
+  is always an `<img>`, an SVG included, so nothing in a file runs, and only of a file the app
+  serves itself (`/files/…`, `/private/files/…`): a stored web link to an image shows the icon, so
+  drawing the tab requests nothing from another host.
 * **A refused privacy change or delete shows the backend's sentence in a toast**, and the dialog
   stays open. Vue's dialog action has no catch: the dialog stays open and nothing is said.
 * **A link stays in the dialog until the backend answers, and a refusal shows under the field**
@@ -969,6 +972,9 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   React keeps bold, italic, strike, code, quotes, line breaks, list items and links (a safe address
   only, opening in a new tab with no opener). A file is drawn or opened only at the app's own path
   or a web address, and opens with no opener.
+  The quote over the box while replying is the text as typed, markup and all, as in Vue, under the
+  same narrow sanitiser; a message with no text (an image without a caption) gets no quote there,
+  as in Vue, and the reply still names it.
 * **Enter in an empty box sends nothing.** Vue sends an empty message.
 * **A send the backend refuses keeps the text and the quoted message**, with the backend's sentence
   in a toast. Vue clears both before the answer comes.

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { TimelineTimestamp } from './ActivityTimeline'
-import { attachmentIcon, convertSize, fileExtension, isImage, safeFileUrl } from './attachments'
+import { attachmentIcon, convertSize, fileExtension, previewUrl, safeFileUrl } from './attachments'
 
 const ICONS = { audio: FileAudio, video: FileVideo, text: FileText }
 
@@ -62,7 +62,7 @@ export function Attachments({
       {rows.map((row, index) => {
         const extension = fileExtension(row.file_name)
         const url = safeFileUrl(row.file_url)
-        const image = isImage(extension) && url
+        const image = previewUrl(row.file_name, row.file_url)
         const Icon = ICONS[attachmentIcon(extension)]
         return (
           <div key={String(row.name ?? index)}>
@@ -86,7 +86,7 @@ export function Attachments({
                   data-testid="attachment-thumb"
                 >
                   {image ? (
-                    <img className="size-full object-cover" src={url} alt={String(row.file_name ?? '')} />
+                    <img className="size-full object-cover" src={image} alt={String(row.file_name ?? '')} />
                   ) : (
                     <Icon className="size-4 text-ink-gray-7" />
                   )}

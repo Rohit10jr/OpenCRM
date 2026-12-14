@@ -186,6 +186,13 @@ export async function run(ctx) {
   const records = {}
   /** Requests for a call's recording: none may leave the browser (the backend would fetch it). */
   const recordingRequests = []
+  /** The interception below; switched off when the group ends, as the page serves every later group. */
+  let cdp = null
+  const stopInterception = async () => {
+    await cdp?.send('Fetch.disable').catch(() => {})
+    await cdp?.detach().catch(() => {})
+    cdp = null
+  }
 
   const removeOwn = async (session) => {
     const names = async (resource, filters) =>
@@ -239,16 +246,20 @@ export async function run(ctx) {
 
     // Through CDP's Fetch domain, only for the recording path: a request is failed in the
     // browser, so the backend never fetches the recording's address.
-    const cdp = await page.createCDPSession()
+    cdp = await page.createCDPSession()
     await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*call-recordings*' }] })
-    cdp.on('Fetch.requestPaused', ({ requestId, request }) => {
+    const session = cdp
+    session.on('Fetch.requestPaused', ({ requestId, request }) => {
       recordingRequests.push(request.url)
-      cdp.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {})
+      session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {})
     })
     console.log(`        lead ${records.lead.name}, deal ${records.deal.name}; the other user is ${records.otherName} (${records.otherFull})`)
   })
   if (!records.deal) {
-    await step('remove the test records', () => runOwnCleanups(forgets))
+    await step('remove the test records', async () => {
+      await stopInterception()
+      await runOwnCleanups(forgets)
+    })
     return
   }
   const lead = records.lead.name
@@ -621,6 +632,7 @@ export async function run(ctx) {
   } finally {
     await step('remove the test records', async () => {
       try {
+        await stopInterception()
         await runOwnCleanups(forgets)
       } finally {
         await api?.close()

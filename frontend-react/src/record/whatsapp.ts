@@ -185,9 +185,14 @@ export function messageView(row: WhatsAppMessage): MessageView {
   }
 }
 
-/** The quote over the box while replying (`WhatsAppBox.vue`): who wrote it and its text. */
-export function replyPreview(row: WhatsAppMessage): { from: string; incoming: boolean; html: string } {
-  return { from: row.from_name || 'You', incoming: row.type === 'Incoming', html: formatWhatsAppMessage(row.message) }
+/**
+ * The quote over the box while replying (`WhatsAppBox.vue`): who wrote it and its text as typed,
+ * WhatsApp markup and all (the caller sanitises it). None when the message has no text, as
+ * Vue's `v-if="reply?.message"`; the reply is still sent with `reply_to`.
+ */
+export function replyPreview(row: WhatsAppMessage): { from: string; incoming: boolean; html: string } | null {
+  if (!row.message) return null
+  return { from: row.from_name || 'You', incoming: row.type === 'Incoming', html: String(row.message) }
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')

@@ -16,7 +16,7 @@ import { useUsers } from '@/list/useLookups'
 import { AttachmentItem } from './AttachmentItem'
 import { EmailRecipients, type EmailRecipientsHandle } from './EmailRecipients'
 import { EmailTemplatePicker, type EmailTemplate } from './EmailTemplatePicker'
-import { defaultSubject, isContentEmpty, replyDraft, withSignature, type EmailData } from './emailReply'
+import { defaultSubject, fromOptions, isContentEmpty, replyDraft, withSignature, type EmailData } from './emailReply'
 
 
 export type EmailComposerHandle = {
@@ -83,10 +83,7 @@ export const EmailComposer = forwardRef<
   const ccInput = useRef<EmailRecipientsHandle>(null)
   const bccInput = useRef<EmailRecipientsHandle>(null)
 
-  const from = (userDoc.data?.user_emails ?? []).map((row) => ({
-    label: `${row.email_account} <${row.email_id}>`,
-    value: String(row.email_id ?? ''),
-  }))
+  const from = fromOptions(userDoc.data?.user_emails, sessionUser)
   const fromKey = from.map((option) => option.value).join(',')
   useEffect(() => {
     const values = fromKey ? fromKey.split(',') : []
@@ -294,7 +291,7 @@ export const EmailComposer = forwardRef<
         <div className="flex flex-wrap gap-2 px-4">
           {attachments.map((file) => (
             <AttachmentItem
-              key={file.file_url}
+              key={file.name}
               label={file.file_name}
               suffix={
                 <X

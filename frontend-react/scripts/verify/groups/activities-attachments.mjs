@@ -168,11 +168,19 @@ export async function run(ctx) {
     fromLead: path.join(dir, `${filePrefix}from-lead.txt`),
   }
   const base = (file) => path.basename(file)
-  const linkName = `${filePrefix}link.pdf`
+  // An image by its name, so the row would draw a preview if it fetched a web link.
+  const linkName = `${filePrefix}link.png`
   const textBody = `${tag} public notes ${randomBytes(4).toString('hex')}`
   const commentText = `${tag} comment file ${randomBytes(4).toString('hex')}`
   /** Browser requests to example.com: none may leave (a link is stored, never opened). */
   const outside = []
+  /** The interception below; switched off when the group ends, as the page serves every later group. */
+  let cdp = null
+  const stopInterception = async () => {
+    await cdp?.send('Fetch.disable').catch(() => {})
+    await cdp?.detach().catch(() => {})
+    cdp = null
+  }
 
   const removeOwn = async (session) => {
     const names = async (resource, filters) =>
@@ -226,17 +234,21 @@ export async function run(ctx) {
     writeFileSync(files.deal, png())
     writeFileSync(files.fromLead, `${tag} the lead's file ${randomBytes(4).toString('hex')}\n`)
 
-    const cdp = await page.createCDPSession()
+    cdp = await page.createCDPSession()
     // The host only: the seed users' own addresses (`ada@example.com`) are in API paths.
     await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*://example.com/*' }, { urlPattern: '*://*.example.com/*' }] })
-    cdp.on('Fetch.requestPaused', ({ requestId, request }) => {
+    const session = cdp
+    session.on('Fetch.requestPaused', ({ requestId, request }) => {
       outside.push(request.url)
-      cdp.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {})
+      session.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {})
     })
     console.log(`        lead ${records.lead.name}, deal ${records.deal.name}`)
   })
   if (!records.deal) {
-    await step('remove the test records', () => runOwnCleanups(forgets))
+    await step('remove the test records', async () => {
+      await stopInterception()
+      await runOwnCleanups(forgets)
+    })
     return
   }
   const lead = records.lead.name
@@ -563,6 +575,7 @@ export async function run(ctx) {
   } finally {
     await step('remove the test records and files; none is left', async () => {
       try {
+        await stopInterception()
         await runOwnCleanups(forgets)
         const left = await asAdmin((s) => listTestFiles(s, filePrefix))
         if (left?.length) throw new Error(`files left: ${left.map((f) => `${f.file_name} (${f.attached_to_doctype} ${f.attached_to_name})`).join(', ')}`)

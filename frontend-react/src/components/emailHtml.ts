@@ -41,7 +41,9 @@ const FORBID_TAGS = [
   'embed',
   'portal',
 ]
-const FORBID_ATTR = ['action', 'formaction', 'ping', 'target']
+// `xlink:href` is SVG 1.1's link address: the hook below opens links in a new tab by their
+// `href`, so an SVG `<a xlink:href>` would navigate the frame itself. SVG 2's `href` stays.
+const FORBID_ATTR = ['action', 'formaction', 'ping', 'target', 'xlink:href']
 
 let purifier: ReturnType<typeof DOMPurify> | null = null
 

@@ -6,6 +6,7 @@ import {
   fileExtension,
   isImage,
   maxFilesWarning,
+  previewUrl,
   restrictionWarnings,
   safeFileUrl,
   uploaderIcon,
@@ -25,6 +26,17 @@ describe('the attachment list', () => {
   it('previews the image extensions utils.isImage lists', () => {
     for (const ext of ['png', 'JPG', 'jpeg', 'gif', 'svg', 'bmp', 'webp']) expect(isImage(ext)).toBe(true)
     for (const ext of ['pdf', 'txt', 'ico', '']) expect(isImage(ext)).toBe(false)
+  })
+
+  it('previews only an image the app serves itself; a web link gets the icon', () => {
+    expect(previewUrl('photo.png', '/files/photo.png')).toBe('/files/photo.png')
+    expect(previewUrl('photo.PNG', '/private/files/photo.png')).toBe('/private/files/photo.png')
+    expect(previewUrl('x.png', 'https://example.com/x.png')).toBeUndefined()
+    expect(previewUrl('x.png', 'http://example.com/x.png')).toBeUndefined()
+    expect(previewUrl('x.png', '//example.com/files/x.png')).toBeUndefined()
+    expect(previewUrl('x.png', '/api/v1/x.png')).toBeUndefined()
+    expect(previewUrl('report.pdf', '/files/report.pdf')).toBeUndefined()
+    expect(previewUrl('x.png', undefined)).toBeUndefined()
   })
 
   it('draws audio, video or text as AttachmentArea.vue picks the icon', () => {
