@@ -70,15 +70,15 @@ import * as recordsDeal from './verify/groups/records-deal.mjs'
 import * as recordsContactOrg from './verify/groups/records-contact-org.mjs'
 import * as recordsProducts from './verify/groups/records-products.mjs'
 import * as realtime from './verify/groups/realtime.mjs'
-import * as activities from './verify/groups/activities.mjs'
 import * as activitiesEmails from './verify/groups/activities-emails.mjs'
+import * as activitiesWork from './verify/groups/activities-work.mjs'
 import * as pages from './verify/groups/pages.mjs'
 import * as settings from './verify/groups/settings.mjs'
 import * as shell from './verify/groups/shell.mjs'
 import * as signOut from './verify/groups/sign-out.mjs'
 
 // The order a run follows. `realtime` must come after the record groups, whose screens open the socket.
-const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, realtime, activities, pages, settings, shell, signOut]
+const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, realtime, pages, settings, shell, signOut]
 
 let options
 let selection

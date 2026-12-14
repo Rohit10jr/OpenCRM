@@ -451,3 +451,34 @@ the owner).
 - **Why:** a route serves the received email; the unit tests cannot sanitise without a DOM; the
   `passwords` group's account lives only inside that group.
 - **Status:** Done.
+
+## 22. Tasks, notes and calls: no TaskModal.vue, the call's tabs, and the `activities-work` group
+
+- **Date, milestone:** 14 Dec 2026, `react/activities-2`.
+- **Plan said:** the brief: New Task in `TaskModal.vue`, New Note in `NoteModal.vue`, manual entry
+  in `CallLogModal.vue`; "add a note and a task to the call → they show in the detail and in their
+  tabs"; "a Sales User on a record they may not change (if the model has such a case) gets the
+  backend's refusal shown"; the old pending `activities` group's steps move into the new groups,
+  "the last milestone deletes the old file"; tab "counts/badges".
+- **Done:** the Vue app has no `TaskModal.vue`, `NoteModal.vue` or `CallLogModal.vue`: tasks, notes
+  and call logs are all `DoctypeModal.vue` on the record type's Quick Entry layout (`AllModals.vue`,
+  `useDoctypeModal`). React's `TaskModal`, `NoteModal` and `CallLogModal` (`activityModals.tsx`) are
+  that dialog, create and edit, and the Tasks, Notes and Call Logs pages and the kanban cards now
+  open them. The call log's Quick Entry layout has a Duration field, so the form gained
+  `DurationInput.vue`'s control. A note or task added to a call shows in the call's detail; it shows
+  in the record's Notes or Tasks tab only when the call has a link row to the record, which a call
+  logged by hand does not get (`backend_v2` and `backend/` agree: the record's tabs list a call's
+  notes and tasks through `links`, and a manual call has only `reference_docname`); the group logs
+  what the tabs list and checks the Tasks tab shows exactly what the backend lists. Tasks, notes and
+  call logs are open to every CRM role (PORT_MAP, PE-55), and a Sales User opens only the records
+  they may see, so there is no record whose tasks a Sales User sees but may not change: the refusal
+  the group checks for every user is the backend's on a task an assignment notification names.
+  The old `activities` group held only the calls, task and notes steps, now this group's, so its file
+  is deleted here. The `lead-task-delete-refused` screenshot is taken besides the seven the brief
+  names. Vue's tabs show no counts or badges, so none are drawn. The recording address in the group
+  is an example.com one stored through the API (the dialog has no recording field), and every
+  browser request to the recording path is failed by the script, so the backend never fetches it.
+- **Why:** Vue and backend_v2 are the reference; the brief named Vue components this version does
+  not have.
+- **Status:** Done; the call's note and task not reaching the record's tabs is in the milestone
+  report for the owner.

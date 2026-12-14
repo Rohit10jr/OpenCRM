@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { callGet, errorMessage } from '@/api/client'
+import { getDoc } from '@/api/resource'
 import { useDocMutations } from '@/api/hooks'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/input'
@@ -10,6 +11,7 @@ import { Dialog, DialogContent } from '@/components/ui/primitives'
 import { AddressModal } from './AddressModal'
 import { evaluateDependsOn } from './dependsOn'
 import { FieldLayoutForm } from './FieldLayoutForm'
+import { changedFields, doctypeModalUpdateError } from './quickModals'
 import type { PanelField, PanelSection } from './types'
 
 /**
@@ -70,6 +72,8 @@ export function CreateModal({
   open,
   onOpenChange,
   onCreated,
+  onInserted,
+  onUpdated,
   defaults,
   editName,
   behaviour,
@@ -79,13 +83,21 @@ export function CreateModal({
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated?: (name: string) => void
+  /** `afterInsert`: the record as the backend answered it. */
+  onInserted?: (doc: Record<string, unknown>) => void
+  /** `afterUpdate`: the edited record as the backend answered it. */
+  onUpdated?: (doc: Record<string, unknown>) => void
   /**
    * Fields the form starts with. Used to link a new task or note to the record it is being
    * created from — `reference_doctype` and `reference_docname` are not on the Quick Entry
    * layout, and should not be: they are context, not something to type.
    */
   defaults?: Record<string, unknown>
-  /** When set, the form edits that document instead of creating one. */
+  /**
+   * When set, the form edits that document instead of creating one (`DoctypeModal.vue` with a
+   * `docname`): the document is read when the dialog opens, `Edit <title>` and Update, the
+   * changed fields saved, a refusal under the form.
+   */
   editName?: string
   behaviour?: CreateBehaviour
 }) {
@@ -104,13 +116,22 @@ export function CreateModal({
   })
   const editing = Boolean(editName)
 
+  /** The document an edit starts from, read afresh each time the dialog opens. */
+  const loaded = useQuery({
+    queryKey: ['doctype-modal', doctype, editName ?? ''],
+    queryFn: () => getDoc<Record<string, unknown>>(doctype, editName as string),
+    enabled: open && editing,
+    gcTime: 0,
+    retry: false,
+  })
+
   // Re-seed whenever the dialog opens, not on mount: the same modal instance is reused for
   // "new" and for each row you edit, so a draft left over from last time would show up as
-  // someone else's task.
+  // someone else's task. An edit is seeded once its document has been read.
   const [seeded, setSeeded] = useState(false)
-  if (open && !seeded) {
+  if (open && !seeded && (!editing || (loaded.data && !loaded.isFetching))) {
     setSeeded(true)
-    setDraft(behaviour?.initial ? behaviour.initial() : (defaults ?? {}))
+    setDraft(editing ? { ...(loaded.data as Record<string, unknown>) } : behaviour?.initial ? behaviour.initial() : (defaults ?? {}))
     setError(null)
   }
   if (!open && seeded) setSeeded(false)
@@ -149,15 +170,16 @@ export function CreateModal({
     event.preventDefault()
 
     if (editName) {
+      if (!seeded) return
+      setError(null)
       update.mutate(
-        { name: editName, changes: draft },
+        { name: editName, changes: changedFields(loaded.data ?? {}, draft) },
         {
-          onSuccess: () => {
-            toast.success(`${title} saved`)
+          onSuccess: (saved) => {
             onOpenChange(false)
-            onCreated?.(editName)
+            onUpdated?.((saved as Record<string, unknown> | undefined) ?? { ...draft })
           },
-          onError: (error) => toast.error(errorMessage(error, `Could not save the ${title}`)),
+          onError: (failure) => setError(doctypeModalUpdateError(failure)),
         },
       )
       return
@@ -171,11 +193,12 @@ export function CreateModal({
     }
     const doc = behaviour?.prepare ? behaviour.prepare(draft) : draft
     const callbacks = {
-      onSuccess: (name: string) => {
+      onSuccess: (name: string, created?: Record<string, unknown>) => {
         if (!behaviour?.inlineErrors) toast.success(`${title} created`)
         setDraft({})
         onOpenChange(false)
         if (name) onCreated?.(name)
+        if (name) onInserted?.(created ?? { ...doc, name })
       },
       onError: (failure: unknown) =>
         behaviour?.inlineErrors
@@ -187,7 +210,8 @@ export function CreateModal({
       return
     }
     create.mutate(doc, {
-      onSuccess: (created) => callbacks.onSuccess(String((created as { name?: string })?.name ?? '')),
+      onSuccess: (created) =>
+        callbacks.onSuccess(String((created as { name?: string })?.name ?? ''), created as Record<string, unknown>),
       onError: callbacks.onError,
     })
   }
@@ -201,7 +225,9 @@ export function CreateModal({
         <form className="flex flex-col gap-4" onSubmit={submit}>
           {behaviour?.top}
           <div className="max-h-[60vh] overflow-y-auto pr-1">
-            {layout.isPending ? (
+            {editing && loaded.error ? (
+              <ErrorMessage message={errorMessage(loaded.error)} />
+            ) : layout.isPending || (editing && !seeded) ? (
               <p className="text-base text-ink-gray-4">Loading…</p>
             ) : (
               <FieldLayoutForm
@@ -230,7 +256,7 @@ export function CreateModal({
           <ErrorMessage message={error} />
 
           <div className="flex justify-end gap-2">
-            {behaviour?.inlineErrors ? null : (
+            {behaviour?.inlineErrors || editing ? null : (
               <Button type="button" variant="subtle" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
@@ -240,7 +266,7 @@ export function CreateModal({
               variant="solid"
               loading={create.isPending || update.isPending || custom.isPending}
             >
-              {editing ? 'Save' : 'Create'}
+              {editing ? 'Update' : 'Create'}
             </Button>
           </div>
         </form>

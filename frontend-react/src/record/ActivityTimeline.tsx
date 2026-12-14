@@ -12,9 +12,9 @@ import {
   MoreHorizontal,
   Paperclip,
   Pencil,
-  PhoneIncoming,
-  PhoneMissed,
-  PhoneOutgoing,
+  Phone,
+  SquareCheck,
+  StickyNote,
   Trash2,
   Users,
 } from 'lucide-react'
@@ -34,6 +34,7 @@ import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { formatDate, timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useUsers } from '@/list/useLookups'
+import { CallArea, CallMark } from './CallsTab'
 import { EmailEntry } from './EmailEntry'
 import type { EmailData } from './emailReply'
 import { startCase, sortByCreation, type TimelineEntry } from './recordState'
@@ -109,7 +110,7 @@ function EntryIcon({ entry }: { entry: TimelineEntry }) {
     const sender = String((entry.data as { sender?: string } | undefined)?.sender ?? '')
     return <Avatar image={getUser(sender).user_image} label={getUser(sender).full_name} />
   }
-  if (isCall && entry.status === 'No Answer') return <PhoneMissed className="h-4 w-4 text-red-600" />
+  if (isCall) return <CallMark call={entry} className={tone} />
   switch (entry.activity_type) {
     case 'creation':
       return entry.is_lead ? (
@@ -119,10 +120,6 @@ function EntryIcon({ entry }: { entry: TimelineEntry }) {
       )
     case 'comment':
       return <MessageSquare className={cn('h-4 w-4', tone)} />
-    case 'incoming_call':
-      return <PhoneIncoming className={cn('h-4 w-4', tone)} />
-    case 'outgoing_call':
-      return <PhoneOutgoing className={cn('h-4 w-4', tone)} />
     case 'attachment_log':
       return <Paperclip className={cn('h-4 w-4', tone)} />
     default:
@@ -155,7 +152,11 @@ function EntryBody({
   }
   if (entry.activity_type === 'attachment_log') return <AttachmentLog entry={entry} />
   if (entry.activity_type === 'incoming_call' || entry.activity_type === 'outgoing_call') {
-    return <CallLine entry={entry} />
+    return (
+      <div className="mb-4">
+        <CallArea call={entry} />
+      </div>
+    )
   }
   return <VersionEntry entry={entry} />
 }
@@ -317,25 +318,6 @@ function AttachmentLog({ entry }: { entry: TimelineEntry }) {
   )
 }
 
-/** A call in the Activity tab. `CallArea.vue` (its notes, tasks and recording) is Unit 4's. */
-function CallLine({ entry }: { entry: TimelineEntry }) {
-  const { getUser } = useUsers()
-  const incoming = entry.activity_type === 'incoming_call'
-  const who = incoming ? entry.receiver ?? entry.to : entry.caller ?? entry.from
-  return (
-    <div className="mb-4 flex items-center justify-stretch gap-2 rounded bg-surface-gray-1 px-3 py-2 text-base">
-      <span className="font-medium text-ink-gray-8">
-        {getUser(String((who as { label?: string } | undefined)?.label ?? who ?? '')).full_name}
-      </span>
-      <span className="text-ink-gray-5">{incoming ? 'received a call' : 'made a call'}</span>
-      {entry.status ? <span className="text-ink-gray-5">· {String(entry.status)}</span> : null}
-      <div className="ml-auto whitespace-nowrap">
-        <TimelineTimestamp date={entry.creation} />
-      </div>
-    </div>
-  )
-}
-
 /**
  * `CommentArea.vue`: "<author> added a comment", the time, and for the author a menu with
  * Edit (in place, saved through `Comment`'s own record) and Delete (asked twice: "Delete", then
@@ -488,10 +470,25 @@ const EMPTY: Record<string, { title: string; description: string; icon: typeof A
     icon: Mail,
   },
   comments: { title: 'No Comments Found', description: 'Be the first to add one.', icon: MessageSquare },
+  calls: {
+    title: 'No Call History',
+    description: 'No recent calls to display. Log a call or call someone now!',
+    icon: Phone,
+  },
+  notes: {
+    title: 'No Notes Found',
+    description: 'Nothing here for now. Add a note to keep track of things.',
+    icon: StickyNote,
+  },
+  tasks: {
+    title: 'No Tasks Found',
+    description: 'Nothing to do at the moment. Start organizing by adding one here.',
+    icon: SquareCheck,
+  },
 }
 
 /** `ListViews/EmptyState.vue` with the tab's words. */
-function EmptyState({ tab }: { tab: string }) {
+export function EmptyState({ tab }: { tab: string }) {
   const { title, description, icon: Icon } = EMPTY[tab] ?? EMPTY.activity
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 py-20 text-center" data-testid="timeline-empty">

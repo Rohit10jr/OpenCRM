@@ -44,6 +44,24 @@ export async function snapshotViews(request, username) {
 }
 
 /**
+ * Clear `filters` on the caller's own standard views of `doctypes`, every type (VUE_DIVERGENCES
+ * 28: a standard view keeps the filters last set through the UI, so one left by an earlier run
+ * or a person would narrow the list a group counts). Every other field is written as it is;
+ * `restoreViews` puts the filters back from a snapshot taken first. Answers what it cleared.
+ */
+export async function clearStandardFilters(request, username, doctypes) {
+  const done = []
+  for (const view of await listViews(request)) {
+    if (view.user_id !== username || !view.is_standard || !doctypes.includes(view.dt)) continue
+    if (!view.filters || view.filters === '{}') continue
+    const kept = Object.fromEntries(STANDARD_FIELDS.map((key) => [key, view[key]]))
+    await request('POST', STANDARD_ROUTE, { view: { ...kept, filters: {}, doctype: view.dt, type: view.type } })
+    done.push(`${view.dt} ${view.type || 'list'}`)
+  }
+  return done
+}
+
+/**
  * Put the caller's views back as `before` holds them: a view made since is deleted, a standard
  * view changed since is written back. Answers what it did.
  */

@@ -18,6 +18,9 @@ import {
   Trash2,
   ChevronDown,
 } from 'lucide-react'
+
+/** The task, note or call log dialog open on the record (`AllModals.vue`), and what it edits. */
+type ActivityModal = { kind: 'task' | 'note' | 'call'; name?: string | null } | null
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
 import { useDoc } from '@/api/hooks'
@@ -35,7 +38,9 @@ import { DeleteLinkedDocDialog } from '@/list/DeleteDialogs'
 import { useStatuses } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
 import { useDocSubscription } from '@/realtime/useSocket'
-import { ActivityTimeline, useTimelineReload } from './ActivityTimeline'
+import { ActivityTimeline, EmptyState, useTimelineReload } from './ActivityTimeline'
+import { CallLogModal, NoteModal, TaskModal } from './activityModals'
+import { callTabEntries, sortByModified } from './activityTabs'
 import { AssignTo } from './AssignTo'
 import { Attachments } from './Attachments'
 import { CallsTab } from './CallsTab'
@@ -55,12 +60,13 @@ import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
 import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
-import { LinkedRecords, NoteRow, TaskRow } from './LinkedRecords'
 import { anyCallIntegration, imageFileError, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
 import { SidePanel, type LinkActions } from './SidePanel'
 import { SlaSection } from './SlaSection'
 import { LostReasonDialog, StatusChange } from './StatusChange'
 import { statusChangeStep } from './statusChange'
+import { NoteArea } from './NoteArea'
+import { TaskArea } from './TaskArea'
 import { useRecord } from './useRecord'
 import { WhatsAppTab } from './WhatsAppTab'
 
@@ -153,6 +159,7 @@ export function RecordScreen({
   const [showConvert, setShowConvert] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [box, setBox] = useState<'email' | 'comment' | null>(null)
+  const [activityModal, setActivityModal] = useState<ActivityModal>(null)
   const composer = useRef<EmailComposerHandle>(null)
   const [newOrganization, setNewOrganization] = useState<string | null>(null)
   /** `showAddressModal`: closed (undefined), creating (null) or editing an address. */
@@ -175,6 +182,13 @@ export function RecordScreen({
   const [tab, setTab] = useActiveTab(tabs, `last${typeKey}Tab`)
 
   const doc = record.doc
+
+  /** `afterDoctype`: the timeline reloaded, and the tab of what was saved shown (`redirect`). */
+  const afterActivity = (kind: 'task' | 'note' | 'call') => {
+    reloadTimeline()
+    setTab(kind === 'call' ? 'calls' : `${kind}s`)
+  }
+  const reference = { reference_doctype: doctype, reference_docname: name }
 
   /** `updateField` / `beforeStatusChange`: the change saved, then the panel reloaded after a status change. */
   function saveFields(changes: Record<string, unknown>, onSaved?: () => void) {
@@ -351,6 +365,7 @@ export function RecordScreen({
                   record={record}
                   onNewEmail={() => setBox('email')}
                   onNewComment={() => setBox('comment')}
+                  onActivity={(kind, open) => setActivityModal({ kind, name: open ? String(open.name) : null })}
                   onReply={(email, replyAll) => composer.current?.reply(email, replyAll)}
                   onSaveData={applyChanges}
                   reloadTimeline={reloadTimeline}
@@ -448,6 +463,33 @@ export function RecordScreen({
         </div>
       )}
 
+      {record.hasActivities ? (
+        <>
+          <TaskModal
+            open={activityModal?.kind === 'task'}
+            onOpenChange={(open) => !open && setActivityModal(null)}
+            name={activityModal?.kind === 'task' ? activityModal.name : null}
+            defaults={reference}
+            onInserted={() => afterActivity('task')}
+            onUpdated={() => afterActivity('task')}
+          />
+          <NoteModal
+            open={activityModal?.kind === 'note'}
+            onOpenChange={(open) => !open && setActivityModal(null)}
+            name={activityModal?.kind === 'note' ? activityModal.name : null}
+            defaults={reference}
+            onInserted={() => afterActivity('note')}
+            onUpdated={() => afterActivity('note')}
+          />
+          <CallLogModal
+            open={activityModal?.kind === 'call'}
+            onOpenChange={(open) => !open && setActivityModal(null)}
+            defaults={reference}
+            onInserted={() => afterActivity('call')}
+            onUpdated={() => afterActivity('call')}
+          />
+        </>
+      ) : null}
       {isDeal ? (
         <CreateModal
           doctype="CRM Organization"
@@ -510,6 +552,7 @@ function TabBody({
   record,
   onNewEmail,
   onNewComment,
+  onActivity,
   onReply,
   onSaveData,
   reloadTimeline,
@@ -521,6 +564,8 @@ function TabBody({
   record: ReturnType<typeof useRecord>
   onNewEmail: () => void
   onNewComment: () => void
+  /** Opens the task, note or call log dialog: a new one, or the row given. */
+  onActivity: (kind: 'task' | 'note' | 'call', open?: Record<string, unknown>) => void
   onReply: (email: EmailData, replyAll: boolean) => void
   onSaveData: (changes: Record<string, unknown>, onSaved: () => void) => void
   reloadTimeline: () => void
@@ -529,7 +574,7 @@ function TabBody({
     const entries = tabEntries(tab, record.activities, record.calls as never[], record.newestFirst)
     return (
       <>
-        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} />
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <ActivityTimeline
             tab={tab}
@@ -545,31 +590,32 @@ function TabBody({
   if (tab === 'data') {
     return <DataTab doctype={doctype} doc={doc} saving={record.save.isPending} onSave={onSaveData} />
   }
-  if (tab === 'calls') return <CallsTab rows={record.calls} />
-  if (tab === 'tasks') {
+  if (tab === 'calls' || tab === 'tasks' || tab === 'notes') {
+    const rows =
+      tab === 'calls'
+        ? callTabEntries(record.calls as Record<string, unknown>[], record.newestFirst)
+        : sortByModified((tab === 'tasks' ? record.tasks : record.notes) as Record<string, unknown>[])
     return (
-      <LinkedRecords
-        doctype="CRM Task"
-        label="Task"
-        rows={record.tasks}
-        parentDoctype={doctype}
-        parentName={name}
-        emptyText="No tasks yet."
-        render={(row) => <TaskRow row={row} />}
-      />
-    )
-  }
-  if (tab === 'notes') {
-    return (
-      <LinkedRecords
-        doctype="FCRM Note"
-        label="Note"
-        rows={record.notes}
-        parentDoctype={doctype}
-        parentName={name}
-        emptyText="No notes yet."
-        render={(row) => <NoteRow row={row} />}
-      />
+      <>
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} />
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {record.activitiesPending ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-2xl font-medium text-ink-gray-4">
+              <span>Loading...</span>
+            </div>
+          ) : !rows.length ? (
+            <EmptyState tab={tab} />
+          ) : tab === 'calls' ? (
+            <CallsTab calls={rows} />
+          ) : tab === 'tasks' ? (
+            <div className="px-3 pb-3 sm:px-10 sm:pb-5">
+              <TaskArea tasks={rows} onOpen={(task) => onActivity('task', task)} onChanged={reloadTimeline} />
+            </div>
+          ) : (
+            <NoteArea notes={rows} onOpen={(note) => onActivity('note', note)} onChanged={reloadTimeline} />
+          )}
+        </div>
+      </>
     )
   }
   if (tab === 'attachments') return <Attachments name={name} rows={record.attachments} />
@@ -577,34 +623,43 @@ function TabBody({
 }
 
 /**
- * `ActivityHeader.vue` for the three timeline tabs: the tab's title, and its button — New Email,
- * New Comment, or on Activity a New menu. The menu offers what this milestone wires (Email and
- * Comment); Vue's Log a Call, Make a Call, Note, Task, Upload Attachment and WhatsApp Message
- * are the activity tabs' own (Unit 4).
+ * `ActivityHeader.vue`: the tab's title and its button — New Email, New Comment, Log a Call, New
+ * Note, New Task, or on Activity a New menu. The menu offers Email, Comment, Log a Call, Note and
+ * Task; Vue's Make a Call is the call panel's (Unit 7), Upload Attachment the Attachments tab's
+ * (`react/activities-3`) and WhatsApp Message the WhatsApp tab's (`react/activities-4`).
  */
 function ActivityHeader({
   tab,
   onNewEmail,
   onNewComment,
+  onActivity,
 }: {
-  tab: 'activity' | 'emails' | 'comments'
+  tab: 'activity' | 'emails' | 'comments' | 'calls' | 'tasks' | 'notes'
   onNewEmail: () => void
   onNewComment: () => void
+  onActivity: (kind: 'task' | 'note' | 'call') => void
 }) {
-  const title = tab === 'activity' ? 'Activity' : tab === 'emails' ? 'Emails' : 'Comments'
+  const titles = { activity: 'Activity', emails: 'Emails', comments: 'Comments', calls: 'Calls', tasks: 'Tasks', notes: 'Notes' }
+  const button = (label: string, onClick: () => void) => (
+    <Button variant="solid" onClick={onClick} data-testid="tab-new">
+      <Plus className="h-4 w-4" />
+      {label}
+    </Button>
+  )
   return (
     <div className="mx-3 my-3 flex items-center justify-between sm:mx-10 sm:mb-4 sm:mt-8">
-      <div className="flex h-8 items-center text-2xl font-semibold text-ink-gray-8">{title}</div>
+      <div className="flex h-8 items-center text-2xl font-semibold text-ink-gray-8">{titles[tab]}</div>
       {tab === 'emails' ? (
-        <Button variant="solid" onClick={onNewEmail}>
-          <Plus className="h-4 w-4" />
-          New Email
-        </Button>
+        button('New Email', onNewEmail)
       ) : tab === 'comments' ? (
-        <Button variant="solid" onClick={onNewComment}>
-          <Plus className="h-4 w-4" />
-          New Comment
-        </Button>
+        button('New Comment', onNewComment)
+      ) : tab === 'calls' ? (
+        // `MultiActionButton` with Log a Call alone (Make a Call is Unit 7's): a plain button.
+        button('Log a Call', () => onActivity('call'))
+      ) : tab === 'notes' ? (
+        button('New Note', () => onActivity('note'))
+      ) : tab === 'tasks' ? (
+        button('New Task', () => onActivity('task'))
       ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -622,6 +677,18 @@ function ActivityHeader({
             <DropdownMenuItem onSelect={onNewComment}>
               <MessageSquare className="h-4 w-4" />
               Comment
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onActivity('call')}>
+              <Phone className="h-4 w-4" />
+              Log a Call
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onActivity('note')}>
+              <StickyNote className="h-4 w-4" />
+              Note
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onActivity('task')}>
+              <SquareCheck className="h-4 w-4" />
+              Task
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
