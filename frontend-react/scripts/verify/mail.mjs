@@ -49,3 +49,82 @@ export function onBase(link, base) {
   const url = new URL(link, base)
   return new URL(`${url.pathname}${url.search}`, base).href
 }
+
+/** The envelope's recipients, which the catcher writes before each message (Bcc is only there). */
+export const ENVELOPE_HEADER = 'X-Verify-Envelope-To'
+
+/**
+ * One email of a mail log, read as MIME: its headers (lower-cased names, folded lines joined),
+ * and its leaf parts with their type, file name and decoded text. Enough for the messages
+ * backend_v2 builds (`activities/mail.py`): multipart/alternative inside an optional
+ * multipart/mixed, each part 7bit, 8bit, quoted-printable or base64.
+ */
+export function parseEmail(raw) {
+  const { headers, body } = splitHead(raw)
+  return { headers, parts: leaves(headers, body) }
+}
+
+/** The emails of a mail log, parsed, oldest first. */
+export function emailsInLog(text) {
+  return text
+    .split(/\r?\n-{79}\r?\n?/)
+    .filter((chunk) => /^To: /im.test(chunk) || new RegExp(`^${ENVELOPE_HEADER}: `, 'im').test(chunk))
+    .map((chunk) => parseEmail(chunk.replace(/^\s*\n/, '')))
+}
+
+/** The addresses of a header (`Name <a@x>, b@y`), bare and lower-cased. */
+export function addressesOf(value) {
+  return String(value ?? '')
+    .split(',')
+    .map((entry) => entry.replace(/.*</, '').replace(/>.*/, '').trim().toLowerCase())
+    .filter(Boolean)
+}
+
+function splitHead(raw) {
+  const text = raw.replace(/\r\n/g, '\n')
+  const end = text.indexOf('\n\n')
+  const head = end === -1 ? text : text.slice(0, end)
+  const body = end === -1 ? '' : text.slice(end + 2)
+  const headers = {}
+  for (const line of head.replace(/\n[ \t]+/g, ' ').split('\n')) {
+    const match = /^([A-Za-z0-9-]+):\s*(.*)$/.exec(line)
+    if (match) headers[match[1].toLowerCase()] = match[2].trim()
+  }
+  return { headers, body }
+}
+
+function param(value, name) {
+  const match = new RegExp(`${name}="?([^";]+)"?`, 'i').exec(value ?? '')
+  return match ? match[1] : null
+}
+
+function leaves(headers, body) {
+  const type = headers['content-type'] ?? 'text/plain'
+  const boundary = param(type, 'boundary')
+  if (/^multipart\//i.test(type) && boundary) {
+    const sections = body.split(`--${boundary}`).slice(1)
+    const parts = []
+    for (const section of sections) {
+      if (section.startsWith('--')) break
+      const inner = splitHead(section.replace(/^\n/, ''))
+      parts.push(...leaves(inner.headers, inner.body))
+    }
+    return parts
+  }
+  const encoding = (headers['content-transfer-encoding'] ?? '').toLowerCase()
+  let text = body.replace(/\n$/, '')
+  if (encoding === 'base64') text = Buffer.from(text.replace(/\s+/g, ''), 'base64').toString('utf8')
+  else if (encoding === 'quoted-printable') {
+    text = Buffer.from(
+      text.replace(/=\n/g, '').replace(/=([0-9A-F]{2})/gi, (_m, hex) => String.fromCharCode(parseInt(hex, 16))),
+      'latin1',
+    ).toString('utf8')
+  }
+  return [
+    {
+      type: type.split(';')[0].trim().toLowerCase(),
+      filename: param(headers['content-disposition'], 'filename'),
+      text,
+    },
+  ]
+}

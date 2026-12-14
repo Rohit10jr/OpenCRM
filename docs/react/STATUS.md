@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/records-5` (Unit 3 complete and reviewed).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/activities-1` (Unit 4, first of four).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is next. Two backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) has its first milestone, the Emails tab (15); tasks, notes and calls on a record are next. Two backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -107,7 +107,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 11 | #187 `react/records-2` | `react/records-1` | Unit 3: the Deal record (side panel, status with the lost reason, the deal's contacts, organization, the SLA section on deals and leads, delete with unlinking linked documents) | open, CI green |
 | 12 | #188 `react/records-3` | `react/records-2` | Unit 3: the Contact and Organization records (profile head with image or logo, a contact's emails and phone numbers, the Deals and Contacts tabs, the Address form, renaming an organization, delete) | open, CI green |
 | 13 | #189 `react/records-4` | `react/records-3` | Unit 3: the products table on leads and deals with the shipped script's arithmetic built in, a deal's probability following its status, Currency, Float and Percent shown formatted, small fixes from the earlier browser tests | open, CI green |
-| 14 | `react/records-5` | `react/records-4` | Unit 3: the unit review's fixes | open |
+| 14 | #190 `react/records-5` | `react/records-4` | Unit 3: the unit review's fixes | open, CI green |
+| 15 | `react/activities-1` | `react/records-5` | Unit 4: the Emails tab on leads and deals (the thread, compose, To/Cc/Bcc, reply and reply all, a saved template, attachments, the signature; an email's body sanitised and framed) | open |
 
 ## What is verified, and as which user
 
@@ -160,6 +161,10 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `records-4` | All of Unit 3 in one run at the last commit (81 / 77 / 77 steps) | verified | verified | verified |
 | `records-5` | A comment sent closes the box; a closed box keeps its text until a reload; a refused comment closes the box and keeps the text; `.ico` refused as a lead's image; the Data tab shows an owner as a person; two quick edits both hold; a status picked in the side panel sends the probability and Lost opens the dialog | verified | verified | verified |
 | `records-5` | All of Unit 3 again in one run at the last commit (85 / 81 / 81 steps) | verified | verified | verified |
+| `activities-1` | Emails on a lead and a deal: the empty state; compose with To (prefilled, typed, searched), Cc, Bcc, subject, formatted text and a file; an invalid address refused; Send closes the box and the email is in the thread **and was received by the local mail catcher as written** (Bcc only in the envelope) | verified | verified | verified |
+| `activities-1` | A saved template rendered for the lead and sent; a received email in the thread and the Activity feed; Reply and Reply All prefilled, sent and received; Discard; a closed box keeps its text until a reload | verified | verified | verified |
+| `activities-1` | A hostile received email is inert: no script, handler, `javascript:` link, form or frame survives, the frame allows no script, clicking its link does nothing | verified | verified | verified |
+| `activities-1` | With no outgoing account, Send shows the backend's sentence | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -365,6 +370,27 @@ The tester raised these; each was checked against the Vue source or the backend'
   the Data tab's Deal Owner shows the login, not the name. Small, for the unit's review.
 - For Unit 8: the Data tab's Save, Add Row, Delete and Edit Row, and Create New on a
   product, show whatever the record's permissions say; the server decides.
+
+## Found in `activities-1`
+
+- **A reply is sent from the user's own address.** Vue sets From to the address being
+  answered, so the reply would claim to come from the customer. React does not copy that
+  (VUE_DIVERGENCES 48). Say so if you want Vue's behaviour.
+- **An email's body is treated more strictly than in Vue**: sanitised on every render, in a
+  frame that allows no script or form, under its own content policy. Vue writes the body
+  into a plain frame. Images still load, as in Vue, including remote ones.
+- A send refused for want of an outgoing account still saves the email, so it shows in the
+  thread after a reload: the backend's behaviour, as `backend/` (`core/mail.py`).
+- The timeline route answers no delivery status here, so the status badge never shows.
+- No stored draft of an unsent email, as for comments (your decision, see the Unit 3 review).
+- Not built (VUE_DIVERGENCES 49): the emoji picker and fuller toolbar, pasting or dropping
+  an image into the text. Not exercised: the From selector (no seed user has an email
+  account), the attachment preview dialog, the picker's Create.
+- No real email left this machine: every send went to a catcher on 127.0.0.1, to
+  example.com and example.org addresses.
+- For Unit 8: Send, Reply and Reply All show to anyone who can read the record (the backend
+  asks for read); the template picker's Create shows to every user though only
+  Administrator or a System Manager may create a template.
 
 ## Found for later units
 
