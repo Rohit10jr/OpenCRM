@@ -1,32 +1,13 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { callGet } from '@/api/client'
-import { useSocketEvent } from '@/realtime/useSocket'
+import { unreadCount } from '@/components/notifications/notifications'
+import { useNotifications } from '@/components/notifications/useNotifications'
 import { unreadLabel } from './shell'
 
 /**
- * The unread notifications (`stores/notifications.js`): `notifications` and
- * `unreadNotificationsCount`.
- *
- * Shares `['notifications']` with the Notifications page on purpose: one fetch feeds both,
- * and marking everything read on the page makes the badge disappear without either of them
- * knowing about the other.
- *
- * `crm_notification` is published per-user by `metadata.py:217`, so the badge updates when
- * a notification arrives rather than when someone happens to navigate.
+ * `unreadNotificationsCount` (`stores/notifications.js`): the caller's unread notifications,
+ * from the same query as the panel and the page, so marking from either updates it.
  */
 export function useUnreadCount(): number {
-  const queryClient = useQueryClient()
-
-  const notifications = useQuery({
-    queryKey: ['notifications'],
-    queryFn: () => callGet<{ read?: boolean }[]>('crm.api.notifications.get_notifications'),
-  })
-
-  useSocketEvent('crm_notification', () => {
-    void queryClient.invalidateQueries({ queryKey: ['notifications'] })
-  })
-
-  return (notifications.data ?? []).filter((row) => !row.read).length
+  return unreadCount(useNotifications().data)
 }
 
 /** The count beside the Notifications row, compact as Vue formats it (`1.2K`). */
