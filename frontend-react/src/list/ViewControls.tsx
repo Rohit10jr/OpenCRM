@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, MoreHorizontal, RefreshCw, Rows3, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, Download, MoreHorizontal, RefreshCw, Rows3, SlidersHorizontal } from 'lucide-react'
 import type { DocField, ListColumn, ViewType } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,6 +11,7 @@ import {
 import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { ColumnMenu } from './ColumnMenu'
+import { ExportDialog } from './ExportDialog'
 import { FieldPicker } from './FieldPicker'
 import { FilterControl } from './FilterEditor'
 import { KanbanSettings } from './KanbanSettings'
@@ -53,6 +54,7 @@ export function ViewControls({
   onRefresh,
   canCustomizeQuickFilters,
   hideColumnsButton = false,
+  exportList,
 }: {
   doctype: string
   viewType: ViewType
@@ -86,14 +88,21 @@ export function ViewControls({
   onRefresh: () => void
   /** `isManager()`: Customize Quick Filters is offered to managers only. */
   canCustomizeQuickFilters: boolean
-  /** `options.hideColumnsButton`: the Notes page offers no Columns. */
+  /** `options.hideColumnsButton`: the Notes page offers no Columns, and no Export. */
   hideColumnsButton?: boolean
+  /** What Export sends: the list's columns, filters, sort, counts and selected rows. */
+  exportList: React.ComponentProps<typeof ExportDialog>['list']
 }) {
   const sortOptions = useSortOptions(doctype)
   const filterableFields = useFilterableFields(doctype)
   const groupByFields = useGroupByFields(doctype)
   const quickFilters = useQuickFilters(doctype)
   const [customizing, setCustomizing] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  // More Options' items (`ViewControls.vue`): Export off kanban and where Columns is offered,
+  // Customize Quick Filters for managers. Import is not built (VUE_DIVERGENCES 29).
+  const canExport = !hideColumnsButton && viewType !== 'kanban'
+  const showMoreOptions = (viewType !== 'kanban' || canCustomizeQuickFilters) && (canExport || canCustomizeQuickFilters)
 
   if (customizing) {
     return (
@@ -183,9 +192,9 @@ export function ViewControls({
           />
         )}
 
-        {/* Vue's More Options also holds Import (System Managers) and Export, which are
-            not built yet (VUE_DIVERGENCES 29); only what is built is offered. */}
-        {canCustomizeQuickFilters ? (
+        {/* Vue shows the button off kanban, or to a manager; with no item for the user (a
+            Sales User on Notes) it is left out rather than opening an empty menu. */}
+        {showMoreOptions ? (
           <DropdownMenu>
             <Tooltip text="More Options">
               <DropdownMenuTrigger asChild>
@@ -195,13 +204,22 @@ export function ViewControls({
               </DropdownMenuTrigger>
             </Tooltip>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setCustomizing(true)}>
-                <SlidersHorizontal className="h-4 w-4" />
-                Customize Quick Filters
-              </DropdownMenuItem>
+              {canExport ? (
+                <DropdownMenuItem onSelect={() => setExporting(true)}>
+                  <Download className="h-4 w-4" />
+                  Export
+                </DropdownMenuItem>
+              ) : null}
+              {canCustomizeQuickFilters ? (
+                <DropdownMenuItem onSelect={() => setCustomizing(true)}>
+                  <SlidersHorizontal className="h-4 w-4" />
+                  Customize Quick Filters
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
+        {canExport ? <ExportDialog open={exporting} onOpenChange={setExporting} list={exportList} /> : null}
       </div>
     </div>
   )
