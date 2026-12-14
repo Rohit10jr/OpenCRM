@@ -1023,6 +1023,11 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   `from` as the mobile number and "Lead from call <number>" as the first name.
 * **Editing a call log from Call Details also reloads the Call Logs list**; Vue reloads only the
   detail, so its row shows the old values until the list reloads.
+* **An `open` naming a task, note or call log that cannot be read keeps the edit dialog, with the
+  backend's sentence and Update not offered** ("CRM Task 999999999 not found"). Vue's
+  `DoctypeModal` says the sentence in a toast and, having no document, turns into Create Task with
+  an empty form, whose Create would make a new task. Every edit dialog (`CreateModal`) now offers
+  Update only once its document has been read.
 
 **Us:** *Diverge, small* (`react/pages-1`). The telemetry and onboarding steps Vue records on a task
 or note made or changed on these pages are not built (entry 34; onboarding is `react/pages-4`).
