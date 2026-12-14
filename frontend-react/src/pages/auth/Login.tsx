@@ -46,7 +46,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Sign in to Frappe CRM"
+      title="Sign in to Open CRM"
       footer={
         <Link className="hover:text-ink-gray-7" to="/forgot-password">
           Forgot your password?
