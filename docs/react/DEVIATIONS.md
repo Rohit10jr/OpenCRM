@@ -342,3 +342,30 @@ the owner).
 - **Why:** Vue is the reference, and the brief's step list asked for fields the stock lead
   does not have.
 - **Status:** Done.
+
+## 18. The deal record: the lost-reason refusal, rename, the SLA and the `records-deal` group
+
+- **Date, milestone:** 14 Dec 2026, `react/records-2`.
+- **Plan said:** the brief: moving a deal to a Lost status asks for the reason, "refusal without a
+  reason shows the backend's message", then saved with one; contacts, organization, the SLA clock
+  ("create the deal so an SLA applies, if the seed has a default SLA; say if none does"), delete
+  with linked documents and rename in the browser group; the seed has no lost reasons and no
+  territories; "apply the same dialog to leads, contacts and organizations where Vue uses it".
+- **Done:** `LostReasonModal.vue` refuses a save without a reason itself ("Lost Reason is
+  required"), before anything is sent, and React does the same. The backend's refusal ("Please
+  specify a reason for losing the deal.", 417) comes only when a Lost deal's reason is cleared
+  afterwards, so the group does that through a Lost Reason field and checks the toast and that
+  nothing changed. The stock deal side panel has no Select and no Lost Reason: the group adds
+  No. of Employees and Lost Reason to `CRM Deal-Side Panel` for its run and writes the stored
+  layout back (as `records-lead` does, DEVIATIONS 17). `Deal.vue` has no rename: the step checks
+  that the title and breadcrumb follow Organization, the deal's title field. The seed has no SLA:
+  the group adds one for deals and one for leads, each applying only to its own records (Next
+  Step or Job Title `ZZ verify Deal SLA`), and a territory, and removes them. The seed does have
+  the nine stock lost reasons now (`sales/migrations/0002_reference_rows.py`); the group uses
+  Pricing. Delete is exercised through Unlink All; Delete All is the lead's step's path
+  (`records-lead`). The dialog is on the lead and the deal; the contact and organization screens
+  get their Delete with their profile head in `react/records-3`, whose brief lists it. A user
+  other than Administrator sees a third linked document on their deal: the notification
+  Administrator's assigning it to them left there.
+- **Why:** Vue is the reference, and the stock layouts and seed lack what the brief's steps need.
+- **Status:** Done.
