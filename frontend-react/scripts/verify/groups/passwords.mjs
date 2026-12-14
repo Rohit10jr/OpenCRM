@@ -29,6 +29,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { startMailCatcher } from '../mail-catcher.mjs'
 import { newestEmailedLink, onBase } from '../mail.mjs'
+import { signOutThroughMenu } from '../shell-ui.mjs'
 
 export const name = 'passwords'
 export const signedIn = false
@@ -225,7 +226,7 @@ const tokenUser = (page) =>
  * account, or the next sign-in starts from a token the backend no longer accepts.
  */
 async function leaveSignedOut(page, base) {
-  if (await page.$('button[title="Sign out"]')) {
+  if (await page.$('button[aria-label="User menu"]')) {
     if (await page.$('[role="dialog"]')) await closeDialog(page)
     await signOut(page)
     return
@@ -234,8 +235,9 @@ async function leaveSignedOut(page, base) {
   await page.goto(`${base}/login`, { waitUntil: 'domcontentloaded' })
 }
 
+/** Sign out the way a user does, through the user menu's Log out row. */
 async function signOut(page) {
-  await page.click('button[title="Sign out"]')
+  await signOutThroughMenu(page)
   await page.waitForFunction(() => location.pathname === '/login', { timeout: 15000 })
   await page.waitForSelector('input[name="username"]', { timeout: 10000 })
 }
