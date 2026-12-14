@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alignedScale, arcPath, bands, labelStep, nice, scaleValue, slices, timeExtent, timeTicks, valueScale } from './scales'
+import { alignedScale, arcPath, fitFontSize, bands, labelStep, nice, scaleValue, slices, timeExtent, timeTicks, valueScale } from './scales'
 
 describe('value axes (ECharts interval scale)', () => {
   it('rounds to 1, 2, 3, 5 or 10 times a power of ten', () => {
@@ -91,5 +91,19 @@ describe('donuts', () => {
   it('draws a ring segment, and a whole ring as two halves', () => {
     expect(arcPath(50, 50, 20, 40, 0, Math.PI / 2)).toBe('M 50 10 A 40 40 0 0 1 90 50 L 70 50 A 20 20 0 0 0 50 30 Z')
     expect(arcPath(50, 50, 20, 40, 0, Math.PI * 2).match(/M /g)).toHaveLength(2)
+  })
+})
+
+describe("the number card's font size", () => {
+  it("keeps Vue's 24 px while the value fits", () => {
+    expect(fitFontSize(78, 120)).toBe(24)
+    expect(fitFontSize(0, 50)).toBe(24)
+  })
+
+  it('shrinks a value that would be cut until it fits, down to 8 px', () => {
+    const size = fitFontSize(78, 51)
+    expect(size).toBe(15)
+    expect((78 * size) / 24).toBeLessThanOrEqual(51)
+    expect(fitFontSize(400, 20)).toBe(8)
   })
 })

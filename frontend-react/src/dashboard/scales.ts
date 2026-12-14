@@ -189,6 +189,15 @@ export function arcPath(cx: number, cy: number, inner: number, outer: number, st
 
 const round = (n: number) => Math.round(n * 100) / 100
 
+/**
+ * The number card's font size: Vue's 24 px, smaller when the value would not fit the card
+ * (Vue cuts it off with an ellipsis). `natural` is the value's width at 24 px.
+ */
+export function fitFontSize(natural: number, available: number, max = 24, min = 8): number {
+  if (!(natural > 0) || !(available > 0) || natural <= available) return max
+  return Math.max(min, Math.floor((max * (available - 1)) / natural))
+}
+
 export type Slice<T> = { row: T; value: number; start: number; end: number; percent: number }
 
 /**
