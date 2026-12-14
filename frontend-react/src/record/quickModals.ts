@@ -32,6 +32,26 @@ export function doctypeModalError(error: unknown): string {
   return messages[0] || 'Could not create document'
 }
 
+/** `DoctypeModal.vue`'s `update` `onError`: the first message, or its own sentence. */
+export function doctypeModalUpdateError(error: unknown): string {
+  return errorMessages(error)[0] || 'Could not update document'
+}
+
+/**
+ * The fields an edit changed, compared with the document as it was read. Vue's `save` sends
+ * the whole document; the record's route takes the changed fields alone (`PATCH`).
+ */
+export function changedFields(
+  loaded: Record<string, unknown>,
+  draft: Record<string, unknown>,
+): Record<string, unknown> {
+  const changes: Record<string, unknown> = {}
+  for (const [field, value] of Object.entries(draft)) {
+    if (JSON.stringify(value ?? null) !== JSON.stringify(loaded[field] ?? null)) changes[field] = value
+  }
+  return changes
+}
+
 /** `Tasks.vue` `createTask`: a new task starts in Backlog, at Low priority. */
 export const TASK_DEFAULTS = { status: 'Backlog', priority: 'Low' }
 
