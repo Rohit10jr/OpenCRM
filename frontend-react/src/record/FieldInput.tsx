@@ -25,11 +25,14 @@ export function FieldInput({
   value,
   onCommit,
   disabled,
+  onCreate,
 }: {
   field: PanelField
   value: unknown
   onCommit: (value: unknown) => void
   disabled?: boolean
+  /** A Link's "Create New" (`Link.vue`'s `onCreate`), where the page offers one. */
+  onCreate?: (text: string, close: () => void) => void
 }) {
   const readOnly = disabled || Boolean(field.read_only)
 
@@ -60,7 +63,7 @@ export function FieldInput({
 
     case 'Link':
       return (
-        <LinkInput field={field} value={value} onCommit={onCommit} disabled={readOnly} />
+        <LinkInput field={field} value={value} onCommit={onCommit} disabled={readOnly} onCreate={onCreate} />
       )
 
     case 'Date':
@@ -321,11 +324,13 @@ function LinkInput({
   value,
   onCommit,
   disabled,
+  onCreate,
 }: {
   field: PanelField
   value: unknown
   onCommit: (value: unknown) => void
   disabled?: boolean
+  onCreate?: (text: string, close: () => void) => void
 }) {
   // A Link's `options` is always the target doctype name; the array shape is Select's.
   const target = typeof field.options === 'string' ? field.options : ''
@@ -354,6 +359,7 @@ function LinkInput({
       placeholder={field.placeholder}
       disabled={disabled}
       onChange={onCommit}
+      onCreate={onCreate}
     />
   )
 }
