@@ -38,9 +38,12 @@ export const WhatsAppBox = forwardRef<
   const [upload, setUpload] = useState<(typeof UPLOAD_OPTIONS)[number] | null>(null)
 
   useImperativeHandle(ref, () => ({ show: () => textarea.current?.focus() }), [])
-  // `watch(reply, …)`: a message chosen to answer puts the cursor in the box.
+  // `watch(reply, …)`: a message chosen to answer puts the cursor in the box, once the menu it was
+  // chosen from has closed (an open menu keeps the focus inside itself).
   useEffect(() => {
-    if (reply) textarea.current?.focus()
+    if (!reply) return
+    const timer = window.setTimeout(() => textarea.current?.focus())
+    return () => window.clearTimeout(timer)
   }, [reply])
 
   const quote = reply ? replyPreview(reply) : null
@@ -88,7 +91,16 @@ export const WhatsAppBox = forwardRef<
             <div className={cn('mb-1 text-sm font-semibold', quote.incoming ? 'text-green-700' : 'text-blue-600')}>{quote.from}</div>
             <WhatsAppText html={quote.html} className="max-h-12 overflow-hidden" />
           </div>
-          <Button variant="ghost" size="icon" aria-label="Cancel reply" data-testid="whatsapp-reply-cancel" onClick={onClearReply}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Cancel reply"
+            data-testid="whatsapp-reply-cancel"
+            // Pressing X must not blur the text first: the box would shrink from six rows to one
+            // under the pointer and the click would miss.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onClearReply}
+          >
             <X className="h-4 w-4" />
           </Button>
         </div>
