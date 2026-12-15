@@ -284,8 +284,7 @@ function useStepActions(user: string): Record<StepName, () => void> {
     },
     invite_your_team: () => {
       minimise()
-      onboardingUi.request('invite')
-      void navigate({ to: '/settings/users' })
+      void navigate({ to: '/settings/invite' })
     },
     convert_lead_to_deal: () => {
       minimise()
