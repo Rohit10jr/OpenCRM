@@ -56,6 +56,60 @@ export async function createSession({ browser, base, user, shotsDir, userFor, ma
     LIVE_ONBOARDING,
   )
 
+  // A full page load decides who is signed in from the stored access token alone, and an
+  // expired one means nobody (`src/auth/tokens.ts`, as Vue's `stores/session.js`): the refresh
+  // token is never tried. The access token lives five minutes and is refreshed only by a request
+  // the page makes after it expires, so a `goto` or `reload` that happened to land more than five
+  // minutes after the page's last refresh signed the user out mid-run, depending on how long
+  // the groups before it took. Before each one, a token that expires within a minute is exchanged
+  // in the page itself, as the app's `setTokens` stores it; no token leaves the page.
+  const keepSessionFresh = async () => {
+    try {
+      if (!page.url().startsWith(base)) return
+      await page.evaluate(async () => {
+        const ACCESS = 'crm:access_token'
+        const REFRESH = 'crm:refresh_token'
+        const expiresIn = () => {
+          const token = localStorage.getItem(ACCESS)
+          if (!token) return Infinity
+          try {
+            const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+            return claims.exp * 1000 - Date.now()
+          } catch {
+            return Infinity
+          }
+        }
+        if (expiresIn() > 60000 || !localStorage.getItem(REFRESH)) return
+        // Already expired: a request of the app's may be refreshing it now; let it finish first.
+        if (expiresIn() <= 0) await new Promise((resolve) => setTimeout(resolve, 1500))
+        if (expiresIn() > 60000) return
+        const response = await fetch('/api/v1/auth/token/refresh/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh: localStorage.getItem(REFRESH) }),
+        })
+        if (!response.ok) return
+        const pair = (await response.json())?.message
+        if (!pair?.access || !pair?.refresh) return
+        localStorage.setItem(ACCESS, pair.access)
+        localStorage.setItem(REFRESH, pair.refresh)
+        document.cookie = `access_token=${pair.access}; path=/private/files; SameSite=Lax`
+      })
+    } catch {
+      // A closed page or one mid-navigation: the load below shows what state it is in.
+    }
+  }
+  const goto = page.goto.bind(page)
+  const reload = page.reload.bind(page)
+  page.goto = async (...args) => {
+    await keepSessionFresh()
+    return goto(...args)
+  }
+  page.reload = async (...args) => {
+    await keepSessionFresh()
+    return reload(...args)
+  }
+
   const problems = []
   const results = { passed: 0, failed: 0 }
 

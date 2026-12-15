@@ -378,6 +378,28 @@ describe('resolveRoute', () => {
     ).toEqual({ method: 'POST', url: '/api/v1/organizations/Acme/rename/', data: { new_name: 'Acme Ltd' } })
   })
 
+  it('renames an email account and an email template, as their settings screens do', () => {
+    expect(
+      resolveRoute('frappe.client.rename_doc', { doctype: 'Email Account', old_name: 'Support', new_name: 'Help' }),
+    ).toEqual({ method: 'POST', url: '/api/v1/email-accounts/Support/rename/', data: { new_name: 'Help' } })
+    expect(
+      resolveRoute('frappe.client.rename_doc', { doctype: 'Email Template', old_name: 'Quote', new_name: 'Quote 2' }),
+    ).toEqual({ method: 'POST', url: '/api/v1/email-templates/Quote/rename/', data: { new_name: 'Quote 2' } })
+  })
+
+  it('sets up an email account with its data in the body, and refreshes the Twilio apps', () => {
+    expect(resolveRoute('crm.api.settings.create_email_account', { data: { service: 'GMail' } })).toEqual({
+      method: 'POST',
+      url: '/api/v1/email-accounts/setup/',
+      data: { data: { service: 'GMail' } },
+    })
+    expect(resolveRoute('run_doc_method/CRM Twilio Settings/fetch_applications')).toEqual({
+      method: 'POST',
+      url: '/api/v1/twilio-settings/fetch-applications/',
+      data: {},
+    })
+  })
+
   it('gives the refresh route', () => {
     expect(routeUrl('token/refresh')).toBe('/api/v1/auth/token/refresh/')
   })

@@ -1,308 +1,523 @@
-import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronLeft, Copy, FileText, Loader2, MoreHorizontal, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { errorMessage } from '@/api/client'
-import { useDocList, useDocMutations } from '@/api/hooks'
+import { call, errorMessages } from '@/api/client'
+import { keys } from '@/api/queryKeys'
+import { createDoc, deleteDoc, getList, updateDoc } from '@/api/resource'
 import { RichTextEditor } from '@/components/RichText'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge, Dialog, DialogContent, Switch } from '@/components/ui/primitives'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { ErrorMessage, Input, Label } from '@/components/ui/input'
+import { Switch } from '@/components/ui/primitives'
+import { SettingSelect } from './SettingRow'
+import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
+import {
+  FOR_OPTIONS,
+  SEARCH_THRESHOLD,
+  TEMPLATE_FIELDS,
+  TEMPLATE_FILTERS,
+  TEMPLATE_PAGE_LENGTH,
+  duplicateForm,
+  filterTemplates,
+  forLabel,
+  newTemplateForm,
+  planTemplateUpdate,
+  templateDirty,
+  templateFormFrom,
+  templateInsert,
+  validateTemplate,
+  type EmailTemplate,
+  type TemplateForm,
+} from './emailTemplates'
+import { clearNewTemplate, peekNewTemplate } from './templateStep'
+
+const DOCTYPE = 'Email Template'
+const firstMessage = (error: unknown, fallback: string) => errorMessages(error)[0] || fallback
+
+type Step =
+  | { page: 'list' }
+  | { page: 'new'; form: TemplateForm; duplicate: boolean }
+  | { page: 'edit'; template: EmailTemplate }
 
 /**
- * Settings → Email templates, with a real editor.
+ * `EmailTemplatePage.vue`: the list (`EmailTemplates.vue`), New and Duplicate
+ * (`NewEmailTemplate.vue`) and Edit (`EditEmailTemplate.vue`) as steps of one page. The
+ * composer's template picker opens it on New for the record's type (`templateStep.ts`).
  *
- * The other five list-shaped settings screens share `DoctypeListSettings`, and this one did
- * too until the body proved to need more than a textarea: a template's `response` is HTML
- * that the composer inserts verbatim, so writing it as plain text produces a plain-text
- * email. `VUE_DIVERGENCES.md` §11 recorded that as the sharpest thing the shared form lost;
- * this closes it.
- *
- * **Two bodies, one document.** `use_html` picks between `response` (rich text) and
- * `response_html` (hand-written HTML) — both columns exist on the model
- * (`frappe_platform/models.py:544`) and the flag says which one the server should send.
- * Upstream calls the toggle "Content Type" and offers Rich Text / HTML; the stored field is
- * a boolean, so this is a switch.
- *
- * **There is no variable picker**, here or upstream — `EditEmailTemplate.vue` types
- * `{{ field }}` into the subject and body by hand and shows examples as placeholder text.
- * The hint below does the same job.
+ * Every user sees it, as in Vue; only a System Manager may write, and anyone else is shown the
+ * backend's sentence when a write is refused.
  */
+export function EmailTemplatesSettingsPage() {
+  const [step, setStep] = useState<Step>(() => {
+    const requested = peekNewTemplate()
+    return requested
+      ? { page: 'new', form: newTemplateForm({ reference_doctype: requested }), duplicate: false }
+      : { page: 'list' }
+  })
+  useEffect(() => clearNewTemplate(), [])
+  const toList = () => setStep({ page: 'list' })
 
-type Template = {
-  name: string
-  subject?: string
-  response?: string
-  response_html?: string
-  reference_doctype?: string
-  use_html?: boolean | number
-  enabled?: boolean | number
+  if (step.page === 'new') return <NewTemplate initial={step.form} duplicate={step.duplicate} onDone={toList} />
+  if (step.page === 'edit') return <EditTemplate template={step.template} onDone={toList} />
+  return (
+    <TemplateList
+      onNew={() => setStep({ page: 'new', form: newTemplateForm(), duplicate: false })}
+      onDuplicate={(template) => setStep({ page: 'new', form: duplicateForm(template), duplicate: true })}
+      onEdit={(template) => setStep({ page: 'edit', template })}
+    />
+  )
 }
 
-const FIELDS = [
-  'name',
-  'subject',
-  'response',
-  'response_html',
-  'reference_doctype',
-  'use_html',
-  'enabled',
-]
+function useInvalidateTemplates() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: ['doc', DOCTYPE] })
+}
 
-export function EmailTemplatesSettingsPage() {
-  const [editing, setEditing] = useState<Template>()
-  const [open, setOpen] = useState(false)
-
-  const templates = useDocList<Template>('Email Template', {
-    fields: FIELDS,
-    limit_page_length: 100,
+function TemplateList({
+  onNew,
+  onDuplicate,
+  onEdit,
+}: {
+  onNew: () => void
+  onDuplicate: (template: EmailTemplate) => void
+  onEdit: (template: EmailTemplate) => void
+}) {
+  const invalidate = useInvalidateTemplates()
+  const [pages, setPages] = useState(1)
+  const params = {
+    fields: TEMPLATE_FIELDS,
+    filters: TEMPLATE_FILTERS,
     order_by: 'modified desc',
+    limit_page_length: TEMPLATE_PAGE_LENGTH * pages,
+  }
+  const templates = useQuery({
+    queryKey: keys.doc.list(DOCTYPE, params),
+    queryFn: () => getList<EmailTemplate>(DOCTYPE, params),
+    placeholderData: keepPreviousData,
   })
-  const { remove } = useDocMutations('Email Template')
-
   const rows = templates.data ?? []
+  const hasNextPage = rows.length === params.limit_page_length
+
+  const [typed, setTyped] = useState('')
+  const [search, setSearch] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(typed), 300)
+    return () => clearTimeout(timer)
+  }, [typed])
+  const [doctype, setDoctype] = useState('All')
+  const shown = filterTemplates(rows, search, doctype)
+
+  // The switch moves at once and goes back if the backend refuses (Vue's `v-model` and revert).
+  const [enabledOverride, setEnabledOverride] = useState<Record<string, boolean>>({})
+  useEffect(() => setEnabledOverride({}), [templates.data])
+  const toggle = useMutation({
+    mutationFn: ({ name, enabled }: { name: string; enabled: boolean }) => updateDoc(DOCTYPE, name, { enabled: enabled ? 1 : 0 }),
+    onMutate: ({ name, enabled }) => setEnabledOverride((current) => ({ ...current, [name]: enabled })),
+    onSuccess: (_, { enabled }) => {
+      toast.success(enabled ? 'Template enabled successfully' : 'Template disabled successfully')
+      void invalidate()
+    },
+    onError: (error, { name }) => {
+      toast.error(firstMessage(error, 'Failed to update template'))
+      setEnabledOverride((current) => {
+        const next = { ...current }
+        delete next[name]
+        return next
+      })
+    },
+  })
+
+  const remove = useMutation({
+    mutationFn: (name: string) => deleteDoc(DOCTYPE, name),
+    onSuccess: () => {
+      toast.success('Template deleted successfully')
+      void invalidate()
+    },
+    onError: (error) => toast.error(firstMessage(error, 'Failed to delete template')),
+  })
 
   return (
     <SettingsPage
-      title="Email templates"
-      description="Reusable subjects and bodies the composer can insert."
+      title="Email Templates"
+      description="Add, edit, and manage email templates for various CRM communications"
       actions={
-        <Button
-          variant="solid"
-          onClick={() => {
-            setEditing(undefined)
-            setOpen(true)
-          }}
-        >
+        <Button variant="solid" onClick={onNew}>
           <Plus className="h-4 w-4" />
           New
         </Button>
       }
     >
-      {templates.isPending ? (
-        <p className="text-base text-ink-gray-4">Loading…</p>
-      ) : rows.length === 0 ? (
-        <p className="text-base text-ink-gray-4">No templates yet.</p>
-      ) : (
-        <ul className="divide-y divide-outline-gray-1 border-y border-outline-gray-1">
-          {rows.map((template) => (
-            <li key={template.name} className="flex items-center gap-3 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-base text-ink-gray-8">{template.name}</span>
-                  {template.use_html ? <Badge label="HTML" theme="gray" /> : null}
-                  {template.enabled ? null : <Badge label="Disabled" theme="orange" />}
+      <div data-testid="email-templates">
+        {templates.isPending ? (
+          <div className="mt-28 flex justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-ink-gray-5" />
+          </div>
+        ) : !rows.length ? (
+          <SettingsEmptyState name="Email Templates" description="Add one to get started." icon={FileText} testId="email-templates-empty" />
+        ) : (
+          <div className="flex flex-col">
+            {rows.length > SEARCH_THRESHOLD ? (
+              <div className="mb-4 flex items-center justify-between gap-2 px-2">
+                <div className="relative w-1/2 sm:w-1/3">
+                  <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-ink-gray-6" />
+                  <Input
+                    aria-label="Search Template"
+                    className="pl-8"
+                    placeholder="Search Template"
+                    value={typed}
+                    onChange={(event) => setTyped(event.target.value)}
+                  />
                 </div>
-                <p className="truncate text-sm text-ink-gray-5">
-                  {[template.subject, template.reference_doctype].filter(Boolean).join(' · ')}
-                </p>
+                <SettingSelect label="For" value={doctype} options={FOR_OPTIONS} onChange={setDoctype} />
               </div>
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setEditing(template)
-                  setOpen(true)
-                }}
-              >
-                <Pencil className="h-4 w-4" />
-                Edit
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                title={`Delete ${template.name}`}
-                onClick={() =>
-                  remove.mutate(template.name, {
-                    onError: (error) =>
-                      toast.error(errorMessage(error, 'Could not delete the template')),
-                  })
-                }
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <TemplateDialog
-        key={editing?.name ?? 'new'}
-        open={open}
-        onOpenChange={setOpen}
-        template={editing}
-      />
+            ) : null}
+            <div className="flex items-center px-4 py-2 text-sm text-ink-gray-5">
+              <div className="w-4/6">Template Name</div>
+              <div className="w-1/6">For</div>
+              <div className="w-1/6">Enabled</div>
+            </div>
+            <div className="mx-4 h-px border-t border-outline-gray-1" />
+            <ul className="divide-y divide-outline-gray-1 px-2">
+              {shown.map((template) => {
+                const enabled = enabledOverride[template.name] ?? Boolean(template.enabled)
+                return (
+                  <li
+                    key={template.name}
+                    data-template={template.name}
+                    role="button"
+                    tabIndex={0}
+                    className="flex cursor-pointer items-center justify-between rounded p-3 hover:bg-surface-gray-1"
+                    onClick={() => onEdit(template)}
+                    onKeyDown={(event) => {
+                      if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                        event.preventDefault()
+                        onEdit(template)
+                      }
+                    }}
+                  >
+                    <div className="flex w-4/6 min-w-0 flex-col pr-5">
+                      <div className="truncate text-base font-medium text-ink-gray-7">{template.name}</div>
+                      <div className="truncate text-sm text-ink-gray-5">{template.subject}</div>
+                    </div>
+                    <div className="w-1/6 text-base text-ink-gray-6">{forLabel(template.reference_doctype)}</div>
+                    <div
+                      className="flex w-1/6 items-center justify-between"
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
+                      <Switch
+                        aria-label={`Enabled: ${template.name}`}
+                        checked={enabled}
+                        onCheckedChange={(next) => toggle.mutate({ name: template.name, enabled: next })}
+                      />
+                      <TemplateMenu
+                        name={template.name}
+                        onDuplicate={() => onDuplicate(template)}
+                        onDelete={() => remove.mutate(template.name)}
+                      />
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+            {hasNextPage ? (
+              <div className="flex justify-center">
+                <Button className="mt-3.5" loading={templates.isFetching} onClick={() => setPages((n) => n + 1)}>
+                  {templates.isFetching ? null : <RefreshCw className="h-4 w-4" />}
+                  Load More
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
     </SettingsPage>
   )
 }
 
-/**
- * The editor.
- *
- * Keyed on the template's name by the caller, so opening a different row remounts it with
- * fresh state rather than carrying the last one's draft across — the same trap
- * `CreateModal` solves with a re-seed, solved here the simpler way because this form is
- * not shared.
- */
-function TemplateDialog({
-  open,
-  onOpenChange,
-  template,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  template?: Template
-}) {
-  const editing = Boolean(template)
-  const { create, update } = useDocMutations('Email Template')
-
-  const [name, setName] = useState(template?.name ?? '')
-  const [subject, setSubject] = useState(template?.subject ?? '')
-  const [reference, setReference] = useState(template?.reference_doctype ?? '')
-  const [useHtml, setUseHtml] = useState(Boolean(template?.use_html))
-  const [response, setResponse] = useState(template?.response ?? '')
-  const [responseHtml, setResponseHtml] = useState(template?.response_html ?? '')
-  const [enabled, setEnabled] = useState(template?.enabled ?? true)
-
-  function submit(event: React.FormEvent) {
-    event.preventDefault()
-    const values = {
-      subject,
-      reference_doctype: reference,
-      use_html: useHtml ? 1 : 0,
-      // Both columns are written every time. The flag decides which the server sends, and
-      // leaving the other stale means toggling the switch shows someone else's draft.
-      response,
-      response_html: responseHtml,
-      enabled: enabled ? 1 : 0,
-    }
-
-    const done = (message: string) => () => {
-      toast.success(message)
-      onOpenChange(false)
-    }
-
-    if (template) {
-      update.mutate(
-        { name: template.name, changes: values },
-        {
-          onSuccess: done('Template saved'),
-          onError: (error) => toast.error(errorMessage(error, 'Could not save the template')),
-        },
-      )
-      return
-    }
-
-    // `Email Template` is named by prompt, so the name *is* the document id and is sent on
-    // create only — renaming is a separate operation this form does not do.
-    create.mutate(
-      { ...values, name },
-      {
-        onSuccess: done('Template created'),
-        onError: (error) => toast.error(errorMessage(error, 'Could not create the template')),
-      },
-    )
-  }
-
+/** The row's "..." menu: Duplicate, and Delete with "Confirm Delete" in its place (`ConfirmDelete`). */
+function TemplateMenu({ name, onDuplicate, onDelete }: { name: string; onDuplicate: () => void; onDelete: () => void }) {
+  const [confirming, setConfirming] = useState(false)
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        title={editing ? `Edit ${template?.name}` : 'New email template'}
-        className="max-w-2xl"
-      >
-        <form className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto pr-1" onSubmit={submit}>
-          <Field label="Name">
-            <Input
-              value={name}
-              required
-              disabled={editing}
-              placeholder="Payment reminder"
-              onChange={(event) => setName(event.target.value)}
-            />
-          </Field>
-
-          <Field label="Applies to">
-            <select
-              className="h-8 w-full rounded border border-outline-gray-2 bg-surface-white px-2 text-base"
-              value={reference}
-              onChange={(event) => setReference(event.target.value)}
-            >
-              <option value="">Any record</option>
-              <option value="CRM Deal">Deal</option>
-              <option value="CRM Lead">Lead</option>
-            </select>
-          </Field>
-
-          <Field label="Subject">
-            <Input
-              value={subject}
-              required
-              placeholder="Payment reminder — {{ name }}"
-              onChange={(event) => setSubject(event.target.value)}
-            />
-          </Field>
-
-          <p className="rounded bg-surface-gray-1 px-2 py-1.5 text-sm text-ink-gray-5">
-            {/* Upstream has no picker either; it shows examples and expects you to type. */}
-            Wrap a fieldname in double braces to substitute it — <code>{'{{ name }}'}</code>,{' '}
-            <code>{'{{ organization }}'}</code>, <code>{'{{ lead_name }}'}</code>. The subject
-            takes them too.
-          </p>
-
-          <label className="flex items-center gap-2">
-            <Switch checked={useHtml} onCheckedChange={setUseHtml} />
-            <span className="text-base text-ink-gray-7">Write raw HTML</span>
-          </label>
-
-          <Field label="Body">
-            {useHtml ? (
-              <textarea
-                className="min-h-48 w-full rounded border border-outline-gray-2 bg-surface-white p-2 font-mono text-sm text-ink-gray-8"
-                value={responseHtml}
-                onChange={(event) => setResponseHtml(event.target.value)}
-                placeholder="<p>Dear {{ lead_name }},</p>"
-              />
-            ) : (
-              <RichTextEditor
-                value={response}
-                placeholder="Dear {{ lead_name }}, …"
-                onChange={setResponse}
-              />
-            )}
-          </Field>
-
-          <label className="flex items-center gap-2">
-            <Switch
-              checked={Boolean(enabled)}
-              onCheckedChange={(next) => setEnabled(next)}
-            />
-            <span className="text-base text-ink-gray-7">Enabled</span>
-          </label>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="subtle" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="solid"
-              loading={create.isPending || update.isPending}
-            >
-              {editing ? 'Save' : 'Create'}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <DropdownMenu onOpenChange={(open) => !open && setConfirming(false)}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`More for ${name}`}>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onDuplicate}>
+          <Copy className="h-4 w-4 text-ink-gray-6" />
+          Duplicate
+        </DropdownMenuItem>
+        {confirming ? (
+          <DropdownMenuItem className="text-red-600 focus:text-red-700" onSelect={onDelete}>
+            <Trash2 className="h-4 w-4" />
+            Confirm Delete
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem
+            onSelect={(event) => {
+              // Keeps the menu open so the confirm row can replace this one.
+              event.preventDefault()
+              setConfirming(true)
+            }}
+          >
+            <Trash2 className="h-4 w-4 text-ink-gray-6" />
+            Delete
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/** The form's header: Vue's back button with the page's name, the Enabled switch, the save button. */
+function FormHeader({
+  title,
+  enabled,
+  onEnabled,
+  onBack,
+  action,
+}: {
+  title: string
+  enabled: boolean
+  onEnabled: (enabled: boolean) => void
+  onBack: () => void
+  action: React.ReactNode
+}) {
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-sm text-ink-gray-5">{label}</span>
-      {children}
-    </label>
+    <div className="flex items-center justify-between gap-3">
+      <button
+        type="button"
+        className="-ml-1 flex min-w-0 items-center gap-1 text-lg font-semibold text-ink-gray-8 hover:opacity-70"
+        onClick={onBack}
+        data-testid="template-back"
+      >
+        <ChevronLeft className="h-5 w-5 shrink-0" />
+        <span className="truncate">{title}</span>
+      </button>
+      <div className="flex shrink-0 items-center gap-4">
+        <label className="flex items-center gap-2">
+          <Switch aria-label="Enabled" checked={enabled} onCheckedChange={onEnabled} />
+          <span className="text-sm text-ink-gray-7">Enabled</span>
+        </label>
+        {action}
+      </div>
+    </div>
+  )
+}
+
+function Required() {
+  return <span className="text-red-600"> *</span>
+}
+
+/** The fields both forms share (`NewEmailTemplate.vue`, `EditEmailTemplate.vue`). */
+function TemplateFields({
+  form,
+  subjectPlaceholder,
+  onChange,
+}: {
+  form: TemplateForm
+  subjectPlaceholder: string
+  onChange: (changes: Partial<TemplateForm>) => void
+}) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <div className="flex flex-1 flex-col gap-1.5">
+          <Label htmlFor={`${id}-name`}>
+            Name
+            <Required />
+          </Label>
+          <Input id={`${id}-name`} name="name" placeholder="Payment Reminder" value={form.name} onChange={(e) => onChange({ name: e.target.value })} />
+        </div>
+        <div className="flex flex-1 flex-col gap-1.5">
+          <Label>For</Label>
+          <SettingSelect
+            label="For"
+            className="w-full"
+            placeholder="Deal"
+            value={form.reference_doctype}
+            options={[
+              { label: 'Deal', value: 'CRM Deal' },
+              { label: 'Lead', value: 'CRM Lead' },
+            ]}
+            onChange={(value) => onChange({ reference_doctype: value })}
+          />
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-subject`}>
+          Subject
+          <Required />
+        </Label>
+        <Input
+          id={`${id}-subject`}
+          name="subject"
+          placeholder={subjectPlaceholder}
+          value={form.subject}
+          onChange={(e) => onChange({ subject: e.target.value })}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5 border-t border-outline-gray-1 pt-4">
+        <Label>Content Type</Label>
+        <SettingSelect
+          label="Content Type"
+          className="w-full"
+          value={form.content_type}
+          options={[
+            { label: 'Rich Text', value: 'Rich Text' },
+            { label: 'HTML', value: 'HTML' },
+          ]}
+          onChange={(value) => onChange({ content_type: value as TemplateForm['content_type'] })}
+        />
+      </div>
+      {form.content_type === 'HTML' ? (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-html`}>
+            Content
+            <Required />
+          </Label>
+          <textarea
+            id={`${id}-html`}
+            name="response_html"
+            rows={10}
+            className="w-full rounded border border-outline-gray-2 bg-surface-white p-2 font-mono text-sm text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-2 focus:ring-ink-gray-4"
+            placeholder={
+              '<p>Dear {{ lead_name }},</p>\n\n<p>This is a reminder for the payment of {{ grand_total }}.</p>\n\n<p>Thanks,</p>\n<p>Frappé</p>'
+            }
+            value={form.response_html}
+            onChange={(e) => onChange({ response_html: e.target.value })}
+          />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1.5" data-testid="template-rich-content">
+          <div className="text-sm text-ink-gray-5">
+            Content
+            <Required />
+          </div>
+          <RichTextEditor
+            value={form.response}
+            placeholder={'Dear {{ lead_name }}, \n\nThis is a reminder for the payment of {{ grand_total }}. \n\nThanks, \nFrappé'}
+            contentClassName="min-h-[180px] max-h-80 overflow-auto"
+            onChange={(html) => onChange({ response: html })}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NewTemplate({ initial, duplicate, onDone }: { initial: TemplateForm; duplicate: boolean; onDone: () => void }) {
+  const invalidate = useInvalidateTemplates()
+  const [form, setForm] = useState(initial)
+  const [error, setError] = useState('')
+  const change = (changes: Partial<TemplateForm>) => setForm((current) => ({ ...current, ...changes }))
+
+  const create = useMutation({
+    mutationFn: () => createDoc(DOCTYPE, templateInsert(form)),
+    onSuccess: () => {
+      toast.success('Template created successfully')
+      void invalidate()
+      onDone()
+    },
+    onError: (e) => setError(firstMessage(e, 'Failed to create template')),
+  })
+
+  const submit = () => {
+    const problem = validateTemplate(form)
+    setError(problem)
+    if (!problem) create.mutate()
+  }
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6" data-testid="email-template-new">
+      <FormHeader
+        title={duplicate ? 'Duplicate Template' : 'New Template'}
+        enabled={form.enabled}
+        onEnabled={(enabled) => change({ enabled })}
+        onBack={onDone}
+        action={
+          <Button variant="solid" loading={create.isPending} onClick={submit}>
+            {duplicate ? <Copy className="h-4 w-4" /> : null}
+            {duplicate ? 'Duplicate' : 'Save'}
+          </Button>
+        }
+      />
+      <TemplateFields form={form} subjectPlaceholder="Payment Reminder from Frappé - (#{{ name }})" onChange={change} />
+      <ErrorMessage message={error} />
+    </div>
+  )
+}
+
+function EditTemplate({ template, onDone }: { template: EmailTemplate; onDone: () => void }) {
+  const invalidate = useInvalidateTemplates()
+  const [form, setForm] = useState(() => templateFormFrom(template))
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const change = (changes: Partial<TemplateForm>) => setForm((current) => ({ ...current, ...changes }))
+  const dirty = templateDirty(template, form)
+
+  async function save() {
+    const problem = validateTemplate(form)
+    setError(problem)
+    if (problem) return
+    const plan = planTemplateUpdate(template, form)
+    if (!plan.rename && !plan.values) return
+    setSaving(true)
+    let name = template.name
+    if (plan.rename) {
+      try {
+        name = await call<string>('frappe.client.rename_doc', { doctype: DOCTYPE, old_name: template.name, new_name: plan.rename })
+        void invalidate()
+        toast.success('Template renamed successfully')
+      } catch (e) {
+        setSaving(false)
+        setError(firstMessage(e, 'Failed to rename template'))
+        return
+      }
+      if (!plan.values) {
+        onDone()
+        return
+      }
+    }
+    if (plan.values) {
+      try {
+        await updateDoc(DOCTYPE, name, plan.values)
+        void invalidate()
+        toast.success('Template updated successfully')
+        onDone()
+      } catch (e) {
+        setSaving(false)
+        setError(firstMessage(e, 'Failed to update template'))
+      }
+    }
+  }
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6" data-testid="email-template-edit">
+      <FormHeader
+        title={form.name}
+        enabled={form.enabled}
+        onEnabled={(enabled) => change({ enabled })}
+        onBack={onDone}
+        action={
+          <Button variant="solid" disabled={!dirty} loading={saving} onClick={() => void save()}>
+            Save
+          </Button>
+        }
+      />
+      <TemplateFields form={form} subjectPlaceholder="Payment reminder from Frappé - (#{{ name }})" onChange={change} />
+      <ErrorMessage message={error} />
+    </div>
   )
 }

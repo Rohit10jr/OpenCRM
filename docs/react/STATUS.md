@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/settings-3` (Unit 6, third of five).
+Rewritten after every milestone. Last update: 15 Dec 2026, after `react/settings-4` (Unit 6, fourth of five).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Unit 6 (settings) has its shell and the General, Dashboard, Brand and Home Actions screens (25), Profile, Preferences and Defaults (26), and Users, Invite User and the Sales Hierarchy (27). Four backend questions and one question about Unit 6's scope are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Unit 6 (settings) has its shell and the General, Dashboard, Brand and Home Actions screens (25), Profile, Preferences and Defaults (26), Users, Invite User and the Sales Hierarchy (27), and Email Accounts, Email Templates and Telephony (28). Four backend questions, one question about Unit 6's scope and one about signing in after a reload are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -164,6 +164,24 @@ whether to hide them.
   PARITY_EXCEPTIONS entry since it differs from `backend/`; (b) leave it.
   **Recommendation:** (a).
 
+### 6. A page reloaded more than five minutes after its last request goes to the sign-in page (found in `react/settings-4`)
+
+- **Found:** while tracing why the browser script lost a seed user mid-run. An access token
+  lives five minutes and a refresh token seven days (`backend_v2` settings). At a full page
+  load the app decides who is signed in from the stored access token alone: an expired one
+  means nobody, and the refresh token is not tried (`frontend-react/src/auth/tokens.ts`,
+  `getSessionUser`). Vue does the same (`frontend/src/auth/tokens.js`, `getTokenUser`, read
+  by `stores/session.js`).
+- **What a user sees:** a tab left alone for more than five minutes and then reloaded, or a
+  link or bookmark opened after that long, shows the sign-in page, although the same tab
+  would have carried on had they clicked inside it (a request refreshes the token).
+- **React:** left as Vue's. The browser script now refreshes a page's session before each
+  full load, so its runs no longer depend on timing.
+- **Options:** (a) at page load, try the refresh token once before deciding nobody is signed
+  in: a React-only change, recorded as a difference from Vue; (b) leave it as Vue's.
+  **Recommendation:** (a). Not built: it changes sign-in behaviour away from Vue's, which is
+  your decision.
+
 ## Pull requests, in merge order
 
 | # | Branch | Into | What | State |
@@ -194,7 +212,8 @@ whether to hide them.
 | 24 | #201 `react/pages-5` | `react/pages-4` | Unit 5's review fixes: Mark all as read shows at once and reads the list once; a record name in an address is always its own record type's route; the dashboard's Refresh follows the filters shown | open |
 | 25 | #202 `react/settings-1` | `react/pages-5` | Unit 6: the settings menu by role as Vue's, `/settings`, a hidden page's address goes to the user's first page, ERPNext removed; General, Dashboard (new), Brand with uploads, Home Actions as the user menu's rows | open |
 | 26 | #203 `react/settings-2` | `react/settings-1` | Unit 6: Profile as Vue's (the name on one line, Emails & Signature, the password row), Preferences (language and time zone), Defaults (System Settings); the signature no longer copies the composer's wrapped signature into the user's own | open |
-| 27 | `react/settings-3` | `react/settings-2` | Unit 6: Users as Vue's (roles, remove, the New menu), Add Existing User, the Invite User page with its pending list, the Sales Hierarchy tree (enable, add, drag to move, three ways to remove); a fix to the browser script's password steps | open |
+| 27 | #204 `react/settings-3` | `react/settings-2` | Unit 6: Users as Vue's (roles, remove, the New menu), Add Existing User, the Invite User page with its pending list, the Sales Hierarchy tree (enable, add, drag to move, three ways to remove); a fix to the browser script's password steps | open |
+| 28 | #PR4 `react/settings-4` | `react/settings-3` | Unit 6: Email Accounts as Vue's (the cards, Add with the six services, Edit), Email Templates (list, New, Edit, Duplicate, Delete, the Enabled switch, the composer's Create), Telephony (the user's default medium, the Twilio and Exotel pages for managers); two fixes to the browser script (a call card's click, a page's session before a full load) | open |
 
 ## What is verified, and as which user
 
@@ -290,6 +309,12 @@ whether to hide them.
 | `settings-3` | Invite User: an existing user and an already invited address give Vue's sentences; Send Invites shows the toast, empties the box and lists the pending row with its role; the row deleted | verified (invites as any role) | verified (Sales User only) | no item; the backend answers 403 "Not permitted" (verified) |
 | `settings-3` | Sales Hierarchy: the empty state and Enable; Disable with its confirmation; the tree, Add Users, drag to move, move to top level, the three ways to remove (browser script, on throwaway users) | verified | Enable offered, no Disable; the tree read-only (verified) | no item (verified) |
 | `settings-3` | A newly invited user changes their password with the getting-started panel open (browser script) | verified, as a throwaway user | | |
+| `settings-4` | Email Accounts: the list or its empty state, Add Account with six services (no Frappe Mail), the form's four sentences in order with no request sent; an account stored by the script shown as a card and edited (browser script) | verified; Create with real credentials not run (`OWNER_TASKS.md` 3) | the page and the form offered; Create refused with the backend's "Not permitted" (verified) | no item; the address goes to Profile (verified) |
+| `settings-4` | Email Templates: the list, New with its two sentences, create, edit, the Enabled switch both ways, Duplicate (" - Copy", off), Delete behind Confirm Delete; search, the For filter and Load More above ten rows (browser script) | verified | all offered; a save and the switch refused with the backend's sentence, nothing stored (verified) | as the Sales Manager (verified) |
+| `settings-4` | The composer's template picker: Create opens New Template with For set to the record's type | verified | | |
+| `settings-4` | Telephony: Default Medium, "Not Saved", Update makes the user's row ("Document created successfully"), cleared again ("Document updated successfully") | verified | verified | verified; no Integrations section |
+| `settings-4` | Twilio and Exotel pages: the disabled state and Enable, the fields, token boxes of the password kind that open empty, Discard Changes; Enable, Update, Disable and Refresh Apps with the provider switches off (browser script, records put back) | verified | verified | not offered (verified) |
+| `settings-4` | The three pages and the Twilio page at 600 px: no sideways scroll | verified | | |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -854,6 +879,46 @@ The tester raised these; each was checked against the Vue source or the backend'
 - Not exercised by hand: a role change and a removal on a real user, the hierarchy's add,
   drag and remove (the script does them on throwaway users), the search and role filter
   above ten users (unit-tested), an accepted invitation from this page.
+
+## Found in `settings-4`
+
+- **No mail server or telephony provider was reached.** Over the builder's runs, the
+  tester's run and mine, the backend's log holds only `email-accounts/setup/` answered 403
+  (the Sales Manager's refusal) and Twilio's `fetch-applications/` answered 417 ("Twilio
+  configuration is missing"); `ENABLE_TWILIO`, `ENABLE_EXOTEL` and `ENABLE_WHATSAPP` are
+  off. So the paths that need a provider are yours to try (`OWNER_TASKS.md` 3): Create with
+  real credentials, a Twilio save with a real account, Refresh Apps returning apps, and the
+  call button appearing after Enable.
+- **Edit Email Account does not ask for the password again** (VUE_DIVERGENCES 63,
+  DEVIATIONS 32). Vue's form refuses a save with an empty password, and `backend_v2` never
+  answers the stored one, so Vue's Edit on this backend needs it retyped every time. React
+  sends a password only when one is typed. **Say so if you want Vue's behaviour.**
+- **"Create Lead from Incoming Emails" is shown, as Vue shows it, and stored nowhere**:
+  neither backend has that field. Your call whether to hide it.
+- **The minimised getting-started panel covers Add Account's Create button** at 1440 by 900
+  (and the right edge of other settings pages, as noted in `settings-3`) until the panel is
+  closed. A user who has finished or skipped the checklist does not see it. It goes to the
+  Unit 6 review as a thing to settle.
+- **Exotel's Webhook Verify Token is drawn as ordinary text**, as Vue draws it; the Auth
+  Token and API Token are password boxes that open empty and are sent only when typed.
+- **For Unit 8:** a Sales Manager is offered Add Account and its whole form, and the backend
+  refuses Create; a Sales Manager and a Sales User are offered New, Edit, Duplicate, Delete
+  and the Enabled switch on templates, and the backend refuses each. All as Vue. Every
+  CRM user may read the list of telephony agent rows.
+- **Two browser-script faults, neither in the app, fixed here.** (1) The step that opens a
+  call's detail clicked the card's centre, which on a Tuesday is the "Hide Recording" badge
+  (the date badge is wider): it now clicks the card's padding. (2) A seed user was "signed
+  out" mid-run when a full page load came more than five minutes after the page's last
+  request (decision 6 above): the script now refreshes the session before each load.
+  The full run then passed: Administrator 401 steps, Sales Manager 372, Sales User 347.
+- A scratch script of the builder's printed the local Administrator password into its own
+  tool output once (`OWNER_TASKS.md` 4). Nothing reached the repository.
+- The dev database holds no leads, deals, contacts or organizations of its own: every
+  record on a screenshot is one the script or the tester made and removed.
+- Not exercised by hand: the Edit Email Account form, Enable/Update/Disable on a provider
+  page and Refresh Apps (the script does them), the HTML content type, search and Load More
+  on templates (script), the Add and Edit forms at 600 px (script screenshots only), the
+  Sales Manager and Sales User at 600 px.
 
 ## Found for later units
 

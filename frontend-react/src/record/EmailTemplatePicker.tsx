@@ -6,6 +6,7 @@ import { RichTextView } from '@/components/RichText'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { requestNewTemplate } from '@/pages/settings/templateStep'
 
 export type EmailTemplate = {
   name: string
@@ -19,7 +20,7 @@ export type EmailTemplate = {
  * `Modals/EmailTemplateSelectorModal.vue`: the enabled templates of this record type, newest
  * change first, searched by name or subject; each card shows its name, subject and body (the
  * HTML body when it uses HTML), and a click applies it. Create opens the email templates
- * settings page.
+ * settings page on its new-template form, for this record type, as Vue's does.
  */
 export function EmailTemplatePicker({
   open,
@@ -52,6 +53,7 @@ export function EmailTemplatePicker({
 
   const create = () => {
     onOpenChange(false)
+    requestNewTemplate(doctype)
     void navigate({ to: '/settings/email-templates' })
   }
 

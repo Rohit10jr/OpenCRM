@@ -1,47 +1,17 @@
 import { DoctypeListSettings } from './DoctypeList'
 
 /**
- * The three settings screens that are a list of rows plus an add/edit/remove.
+ * The two settings screens still drawn as a list of rows plus an add/edit/remove.
  *
- * All of them go through `DoctypeListSettings` — see that file for why. What differs per
- * screen is here and only here: the doctype, the columns worth showing, and the form's
- * fields.
- *
- * **Email templates used to be the sixth and now has its own file.** Its body is HTML the
- * composer inserts verbatim, so a textarea produced plain-text emails — the one case where
- * the shared form was not merely plainer but wrong. That is the bar for leaving here: not
- * "this screen would be nicer bespoke", but "the shared form makes it incorrect".
+ * Both go through `DoctypeListSettings` — see that file for why. What differs per screen is
+ * here and only here: the doctype, the columns worth showing, and the form's fields. Email
+ * templates, email accounts and the sales hierarchy have left for screens of their own, as
+ * Vue draws them (VUE_DIVERGENCES 11).
  *
  * Field sets are taken from the models, not guessed:
- * `Email Account` (`frappe_platform/models.py:617`),
  * `CRM Service Level Agreement` (`sla.py:66`),
  * `Facebook Lead Form` (`lead_syncing.py:73`).
  */
-
-export function EmailAccountsSettingsPage() {
-  return (
-    <DoctypeListSettings
-      doctype="Email Account"
-      title="Email accounts"
-      description="Mailboxes this workspace sends from and syncs into records."
-      columns={['email_account_name', 'email_id', 'service']}
-      emptyText="No mailbox is configured yet."
-      fields={[
-        { fieldname: 'email_account_name', label: 'Name', placeholder: 'Support' },
-        { fieldname: 'email_id', label: 'Email address', type: 'email' },
-        { fieldname: 'service', label: 'Service', placeholder: 'GMail' },
-        { fieldname: 'enable_incoming', label: 'Receive mail', type: 'checkbox' },
-        { fieldname: 'enable_outgoing', label: 'Send mail', type: 'checkbox' },
-        {
-          fieldname: 'create_contact',
-          label: 'Create contacts',
-          type: 'checkbox',
-          hint: 'Make a Contact for an unknown sender.',
-        },
-      ]}
-    />
-  )
-}
 
 export function SlaSettingsPage() {
   return (
