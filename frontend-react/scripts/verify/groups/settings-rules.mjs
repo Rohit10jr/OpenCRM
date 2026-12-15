@@ -130,12 +130,20 @@ export async function run(ctx) {
       (sel) => [...(document.querySelector(sel)?.querySelectorAll('button') ?? [])].some((b) => b.innerText.trim() === 'Save' && !b.disabled),
       scope,
     )
+  /**
+   * Empties a box and types `value`; checks the box is empty first (a lost selection once appended
+   * to the old text). A box that goes once emptied (the SLA list's search) counts as empty.
+   */
   const typeInto = async (selector, value) => {
-    await page.$eval(selector, (el) => {
-      el.focus()
-      el.select()
-    })
-    await page.keyboard.press('Backspace')
+    const current = () => page.$eval(selector, (el) => el.value).catch(() => '')
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await page.click(selector, { clickCount: 3 })
+      await page.$eval(selector, (el) => el.select())
+      await page.keyboard.press('Backspace')
+      await sleep(100)
+      if ((await current()) === '') break
+    }
+    if ((await current()) !== '') throw new Error(`${selector} would not empty`)
     if (value) await page.type(selector, value)
   }
   /** Sets a controlled input's value as typing would, then leaves the box. */
