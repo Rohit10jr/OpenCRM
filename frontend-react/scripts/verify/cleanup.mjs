@@ -7,7 +7,7 @@
  * directory (`verify-mail-….log`); `lists-bulk` a downloads folder there (`verify-downloads-…`). The `lists-leads` group makes leads named `ZZ verify …`
  * (`leads-data.mjs`); the `lists-pages` group makes organizations, contacts, deals, tasks and
  * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`); the
- * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so; `activities-emails` emails and email templates named `ZZ verify Mail …` (`mail-data.mjs`) and its own catcher account; `activities-work` a lead, deal, tasks and notes named `ZZ verify Work …` and call logs numbered `+15550995…` to `+15550997…`; `activities-attachments` a lead and deal named `ZZ verify Att …`, files named `zz-verify-att-…` (`attachments-data.mjs`), a seed user's profile photo among them, and a temporary folder; `activities-whatsapp` a lead, an organization and a deal named `ZZ verify WA …`, files named `zz-verify-wa-…` and WhatsApp messages to or from `+15550998…` (`whatsapp-data.mjs`); `pages-work` a lead, tasks and notes named `ZZ verify Pages …`, call logs numbered `+15550994…` and a lead made from one of them, whose mobile number is the call's; `pages-notifications` a lead named `ZZ verify Notif …` with a comment and a task on it, and a notification naming a lead of that name that does not exist (it also marks the signed-in user's notifications read, and sets them unread again in its clean-up); `pages-dashboard` leads named `ZZ verify Dash …` and deals on the organization `ZZ verify Dash Org` (`dashboard-data.mjs`), and it changes the stored dashboard layout, which its clean-up puts back from a snapshot (a run that stops on a signal runs that clean-up; the start-of-run sweep does not know the snapshot). `settings-shell` uploads a logo named `zz-verify-set-…` (`settings-data.mjs`) and changes FCRM Settings, which its clean-up puts back exactly from a snapshot (as the dashboard's: a signal runs it, the sweep does not know it). `settings-account` makes an Email Account named `ZZ verify Settings account …` (`account-data.mjs`) and a lead named `ZZ verify …`, and changes the signed-in user's own row and System Settings, which its clean-up puts back exactly from a snapshot (as the dashboard's: a signal runs it, the sweep does not know it). `pages-welcome-errors` makes leads and tasks named `ZZ verify Welcome …`, an account with no CRM role (`verify-disabled-norole-…`), and changes the signed-in user's stored onboarding checklist, which its clean-up puts back exactly from a snapshot (as the dashboard's: a signal runs it, the sweep does not know it). Each group removes its own in a `finally`; that does not run
+ * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so; `activities-emails` emails and email templates named `ZZ verify Mail …` (`mail-data.mjs`) and its own catcher account; `activities-work` a lead, deal, tasks and notes named `ZZ verify Work …` and call logs numbered `+15550995…` to `+15550997…`; `activities-attachments` a lead and deal named `ZZ verify Att …`, files named `zz-verify-att-…` (`attachments-data.mjs`), a seed user's profile photo among them, and a temporary folder; `activities-whatsapp` a lead, an organization and a deal named `ZZ verify WA …`, files named `zz-verify-wa-…` and WhatsApp messages to or from `+15550998…` (`whatsapp-data.mjs`); `pages-work` a lead, tasks and notes named `ZZ verify Pages …`, call logs numbered `+15550994…` and a lead made from one of them, whose mobile number is the call's; `pages-notifications` a lead named `ZZ verify Notif …` with a comment and a task on it, and a notification naming a lead of that name that does not exist (it also marks the signed-in user's notifications read, and sets them unread again in its clean-up); `pages-dashboard` leads named `ZZ verify Dash …` and deals on the organization `ZZ verify Dash Org` (`dashboard-data.mjs`), and it changes the stored dashboard layout, which its clean-up puts back from a snapshot (a run that stops on a signal runs that clean-up; the start-of-run sweep does not know the snapshot). `settings-shell` uploads a logo named `zz-verify-set-…` (`settings-data.mjs`) and changes FCRM Settings, which its clean-up puts back exactly from a snapshot (as the dashboard's: a signal runs it, the sweep does not know it). `settings-account` makes an Email Account named `ZZ verify Settings account …` (`account-data.mjs`) and a lead named `ZZ verify …`, and changes the signed-in user's own row and System Settings, which its clean-up puts back exactly from a snapshot (as the dashboard's: a signal runs it, the sweep does not know it). `settings-people` makes accounts named `verify-people-…` (`people-data.mjs`), places them in the sales hierarchy and invites `verify-invitee-…` addresses, and turns the sales hierarchy switch on and off, which its clean-up puts back exactly from a snapshot (as the dashboard's: a signal runs it, the sweep does not know it; the sweep removes the accounts and their nodes). `pages-welcome-errors` makes leads and tasks named `ZZ verify Welcome …`, an account with no CRM role (`verify-disabled-norole-…`), and changes the signed-in user's stored onboarding checklist, which its clean-up puts back exactly from a snapshot (as the dashboard's: a signal runs it, the sweep does not know it). Each group removes its own in a `finally`; that does not run
  * when the run is interrupted, and a leftover default outgoing account goes on taking the
  * instance's system mail. So:
  *
@@ -31,6 +31,7 @@ import { FILE_PREFIX, FILES_SWEEP_SHELL, removeTestFiles } from './attachments-d
 import { WA_FILE_PREFIX, WA_NUMBER_PREFIX, WHATSAPP_SWEEP_SHELL, removeTestMessages } from './whatsapp-data.mjs'
 import { SETTINGS_FILE_PREFIX, SETTINGS_FILES_SWEEP_SHELL } from './settings-data.mjs'
 import { ACCOUNT_PREFIX, ACCOUNTS_SWEEP_SHELL } from './account-data.mjs'
+import { PEOPLE_PREFIX, PEOPLE_SWEEP_SHELL, removePeople } from './people-data.mjs'
 
 export const PREFIX = {
   disabledUser: 'verify-disabled-',
@@ -47,6 +48,7 @@ export const PREFIX = {
   whatsappNumber: WA_NUMBER_PREFIX,
   settingsFile: SETTINGS_FILE_PREFIX,
   settingsAccount: ACCOUNT_PREFIX,
+  people: PEOPLE_PREFIX,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -198,6 +200,8 @@ export async function sweepLeftovers(base, admin) {
     if (whatsappFiles) removed.push(`${whatsappFiles} ${PREFIX.whatsappFile} files`)
     const settingsFiles = await removeTestFiles(caller, PREFIX.settingsFile)
     if (settingsFiles) removed.push(`${settingsFiles} ${PREFIX.settingsFile} files`)
+    const people = await removePeople(caller)
+    if (people) removed.push(`${people} ${PREFIX.people}… accounts and their hierarchy nodes`)
     for (const prefix of [PREFIX.invitee, PREFIX.disabledUser]) {
       for (const row of (await api(base, access, 'GET', `/api/v1/users/?${like('name', prefix)}`)) ?? []) {
         await api(base, access, 'DELETE', `/api/v1/users/${encodeURIComponent(row.name)}/`)
@@ -260,5 +264,6 @@ export function sweepLeftoversSync() {
   backendShell(WHATSAPP_SWEEP_SHELL)
   backendShell(SETTINGS_FILES_SWEEP_SHELL)
   backendShell(ACCOUNTS_SWEEP_SHELL)
+  backendShell(PEOPLE_SWEEP_SHELL)
   removeMailLogs()
 }

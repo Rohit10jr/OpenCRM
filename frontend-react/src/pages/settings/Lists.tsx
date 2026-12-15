@@ -1,7 +1,7 @@
 import { DoctypeListSettings } from './DoctypeList'
 
 /**
- * The four settings screens that are a list of rows plus an add/edit/remove.
+ * The three settings screens that are a list of rows plus an add/edit/remove.
  *
  * All of them go through `DoctypeListSettings` — see that file for why. What differs per
  * screen is here and only here: the doctype, the columns worth showing, and the form's
@@ -14,7 +14,7 @@ import { DoctypeListSettings } from './DoctypeList'
  *
  * Field sets are taken from the models, not guessed:
  * `Email Account` (`frappe_platform/models.py:617`),
- * `CRM Service Level Agreement` (`sla.py:66`), `CRM Sales Hierarchy` (`metadata.py:257`),
+ * `CRM Service Level Agreement` (`sla.py:66`),
  * `Facebook Lead Form` (`lead_syncing.py:73`).
  */
 
@@ -60,26 +60,6 @@ export function SlaSettingsPage() {
           hint: 'The doctype this agreement measures.',
         },
         { fieldname: 'enabled', label: 'Enabled', type: 'checkbox' },
-      ]}
-    />
-  )
-}
-
-export function HierarchySettingsPage() {
-  return (
-    <DoctypeListSettings
-      doctype="CRM Sales Hierarchy"
-      title="Sales hierarchy"
-      description="Who reports to whom. The permission engine walks this on every list request."
-      columns={['name', 'parent_crm_sales_hierarchy']}
-      emptyText="No hierarchy defined. Everyone sees only their own records."
-      fields={[
-        { fieldname: 'user', label: 'User', hint: 'The account this node represents.' },
-        {
-          fieldname: 'parent_crm_sales_hierarchy',
-          label: 'Reports to',
-          hint: 'Leave empty for a root. Managers see their whole subtree.',
-        },
       ]}
     />
   )
