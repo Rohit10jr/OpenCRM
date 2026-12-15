@@ -194,7 +194,7 @@ whether to hide them.
 | 24 | #201 `react/pages-5` | `react/pages-4` | Unit 5's review fixes: Mark all as read shows at once and reads the list once; a record name in an address is always its own record type's route; the dashboard's Refresh follows the filters shown | open |
 | 25 | #202 `react/settings-1` | `react/pages-5` | Unit 6: the settings menu by role as Vue's, `/settings`, a hidden page's address goes to the user's first page, ERPNext removed; General, Dashboard (new), Brand with uploads, Home Actions as the user menu's rows | open |
 | 26 | #203 `react/settings-2` | `react/settings-1` | Unit 6: Profile as Vue's (the name on one line, Emails & Signature, the password row), Preferences (language and time zone), Defaults (System Settings); the signature no longer copies the composer's wrapped signature into the user's own | open |
-| 27 | `react/settings-3` | `react/settings-2` | Unit 6: Users as Vue's (roles, remove, the New menu), Add Existing User, the Invite User page with its pending list, the Sales Hierarchy tree (enable, add, drag to move, three ways to remove); a fix to the browser script's password steps | open |
+| 27 | #204 `react/settings-3` | `react/settings-2` | Unit 6: Users as Vue's (roles, remove, the New menu), Add Existing User, the Invite User page with its pending list, the Sales Hierarchy tree (enable, add, drag to move, three ways to remove); a fix to the browser script's password steps | open |
 
 ## What is verified, and as which user
 
