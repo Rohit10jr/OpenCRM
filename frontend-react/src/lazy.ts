@@ -75,11 +75,11 @@ export const LazyBrand = lazyRouteComponent(
   'BrandSettingsPage',
 )
 export const LazyDefaults = lazyRouteComponent(
-  () => import('@/pages/settings/Workspace'),
+  () => import('@/pages/settings/Defaults'),
   'DefaultsSettingsPage',
 )
 export const LazyPreferences = lazyRouteComponent(
-  () => import('@/pages/settings/Workspace'),
+  () => import('@/pages/settings/Preferences'),
   'PreferencesSettingsPage',
 )
 
