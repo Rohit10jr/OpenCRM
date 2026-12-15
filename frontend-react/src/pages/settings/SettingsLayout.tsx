@@ -50,7 +50,12 @@ const ICONS: Record<Exclude<SettingsIcon, 'avatar'>, LucideIcon> = {
  */
 export function SettingsLayout() {
   const { user } = useSessionUser()
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // The page the outlet draws, not the address: on a redirect the address changes first and
+  // the outlet goes on drawing the old page until the new one is matched, and that old page
+  // (Defaults, for a Sales Manager) would read what the user may not see.
+  const pathname = useRouterState({
+    select: (state) => state.matches[state.matches.length - 1]?.pathname ?? state.location.pathname,
+  })
   const groups = settingsNav(user.role)
   const redirect = settingsRedirect(pathname, user.role)
 
@@ -111,7 +116,8 @@ export function SettingsPage({
   children,
   className,
 }: {
-  title: string
+  /** Text, or a heading of the page's own (a sub-page's back button, `SettingsLayoutBase`'s `#title`). */
+  title: React.ReactNode
   description?: string
   actions?: React.ReactNode
   children: React.ReactNode
@@ -121,7 +127,7 @@ export function SettingsPage({
     <div className={cn('mx-auto max-w-3xl p-6', className)}>
       <header className="mb-5 flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold text-ink-gray-8">{title}</h2>
+          {typeof title === 'string' ? <h2 className="text-lg font-semibold text-ink-gray-8">{title}</h2> : title}
           {description ? (
             <p className="mt-1 text-base text-ink-gray-5">{description}</p>
           ) : null}

@@ -17,6 +17,7 @@ export function FieldPicker<T extends PickerOption>({
   placeholder = 'Search',
   renderOption,
   footer,
+  emptyText = 'No results found',
 }: {
   options: T[]
   onSelect: (option: T) => void
@@ -28,6 +29,8 @@ export function FieldPicker<T extends PickerOption>({
   renderOption?: (option: T) => React.ReactNode
   /** Below the list (the combobox's `footer` slot); it gets a way to close the list. */
   footer?: (close: () => void) => React.ReactNode
+  /** What the list says when nothing matches (the combobox's `empty-text`). */
+  emptyText?: string
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -58,7 +61,7 @@ export function FieldPicker<T extends PickerOption>({
         />
         <div role="listbox" className="max-h-64 overflow-y-auto">
           {shown.length === 0 ? (
-            <p className="px-2 py-1.5 text-sm text-ink-gray-4">No results found</p>
+            <p className="px-2 py-1.5 text-sm text-ink-gray-4">{emptyText}</p>
           ) : (
             shown.map((option) => (
               <button

@@ -81,10 +81,11 @@ import * as pagesWelcomeErrors from './verify/groups/pages-welcome-errors.mjs'
 import * as settings from './verify/groups/settings.mjs'
 import * as shell from './verify/groups/shell.mjs'
 import * as settingsShell from './verify/groups/settings-shell.mjs'
+import * as settingsAccount from './verify/groups/settings-account.mjs'
 import * as signOut from './verify/groups/sign-out.mjs'
 
 // The order a run follows. `realtime` must come after the record groups, whose screens open the socket.
-const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, pagesDashboard, pagesWelcomeErrors, realtime, settings, shell, settingsShell, signOut]
+const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, pagesDashboard, pagesWelcomeErrors, realtime, settings, shell, settingsShell, settingsAccount, signOut]
 
 let options
 let selection

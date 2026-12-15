@@ -1,0 +1,162 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { ChevronLeft, Plus, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { errorMessage } from '@/api/client'
+import { useDocList } from '@/api/hooks'
+import { useSession } from '@/auth/session'
+import { RichTextEditor } from '@/components/RichText'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/primitives'
+import { FieldPicker } from '@/list/FieldPicker'
+import {
+  addableAccounts,
+  emailSettingsChanges,
+  withAccount,
+  withoutAddress,
+  type OutgoingAccount,
+  type UserDoc,
+} from './account'
+import { SettingsPage } from './SettingsLayout'
+import { useDocForm } from './useDocForm'
+import { useSaveShortcut } from './useSaveShortcut'
+
+/**
+ * `UserEmailSettings.vue`, Profile's "Emails & Signature": the user's own `email_signature`,
+ * read and written as the document holds it, in the rich-text editor, and their send-from
+ * accounts (`user_emails`) with the Add Email picker of outgoing Email Accounts. Update (and
+ * Cmd/Ctrl+S) saves what changed. Here it is its own address under Profile, where Vue
+ * switches a step inside the dialog.
+ *
+ * backend_v2 lists Email Accounts to a System Manager or Administrator only and writes
+ * `user_emails` for them only (PE-27): anyone else sees an empty picker.
+ */
+export function UserEmailSettingsPage() {
+  const { user } = useSession()
+  const queryClient = useQueryClient()
+  const form = useDocForm<UserDoc>('User', user ?? undefined)
+  const doc = form.draft
+  const accounts = useDocList<OutgoingAccount>('Email Account', {
+    fields: ['name', 'email_id'],
+    filters: { enable_outgoing: 1 },
+  })
+  const changes = emailSettingsChanges(doc, form.saved)
+  const isDirty = Object.keys(changes).length > 0
+  const options = addableAccounts(accounts.data, doc?.user_emails)
+
+  function update() {
+    form.save.mutate(changes, {
+      onSuccess: () => {
+        toast.success('Email settings updated successfully')
+        // The composer's signature (`users/signature/`) is read from the saved one.
+        queryClient.invalidateQueries({ queryKey: ['user-signature'] })
+      },
+      // Vue's Update has no error handler; the backend's own sentence is shown.
+      onError: (error) => toast.error(errorMessage(error, 'Could not save')),
+    })
+  }
+
+  useSaveShortcut(isDirty, update)
+
+  return (
+    <SettingsPage
+      title={
+        <div className="flex items-center gap-1">
+          <Link
+            to="/settings/profile"
+            className="-ml-1 flex items-center gap-1 text-lg font-semibold text-ink-gray-8 hover:opacity-70"
+          >
+            <ChevronLeft className="size-5" />
+            Email Settings
+          </Link>
+          {isDirty ? <Badge theme="amber" label="Not Saved" /> : null}
+        </div>
+      }
+      actions={
+        isDirty ? (
+          <Button variant="solid" loading={form.save.isPending} onClick={update}>
+            Update
+          </Button>
+        ) : null
+      }
+    >
+      {!doc ? (
+        <p className="text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
+      ) : (
+        <div data-testid="email-settings">
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <span className="text-base font-medium text-ink-gray-8">Signature</span>
+              <span className="text-sm text-ink-gray-6">Manage your email signature</span>
+            </div>
+            <div className="rounded border border-outline-gray-2" data-testid="email-signature">
+              <RichTextEditor
+                value={doc.email_signature ?? ''}
+                placeholder="Type something..."
+                contentClassName="min-h-28"
+                onChange={(html) => form.change({ email_signature: html })}
+              />
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <span className="text-base font-medium text-ink-gray-8">Emails</span>
+              <span className="text-sm text-ink-gray-6">
+                Switch between outgoing email accounts when sending emails
+              </span>
+            </div>
+            <div>
+              {doc.user_emails?.length ? (
+                <div className="mb-2 w-full rounded border border-outline-gray-2" data-testid="user-emails">
+                  <div className="grid grid-cols-[4fr_4fr_2rem] gap-2 border-b border-outline-gray-2 px-4 py-3 text-sm font-medium text-ink-gray-5">
+                    <span>Email Account</span>
+                    <span>Email</span>
+                    <span />
+                  </div>
+                  {doc.user_emails.map((row) => (
+                    <div
+                      key={row.name ?? row.email_id}
+                      data-user-email={row.email_id}
+                      className="group grid grid-cols-[4fr_4fr_2rem] items-center gap-2 border-b border-outline-gray-2 px-4 py-2.5 text-base last:border-b-0"
+                    >
+                      <span className="truncate font-medium text-ink-gray-8">{row.email_account}</span>
+                      <span className="truncate text-ink-gray-6">{row.email_id}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Remove"
+                        title="Remove"
+                        className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                        onClick={() => form.change({ user_emails: withoutAddress(doc.user_emails, row.email_id) })}
+                      >
+                        <X className="size-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              <FieldPicker
+                options={options}
+                emptyText="No results"
+                onSelect={(option) => form.change({ user_emails: withAccount(doc.user_emails, option) })}
+                renderOption={(option) => (
+                  <div className="flex flex-col gap-1 text-ink-gray-9">
+                    <div>{option.label}</div>
+                    <div className="text-sm text-ink-gray-4">{option.email}</div>
+                  </div>
+                )}
+                trigger={
+                  <Button variant="outline" data-testid="add-email">
+                    <Plus className="size-4" />
+                    Add Email
+                  </Button>
+                }
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </SettingsPage>
+  )
+}

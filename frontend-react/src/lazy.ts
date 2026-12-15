@@ -41,6 +41,10 @@ export const LazyProfile = lazyRouteComponent(
   () => import('@/pages/settings/Profile'),
   'ProfileSettingsPage',
 )
+export const LazyUserEmailSettings = lazyRouteComponent(
+  () => import('@/pages/settings/EmailSettings'),
+  'UserEmailSettingsPage',
+)
 export const LazyUsers = lazyRouteComponent(
   () => import('@/pages/settings/Users'),
   'UsersSettingsPage',
@@ -71,11 +75,11 @@ export const LazyBrand = lazyRouteComponent(
   'BrandSettingsPage',
 )
 export const LazyDefaults = lazyRouteComponent(
-  () => import('@/pages/settings/Workspace'),
+  () => import('@/pages/settings/Defaults'),
   'DefaultsSettingsPage',
 )
 export const LazyPreferences = lazyRouteComponent(
-  () => import('@/pages/settings/Workspace'),
+  () => import('@/pages/settings/Preferences'),
   'PreferencesSettingsPage',
 )
 

@@ -78,13 +78,13 @@ export function dashboardError(doc: CrmSettingsDoc): string {
  * save sends them (`set_value` with an object of fields, one PATCH). A child table is compared
  * whole and sent whole.
  */
-export function changedFields(
-  draft: CrmSettingsDoc | null | undefined,
-  saved: CrmSettingsDoc | null | undefined,
-): Partial<CrmSettingsDoc> {
+export function changedFields<T extends Record<string, unknown>>(
+  draft: T | null | undefined,
+  saved: T | null | undefined,
+): Partial<T> {
   if (!draft || !saved) return {}
-  const changes: Partial<CrmSettingsDoc> = {}
-  for (const key of Object.keys(draft)) {
+  const changes: Partial<T> = {}
+  for (const key of Object.keys(draft) as (keyof T)[]) {
     if (JSON.stringify(draft[key]) !== JSON.stringify(saved[key])) changes[key] = draft[key]
   }
   return changes
