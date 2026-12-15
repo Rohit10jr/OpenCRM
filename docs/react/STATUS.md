@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/settings-1` (Unit 6, first of five).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/settings-2` (Unit 6, second of five).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Unit 6 (settings) has its shell and the General, Dashboard, Brand and Home Actions screens (25). Three backend questions and one question about Unit 6's scope are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Unit 6 (settings) has its shell and the General, Dashboard, Brand and Home Actions screens (25), and Profile, Preferences and Defaults (26). Four backend questions and one question about Unit 6's scope are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -147,6 +147,23 @@ offered New and Edit on email templates but only a System Manager may write them
 shows these as Vue does, with the backend's own sentence when it refuses; Unit 8 decides
 whether to hide them.
 
+### 5. A name changed on Profile does not change the name shown elsewhere (found in `react/settings-2`)
+
+- **Request:** `PATCH /api/v1/users/<user>/` with `first_name` and `last_name`, which is
+  what Vue's Profile sends.
+- **`backend_v2` answers:** 200, the two names stored, `full_name` as it was
+  (`accounts/models.py:116` sets it only when empty). `backend/` does the same
+  (`frappe_platform/models.py:264`).
+- **Frappe v15:** recomputes `full_name` on every save (`User.validate` →
+  `set_full_name`, `frappe/core/doctype/user/user.py`).
+- **What a user sees:** the Profile page shows the new name; the sidebar, the user menu and
+  every place that names the user keep the old one, also after a reload. The Vue app on
+  this backend would show the same.
+- **React:** sends what Vue sends and does not work around it.
+- **Options:** (a) a backend fix on `django-rebuild` (recompute on save, as Frappe), with a
+  PARITY_EXCEPTIONS entry since it differs from `backend/`; (b) leave it.
+  **Recommendation:** (a).
+
 ## Pull requests, in merge order
 
 | # | Branch | Into | What | State |
@@ -176,6 +193,7 @@ whether to hide them.
 | 23 | #200 `react/pages-4` | `react/pages-3` | Unit 5: the getting-started checklist and Help (Vue's panel, banner and help centre), Vue's Invalid Page inside the shell, `/not-permitted`, the `/leads`-style addresses, `/welcome` as Vue's page | open |
 | 24 | #201 `react/pages-5` | `react/pages-4` | Unit 5's review fixes: Mark all as read shows at once and reads the list once; a record name in an address is always its own record type's route; the dashboard's Refresh follows the filters shown | open |
 | 25 | #202 `react/settings-1` | `react/pages-5` | Unit 6: the settings menu by role as Vue's, `/settings`, a hidden page's address goes to the user's first page, ERPNext removed; General, Dashboard (new), Brand with uploads, Home Actions as the user menu's rows | open |
+| 26 | `react/settings-2` | `react/settings-1` | Unit 6: Profile as Vue's (the name on one line, Emails & Signature, the password row), Preferences (language and time zone), Defaults (System Settings); the signature no longer copies the composer's wrapped signature into the user's own | open |
 
 ## What is verified, and as which user
 
@@ -264,6 +282,9 @@ whether to hide them.
 | `settings-1` | The settings menu shows Vue's groups and items for the role; `/settings` lands on Profile; `/settings/erpnext` is the invalid page; no ERPNext, WhatsApp or Lead Syncing entry | all items (verified) | all but Defaults; `/settings/defaults` goes to Profile (verified) | Profile, Preferences, Templates, Telephony; `/settings/users` and `/settings/general` go to Profile with no General content (verified) |
 | `settings-1` | General: a switch and a select save at once with Vue's toasts and keep after a reload. Brand: the name and an uploaded logo show in the sidebar at once, and to the other two users; Remove. Home Actions: a row added shows in the user menu and opens its address; removed | verified | verified | not offered; `PATCH /api/v1/crm-settings/` refused with 403 "No permission for FCRM Settings FCRM Settings", and no `access_key` in their read (verified) |
 | `settings-1` | Dashboard settings: with no currency, Update shows "Please select a currency before saving." (by hand); the currency confirmation, the provider and the access-key sentence, Update (browser script, which sets a currency and unsets it) | verified | verified | not offered |
+| `settings-2` | Profile: the name edited on one line (Esc saves nothing; Enter or Ctrl+S saves, stored as first word and the rest), the Password row opens the dialog. Emails & Signature: a signature with bold text saved once, not nested after more saves, shown in the composer on a lead; the profile pages never read the composer's signature route; the Add Email picker | verified (picker empty: no outgoing account exists; the script adds and removes a row) | verified (picker empty, as the backend lists them no account) | verified (same) |
+| `settings-2` | Preferences: a time zone and a language saved with Vue's toast and a reload; no text changes with the language | verified | verified | verified |
+| `settings-2` | Defaults: a field changed, saved with Vue's toast and kept | verified | no item; `/settings/defaults` goes to Profile with no System Settings request (verified) | same (verified) |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -766,6 +787,27 @@ The tester raised these; each was checked against the Vue source or the backend'
 - Not exercised in a browser: a favicon upload (same uploader as the logo), an `.ico`
   file, dragging rows to reorder, a hidden row, the 600 px view of Dashboard, Brand and
   Home Actions.
+
+## Found in `settings-2`
+
+- **The redirect from a hidden settings page drew that page for a moment** in
+  `settings-1`, which made one request the backend refused (a Sales Manager typing
+  `/settings/defaults`). Fixed here, with a browser step that asserts no such request.
+  Pull request 25 alone still has it.
+- **A change on Defaults shows nowhere a user looks.** The date format was changed and the
+  lead list's times and their tooltips stayed as they were. Not compared with what the Vue
+  app does with these settings; for Unit 9's list.
+- **Send-from rows saved by anyone but a System Manager are dropped without a refusal**:
+  the rest of the save goes through and no sentence comes back. Those users' picker is
+  empty anyway (PE-27).
+- No theme switch and no translated text (item 4 above; VUE_DIVERGENCES 61).
+- Emails & Signature has its own address, `/settings/profile/email`, where Vue has a step
+  inside the page; Esc on the name puts the old name back (VUE_DIVERGENCES 61).
+- Seen a fourth time: a lead created through the API by a Sales User with no owner named
+  cannot be opened by them. For Unit 8.
+- Not exercised in a browser: the photo on this page (covered in Unit 4's group), a
+  submitted password change from this row, a refused save's message, the other Defaults
+  fields, adding a send-from row by hand.
 
 ## Found for later units
 
