@@ -1270,8 +1270,9 @@ notices:
   found"), and one in a comma list says "email already exists", Vue's sentence for an address
   chosen twice. The backend's own sentence shows if it refuses (an address with no account).
 * **Invite User is a page**, `/settings/invite` (entry 18); Users' "Invite New User" goes there.
-  As in Vue, after Send Invites the box keeps its text while the list of addresses, the role and
-  the error are reset.
+  As in Vue, the box is emptied when Send Invites is clicked (Vue's textarea has no bound value,
+  and the re-render that disables it while sending empties it), and the list of addresses, the
+  role and the error are reset when the backend accepts.
 * **A refused delete of a pending invitation shows the backend's sentence**; Vue's list resource
   says nothing.
 * **The hierarchy tree is not replaced by a spinner on every reload** after a change, as Vue's

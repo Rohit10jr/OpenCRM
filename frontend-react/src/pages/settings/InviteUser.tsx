@@ -58,8 +58,11 @@ export function InviteUserSettingsPage() {
 
   const invite = useMutation({
     mutationFn: () => call('crm.api.invite_by_email', { emails: invitees.join(','), role }),
+    // Vue's box is not bound to a value: the re-render that disables it while sending sets it
+    // to its empty value, so it is empty from the click on, whatever the answer. The list of
+    // addresses is reset only on success (`InviteUserPage.vue`, `onSuccess`).
+    onMutate: () => setText(''),
     onSuccess: () => {
-      // As Vue: the role and the list of addresses are reset; the box keeps its text.
       setRole('Sales User')
       setError(null)
       setInvitees([])

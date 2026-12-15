@@ -392,6 +392,9 @@ export async function run(ctx) {
       }
       const roleNow = await page.$eval('[data-testid="invite-user"] select', (el) => el.value)
       if (roleNow !== 'Sales User') throw new Error(`Invite As was left on ${roleNow}`)
+      // Vue's box is emptied when the send starts (its Textarea re-renders with no value).
+      const left = await page.$eval('textarea[name="invite-emails"]', (el) => el.value)
+      if (left !== '') throw new Error(`the box still holds "${left}"`)
       // The link is read, never printed.
       await emailedLink(mail.logs, invitee, 'accept-invitation')
       console.log(`        the invitation email to ${invitee} reached the catcher`)
