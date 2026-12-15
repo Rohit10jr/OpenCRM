@@ -30,6 +30,9 @@ export function ProfileSettingsPage() {
   const form = useDocForm<UserDoc>('User', user ?? undefined)
   const doc = form.draft
   const [editName, setEditName] = useState(false)
+  // The line as typed: the name rebuilt from its two parts loses a space typed after a word,
+  // which the text box must keep (Vue's input keeps it, its computed value being unchanged).
+  const [nameText, setNameText] = useState('')
   const [changingPassword, setChangingPassword] = useState(false)
   const fullName = fullNameOf(doc)
 
@@ -66,8 +69,11 @@ export function ProfileSettingsPage() {
                   aria-label="Full name"
                   data-testid="profile-name-input"
                   className="w-56 max-w-full"
-                  value={fullName}
-                  onChange={(event) => form.change(splitFullName(event.target.value))}
+                  value={nameText}
+                  onChange={(event) => {
+                    setNameText(event.target.value)
+                    form.change(splitFullName(event.target.value))
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') save()
                     if (event.key === 'Escape') {
@@ -97,7 +103,10 @@ export function ProfileSettingsPage() {
                   className="h-5 px-1"
                   aria-label="Edit full name"
                   data-testid="profile-name-edit"
-                  onClick={() => setEditName(true)}
+                  onClick={() => {
+                    setNameText(fullName)
+                    setEditName(true)
+                  }}
                 >
                   <Pencil className="size-3.5" />
                 </Button>
