@@ -637,3 +637,29 @@ the owner).
   keeping them as they were leaves the owner's decision open. The rest follows from what the API
   can write.
 - **Status:** Done.
+
+
+## 30. Your own account: Emails & Signature as an address, the sidebar name, and the browser steps
+
+- **Date, milestone:** 15 Dec 2026, `react/settings-2`.
+- **Plan said:** the brief: Emails & Signature as "an in-page step or `/settings/profile/email`";
+  the name step "the sidebar/user menu shows it"; "show the backend's sentence if a save is
+  refused" for `user_emails`; "Choosing a language stores it"; Defaults' option lists from the
+  doctype meta "build the selects only where it does".
+- **Done:** Emails & Signature is `/settings/profile/email` (back to `/settings/profile`), so it can
+  be reloaded and left with Back like every other settings page (VUE_DIVERGENCES 18); the Profile
+  item stays highlighted on it. The `settings-account` group checks the sidebar shows the
+  `full_name` the backend stores, which a name edit does not change (backend_v2 and `backend/`
+  derive it only when it is empty; reported to the owner): the profile page shows the new name,
+  the sidebar the old one, as Vue on this backend would. backend_v2 does not refuse a `user_emails`
+  write by anyone but a System Manager: it drops the table and saves the rest (`User.
+  PRIVILEGED_WRITE_FIELDS`), so there is no refusal to show; such a user has no row to remove and
+  an empty picker. The group does not change the language (a time zone change shows the save and
+  reload). The meta route answers the options of all five selects, so all are built. The group's
+  send-from account is made through the Email Account resource's create, which reaches no mail
+  server (`EmailAccountViewSet`: saved without validation), not through the shell. The settings
+  shell's redirect is decided by the page the outlet draws (it was the address): see the commit
+  "fix(settings): decide a settings redirect by the page drawn".
+- **Why:** an address keeps the shell's rule (a page can be linked and reloaded). The rest is what
+  the backend answers.
+- **Status:** Done; the stale `full_name` is with the owner.

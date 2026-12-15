@@ -259,7 +259,7 @@ hash kept. A user opening an emailed link sees the address bar lose `/crm`.
 (`docs/react/PLAN.md` §6). When the Vue app is retired the backend can drop the prefix and
 this route can go.
 
-## 16. Change password: opened from the Profile header
+## 16. ~~Change password: opened from the Profile header~~ — CLOSED in `react/settings-2`
 
 **Where:** `frontend-react/src/pages/settings/Profile.tsx`, `src/components/ChangePasswordDialog.tsx`;
 Vue: `ProfileSettings.vue` (a "Password" row with its own "Change Password" button),
@@ -271,6 +271,8 @@ the button that opens it sits in the Profile page's header rather than in a "Pas
 dialog, as in Vue. The dialog shows an error as a toast, as Vue does.
 
 **Us:** *Gap.* The Profile screen is Unit 6's.
+
+**Closed in `react/settings-2`:** the button is in Profile's "Password" row, as in Vue.
 
 ## 17. One layout: the narrow sidebar is a drawer of the same tree
 
@@ -1203,3 +1205,39 @@ sentences are Vue's. What a user notices:
 
 **Us:** *Diverge, small* (`react/settings-1`).
 
+## 61. Profile, Emails & Signature, Preferences and Defaults: what differs from Vue
+
+**Where:** `frontend-react/src/pages/settings/Profile.tsx`, `EmailSettings.tsx`, `Preferences.tsx`,
+`Defaults.tsx`, `account.ts`, `useDocForm.ts`, `useSaveShortcut.ts`; Vue: `Settings/Profile/ProfilePage.vue`,
+`ProfileSettings.vue`, `UserEmailSettings.vue`, `PreferencesSettings.vue`, `ThemeSwitcher.vue`,
+`DefaultsSettings.vue`.
+
+The fields, labels, descriptions, the full name's split on the first space, the save on Enter, the
+tick and Cmd/Ctrl+S, "Not Saved" and Update or Save while something changed, the Add Email picker
+(outgoing accounts the user has no row for), the reload after a language or time-zone change, the
+option lists from the doctype meta, and the toasts are Vue's. What a user notices:
+
+* **Emails & Signature has its own address**, `/settings/profile/email`, and its back arrow is a
+  link to Profile; Vue switches a step inside the dialog. It can be reloaded and left with Back
+  (entry 18). An unsaved change is lost on leaving it, as on any settings page.
+* **Esc while editing the name puts the name back.** Vue only closes the box: the typed name stays
+  on the page, unsaved, and Cmd/Ctrl+S would save it.
+* **A refused save shows the backend's sentence alone** (Profile, Emails & Signature, Preferences).
+  Vue writes `err.message + ': ' + err.messages[0]`, where frappe-ui's `err.message` is the request's
+  address and exception type (entry 13); on Emails & Signature Vue says nothing. Defaults shows the
+  first message, or "Failed to save settings", as Vue.
+* **No Appearance section on Preferences.** Vue's theme switch (Light, Dark, System) is not built:
+  this app has no dark theme (UNIT6 decision 4; recorded for the owner). **Choosing a language
+  stores it and changes no text**: translations are not built (PLAN.md §5).
+* **A send-from row's remove button also shows on keyboard focus**, not only on hover.
+* **Defaults' selects are the browser's own.** An empty Currency Precision shows blank where
+  Vue's select shows a grey "3" placeholder.
+* **After a signature save the composer reads the signature again** at once; Vue's composer reads
+  it when it is next opened. Same result.
+* **Defaults, as in Vue, reloads nothing**: numbers and dates are formatted from the boot values
+  read when the app loads, so a change shows from the next load.
+* **On this backend a name edit does not change the name in the sidebar**: backend_v2 (as
+  `backend/`) derives `full_name` only when it is empty, and the sidebar draws `full_name`. Vue on
+  this backend does the same; reported to the owner (DEVIATIONS 30).
+
+**Us:** *Diverge, small* (`react/settings-2`).
