@@ -23,12 +23,9 @@
  *
  * Ends signed in as the run's user.
  */
-import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
-import os from 'node:os'
-import path from 'node:path'
-import { startMailCatcher } from '../mail-catcher.mjs'
-import { newestEmailedLink, onBase } from '../mail.mjs'
+import { emailedLink, openMailSource } from '../mail-source.mjs'
+import { onBase } from '../mail.mjs'
 import { signOutThroughMenu } from '../shell-ui.mjs'
 import { PREFIX, addCleanup } from '../cleanup.mjs'
 
@@ -85,72 +82,7 @@ async function adminSession(ctx) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Where the emails come from
-
-const CATCHER_PREFIX = PREFIX.catcherAccount
-
-/** Leftover catcher accounts from an interrupted run, removed before a new one is added. */
-async function removeCatcherAccounts(base, token) {
-  const filters = encodeURIComponent(JSON.stringify({ name: ['like', `${CATCHER_PREFIX}%`] }))
-  const rows = await api(base, token, 'GET', `/api/v1/email-accounts/?filters=${filters}&fields=["name"]`)
-  for (const row of rows ?? []) {
-    await api(base, token, 'DELETE', `/api/v1/email-accounts/${encodeURIComponent(row.name)}/`)
-  }
-}
-
-/**
- * The mail logs to read. With `--mail-log`, those files: backend_v2 prints its emails there
- * when it sends through Django's console backend (`EMAIL_HOST` set). Without, the script's own
- * catcher (`mail-catcher.mjs`) and a temporary outgoing Email Account pointing at it, made
- * through the API as Administrator: backend_v2 sends system mail through the newest default
- * outgoing account first (`core/mail.py`, `find_outgoing_account`), and with no account at all
- * it sends nothing. Answers `stop()` to undo it.
- */
-async function openMailSource(ctx, admin) {
-  if (ctx.mailLogs.length) return { logs: [...ctx.mailLogs], stop: async () => {} }
-
-  const { BASE } = ctx
-  await removeCatcherAccounts(BASE, admin.access)
-  const logFile = path.join(os.tmpdir(), `${PREFIX.mailLog}${randomBytes(4).toString('hex')}.log`)
-  const catcher = await startMailCatcher(logFile)
-  const account = `${CATCHER_PREFIX} ${randomBytes(4).toString('hex')}`
-  try {
-    await api(BASE, admin.access, 'POST', '/api/v1/email-accounts/', {
-      email_account_name: account,
-      email_id: 'verify-mail-catcher@example.com',
-      enable_outgoing: 1,
-      default_outgoing: 1,
-      smtp_server: '127.0.0.1',
-      smtp_port: catcher.port,
-      use_tls: 0,
-      use_imap: 0,
-      no_smtp_authentication: 1,
-    })
-  } catch (error) {
-    await catcher.close()
-    rmSync(logFile, { force: true })
-    throw error
-  }
-  console.log(`        the emails go to the script's mail catcher (port ${catcher.port})`)
-  const stop = async (token) => {
-    await api(BASE, token, 'DELETE', `/api/v1/email-accounts/${encodeURIComponent(account)}/`)
-    await catcher.close()
-    // It holds the run's (now used) keys; nothing reads it afterwards.
-    rmSync(logFile, { force: true })
-  }
-  // An interrupted run removes it too (`cleanup.mjs`), with a session of its own: the run's may
-  // have expired by then.
-  const forget = addCleanup('the temporary outgoing Email Account and the mail catcher', () =>
-    asAdmin(ctx, (token) => stop(token)),
-  )
-  return {
-    logs: [logFile],
-    stop: async () => {
-      await stop(admin.access)
-      forget()
-    },
-  }
-}
+// The invitee
 
 /** `work` with a fresh Administrator session, signed out afterwards. */
 async function asAdmin(ctx, work) {
@@ -186,22 +118,6 @@ async function removeInvitee(base, token, invitee) {
     if (!/404/.test(error.message)) problems.push(error.message)
   }
   return problems
-}
-
-/** The newest emailed link to `page` for `recipient`, waiting for the email to arrive. */
-async function emailedLink(logs, recipient, page, { notBefore = null, timeout = 30000 } = {}) {
-  const deadline = Date.now() + timeout
-  for (;;) {
-    for (const file of logs) {
-      if (!existsSync(file)) continue
-      const link = newestEmailedLink(readFileSync(file, 'utf8'), { recipient, page })
-      if (link && link !== notBefore) return link
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`no ${page} email to ${recipient} in ${logs.join(', ')}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500))
-  }
 }
 
 // ---------------------------------------------------------------------------------------------
