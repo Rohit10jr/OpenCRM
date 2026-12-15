@@ -318,14 +318,30 @@ export async function run(ctx) {
       await page.keyboard.down('Control')
       await page.keyboard.press('Home')
       await page.keyboard.up('Control')
-      await page.keyboard.type(`${tag} body `)
-      await page.keyboard.down('Control')
-      await page.keyboard.press('KeyB')
-      await page.keyboard.up('Control')
-      await page.keyboard.type('bold part')
-      await page.keyboard.down('Control')
-      await page.keyboard.press('KeyB')
-      await page.keyboard.up('Control')
+      // Typed plain, then the two words selected and made bold with the toolbar's Bold. Turning
+      // bold on with Ctrl+B after a typed trailing space sometimes put that space inside the mark
+      // (the editor's own HTML read `body<strong> bold part</strong>`).
+      await page.keyboard.type(`${tag} body bold part`)
+      await page.keyboard.down('Shift')
+      for (let n = 0; n < 'bold part'.length; n++) await page.keyboard.press('ArrowLeft')
+      await page.keyboard.up('Shift')
+      await page.waitForFunction(() => window.getSelection()?.toString() === 'bold part', { timeout: 5000 })
+      await sleep(100)
+      await page.click('[data-testid="email-box"] button[aria-label="Bold"]')
+      await page.waitForFunction(
+        () => document.querySelector('[data-testid="email-box"] button[aria-label="Bold"]')?.getAttribute('aria-pressed') === 'true',
+        { timeout: 5000 },
+      )
+      await page.keyboard.press('End')
+      await page
+        .waitForFunction(
+          () => document.querySelector('[data-testid="email-box"] .ProseMirror')?.innerHTML.includes('body <strong>bold part</strong>'),
+          { timeout: 5000 },
+        )
+        .catch(async () => {
+          const held = await page.$eval('[data-testid="email-box"] .ProseMirror', (el) => el.innerHTML)
+          throw new Error(`the editor holds ${JSON.stringify(held)}`)
+        })
 
       // The same file twice: both uploads share one stored file, and each is a chip of its own
       // that can be removed alone.
