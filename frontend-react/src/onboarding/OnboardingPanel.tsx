@@ -55,6 +55,8 @@ export const STEP_ICONS: Record<StepName, LucideIcon> = {
  * `HelpModal.vue` as `AppSidebar.vue` mounts it: a panel at the window's right edge, the
  * checklist ("Getting started") until the user has finished, the help centre after; it can be
  * minimised to a strip at the bottom and closed. Wide screens only, as in Vue (`v-if="!mobile"`).
+ * A plain panel beside the page, not a dialog, as `HelpModal.vue`'s `div`: it stays open while
+ * the user works, and a dialog opened over the page must be the only `role="dialog"`.
  */
 export function OnboardingPanel() {
   const ui = useOnboardingUi()
@@ -66,8 +68,6 @@ export function OnboardingPanel() {
 
   return (
     <div
-      role="dialog"
-      aria-label={heading || 'Help'}
       data-testid="onboarding-panel"
       data-minimized={ui.minimize ? 'true' : 'false'}
       className={cn(
