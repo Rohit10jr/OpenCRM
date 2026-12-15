@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 15 Dec 2026, after `react/settings-4` (Unit 6, fourth of five).
+Rewritten after every milestone. Last update: 15 Dec 2026, after `react/settings-5` (Unit 6, fifth of five; the unit's review comes next).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -214,6 +214,7 @@ whether to hide them.
 | 26 | #203 `react/settings-2` | `react/settings-1` | Unit 6: Profile as Vue's (the name on one line, Emails & Signature, the password row), Preferences (language and time zone), Defaults (System Settings); the signature no longer copies the composer's wrapped signature into the user's own | open |
 | 27 | #204 `react/settings-3` | `react/settings-2` | Unit 6: Users as Vue's (roles, remove, the New menu), Add Existing User, the Invite User page with its pending list, the Sales Hierarchy tree (enable, add, drag to move, three ways to remove); a fix to the browser script's password steps | open |
 | 28 | #205 `react/settings-4` | `react/settings-3` | Unit 6: Email Accounts as Vue's (the cards, Add with the six services, Edit), Email Templates (list, New, Edit, Duplicate, Delete, the Enabled switch, the composer's Create), Telephony (the user's default medium, the Twilio and Exotel pages for managers); two fixes to the browser script (a call card's click, a page's session before a full load) | open |
+| 29 | #PENDING `react/settings-5` | `react/settings-4` | Unit 6: Assignment Rules (list, priority, enable, Duplicate, Delete, the rule view with schedule and assignees) and SLA Policies (list, switch, Duplicate, Delete, the policy view with priorities, working hours and the holiday list picker) as Vue's, without New and with conditions shown read-only (decision 4); the old pending `settings` script group retired; one fix to the browser script (the composed email's bold words) | open |
 
 ## What is verified, and as which user
 
@@ -315,6 +316,12 @@ whether to hide them.
 | `settings-4` | Telephony: Default Medium, "Not Saved", Update makes the user's row ("Document created successfully"), cleared again ("Document updated successfully") | verified | verified | verified; no Integrations section |
 | `settings-4` | Twilio and Exotel pages: the disabled state and Enable, the fields, token boxes of the password kind that open empty, Discard Changes; Enable, Update, Disable and Refresh Apps with the provider switches off (browser script, records put back) | verified | verified | not offered (verified) |
 | `settings-4` | The three pages and the Twilio page at 600 px: no sideways scroll | verified | | |
+| `settings-5` | Assignment Rules list: the row, no New, the priority select ("Assignment rule priority updated", kept after a reload), the enable switch both ways, the refusal for a rule with no users (browser script) | verified | the list and its controls are shown; a priority change is refused with "No permission for Assignment Rule …" and the select goes back (verified) | no item; the address goes to Profile (verified) |
+| `settings-5` | The rule view: the fields, schedule, assignees, both conditions read-only; edit and Save, "Description is required" with nothing saved, Unsaved Changes and Go Back, the assignee picker (add, save, remove), rename (browser script) | verified | the backend's refusal sentence in place of the form (verified) | not offered |
+| `settings-5` | Assignment rule Duplicate (the copy opens) and Delete behind Confirm Delete | verified | refused by the backend (browser script) | not offered |
+| `settings-5` | SLA Policies list: the row, no New, the switch both ways, the search from ten policies on (browser script), Duplicate (never default, the copy opens), Delete | verified | list verified; switch, Duplicate and Delete by the browser script | no item; the address goes to Profile (verified) |
+| `settings-5` | The SLA policy view: the fields, conditions read-only, Valid From, the priorities table and its modal ("Response time is required"; `2 hours` saved and shown after a reload), the working-hours table and Edit Workday ("End time must be after start time"), the holiday list picker | verified | verified (the priority change was made as this user) | not offered |
+| `settings-5` | Both lists and both views at 600 px: no sideways scroll | verified | lists and the SLA view by the browser script's screenshots | |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -919,6 +926,46 @@ The tester raised these; each was checked against the Vue source or the backend'
   page and Refresh Apps (the script does them), the HTML content type, search and Load More
   on templates (script), the Add and Edit forms at 600 px (script screenshots only), the
   Sales Manager and Sales User at 600 px.
+
+## Found in `settings-5`
+
+- **No New on either list, and conditions are shown, not edited** (decision 4, your call).
+  A new rule or policy is made by Duplicate, which copies the conditions as stored; a save
+  never sends them. Holiday lists have no editor anywhere in this stack: the picker offers
+  the lists that exist, and the dev database has none of its own.
+- **The dev database has no assignment rule, SLA policy or holiday list.** Everything on the
+  screenshots was made through the backend's own create routes by the script or the tester,
+  disabled and never default, and removed; the three lists were empty before and after.
+- **Not shown in a browser, unit tests only:** "An SLA set as default cannot be disabled"
+  (no step makes a default policy: it would time every lead no other policy matches);
+  "Please select a priority" and "All available priorities have already been added" (no
+  user can reach either, in Vue as here: DEVIATIONS 33).
+- **For Unit 8.** A Sales Manager sees the Assignment Rules list with its priority select,
+  switch, Duplicate and Delete, and the backend refuses each; opening a rule shows the
+  refusal sentence. As Vue shows them (decision 4's last paragraph). SLA: managers may do
+  everything; a Sales User sees neither page.
+- **The rule and policy views have no address of their own**, as in Vue's settings dialog:
+  a reload returns to the list.
+- **The minimised getting-started panel covers the lists' enable switches** at 1440 by 900
+  until closed (the tester had to close it): with `settings-4`'s Create button, this goes
+  to the Unit 6 review.
+- **A browser-script fault outside this milestone, fixed here.** The `activities-emails`
+  step that sends a composed email failed about one run in twelve: the script typed a space,
+  pressed Ctrl+B and typed the bold words, and the space sometimes landed inside the bold
+  mark. The email that left was exactly what the editor held, so the app is unchanged. The
+  script now types the words, selects them, presses the toolbar's Bold and checks the
+  editor before sending. Then six runs of the group passed in a row, and the full run of
+  every group passed: Administrator 426 steps, Sales Manager 388, Sales User 351.
+- **Not checked:** while fixing that, Ctrl+B on a selection made with Shift+Arrow keys did
+  not turn bold on in the script's browser. Whether that is the script's synthetic keys or
+  the editor was not looked into, and it was not tried by hand. It goes to the Unit 6
+  review's list as a question about the email editor.
+- Two of this milestone's commits do not start the browser script on their own (`e2b8b02`,
+  `c6cb247`: a script file was removed one commit before the runner stopped importing it;
+  `bcdf1f9` put it back). The other checks pass at each. Not amended, by rule 4.
+- Not exercised by hand: the Sales Manager's Delete and Duplicate refusals on a rule, the
+  rule with no users, renames, the SLA search (all by the script); the lower half of the
+  SLA view at 600 px; the Vue app side by side.
 
 ## Found for later units
 
