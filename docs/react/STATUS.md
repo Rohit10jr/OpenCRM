@@ -7,6 +7,22 @@ and open as four stacked pull requests. Sign-in, token refresh, sign-out, the pa
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
 pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Unit 6 (settings) has its shell and the General, Dashboard, Brand and Home Actions screens (25), Profile, Preferences and Defaults (26), Users, Invite User and the Sales Hierarchy (27), and Email Accounts, Email Templates and Telephony (28). Four backend questions, one question about Unit 6's scope and one about signing in after a reload are open (below). Nothing is merged.
 
+## Where the run stopped (15 Dec 2026, on your word)
+
+Stopped after the `react/realtime-1` builder handed back. `react/realtime-1` (Unit 7, first
+of three: the socket and the record events) is **built and pushed, not verified and with no
+pull request**: the supervisor has not read its diff or run its checks, and no tester has
+run it. The builder reports the four checks passing (809 unit tests) and the full browser
+run passing for the three users (441, 403 and 366 steps). Next on resuming: verify
+`realtime-1`, test it in a browser, open its pull request, then `realtime-2` (the call
+panel) and `realtime-3` (placing a call), the Unit 7 review, Unit 8 and Unit 9.
+
+One thing the builder found for you, not yet checked by the supervisor: neither backend
+announces an assignment or a like to an open record (`docinfo_update` is published for
+comments, attachments and communications only), so an assignee added by someone else shows
+on an open lead or deal only after a reload. Whether `backend_v2` should announce it is
+your call; nothing was changed in the backend.
+
 ## Needs your decision
 
 ### 1. The Timespan filter is not served by `backend_v2` (found in `react/lists-1`)
