@@ -50,7 +50,12 @@ const ICONS: Record<Exclude<SettingsIcon, 'avatar'>, LucideIcon> = {
  */
 export function SettingsLayout() {
   const { user } = useSessionUser()
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // The page the outlet draws, not the address: on a redirect the address changes first and
+  // the outlet goes on drawing the old page until the new one is matched, and that old page
+  // (Defaults, for a Sales Manager) would read what the user may not see.
+  const pathname = useRouterState({
+    select: (state) => state.matches[state.matches.length - 1]?.pathname ?? state.location.pathname,
+  })
   const groups = settingsNav(user.role)
   const redirect = settingsRedirect(pathname, user.role)
 
