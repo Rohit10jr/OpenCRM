@@ -498,6 +498,7 @@ export async function run(ctx) {
     })
 
     await step('Duplicate: the dialog offers "<name> (Copy)"; a new name → "Assignment rule duplicated", the copy opens with the same conditions (API)', async () => {
+      await open('/settings/assignment-rules', 'assignment-rules')
       await openMenu(`${ruleRow(renamedRule)} [aria-label="More for ${renamedRule}"]`)
       await clickButton('Duplicate', '[role="menu"]')
       await page.waitForSelector('[data-testid="duplicate-rule"]', { visible: true, timeout: 5000 })
@@ -714,6 +715,7 @@ export async function run(ctx) {
     })
 
     await step('a rename: the name changed and saved → "SLA policy updated", the policy under its new name (API), conditions unchanged', async () => {
+      await open('/settings/sla', 'sla-policies')
       await page.click(`${slaRow(slaName)} button`)
       await page.waitForSelector('[data-testid="sla-policy"]', { timeout: 10000 })
       await typeInto('[data-testid="sla-policy"] input[name="sla_name"]', renamedSla)
@@ -738,6 +740,9 @@ export async function run(ctx) {
     })
 
     await step('Duplicate: "<name> (Copy)" offered; a new name → "SLA policy duplicated", the copy opens, stored with the same conditions, never default (API)', async () => {
+      // A fresh page load renews the session (harness `keepSessionFresh`): the group outlasts an
+      // access token, and an expired one shows as a 401 before the app's own refresh.
+      await open('/settings/sla', 'sla-policies')
       await openMenu(`${slaRow(renamedSla)} [aria-label="More for ${renamedSla}"]`)
       await clickButton('Duplicate', '[role="menu"]')
       await page.waitForSelector('[data-testid="duplicate-sla"]', { visible: true, timeout: 5000 })
