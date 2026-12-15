@@ -41,8 +41,7 @@ export type DocPermissions = {
   create?: boolean
 }
 
-/** Under `['activities', name]`, which the tabs that add to the timeline invalidate. */
-export const activitiesKey = (doctype: string, name: string) => ['activities', name, doctype] as const
+export const activitiesKey = keys.record.activities
 
 export function useRecord(doctype: string, name: string) {
   const queryClient = useQueryClient()
@@ -73,7 +72,7 @@ export function useRecord(doctype: string, name: string) {
   })
 
   const assignees = useQuery({
-    queryKey: ['assignees', doctype, name],
+    queryKey: keys.record.assignees(doctype, name),
     queryFn: () => callGet<string[]>('crm.api.doc.get_assigned_users', { doctype, name }),
     enabled: Boolean(name) && doc.isSuccess,
   })

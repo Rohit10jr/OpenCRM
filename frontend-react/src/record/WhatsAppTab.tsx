@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
+import { keys } from '@/api/queryKeys'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from './ActivityTimeline'
 import { WhatsAppArea } from './WhatsAppArea'
@@ -35,7 +36,7 @@ export function WhatsAppTab({ doctype, name, doc }: { doctype: string; name: str
   const [reply, setReply] = useState<WhatsAppMessage | null>(null)
   const [showTemplates, setShowTemplates] = useState(false)
   const record = { doctype, name, mobileNo: doc.mobile_no }
-  const queryKey = ['whatsapp', doctype, name]
+  const queryKey = keys.record.whatsapp(doctype, name)
 
   const messages = useQuery({
     queryKey,
