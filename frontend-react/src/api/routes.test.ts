@@ -387,6 +387,18 @@ describe('resolveRoute', () => {
     ).toEqual({ method: 'POST', url: '/api/v1/email-templates/Quote/rename/', data: { new_name: 'Quote 2' } })
   })
 
+  it('renames an assignment rule and an SLA policy, and duplicates a rule by its name in the route', () => {
+    expect(
+      resolveRoute('frappe.client.rename_doc', { doctype: 'Assignment Rule', old_name: 'Web leads', new_name: 'Web' }),
+    ).toEqual({ method: 'POST', url: '/api/v1/assignment-rules/Web%20leads/rename/', data: { new_name: 'Web' } })
+    expect(
+      resolveRoute('frappe.client.rename_doc', { doctype: 'CRM Service Level Agreement', old_name: 'Gold', new_name: 'Gold 2' }),
+    ).toEqual({ method: 'POST', url: '/api/v1/service-level-agreements/Gold/rename/', data: { new_name: 'Gold 2' } })
+    expect(
+      resolveRoute('crm.api.assignment_rule.duplicate_assignment_rule', { docname: 'Web leads', new_name: 'Web leads (Copy)' }),
+    ).toEqual({ method: 'POST', url: '/api/v1/assignment-rules/Web%20leads/duplicate/', data: { new_name: 'Web leads (Copy)' } })
+  })
+
   it('sets up an email account with its data in the body, and refreshes the Twilio apps', () => {
     expect(resolveRoute('crm.api.settings.create_email_account', { data: { service: 'GMail' } })).toEqual({
       method: 'POST',

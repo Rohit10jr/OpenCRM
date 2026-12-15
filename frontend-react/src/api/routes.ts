@@ -404,15 +404,15 @@ export const ROUTES = {
     on: LINKED_DOCUMENTS,
   },
   /**
-   * `Organization.vue`'s rename, and the email account and template screens': `new_name` (and
-   * `merge`) in the body; answers the new name.
+   * `Organization.vue`'s rename, and the email account, template, assignment rule and SLA
+   * screens': `new_name` (and `merge`) in the body; answers the new name.
    */
   'frappe.client.rename_doc': {
     method: 'POST',
     route: '/api/v1/<resource>/<name>/rename/',
     resourceFrom: 'doctype',
     nameFrom: 'old_name',
-    on: [...RECORD_SCREENS, 'Email Account', 'Email Template'],
+    on: [...RECORD_SCREENS, 'Email Account', 'Email Template', 'Assignment Rule', 'CRM Service Level Agreement'],
   },
   'frappe.desk.like.toggle_like': {
     method: 'POST',
