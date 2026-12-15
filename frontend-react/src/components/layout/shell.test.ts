@@ -7,6 +7,7 @@ import {
   isOpenableRoute,
   isManager,
   shellGate,
+  showsOnboardingPanel,
   sidebarFooter,
   sidebarLinks,
   unreadLabel,
@@ -256,5 +257,20 @@ describe('shellGate (router.js guard)', () => {
   it('decides a failed read as Vue does: no CRM users, so Not Permitted', () => {
     expect(shellGate('error', true)).toBe('denied')
     expect(shellGate('error', false)).toBe('denied')
+  })
+})
+
+describe('showsOnboardingPanel (HelpModal.vue, under the Settings dialog)', () => {
+  it('draws the panel on a wide screen outside the settings pages', () => {
+    expect(showsOnboardingPanel('/leads/view', false)).toBe(true)
+    expect(showsOnboardingPanel('/deals/CRM-DEAL-0001', false)).toBe(true)
+    expect(showsOnboardingPanel('/settingsfoo', false)).toBe(true)
+  })
+
+  it('does not draw it on any settings page, nor below 640px', () => {
+    expect(showsOnboardingPanel('/settings', false)).toBe(false)
+    expect(showsOnboardingPanel('/settings/email-accounts', false)).toBe(false)
+    expect(showsOnboardingPanel('/settings/profile/email', false)).toBe(false)
+    expect(showsOnboardingPanel('/leads/view', true)).toBe(false)
   })
 })

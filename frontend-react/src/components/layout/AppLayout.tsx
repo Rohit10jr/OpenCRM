@@ -13,6 +13,7 @@ import { CallPanel } from '@/telephony/CallPanel'
 import { ClearDemoDataDialog } from './ClearDemoDataDialog'
 import {
   shellGate,
+  showsOnboardingPanel,
   sidebarFooter,
   sidebarLinks,
   type FooterEntry,
@@ -224,7 +225,7 @@ function Shell() {
         <Outlet />
       </main>
 
-      {mobile ? null : <OnboardingPanel />}
+      {showsOnboardingPanel(pathname, mobile) ? <OnboardingPanel /> : null}
       <OnboardingDialogs />
 
       {/* A call arrives without anyone clicking, so its panel cannot live on a route. */}
