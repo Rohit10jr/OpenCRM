@@ -2,34 +2,26 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSession } from '@/auth/session'
 import { keys } from '@/api/queryKeys'
+import { docinfoRefreshes, listen, socketForUser, subscribeDoc, whatsappMessageIsFor } from './events'
 import { initSocket, type CrmSocket, type SocketHandler } from './socket'
 
 /**
  * The React binding for the ported socket.
  *
  * The socket itself is framework-agnostic and stays that way — this file is the only
- * place that knows about React or about TanStack Query, which is what made the port a
- * port. Everything below is new; nothing below is reconnect logic.
+ * place that knows about React or about TanStack Query. What it does is in `events.ts`,
+ * where the unit tests reach it; nothing here is reconnect logic.
  */
 
 const SocketContext = createContext<CrmSocket | null>(null)
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
-  const { isLoggedIn } = useSession()
+  const { user } = useSession()
   const [socket, setSocket] = useState<CrmSocket | null>(null)
 
-  useEffect(() => {
-    // No session, no socket: `connect()` returns immediately without a token, and holding
-    // a dead client would make `connected` lie to anything that reads it.
-    if (!isLoggedIn) {
-      setSocket(null)
-      return
-    }
-
-    const client = initSocket()
-    setSocket(client)
-    return () => client.close()
-  }, [isLoggedIn])
+  // Keyed on the user, not on "signed in": no session, no socket, and a client is never
+  // carried from one user to the next.
+  useEffect(() => socketForUser(user, initSocket, setSocket), [user])
 
   return <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>
 }
@@ -52,37 +44,35 @@ export function useSocketEvent(event: string, handler: SocketHandler) {
 
   useEffect(() => {
     if (!socket) return
-    const stable: SocketHandler = (payload) => latest.current(payload)
-    socket.on(event, stable)
-    return () => {
-      socket.off(event, stable)
-    }
+    return listen(socket, event, () => latest.current)
   }, [socket, event])
 }
 
 /**
- * Keep one document live: subscribe on mount, unsubscribe on unmount, and refetch it when
- * the server says it changed.
- *
- * `doc_unsubscribe` on unmount is not just tidiness — the socket replays its subscription
- * set on every reconnect, so a subscription left behind is replayed forever, and after a
- * few navigations a reconnect would re-subscribe to every record the user ever opened.
+ * What `Activities.vue` does with the socket while a lead or a deal is open: subscribe to the
+ * record, refresh it on its `docinfo_update` (every key, each refreshing what it changes;
+ * VUE_DIVERGENCES 65), and reload its WhatsApp conversation on a `whatsapp_message` for it.
+ * Off for the record screens Vue gives no activities (contact, organization).
  */
-export function useDocSubscription(doctype: string, name: string | undefined) {
+export function useRecordEvents(doctype: string, name: string, enabled: boolean) {
   const socket = useSocket()
   const queryClient = useQueryClient()
+  const live = enabled && Boolean(name)
 
   useEffect(() => {
-    if (!socket || !name) return
-    socket.emit('doc_subscribe', doctype, name)
-    return () => {
-      socket.emit('doc_unsubscribe', doctype, name)
-    }
-  }, [socket, doctype, name])
+    if (!socket || !live) return
+    return subscribeDoc(socket, doctype, name)
+  }, [socket, live, doctype, name])
 
-  useSocketEvent('docinfo_update', () => {
-    if (!name) return
-    queryClient.invalidateQueries({ queryKey: keys.doc.one(doctype, name) })
-    queryClient.invalidateQueries({ queryKey: ['activities', name] })
+  useSocketEvent('docinfo_update', (payload) => {
+    if (!live) return
+    for (const queryKey of docinfoRefreshes(payload, doctype, name)) {
+      void queryClient.invalidateQueries({ queryKey })
+    }
+  })
+
+  useSocketEvent('whatsapp_message', (payload) => {
+    if (!live || !whatsappMessageIsFor(payload, doctype, name)) return
+    void queryClient.invalidateQueries({ queryKey: keys.record.whatsapp(doctype, name) })
   })
 }

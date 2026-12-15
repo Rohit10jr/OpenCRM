@@ -37,7 +37,7 @@ import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { DeleteLinkedDocDialog } from '@/list/DeleteDialogs'
 import { useStatuses } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
-import { useDocSubscription } from '@/realtime/useSocket'
+import { useRecordEvents } from '@/realtime/useSocket'
 import { ActivityTimeline, EmptyState, useTimelineReload } from './ActivityTimeline'
 import { CallLogModal, NoteModal, TaskModal } from './activityModals'
 import { callTabEntries, sortByModified } from './activityTabs'
@@ -167,7 +167,7 @@ export function RecordScreen({
   convertToDeal?: boolean
 }) {
   const record = useRecord(doctype, name)
-  useDocSubscription(doctype, name)
+  useRecordEvents(doctype, name, record.hasActivities)
   const { statuses, getStatus } = useStatuses(statusDoctype)
   const { user: sessionUser } = useSession()
   const navigate = useNavigate()
