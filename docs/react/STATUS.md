@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/settings-2` (Unit 6, second of five).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/settings-3` (Unit 6, third of five).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Unit 6 (settings) has its shell and the General, Dashboard, Brand and Home Actions screens (25), and Profile, Preferences and Defaults (26). Four backend questions and one question about Unit 6's scope are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Unit 6 (settings) has its shell and the General, Dashboard, Brand and Home Actions screens (25), Profile, Preferences and Defaults (26), and Users, Invite User and the Sales Hierarchy (27). Four backend questions and one question about Unit 6's scope are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -194,6 +194,7 @@ whether to hide them.
 | 24 | #201 `react/pages-5` | `react/pages-4` | Unit 5's review fixes: Mark all as read shows at once and reads the list once; a record name in an address is always its own record type's route; the dashboard's Refresh follows the filters shown | open |
 | 25 | #202 `react/settings-1` | `react/pages-5` | Unit 6: the settings menu by role as Vue's, `/settings`, a hidden page's address goes to the user's first page, ERPNext removed; General, Dashboard (new), Brand with uploads, Home Actions as the user menu's rows | open |
 | 26 | #203 `react/settings-2` | `react/settings-1` | Unit 6: Profile as Vue's (the name on one line, Emails & Signature, the password row), Preferences (language and time zone), Defaults (System Settings); the signature no longer copies the composer's wrapped signature into the user's own | open |
+| 27 | `react/settings-3` | `react/settings-2` | Unit 6: Users as Vue's (roles, remove, the New menu), Add Existing User, the Invite User page with its pending list, the Sales Hierarchy tree (enable, add, drag to move, three ways to remove); a fix to the browser script's password steps | open |
 
 ## What is verified, and as which user
 
@@ -285,6 +286,10 @@ whether to hide them.
 | `settings-2` | Profile: the name edited on one line (Esc saves nothing; Enter or Ctrl+S saves, stored as first word and the rest), the Password row opens the dialog. Emails & Signature: a signature with bold text saved once, not nested after more saves, shown in the composer on a lead; the profile pages never read the composer's signature route; the Add Email picker | verified (picker empty: no outgoing account exists; the script adds and removes a row) | verified (picker empty, as the backend lists them no account) | verified (same) |
 | `settings-2` | Preferences: a time zone and a language saved with Vue's toast and a reload; no text changes with the language | verified | verified | verified |
 | `settings-2` | Defaults: a field changed, saved with Vue's toast and kept | verified | no item; `/settings/defaults` goes to Profile with no System Settings request (verified) | same (verified) |
+| `settings-3` | Users: the list without Administrator, role labels, the New menu, Remove asks for confirmation; a role change, a removal and Add Existing User on throwaway users (browser script) | verified (offered Admin, Manager, Sales User) | verified (offered Sales User only; the backend refuses the other two with its own sentence) | no item; `/settings/users` goes to Profile (verified) |
+| `settings-3` | Invite User: an existing user and an already invited address give Vue's sentences; Send Invites shows the toast, empties the box and lists the pending row with its role; the row deleted | verified (invites as any role) | verified (Sales User only) | no item; the backend answers 403 "Not permitted" (verified) |
+| `settings-3` | Sales Hierarchy: the empty state and Enable; Disable with its confirmation; the tree, Add Users, drag to move, move to top level, the three ways to remove (browser script, on throwaway users) | verified | Enable offered, no Disable; the tree read-only (verified) | no item (verified) |
+| `settings-3` | A newly invited user changes their password with the getting-started panel open (browser script) | verified, as a throwaway user | | |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -808,6 +813,47 @@ The tester raised these; each was checked against the Vue source or the backend'
 - Not exercised in a browser: the photo on this page (covered in Unit 4's group), a
   submitted password change from this row, a refused save's message, the other Defaults
   fields, adding a send-from row by hand.
+
+## Found in `settings-3`
+
+- **The browser script's password steps had failed since `react/pages-4`, unseen.** The
+  getting-started panel announced itself as a dialog, so for a newly invited user the
+  script's "Update" click looked in the panel and timed out. The Change Password dialog
+  itself worked. No run between `pages-4` and here included the `passwords` group, so pull
+  requests 23 to 26 each have the failing step; it is fixed here (the panel is a plain
+  panel, as Frappe's; the script names the dialog it clicks in). The same loose selector
+  let one checklist step ("the dialog is not Loading…") look at the panel instead of the
+  Create Lead dialog: that step's earlier passes proved less than they said.
+  **From here every milestone's run includes every group built so far.**
+- **The getting-started panel covers the right edge of a settings page** at 1440 px,
+  including Profile's Change Password button, until it is minimised or closed. In Vue,
+  Settings is a dialog over the whole app, so this follows from React's settings being
+  pages (VUE_DIVERGENCES 18). The checklist's own "Setup your password" step opens the
+  dialog directly. Options: leave it; open the panel minimised on settings pages; give
+  settings pages a right margin while the panel is open. Not changed. Your word, or Unit
+  9's list.
+- **Add Existing User takes typed addresses.** Vue's dialog offers only users from the
+  directory, which on this backend holds CRM users only, who are then filtered out: in Vue
+  the dialog can add no one. React's accepts a typed address of an existing non-CRM user
+  (VUE_DIVERGENCES 62, DEVIATIONS 31). Say so if you want Vue's behaviour instead.
+- **An invitation is recorded and the page says "Invitations sent successfully" even when
+  no email can go out**: with no default outgoing email account the backend's mail task
+  fails afterwards ("Please setup default outgoing Email Account…"). As Vue would show.
+  Setting up that account is yours (`OWNER_TASKS.md`).
+- An invalid address typed among valid ones is dropped without a message, as Vue.
+- A Sales Manager is offered only Sales User in the role menu; the brief had said Vue
+  offers all three. frappe-ui applies the option's condition itself (DEVIATIONS 31).
+- A Sales Manager can enable the hierarchy but has no Disable on screen, as Vue; the
+  backend lets them switch it off.
+- `backend_v2` allows 20 password updates by link an hour per address; repeated runs of
+  the `passwords` group hit it.
+- Commit `b1b39de` does not build alone (it removed a file its successor `6f75ee7` stops
+  importing).
+- The container restarted once during this milestone; the services were started again and
+  the data was intact.
+- Not exercised by hand: a role change and a removal on a real user, the hierarchy's add,
+  drag and remove (the script does them on throwaway users), the search and role filter
+  above ten users (unit-tested), an accepted invitation from this page.
 
 ## Found for later units
 
