@@ -168,6 +168,7 @@ export async function run(ctx) {
     throw new Error(`the catcher received no email "${subject}"`)
   }
   const html = (email) => email.parts.find((part) => part.type === 'text/html')?.text ?? ''
+  let composedHtml = ''
 
   const removeAccount = async (session) => {
     const rows = await session.request('GET', `/api/v1/email-accounts/?filters=${q({ name: account })}&fields=${q(['name'])}`)
@@ -344,6 +345,7 @@ export async function run(ctx) {
       if (removers.length !== 2) throw new Error(`${removers.length} remove buttons`)
       await removers[1].click()
       await fileChips(1)
+      composedHtml = await page.$eval('[data-testid="email-box"] .ProseMirror', (el) => el.innerHTML)
       await shot(page, 'lead-email-compose')
     })
 
@@ -369,7 +371,12 @@ export async function run(ctx) {
       if (!addressesOf(email.headers['x-verify-envelope-to']).includes(addr('bcc'))) throw new Error('the Bcc address was not sent to')
       const body = html(email)
       for (const part of [`${tag} body`, '<strong>bold part</strong>', `${tag} signature`]) {
-        if (!body.includes(part)) throw new Error(`the sent body lacks "${part}"`)
+        if (!body.includes(part)) {
+          // What left and what the editor held, so an intermittent miss can be read, not guessed.
+          const at = body.indexOf('bold')
+          const sent = at === -1 ? body.slice(0, 400) : body.slice(Math.max(0, at - 150), at + 150)
+          throw new Error(`the sent body lacks "${part}"; sent: ${JSON.stringify(sent)}; the editor held: ${JSON.stringify(composedHtml)}`)
+        }
       }
       if (!email.parts.some((part) => part.filename === path.basename(attachment) && part.text.includes(`${tag} attached text`))) {
         throw new Error('the file was not attached')
