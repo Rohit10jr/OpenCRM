@@ -183,6 +183,11 @@ through the same field list as creating.
 draws them (entry 63), a template's name is renamed on Edit, and the shared form is left with
 SLA and Lead Syncing.
 
+**Update (`react/settings-5`):** SLA Policies has its own page as Vue draws it (entry 64); the
+shared form named a field the model does not have (`service_level`, not `sla_name`). The shared
+form now serves Lead Syncing alone, which has no menu entry, as in Vue, and is left as it was
+until the owner decides whether it is built.
+
 **Us:** *Diverge.* The shared form is the right trade for six screens that are the same
 shape, and it is why editing arrived on all of them in one change rather than six.
 
@@ -1335,3 +1340,51 @@ Integrations section; Templates and Telephony for everyone). What a user notices
 * **No `email_account_created` telemetry** is sent.
 
 **Us:** *Diverge, small* (`react/settings-4`).
+
+## 64. Assignment Rules and SLA Policies: what differs from Vue
+
+**Where:** `frontend-react/src/pages/settings/AssignmentRules.tsx`, `SlaPolicies.tsx`,
+`rulesUi.tsx`, `assignmentRules.ts`, `slaPolicies.ts`; Vue: `Settings/AssignmentRules/*`,
+`Settings/Sla/*`.
+
+The two steps of each page (list, one rule or policy), the columns, the priority select, the
+switches and their refusals, the Duplicate dialogs, Delete behind Confirm Delete, the fields,
+the schedule, routing and assignees, the priorities and working-hours tables with their modals,
+the holiday list picker, "Not Saved", the validation sentences and the toasts are Vue's, and who
+sees each page is Vue's (`isManager()`). The condition builder is not built (PLAN §5, the owner
+has it), so what a user notices:
+
+* **No New on either list.** Vue's New needs an assign condition (a rule) or the builder (a
+  policy). An existing rule or policy is edited; a new one is made by Duplicate, which copies the
+  conditions as stored.
+* **Conditions are shown, not edited.** Each rule's Assignment and Unassignment Condition and each
+  policy's conditions are shown as the stored expression, as Vue's "Old Condition" shows one, with
+  the line "Conditions are edited in the Vue app for now." A save never sends them: only the
+  ordinary fields that changed go, so the stored conditions stay byte for byte as they were.
+  Vue's "Assign condition is required" and its other condition checks are not asked, and there is
+  no "I understand, add conditions" or Confirm Overwrite.
+* **No Frappe Desk links.** Vue's "desk" link, "Create New Holiday List" and each holiday list's
+  edit button open Frappe Desk, which this stack has not. The holiday list is chosen from the
+  lists that exist.
+* **A refused save shows the backend's sentence and stops.** Vue shows the refusal and then
+  "Assignment rule updated" (or "SLA policy updated") all the same.
+* **A refused priority or switch change goes back** to the stored value; Vue's list keeps the
+  value it was refused.
+* **A Sales Manager opening a rule** sees the backend's sentence ("No permission for Assignment
+  Rule …") in place of the form; Vue opens an empty view. The list, from `summary/`, is the same.
+* **The "Last" marker shows** beside the assignee the rule last assigned to (`last_user`). Vue's
+  view reads a `lastUser` it never fills, so its marker never shows.
+* **Unsaved Changes also asks when the page is left through the app** (another settings page,
+  the sidebar), not only from the back button and on closing the tab. Vue's settings dialog cannot
+  be closed by a click outside while there are changes, but its menu drops them without asking.
+* **The priority modal's Delete removes the row being edited.** Vue's removes the last row (it
+  looks the row up by a copy).
+* **The working-hours times** are shown as `09:00 AM` whatever the browser's language; Vue uses
+  the browser's own time format.
+* **The days of a rule are stored in the week's order**, so switching a day off and on again
+  leaves the rule unchanged ("Not Saved" goes away); Vue counts the new order as a change.
+* **No `assignment_rule_toggled` telemetry** is sent.
+
+**Us:** *Diverge, small* (`react/settings-5`); the first three follow from PLAN §5 and UNIT6
+decision 4, and go when the condition builder is built.
+
