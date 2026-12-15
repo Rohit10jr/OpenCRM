@@ -229,7 +229,7 @@ whether to hide them.
 | 27 | #204 `react/settings-3` | `react/settings-2` | Unit 6: Users as Vue's (roles, remove, the New menu), Add Existing User, the Invite User page with its pending list, the Sales Hierarchy tree (enable, add, drag to move, three ways to remove); a fix to the browser script's password steps | open |
 | 28 | #205 `react/settings-4` | `react/settings-3` | Unit 6: Email Accounts as Vue's (the cards, Add with the six services, Edit), Email Templates (list, New, Edit, Duplicate, Delete, the Enabled switch, the composer's Create), Telephony (the user's default medium, the Twilio and Exotel pages for managers); two fixes to the browser script (a call card's click, a page's session before a full load) | open |
 | 29 | #206 `react/settings-5` | `react/settings-4` | Unit 6: Assignment Rules (list, priority, enable, Duplicate, Delete, the rule view with schedule and assignees) and SLA Policies (list, switch, Duplicate, Delete, the policy view with priorities, working hours and the holiday list picker) as Vue's, without New and with conditions shown read-only (decision 4); the old pending `settings` script group retired; one fix to the browser script (the composed email's bold words) | open |
-| 30 | #PENDING `react/settings-6` | `react/settings-5` | Unit 6, the review's fix: the getting-started panel is not drawn on settings pages and comes back as it was on leaving them; the review's results in this file | open |
+| 30 | #207 `react/settings-6` | `react/settings-5` | Unit 6, the review's fix: the getting-started panel is not drawn on settings pages and comes back as it was on leaving them; the review's results in this file | open |
 
 ## What is verified, and as which user
 
