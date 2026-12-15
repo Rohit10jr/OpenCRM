@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 15 Dec 2026, after `react/settings-5` (Unit 6, fifth of five; the unit's review comes next).
+Rewritten after every milestone. Last update: 15 Dec 2026, after `react/settings-6` (Unit 6 is built and reviewed; Unit 7, realtime, is next).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -229,6 +229,7 @@ whether to hide them.
 | 27 | #204 `react/settings-3` | `react/settings-2` | Unit 6: Users as Vue's (roles, remove, the New menu), Add Existing User, the Invite User page with its pending list, the Sales Hierarchy tree (enable, add, drag to move, three ways to remove); a fix to the browser script's password steps | open |
 | 28 | #205 `react/settings-4` | `react/settings-3` | Unit 6: Email Accounts as Vue's (the cards, Add with the six services, Edit), Email Templates (list, New, Edit, Duplicate, Delete, the Enabled switch, the composer's Create), Telephony (the user's default medium, the Twilio and Exotel pages for managers); two fixes to the browser script (a call card's click, a page's session before a full load) | open |
 | 29 | #206 `react/settings-5` | `react/settings-4` | Unit 6: Assignment Rules (list, priority, enable, Duplicate, Delete, the rule view with schedule and assignees) and SLA Policies (list, switch, Duplicate, Delete, the policy view with priorities, working hours and the holiday list picker) as Vue's, without New and with conditions shown read-only (decision 4); the old pending `settings` script group retired; one fix to the browser script (the composed email's bold words) | open |
+| 30 | #PENDING `react/settings-6` | `react/settings-5` | Unit 6, the review's fix: the getting-started panel is not drawn on settings pages and comes back as it was on leaving them; the review's results in this file | open |
 
 ## What is verified, and as which user
 
@@ -336,6 +337,7 @@ whether to hide them.
 | `settings-5` | SLA Policies list: the row, no New, the switch both ways, the search from ten policies on (browser script), Duplicate (never default, the copy opens), Delete | verified | list verified; switch, Duplicate and Delete by the browser script | no item; the address goes to Profile (verified) |
 | `settings-5` | The SLA policy view: the fields, conditions read-only, Valid From, the priorities table and its modal ("Response time is required"; `2 hours` saved and shown after a reload), the working-hours table and Edit Workday ("End time must be after start time"), the holiday list picker | verified | verified (the priority change was made as this user) | not offered |
 | `settings-5` | Both lists and both views at 600 px: no sideways scroll | verified | lists and the SLA view by the browser script's screenshots | |
+| `settings-6` | The getting-started panel: shown on Leads, absent on every settings page tried, back and still minimised on leaving; Add Account's Create button uncovered at 1440 by 900; "Setup your password" still opens its dialog and "Invite your team" still goes to Invite User | verified | verified | verified (no Invite step for this user) |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -561,6 +563,15 @@ their shape; no edit under `frontend/`, `backend/` or `backend_v2/`, no old addr
 dependency, no attribution in 61 commits; template and signature HTML sanitised; provider
 secrets sent only when typed; the browser groups' expected refusals exact and their
 clean-ups complete.
+
+After the fix the full browser run passed for the three users: Administrator 427 steps,
+Sales Manager 389, Sales User 352.
+
+One more answer, asked of the builder: tables inside a record always edit in their cells in
+React, where Vue asks the table's stored `editable_grid` setting. The products table's
+setting is on, so the two agree there; the one table type whose setting is off (`CRM
+Dropdown Item`) was not checked for whether a record screen ever draws it. For Unit 9's
+list.
 
 It did not check: the SLA view's priority and working-hours editing, the hierarchy's drag
 and drop, the Dashboard settings' currency flow and the template form line by line; any
