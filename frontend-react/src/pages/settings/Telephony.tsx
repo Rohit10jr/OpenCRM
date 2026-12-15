@@ -295,22 +295,22 @@ function ProviderPage({
   return (
     <SettingsPage
       title={
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
-            className="-ml-1 flex items-center gap-1 text-lg font-semibold text-ink-gray-8 hover:opacity-70"
+            className="-ml-1 flex items-center gap-1 whitespace-nowrap text-lg font-semibold text-ink-gray-8 hover:opacity-70"
             onClick={onBack}
             data-testid="telephony-back"
           >
             <ChevronLeft className="h-5 w-5" />
             {title}
           </button>
-          {enabled && doc.dirty ? <Badge label="Not Saved" theme="amber" /> : null}
+          {enabled && doc.dirty ? <Badge label="Not Saved" theme="amber" className="whitespace-nowrap" /> : null}
         </div>
       }
       actions={
         enabled && !doc.query.isFetching ? (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2" data-testid="provider-actions">
             {doc.dirty ? (
               <Button variant="subtle" onClick={() => void doc.reload()}>
                 Discard Changes
