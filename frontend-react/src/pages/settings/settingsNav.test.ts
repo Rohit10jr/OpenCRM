@@ -69,6 +69,12 @@ describe('settingsRedirect', () => {
     expect(settingsRedirect('/settings/telephony/', 'Sales User')).toBeNull()
   })
 
+  it('leaves Profile\'s Emails & Signature page to every user', () => {
+    for (const role of ['Sales User', 'Sales Manager', 'System Manager']) {
+      expect(settingsRedirect('/settings/profile/email', role)).toBeNull()
+    }
+  })
+
   it('leaves an address the list never names to the router', () => {
     expect(settingsRedirect('/settings/erpnext', 'System Manager')).toBeNull()
     expect(settingsRedirect('/settings/whatsapp', 'Sales User')).toBeNull()
