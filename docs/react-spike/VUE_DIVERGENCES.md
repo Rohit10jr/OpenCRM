@@ -176,6 +176,9 @@ lines, and `EmailTemplate/`, `Sla/`, `Hierarchy/`, `LeadSyncing/`, `AssignmentRu
 list-and-dialog. `DoctypeListSettings` is one component behind all six, and editing goes
 through the same field list as creating.
 
+**Update (`react/settings-3`):** the Sales Hierarchy has left the shared form for its own page
+(entry 62); the shared form named a field the model does not have.
+
 **Us:** *Diverge.* The shared form is the right trade for six screens that are the same
 shape, and it is why editing arrived on all of them in one change rather than six.
 
@@ -1148,8 +1151,9 @@ every page load until the user has finished are Vue's. What a user notices:
   saved; Vue keeps showing it.
 * **The two intermediate dialogs (Convert lead to deal, Change deal status) have no video.** Vue
   plays `/assets/crm/videos/*.mov`, which neither backend serves; there, the player is empty.
-* **Invite your team opens Settings → Users with its invitation dialog**, React's settings being
-  pages (entry 18); Vue opens the settings dialog on Invite User.
+* **Invite your team opens the Invite User page**, `/settings/invite`, React's settings being
+  pages (entry 18); Vue opens the settings dialog on Invite User. (Until `react/settings-3` it
+  opened an invitation dialog on Users.)
 * **The help centre's articles open this app's screens at the root** (`/leads/view/list`), where
   Vue's open them under `/crm`; the app is served from the root (entry 15).
 * **Icons are this app's set** (entry 21), the banner's steps icon included.
@@ -1241,3 +1245,41 @@ option lists from the doctype meta, and the toasts are Vue's. What a user notice
   this backend does the same; reported to the owner (DEVIATIONS 30).
 
 **Us:** *Diverge, small* (`react/settings-2`).
+
+## 62. Users, Add Existing User, Invite User and Sales Hierarchy: what differs from Vue
+
+**Where:** `frontend-react/src/pages/settings/Users.tsx`, `AddExistingUserModal.tsx`,
+`InviteUser.tsx`, `Hierarchy.tsx`, `people.ts`, `hierarchy.ts`, `SettingsEmptyState.tsx`; Vue:
+`Settings/Users.vue`, `Modals/AddExistingUserModal.vue`, `Controls/MultiSelectUserInput.vue`,
+`Settings/InviteUserPage.vue`, `Settings/Hierarchy/*`, `stores/users.js`, and frappe-ui 1.0.0-rc.2's
+`Dropdown`/`Menu`.
+
+The lists, labels, descriptions, role options, icons, menus, confirmations, empty states, toasts
+and sentences are Vue's, and who sees what is Vue's: the role menu applies its options' conditions
+as frappe-ui's Dropdown does (`Menu/utils.ts`, `shouldRenderOption`), so a Sales Manager is offered
+Sales User alone, though `Users.vue`'s own filter keeps all three; the Admin button with "Cannot
+change role of user with Admin access" shows on every System Manager's row to any manager, an
+admin included, as Vue's condition (`isManager() && role == 'System Manager'`) reads. What a user
+notices:
+
+* **Add Existing User takes typed addresses.** Vue's box offers only the users directory's
+  addresses that are not CRM users; on this backend the directory it reads holds CRM users alone
+  (`users/directory/` without `include_all`), so its list is always "No results found" and nothing
+  can be added. Here a typed address is offered as the choice (Enter or a click), checked with
+  Vue's "{0} is an invalid email address"; a CRM user's address is not offered ("No results
+  found"), and one in a comma list says "email already exists", Vue's sentence for an address
+  chosen twice. The backend's own sentence shows if it refuses (an address with no account).
+* **Invite User is a page**, `/settings/invite` (entry 18); Users' "Invite New User" goes there.
+  As in Vue, after Send Invites the box keeps its text while the list of addresses, the role and
+  the error are reset.
+* **A refused delete of a pending invitation shows the backend's sentence**; Vue's list resource
+  says nothing.
+* **The hierarchy tree is not replaced by a spinner on every reload** after a change, as Vue's
+  is; it shows a spinner only on the first read.
+* **The tree's connectors are one line down each branch**, not Vue's rounded elbows per row.
+* **The drag works with the browser's own drag and drop**, as Vue's; there is no keyboard way to
+  reparent, as in Vue. Move to top level is in each row's menu.
+* **A row's actions also show on keyboard focus**, not only on hover.
+* **No `user_invited` telemetry** is sent.
+
+**Us:** *Diverge, small* (`react/settings-3`).

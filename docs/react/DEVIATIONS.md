@@ -663,3 +663,28 @@ the owner).
 - **Why:** an address keeps the shell's rule (a page can be linked and reloaded). The rest is what
   the backend answers.
 - **Status:** Done; the stale `full_name` is with the owner.
+
+
+## 31. People: Add Existing User by typed address, the role menu for a Sales Manager, and the browser steps
+
+- **Date, milestone:** 15 Dec 2026, `react/settings-3`.
+- **Plan said:** the brief, from the inventory: Add Existing User "emails are typed and
+  validated, existing CRM users refused client-side as Vue does"; Users "Vue shows all three role
+  options to a Sales Manager (its condition is defeated)"; the Admin button "for a Sales Manager
+  looking at a System Manager", "disabled"; the hierarchy's Sales Manager "Enable/Disable
+  allowed"; the `passwords` group "invites and accepts through the Users page's dialog".
+- **Done:** read from the code. Vue's Add Existing box picks from a list that is always empty on
+  this backend; React takes typed addresses (VUE_DIVERGENCES 62), refusing a CRM user's address by
+  not offering it ("No results found", Vue's sentence for that search). frappe-ui's Dropdown
+  applies the role options' conditions, so a Sales Manager is offered Sales User alone; the
+  browser group checks the backend's refusals of the other two through the API. The Admin button
+  shows to any manager on a System Manager's row and is a plain button with a tooltip, not a
+  disabled one, as Vue's. Vue offers a Sales Manager Enable but not Disable (Disable is
+  `canEdit`); the group checks the button is absent and that the backend lets them turn it off
+  (API). The `passwords` group invites through the API, so it had nothing to move; the mail
+  source it opens is now shared (`mail-source.mjs`). The group's throwaway accounts are made
+  through backend_v2's shell (DEVIATIONS 6), as no route creates an account with a role.
+- **Why:** the code wins over the inventory; building Vue's Add Existing box exactly would ship
+  a dialog that can add no one.
+- **Status:** Done; the Add Existing difference is for the owner to confirm.
+
