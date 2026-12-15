@@ -16,7 +16,6 @@ const SocketContext = createContext<CrmSocket | null>(null)
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
   const { isLoggedIn } = useSession()
-  const queryClient = useQueryClient()
   const [socket, setSocket] = useState<CrmSocket | null>(null)
 
   useEffect(() => {
@@ -27,15 +26,10 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       return
     }
 
-    const client = initSocket(() => {
-      // The server does not know our query keys, so a `refetch_resource` frame cannot name
-      // one. Refetching every document is the conservative read of "something you cached
-      // is stale" — and it is rare enough that being broad costs nothing.
-      queryClient.invalidateQueries({ queryKey: keys.doc.all })
-    })
+    const client = initSocket()
     setSocket(client)
     return () => client.close()
-  }, [isLoggedIn, queryClient])
+  }, [isLoggedIn])
 
   return <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>
 }

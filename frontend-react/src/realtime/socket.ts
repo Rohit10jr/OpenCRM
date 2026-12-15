@@ -7,21 +7,26 @@ import { getAccessToken, refreshAccessToken } from '@/auth/tokens'
  * backoff, full jitter, re-subscribe, refresh-once-per-delayed-attempt — was written and
  * tested in phase 6 and is load-bearing; `CLAUDE.md` rule 6 says not to reimplement it
  * from memory, and this does not. The comments below are the originals because each one
- * records a decision or a trap.
+ * records a decision or a trap. `socket.test.ts` is Vue's `socket.test.js`, ported.
  *
  * Frappe pushes over socket.io, Django Channels speaks raw WebSocket, and there is no way
  * to keep the socket.io client. That is the second sanctioned frontend deviation, after
  * the JWT interceptor.
  *
- * **One thing that had to change for React**, and only one: the Vue version reached into
- * `frappe-ui`'s resource caches to service `refetch_resource`. There are no such caches
- * here, so the frame is handed to an `onRefetchResource` callback and the React binding
- * decides what to invalidate. The socket stays framework-agnostic, which is what let it
- * be ported rather than rewritten.
+ * Two changes from the Vue version:
+ *
+ * - `refetch_resource` is not special. Vue's client reloaded a frappe-ui cached resource
+ *   for it; nothing in backend_v2 publishes it (UNIT7 decision 3), so it is an ordinary
+ *   event that nothing listens to.
+ * - A client that was closed stays closed. In Vue a refresh still in flight when the
+ *   client is closed (signing out) connects again once it answers; here it does not, so a
+ *   closed client never opens a socket with the next user's token. A socket still
+ *   connecting when the client closes is closed once it opens, not at once: the browser
+ *   logs the address of a socket closed mid-handshake, and the address carries the token.
  */
 
 /**
- * Matches `CLOSE_UNAUTHENTICATED` in backend/crm_app/consumers.py.
+ * Matches `CLOSE_UNAUTHENTICATED` in backend_v2/notifications/consumers.py.
  *
  * Rarely seen, and that is deliberate on the server's side: it closes *before* accepting,
  * so a rejected handshake arrives here as an HTTP failure and a generic 1006, not as this
@@ -69,9 +74,7 @@ function subscriptionKey(args: unknown[]) {
   return JSON.stringify([String(args[0]), String(args[1])])
 }
 
-export function initSocket(
-  onRefetchResource?: (cacheKey: unknown) => void,
-): CrmSocket {
+export function initSocket(): CrmSocket {
   const handlers = new Map<string, SocketHandler[]>()
   /** doc subscriptions to replay after a reconnect, as JSON `[doctype, name]` */
   const subscriptions = new Set<string>()
@@ -98,6 +101,7 @@ export function initSocket(
   }
 
   function connect() {
+    if (closedByUs) return
     const token = getAccessToken()
     if (!token) {
       // Not logged in yet. The login flow calls `initSocket` again once tokens exist.
@@ -126,14 +130,6 @@ export function initSocket(
         return
       }
       if (!frame?.event) return
-
-      // The server's way of saying "this cached query is stale". In Vue this reached into
-      // frappe-ui's resource caches; here the binding invalidates a query key.
-      if (frame.event === 'refetch_resource') {
-        const key = (frame.message as { cache_key?: unknown } | undefined)?.cache_key
-        if (key) onRefetchResource?.(key)
-        return
-      }
       dispatch(frame.event, frame.message)
     }
 
@@ -165,7 +161,7 @@ export function initSocket(
   }
 
   function scheduleReconnect() {
-    if (reconnectTimer) return
+    if (reconnectTimer || closedByUs) return
     // Exponential with full jitter: without the jitter, every tab in every browser
     // reconnects on the same tick after a backend restart.
     const delay = Math.min(BASE_DELAY * 2 ** attempts, MAX_DELAY)
@@ -223,6 +219,14 @@ export function initSocket(
     close() {
       closedByUs = true
       if (reconnectTimer) clearTimeout(reconnectTimer)
+      // Closing a socket that is still connecting makes the browser log a warning with its
+      // address, and so the token, in the console. Let it open, then close it.
+      if (ws?.readyState === WebSocket.CONNECTING) {
+        const connecting = ws
+        connecting.onopen = () => connecting.close()
+        connecting.onmessage = null
+        return
+      }
       ws?.close()
     },
 
