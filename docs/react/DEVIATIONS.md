@@ -738,3 +738,28 @@ the owner).
 - **Why:** set-up through the routes the app itself uses; no step may change how real leads are
   assigned or timed; a sentence no user can reach cannot be shown in a browser.
 - **Status:** Done.
+
+## 34. Realtime: the client stays closed, no `refetch_resource`, and an assignment's event from the shell
+
+- **Date, milestone:** 15 Dec 2026, `react/realtime-1`.
+- **Plan said:** the brief: the socket client is Vue's `socket.js` "confirmed line by line" with
+  its test cases ported; browser step (c): "Administrator assigns the lead to someone through the
+  API → the open record's assignees show it without a reload"; step (e) and the bell step as
+  written; the other user is Administrator.
+- **Done:** three changes to the port, each with a test that fails without it: a closed client
+  never connects again (in Vue a token refresh still in flight when the client is closed connects
+  once it answers, with whatever token is then stored); a socket still in its handshake when the
+  client closes is closed once it opens (the browser logs the address of a socket closed
+  mid-handshake, and the address carries the access token; the development build's double mount
+  did this on every page load); `refetch_resource` is an ordinary event with no listener (UNIT7
+  decision 3). In the browser, step (c) is two steps: the assignment through the API is checked to
+  send no event (backend_v2, like `backend/`, writes no Assignment comment, so nothing publishes
+  `docinfo_update` with the key `assignments`), and then that event is published from the backend's
+  shell with the payload `activities/signals.py` gives it, and the assignees show the new assignee.
+  The other user is the Sales Manager when the signed-in user is Administrator (no one is notified
+  of their own mention). The step that proves sign-out closes the socket publishes an event to the
+  user afterwards and sees no frame reach the tab: the browser reports no close for a socket whose
+  page was replaced.
+- **Why:** a token must not reach a log (UNIT7 decision 1); the brief's step (c) assumed a
+  publisher that does not exist, and the backend is not changed (rule 17).
+- **Status:** Done. The missing publisher is reported to the owner, not built.
