@@ -53,7 +53,7 @@ export function ChangePasswordDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Change Password">
+      <DialogContent title="Change Password" data-testid="change-password-dialog">
         <div className="flex flex-col gap-4">
           <PasswordInput
             name="current-password"

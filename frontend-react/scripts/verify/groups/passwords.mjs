@@ -138,9 +138,15 @@ async function waitForToast(page, text) {
   await new Promise((resolve) => setTimeout(resolve, 700))
 }
 
+/**
+ * The Change Password dialog itself. A new user (the invitee) has the getting-started panel open
+ * beside the page, so "the dialog" is named, never taken as the first one on the page.
+ */
+const CHANGE_DIALOG = '[data-testid="change-password-dialog"]'
+
 async function closeDialog(page) {
   await page.keyboard.press('Escape')
-  await page.waitForFunction(() => !document.querySelector('[role="dialog"]'), { timeout: 10000 })
+  await page.waitForFunction((sel) => !document.querySelector(sel), { timeout: 10000 }, CHANGE_DIALOG)
 }
 
 /** Clicks the button whose text is `label`, inside `scope` (a selector) when given. */
@@ -189,7 +195,7 @@ const tokenUser = (page) =>
  */
 async function leaveSignedOut(page, base) {
   if (await page.$('button[aria-label="User menu"]')) {
-    if (await page.$('[role="dialog"]')) await closeDialog(page)
+    if (await page.$(CHANGE_DIALOG)) await closeDialog(page)
     await signOut(page)
     return
   }
@@ -227,10 +233,10 @@ async function choosePassword(page, password) {
 async function fillChangePassword(page, base, { current, next }) {
   await page.goto(`${base}/settings/profile`, { waitUntil: 'domcontentloaded' })
   await clickButton(page, 'Change Password')
-  await page.waitForSelector('[role="dialog"] input[name="current-password"]', { timeout: 10000 })
-  await page.type('[role="dialog"] input[name="current-password"]', current)
-  await page.type('[role="dialog"] input[name="new-password"]', next)
-  await page.type('[role="dialog"] input[name="confirm-password"]', next)
+  await page.waitForSelector(`${CHANGE_DIALOG} input[name="current-password"]`, { timeout: 10000 })
+  await page.type(`${CHANGE_DIALOG} input[name="current-password"]`, current)
+  await page.type(`${CHANGE_DIALOG} input[name="new-password"]`, next)
+  await page.type(`${CHANGE_DIALOG} input[name="confirm-password"]`, next)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -328,7 +334,7 @@ async function throwawayFlows(ctx) {
 
     await step('change password succeeds as the invitee', async () => {
       await fillChangePassword(page, BASE, { current: passwords.reset, next: passwords.changed })
-      await clickButton(page, 'Update', '[role="dialog"]')
+      await clickButton(page, 'Update', CHANGE_DIALOG)
       await waitForToast(page, CHANGED)
       await shotAs(page, 'change-password', 'invitee')
     })
@@ -338,7 +344,7 @@ async function throwawayFlows(ctx) {
       'a wrong current password shows the backend’s sentence',
       async () => {
         await fillChangePassword(page, BASE, { current: 'Wr0ng!current', next: newPassword() })
-        await clickButton(page, 'Update', '[role="dialog"]')
+        await clickButton(page, 'Update', CHANGE_DIALOG)
         await waitForToast(page, WRONG_CURRENT)
         await shotAs(page, 'change-password-wrong-old', 'invitee')
         await closeDialog(page)
@@ -407,7 +413,7 @@ export async function run(ctx) {
     async () => {
       await fillChangePassword(page, BASE, { current: user.password, next: user.password })
       await waitForText(page, 'New password cannot be the same as current password')
-      await clickButton(page, 'Update', '[role="dialog"]')
+      await clickButton(page, 'Update', CHANGE_DIALOG)
       await waitForToast(page, SAME_AS_CURRENT)
       await shot(page, 'change-password-same')
     },
