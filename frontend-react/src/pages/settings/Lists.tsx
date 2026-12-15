@@ -1,39 +1,13 @@
 import { DoctypeListSettings } from './DoctypeList'
 
 /**
- * The two settings screens still drawn as a list of rows plus an add/edit/remove.
+ * The one settings screen still drawn as a list of rows plus an add/edit/remove, through
+ * `DoctypeListSettings` (see that file for why). Email templates, email accounts, the sales
+ * hierarchy and SLA policies have left for screens of their own, as Vue draws them
+ * (VUE_DIVERGENCES 11). Lead Syncing has no menu entry, as in Vue, and is left as it was.
  *
- * Both go through `DoctypeListSettings` — see that file for why. What differs per screen is
- * here and only here: the doctype, the columns worth showing, and the form's fields. Email
- * templates, email accounts and the sales hierarchy have left for screens of their own, as
- * Vue draws them (VUE_DIVERGENCES 11).
- *
- * Field sets are taken from the models, not guessed:
- * `CRM Service Level Agreement` (`sla.py:66`),
- * `Facebook Lead Form` (`lead_syncing.py:73`).
+ * Field set taken from the model: `Facebook Lead Form` (`lead_syncing.py:73`).
  */
-
-export function SlaSettingsPage() {
-  return (
-    <DoctypeListSettings
-      doctype="CRM Service Level Agreement"
-      title="Service levels"
-      description="Response and resolution targets, and the hours they are measured in."
-      columns={['name', 'apply_on', 'enabled']}
-      emptyText="No service level agreements yet."
-      fields={[
-        { fieldname: 'service_level', label: 'Name' },
-        {
-          fieldname: 'apply_on',
-          label: 'Applies to',
-          placeholder: 'CRM Lead',
-          hint: 'The doctype this agreement measures.',
-        },
-        { fieldname: 'enabled', label: 'Enabled', type: 'checkbox' },
-      ]}
-    />
-  )
-}
 
 export function LeadSyncingSettingsPage() {
   return (
