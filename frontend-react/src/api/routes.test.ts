@@ -241,6 +241,13 @@ describe('resolveRoute', () => {
     expect(resolveRoute('upload_file/unattached', form)).toMatchObject({ method: 'POST', url: '/api/v1/files/upload/' })
   })
 
+  it('reads the time zones Preferences offers from users/timezones/', () => {
+    expect(resolveRoute('frappe.core.doctype.user.user.get_timezones')).toMatchObject({
+      method: 'GET',
+      url: '/api/v1/users/timezones/',
+    })
+  })
+
   it('adds a contact’s email or phone with the contact in the route', () => {
     expect(resolveRoute('crm.api.contact.create_new', { contact: 'Ann Lee', field: 'email', value: 'a@x.io' })).toEqual({
       method: 'POST',
