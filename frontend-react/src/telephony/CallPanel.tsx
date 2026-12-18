@@ -136,7 +136,9 @@ export function useCallPanel(): CallPanelController {
 
   // `makeOutgoingCall`: the panel opens on the answer; a refusal shows the backend's sentence.
   const makeCall = useCallback((number: string) => {
-    call<{ CallSid?: string }>('crm.integrations.exotel.handler.make_a_call', { to_number: number })
+    // No number sends no `to_number`, as Vue's `makeCall(doc.mobile_no)` with none: the backend
+    // then refuses with "to_number is required" before anything else.
+    call<{ CallSid?: string }>('crm.integrations.exotel.handler.make_a_call', { to_number: number || undefined })
       .then((answer) => dispatch({ type: 'calling', number, sid: String(answer?.CallSid ?? '') }))
       .catch((error) => toast.error(errorMessage(error)))
   }, [])

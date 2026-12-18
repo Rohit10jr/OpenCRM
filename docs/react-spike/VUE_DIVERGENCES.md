@@ -1472,8 +1472,5 @@ difference:
   would write them to the new call's log.
 * **The Calls tab's button** is Vue's: Log a Call, with a menu of Log a Call and Make a Call;
   choosing one only changes what the button does. Vue's menu marks no option as chosen either.
-* **Make a Call in the Activity tab's New menu and on the Calls tab** dials the record's own mobile
-  number, as Vue's `makeCall(doc.mobile_no)`; with no number React sends an empty one and Vue
-  sends none, and the backend refuses both with its own sentence (shown as a toast).
 
 **Us:** *Diverge, small* (`react/realtime-3`; UNIT7 decisions 5 and 6).

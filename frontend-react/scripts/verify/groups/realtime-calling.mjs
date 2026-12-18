@@ -373,6 +373,22 @@ export async function run(ctx) {
     await dismissToasts()
   })
 
+  await step('lead B\'s Activity New menu: Make a Call sends no to_number (as Vue\'s makeCall(doc.mobile_no) with none); the backend\'s "to_number is required", answered in the browser, shows as a toast and no panel opens', async () => {
+    telephony.callAnswer = () => ({ status: 417, body: refusalBody('to_number is required') })
+    await openTab('leads', made.leadB, 'activity')
+    const before = telephony.calls.length
+    await page.click('[data-testid="new-activity"]')
+    await menuLabels()
+    await clickMenuItem('Make a Call')
+    await waitFor(() => telephony.calls.length > before, ARRIVAL_LIMIT, 'the call request')
+    const sent = telephony.calls[before].body
+    if (!sent || 'to_number' in sent) throw new Error(`the call request was ${JSON.stringify(sent)}`)
+    await waitToast('to_number is required')
+    await sleep(QUIET)
+    await noPanel()
+    await dismissToasts()
+  }, { expect: [{ status: 417, path: CALL_ROUTE }] })
+
   await step(`deal X: the call button dials its primary contact's ${contactMobile} and the panel reads "Calling..."`, async () => {
     await openRecord('deals', made.dealX)
     await page.waitForSelector('[aria-label="Make a Call"]', { visible: true, timeout: 5000 })
@@ -471,7 +487,7 @@ export async function run(ctx) {
     if (!countLogLines(offsets, '/api/v1/telephony/integrations/')) throw new Error("backend_v2's log shows none of this group's requests")
     const reached = countLogLines(offsets, CALL_ROUTE)
     if (reached) throw new Error(`${reached} lines of backend_v2's log name ${CALL_ROUTE}`)
-    if (telephony.calls.length !== 7) throw new Error(`${telephony.calls.length} call requests were answered in the browser, not 7`)
+    if (telephony.calls.length !== 8) throw new Error(`${telephony.calls.length} call requests were answered in the browser, not 8`)
   })
 
   await finish()
