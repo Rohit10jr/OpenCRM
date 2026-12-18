@@ -106,8 +106,8 @@ What a user still notices:
   Vue sends the refresh with no view name and then asks the board again.
 * **The columns stored** leave out the counts the list answered; Vue stores them in the view
   too. Nothing reads them: the server counts on every read.
-* **Make a Call** on a card places an Exotel call, as the record screen's call button does;
-  Twilio's browser phone is not built (PLAN.md section 6). A task's card does not open the task
+* **Make a Call** on a card is offered only while Exotel is enabled and places the call as every
+  call button does (entry 67). A task's card does not open the task
   (entry 34).
 
 **Us:** *Gap* (touch), *Diverge, deliberately* (the rest, each small).
@@ -660,8 +660,8 @@ the user is told, not what is sent; nothing reads Vue's silence.
   it on screen only.
 * **The @ list** shows names only (Vue's shows avatars) and offers the CRM users the directory
   returns, the disabled ones left out as Vue does.
-* **Make a Call** places the call through Exotel's route, as React's other call buttons do; Vue's
-  `makeCall` chooses the calling medium (Unit 7).
+* **Make a Call** is offered only while Exotel is enabled, with no choice of calling medium
+  (entry 67).
 
 **Us:** *Diverge, small* (`react/records-1`).
 
@@ -674,7 +674,7 @@ the user is told, not what is sent; nothing reads Vue's silence.
   stored scripts (PLAN.md section 6).
 * The Edit buttons a manager sees on the side panel, the Data tab and Convert to Deal, which open
   the layout editors (PLAN.md section 5).
-* The New menu has no Make a Call (Unit 7); Attach a File and Upload Attachment open the upload
+* The New menu has Make a Call since `react/realtime-3` (entry 67); Attach a File and Upload Attachment open the upload
   dialog since `react/activities-3`, and WhatsApp Message (when WhatsApp is enabled) the WhatsApp
   tab since `react/activities-4`.
 * The comment box's emoji picker and its fuller toolbar (headings, tables, links).
@@ -707,7 +707,7 @@ Vue: `pages/Deal.vue`, `components/SLASection.vue`.
   contacts, so Send an Email can act on the old email until the page is reloaded.
 * **A refused contact change** (a user who may not write the deal) shows the backend's message in
   a toast.
-* **Make a Call** goes through Exotel's route, as on the lead (40).
+* **Make a Call** is offered only while Exotel is enabled, as on the lead (40, 67).
 
 **Us:** *Diverge, small* (`react/records-2`).
 
@@ -903,9 +903,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 
 **Where:** the files of 50.
 
-* **Make a Call** in the Calls tab's button and the Activity tab's New menu (Vue's
-  `MultiActionButton` and `makeCall`, shown when a call integration is enabled): the call panel is
-  Unit 7's. The Calls tab's button is Log a Call alone, as Vue's is with no integration.
+* Make a Call in the Calls tab's button and the Activity tab's New menu is built since
+  `react/realtime-3` (entry 67).
 * **Edit Fields Layout** in the task, note and call log dialogs (Vue's pencil, for a manager): the
   Quick Entry layout editor is Unit 6's.
 * Create Lead in the call's detail is built since `react/pages-1` (entry 56).
@@ -1245,7 +1244,7 @@ option lists from the doctype meta, and the toasts are Vue's. What a user notice
   address and exception type (entry 13); on Emails & Signature Vue says nothing. Defaults shows the
   first message, or "Failed to save settings", as Vue.
 * **No Appearance section on Preferences.** Vue's theme switch (Light, Dark, System) is not built:
-  this app has no dark theme (UNIT6 decision 4; recorded for the owner). **Choosing a language
+  this app has no dark theme (not built; recorded for the owner). **Choosing a language
   stores it and changes no text**: translations are not built (PLAN.md §5).
 * **A send-from row's remove button also shows on keyboard focus**, not only on hover.
 * **Defaults' selects are the browser's own.** An empty Currency Precision shows blank where
@@ -1388,8 +1387,8 @@ has it), so what a user notices:
   leaves the rule unchanged ("Not Saved" goes away); Vue counts the new order as a change.
 * **No `assignment_rule_toggled` telemetry** is sent.
 
-**Us:** *Diverge, small* (`react/settings-5`); the first three follow from PLAN §5 and UNIT6
-decision 4, and go when the condition builder is built.
+**Us:** *Diverge, small* (`react/settings-5`); the first three follow from PLAN §5 and the
+decision not to build the rule condition builder, and go when it is built.
 
 
 ## 65. Live updates on a lead or deal: what differs from Vue
@@ -1412,7 +1411,7 @@ handshake, the bell reloading on `crm_notification` and the WhatsApp conversatio
   longer subscribe (React subscribed them before, to no visible effect).
 * **A queued bulk delete's progress and outcome** are shown as entry 39 says; unchanged here.
 
-**Us:** *Diverge, small* (`react/realtime-1`; UNIT7 decision 2).
+**Us:** *Diverge, small* (`react/realtime-1`).
 
 ## 66. The call panel: what differs from Vue
 
@@ -1426,13 +1425,17 @@ Vue's. Where a user notices a difference:
 
 * **The panel follows the call it opened for.** Once a call shows, only that call's events change
   it. Vue lets any call's event (another agent's, since the event goes to everyone signed in)
-  overwrite the open popup's status and timer.
+  overwrite the open popup's status and timer. One event of another call does change it, as in
+  Vue: a new incoming call for the signed-in user (the event that reads "Incoming call") opens the
+  popup for that call with its number, over an ended call, a call still reading "Calling...", or
+  the minimised pill (Vue changes the popup's status and number but leaves the pill minimised).
+  The new call's note and task start empty, with no saved names; Vue keeps the earlier call's note
+  and task, so a Save or Update would write them to the new call's log.
 * **The minimised pill sits in a bar of its own above the page**, at the right; Vue draws it in the
   page header's row. React pages draw their own headers, and a pill laid over them would cover
   their right-hand buttons (Create, among others).
 * **Only Exotel.** Twilio's in-browser phone is not built (CLAUDE.md rule 23), so no Twilio call
-  is shown and there is no "Make Call" medium dialog (UNIT7 decision 5; placing a call is
-  `react/realtime-3`).
+  is shown and there is no "Make Call" medium dialog (placing a call is entry 67).
 * **Times read `00:07`** where Vue's counter reads `0:07`, and an ended call's duration is the
   seconds Exotel reports: Vue's `getTime` adds one second (65 seconds read `1:06`, 59 read `1:00`;
   a Vue bug, not reproduced).
@@ -1445,4 +1448,36 @@ Vue's. Where a user notices a difference:
   inside the dark panel; Vue's editor is borderless with a bubble menu. The due date is the
   browser's date-and-time field, saved as UTC as every date in this app is.
 
-**Us:** *Diverge, small* (`react/realtime-2`; UNIT7 decisions 5 and 6).
+**Us:** *Diverge, small* (`react/realtime-2`; calls are Exotel only while Twilio's in-browser
+phone is not built).
+
+## 67. Placing a call: what differs from Vue
+
+**Where:** `frontend-react/src/telephony/CallPanel.tsx` (`makeCall`), `callContext.ts`,
+`callPanelState.ts`; the buttons in `src/record/RecordScreen.tsx` (the lead's and deal's header,
+the Activity tab's New menu, the Calls tab's button), `RecordProfiles.tsx` (the contact's Make
+Call), `src/list/kanbanCards.tsx` (the card's "+" menu); Vue: `Telephony/CallUI.vue`,
+`ExotelCallUI.vue` (`makeOutgoingCall`), `stores/global.js`, `pages/Lead.vue`, `Deal.vue`,
+`Contact.vue`, `Leads.vue`, `Deals.vue`, `Activities/ActivityHeader.vue`, `MultiActionButton.vue`.
+
+Every call button Vue has is in the same place, shown under Vue's conditions, with Vue's sentences
+("Please set a mobile number to make calls", "No Primary Contact Set", "No Mobile Number Set");
+a placed call opens the panel reading "Calling..." with the dialled number and follows its own
+status events; a refusal shows the backend's sentence and opens nothing. Where a user notices a
+difference:
+
+* **Calls are offered only while Exotel is enabled.** Vue offers them when any call integration
+  is on, places a Twilio call from the browser when Twilio is the medium, and with both on and no
+  default asks for the medium in a "Make Call" dialog that can also set it as the default. Twilio's
+  in-browser phone is not built (CLAUDE.md rule 23), so with only Twilio on React shows no call
+  button, and there is no medium dialog; the default medium is set in Settings → Telephony.
+  With both on and the user's default medium Twilio, where Vue places a
+  Twilio call, React shows no call button either; with both on and no default it offers Exotel's.
+* **A call placed while another call shows** replaces it, as in Vue, but its note and task start
+  empty. Vue keeps the earlier call's note and task, and their saved names, so a Save or Update
+  would write them to the new call's log.
+* **The Calls tab's button** is Vue's: Log a Call, with a menu of Log a Call and Make a Call;
+  choosing one only changes what the button does. Vue's menu marks no option as chosen either.
+
+**Us:** *Diverge, small* (`react/realtime-3`; calls are Exotel only while Twilio's in-browser
+phone is not built).

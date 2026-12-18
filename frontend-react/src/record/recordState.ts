@@ -259,15 +259,6 @@ export function safeWebsiteUrl(raw: unknown): string | null {
 }
 
 /**
- * `composables/telephony.js` `callEnabled`: whether any of the integrations
- * `is_call_integration_enabled` answers (`{ integrations: { twilio, exotel }, … }`) is on.
- */
-export function anyCallIntegration(answer: unknown): boolean {
-  const integrations = (answer as { integrations?: Record<string, unknown> } | null)?.integrations
-  return Boolean(integrations && Object.values(integrations).some(Boolean))
-}
-
-/**
  * `Field.vue`'s field parsing (`FieldLayout`: the Data tab, the create modals, Convert to Deal):
  * a Link to User is drawn as a user, by full name with an avatar, among the CRM users, as the
  * side panel draws it (`parsePanelField`).

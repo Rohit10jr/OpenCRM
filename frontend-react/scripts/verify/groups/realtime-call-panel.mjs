@@ -2,10 +2,10 @@
  * The Exotel call panel, per user (`react/realtime-2`): `ExotelCallUI.vue` and `TaskPanel.vue`,
  * set up as `CallUI.vue` does for an enabled Exotel.
  *
- * No request may reach Exotel or Twilio, so the providers stay off (asserted first; the group
- * skips if either is on) and the browser's own requests to `telephony/integrations/` are
- * answered inside the browser with Exotel enabled (CDP `Fetch`, switched off at the end; UNIT7
- * decision 6). The `exotel_call` events are published from backend_v2's shell through
+ * No request may reach Exotel or Twilio, so the providers stay off (asserted first; if either is
+ * on, or realtime is off, that is a failed step and nothing else runs) and the browser's own
+ * requests to `telephony/integrations/` are answered inside the browser with Exotel enabled (CDP
+ * `Fetch`, switched off at the end). The `exotel_call` events are published from backend_v2's shell through
  * `core.realtime`, with the payloads `integrations/exotel.py` publishes as Exotel sends them,
  * and the call log the note and task go to is made through `integrations.calls.record_call`,
  * which writes only the row. Made-up call ids start `ZZverify`.
@@ -16,13 +16,15 @@
  * (the timer moves) → ended (the duration, the X), with another call's event meanwhile changing
  * nothing; minimise to the pill and restore; a note and a task saved with one Save (two
  * requests, both linked to the call log), edited and saved with Update (still one of each); X
- * closes and the next call starts with an empty note; the unanswered variant. No socket address
- * is printed: it carries the access token.
+ * closes and the next call starts with an empty note; the unanswered variant; with an ended call
+ * minimised to the pill, a new incoming call for this user shows the popup with its number. No
+ * socket address is printed: it carries the access token.
  */
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { backendShell, backendShellAsync } from '../backend-shell.mjs'
 import { CALL_PREFIX } from '../pages-data.mjs'
 import { apiSession } from '../leads-data.mjs'
+import { FLAGS, PUBLISH, RECORD_CALL, answerTelephony, sleep, waitFor, watchRealtimeSocket, wrongFlags } from '../calls-data.mjs'
 
 export const name = 'realtime-call-panel'
 export const signedIn = true
@@ -36,22 +38,6 @@ const NUMBER_SUFFIX = { administrator: '30', 'sales-manager': '31', 'sales-user'
 const ARRIVAL_LIMIT = 5000
 /** How long to watch for something that must not happen. */
 const QUIET = 3000
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-
-const PUBLISH = `
-import json, os
-from core import realtime
-ok = realtime.publish("exotel_call", json.loads(os.environ["CP_MESSAGE"]))
-print("published" if ok else "dropped")
-`
-
-const RECORD_CALL = `
-import os
-from integrations.calls import record_call
-log, created = record_call(call_id=os.environ["CP_SID"], medium="Exotel", call_type="Incoming", status="Ringing", user="Guest", from_number=os.environ["CP_NUMBER"])
-print(log.pk)
-`
 
 /** The group's own leftovers: its call logs (and what they link), its contact, its notes. */
 const REMOVE_OWN = `
@@ -82,48 +68,18 @@ export async function run(ctx) {
   const other = OTHER[user.key]
   const number = `${CALL_PREFIX}${NUMBER_SUFFIX[user.key]}`
   const sidPrefix = `ZZverify-CP-${user.key}-`
-  const sid = { main: `${sidPrefix}1`, missed: `${sidPrefix}2`, other: `${sidPrefix}other`, elsewhere: `${sidPrefix}elsewhere` }
+  const sid = { main: `${sidPrefix}1`, missed: `${sidPrefix}2`, ended: `${sidPrefix}3`, next: `${sidPrefix}4`, other: `${sidPrefix}other`, elsewhere: `${sidPrefix}elsewhere` }
+  /** The caller of the call that arrives while an ended one is minimised. */
+  const nextNumber = `${number}9`
   const contactName = `${CALL_PANEL_PREFIX} ${user.key}`
   const noteText = `${CALL_PANEL_PREFIX} note ${user.key}`
   const taskTitle = `${CALL_PANEL_PREFIX} task ${user.key}`
 
   // ---------------------------------------------------------------- the socket, through CDP
   // Which sockets are the app's (`/ws/realtime`), by request id; their URLs are never kept.
-  const cdp = await page.createCDPSession()
-  await cdp.send('Network.enable')
-  await cdp.send('Page.enable')
-  const ws = { ids: new Set(), opened: [], gone: new Set(), frames: [] }
-  cdp.on('Network.webSocketCreated', ({ requestId, url }) => {
-    if (url.includes('/ws/realtime')) ws.ids.add(requestId)
-  })
-  cdp.on('Network.webSocketHandshakeResponseReceived', ({ requestId, response }) => {
-    if (ws.ids.has(requestId) && response.status === 101) ws.opened.push(requestId)
-  })
-  cdp.on('Network.webSocketClosed', ({ requestId }) => {
-    if (ws.ids.has(requestId)) ws.gone.add(requestId)
-  })
-  cdp.on('Page.frameNavigated', ({ frame }) => {
-    if (!frame.parentId) for (const id of ws.ids) ws.gone.add(id)
-  })
-  cdp.on('Network.webSocketFrameReceived', ({ requestId, response }) => {
-    if (!ws.ids.has(requestId)) return
-    try {
-      const frame = JSON.parse(response.payloadData)
-      ws.frames.push({ at: Date.now(), event: frame.event, message: frame.message })
-    } catch {
-      // Not ours to read.
-    }
-  })
-  const liveSocket = () => [...ws.opened].reverse().find((id) => !ws.gone.has(id)) ?? null
-  const waitFor = async (predicate, timeout, what) => {
-    const until = Date.now() + timeout
-    while (Date.now() < until) {
-      const value = await predicate()
-      if (value) return value
-      await sleep(50)
-    }
-    throw new Error(`${what} did not happen within ${timeout} ms`)
-  }
+  const socket = await watchRealtimeSocket(page)
+  const ws = { frames: socket.frames }
+  const liveSocket = socket.liveSocket
 
   // Requests the page makes, by path.
   const requests = []
@@ -140,45 +96,9 @@ export async function run(ctx) {
   page.on('response', onResponse)
 
   // ---------------------------------------------------------------- the answers in the browser
-  // `telephony/integrations/` answers Exotel on while `exotelOn` is set; the call route is
+  // `telephony/integrations/` answers Exotel on once `telephony.exotel` is set; the call route is
   // answered with a refusal whatever happens, and counted: nothing here may place a call.
-  const fetcher = await page.createCDPSession()
-  let exotelOn = false
-  let callRouteHits = 0
-  await fetcher.send('Fetch.enable', {
-    patterns: [
-      { urlPattern: '*/api/v1/telephony/integrations/*', requestStage: 'Request' },
-      { urlPattern: '*/api/v1/telephony/exotel/calls/*', requestStage: 'Request' },
-    ],
-  })
-  fetcher.on('Fetch.requestPaused', ({ requestId, request }) => {
-    if (request.url.includes('/telephony/exotel/calls')) {
-      callRouteHits += 1
-      fetcher
-        .send('Fetch.fulfillRequest', {
-          requestId,
-          responseCode: 417,
-          responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
-          body: Buffer.from(JSON.stringify({ exception: 'Answered in the browser: no call is placed' })).toString('base64'),
-        })
-        .catch(() => {})
-      return
-    }
-    if (!exotelOn) {
-      fetcher.send('Fetch.continueRequest', { requestId }).catch(() => {})
-      return
-    }
-    fetcher
-      .send('Fetch.fulfillRequest', {
-        requestId,
-        responseCode: 200,
-        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
-        body: Buffer.from(
-          JSON.stringify({ message: { integrations: { twilio: false, exotel: true }, default_calling_medium: null } }),
-        ).toString('base64'),
-      })
-      .catch(() => {})
-  })
+  const telephony = await answerTelephony(page)
 
   const publish = (message) =>
     backendShellAsync(PUBLISH, { CP_MESSAGE: JSON.stringify(message) }).then((out) => {
@@ -197,13 +117,13 @@ export async function run(ctx) {
   }
 
   // ---------------------------------------------------------------- the events
-  const incoming = (callSid, agent = me) => ({
+  const incoming = (callSid, agent = me, from = number) => ({
     CallSid: callSid,
     EventType: 'Dial',
     Direction: 'incoming',
     Status: 'busy',
-    CallFrom: number,
-    From: number,
+    CallFrom: from,
+    From: from,
     AgentEmail: agent,
   })
   const ringing = (callSid) => ({
@@ -224,12 +144,12 @@ export async function run(ctx) {
     'Legs[0][OnCallDuration]': String(seconds),
     To: number,
   })
-  const missed = (callSid) => ({
+  const missed = (callSid, from = number) => ({
     CallSid: callSid,
     Direction: 'incoming',
     CallType: 'incomplete',
     DialCallStatus: 'no-answer',
-    CallFrom: number,
+    CallFrom: from,
     AgentEmail: me,
   })
 
@@ -242,9 +162,9 @@ export async function run(ctx) {
     waitFor(async () => (await status()).startsWith(want), timeout, `the panel reading "${want}"`).catch(async () => {
       throw new Error(`the panel reads "${await status()}", not "${want}", ${timeout} ms after the event reached the socket`)
     })
-  const openApp = async () => {
+  const openApp = async (route = '/leads/view') => {
     const since = Date.now()
-    await page.goto(`${BASE}/leads/view`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('aside', { timeout: 20000 })
     await waitFor(liveSocket, 15000, 'a /ws/realtime handshake answered 101')
     // A request: one answered inside the browser may report no response to the page.
@@ -253,8 +173,7 @@ export async function run(ctx) {
       15000,
       'the integrations request',
     )
-    // The socket's handler is registered once the page has drawn with the answer.
-    await sleep(800)
+    return since
   }
   const nothingShown = async () => {
     await sleep(QUIET)
@@ -286,6 +205,7 @@ export async function run(ctx) {
   // ---------------------------------------------------------------- set-up
   let mine = null
   let admin = null
+  let contactId = null
   const forgets = []
   let ready = false
   const removeOwn = () =>
@@ -299,29 +219,32 @@ export async function run(ctx) {
           `from activities.models import CRMCallLog; from contacts.models import Contact; print(CRMCallLog.objects.filter(name__startswith="${sidPrefix}").count() + Contact.objects.filter(first_name="${CALL_PANEL_PREFIX}", last_name="${user.key}").count())`,
         ).split('\n').pop()
         if (left !== '0') throw new Error(`${left} of the group's records are left`)
-        if (callRouteHits) throw new Error(`the call route was asked ${callRouteHits} times`)
+        if (telephony.calls.length) throw new Error(`the call route was asked ${telephony.calls.length} times`)
       } finally {
         page.off('request', onRequest)
         page.off('response', onResponse)
-        await fetcher.send('Fetch.disable').catch(() => {})
-        await fetcher.detach().catch(() => {})
-        await cdp.detach().catch(() => {})
+        await telephony.stop()
+        await socket.detach()
         await mine?.close()
         await admin?.close()
       }
     })
   }
 
-  const flags = backendShell(
-    'from django.conf import settings; print(settings.ENABLE_EXOTEL, settings.ENABLE_TWILIO, settings.ENABLE_REALTIME)',
-  ).split('\n').pop()
-  if (flags !== 'False False True') {
-    console.log(`  skip  ${name}: ENABLE_EXOTEL, ENABLE_TWILIO, ENABLE_REALTIME read "${flags}", not "False False True"; no step may run with a provider on`)
-    await fetcher.send('Fetch.disable').catch(() => {})
-    await fetcher.detach().catch(() => {})
-    await cdp.detach().catch(() => {})
-    page.off('request', onRequest)
-    page.off('response', onResponse)
+  // A provider on, or realtime off: a failed step, not a skip, so the run cannot end green with
+  // nothing tested. Nothing is published and no request is made.
+  const wrong = wrongFlags(backendShell(FLAGS).split('\n').pop())
+  if (wrong) {
+    await step('the provider switches: Exotel and Twilio off, realtime on', async () => {
+      try {
+        throw new Error(`${wrong}; the group's steps did not run (no step may run with a provider on)`)
+      } finally {
+        await telephony.stop()
+        await socket.detach()
+        page.off('request', onRequest)
+        page.off('response', onResponse)
+      }
+    })
     return
   }
 
@@ -330,11 +253,11 @@ export async function run(ctx) {
     admin = await apiSession(BASE, userFor('administrator'))
     await removeOwn()
     forgets.push(addCleanup('the realtime-call-panel test records', removeOwn))
-    await admin.request('POST', '/api/v1/contacts/', {
+    contactId = (await admin.request('POST', '/api/v1/contacts/', {
       first_name: CALL_PANEL_PREFIX,
       last_name: user.key,
       phone_nos: [{ phone: number, is_primary_mobile_no: 1 }],
-    })
+    })).name
     const made = (await backendShellAsync(RECORD_CALL, { CP_SID: sid.main, CP_NUMBER: number })).split('\n').pop()
     if (made !== sid.main) throw new Error(`record_call answered "${made}"`)
     const found = await mine.request('GET', `/api/v1/telephony/contact-by-number/?phone_number=${encodeURIComponent(number)}`)
@@ -346,18 +269,24 @@ export async function run(ctx) {
     return
   }
 
-  await step(`with the backend's own answer (Exotel off), this user's incoming call opens nothing (watched ${QUIET} ms after the event reached the socket)`, async () => {
-    const since = Date.now()
-    await openApp()
+  await step(`with the backend's own answer (Exotel off, received before the event is published), this user's incoming call opens nothing (watched ${QUIET} ms after the event reached the socket)`, async () => {
+    const since = await openApp()
     const answer = await waitFor(() => responses.find((r) => r.at >= since && r.path === '/api/v1/telephony/integrations/'), 5000, "the backend's integrations answer")
     if (answer.status !== 200) throw new Error(`the integrations answer is ${answer.status}`)
+    // The answer's body has arrived, not only its status line.
+    await waitFor(
+      () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('/api/v1/telephony/integrations/') && e.responseEnd > 0)),
+      5000,
+      'the integrations answer reaching the page',
+    )
     await deliver(incoming(sid.elsewhere))
     await nothingShown()
   })
 
-  await step(`with Exotel answered on in the browser: another user's (${other}) incoming call opens nothing (watched ${QUIET} ms)`, async () => {
-    exotelOn = true
-    await openApp()
+  await step(`with Exotel answered on in the browser (the contact's Make Call shown first, so the page has drawn with the answer): another user's (${other}) incoming call opens nothing (watched ${QUIET} ms)`, async () => {
+    telephony.exotel = true
+    await openApp(`/contacts/${encodeURIComponent(contactId)}`)
+    await page.waitForSelector('[data-testid="contact-make-call"]', { visible: true, timeout: 10000 })
     await deliver(incoming(sid.other, other))
     await nothingShown()
   })
@@ -566,6 +495,33 @@ export async function run(ctx) {
     if (!red) throw new Error('"No answer" is not red')
     await page.click('[data-testid="call-close"]')
     await waitFor(async () => !(await page.$(POPUP)), 3000, 'the panel closing')
+  })
+
+  await step(`with an ended call minimised to the pill, a new incoming call for this user from ${nextNumber} shows the popup within ${ARRIVAL_LIMIT} ms: "Incoming call" with the new number, an empty note`, async () => {
+    await deliver(incoming(sid.ended))
+    await page.waitForSelector(POPUP, { visible: true, timeout: ARRIVAL_LIMIT })
+    await deliver(missed(sid.ended))
+    await waitStatus('No answer')
+    await page.click('[data-testid="call-minimise"]')
+    await page.waitForSelector(PILL, { visible: true, timeout: 3000 })
+    const arrived = await deliver(incoming(sid.next, me, nextNumber))
+    await page.waitForSelector(POPUP, { visible: true, timeout: ARRIVAL_LIMIT })
+    const took = Date.now() - arrived
+    await waitStatus('Incoming call')
+    if (await page.$(PILL)) throw new Error('the pill is still shown')
+    const shown = await panelText()
+    if (!shown.includes(nextNumber)) throw new Error(`the new number is not shown: "${shown}"`)
+    await page.click('[data-testid="call-note-button"]')
+    await page.waitForSelector('[data-testid="call-note"] .ProseMirror', { visible: true, timeout: 15000 })
+    const left = await page.$eval('[data-testid="call-note"] .ProseMirror', (el) => el.innerText.trim())
+    if (left) throw new Error(`the note reads "${left}"`)
+    await page.click('[data-testid="call-note-button"]')
+    await shot(page, 'call-panel-incoming-over-pill')
+    await deliver(missed(sid.next, nextNumber))
+    await waitStatus('No answer')
+    await page.click('[data-testid="call-close"]')
+    await waitFor(async () => !(await page.$(POPUP)), 3000, 'the panel closing')
+    console.log(`        shown ${took} ms after the event reached the socket: "${shown}"`)
   })
 
   await finish()

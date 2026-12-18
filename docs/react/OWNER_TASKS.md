@@ -79,3 +79,17 @@ id, the status keys) was taken from the backend's code, not from a live call.
   what it showed when you answered and after you hung up (the duration); what it showed for
   the call you did not answer; and whether a note saved from the panel is on the call's log.
 
+## 7. Try a real outgoing Exotel call (found in `react/realtime-3`)
+
+Placing a call was tried only with the call request answered inside the browser and made-up
+status events; no real provider was called.
+
+- **Steps:** with `ENABLE_EXOTEL` on, Exotel enabled in Settings → Telephony, and your
+  telephony agent holding an Exotel number and your mobile, open a lead with a mobile
+  number and click the call button in its header. Answer your own phone when Exotel rings
+  it, let the other side ring, talk for ten seconds, hang up. Then sign in as a user whose
+  agent has no Exotel number and click the same button.
+- **Report back:** did the panel open reading "Calling..."; did it then go to "Ringing...",
+  a running timer and "Call ended" with a duration, or did it stay on "Calling..." (that
+  would mean Exotel's status events do not carry the id the call request answered); and
+  the sentence the second user saw.

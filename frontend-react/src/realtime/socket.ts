@@ -16,13 +16,16 @@ import { getAccessToken, refreshAccessToken } from '@/auth/tokens'
  * Two changes from the Vue version:
  *
  * - `refetch_resource` is not special. Vue's client reloaded a frappe-ui cached resource
- *   for it; nothing in backend_v2 publishes it (UNIT7 decision 3), so it is an ordinary
- *   event that nothing listens to.
+ *   for it; nothing in backend_v2 publishes it, so it is an ordinary event that
+ *   nothing listens to.
  * - A client that was closed stays closed. In Vue a refresh still in flight when the
  *   client is closed (signing out) connects again once it answers; here it does not, so a
  *   closed client never opens a socket with the next user's token. A socket still
  *   connecting when the client closes is closed once it opens, not at once: the browser
- *   logs the address of a socket closed mid-handshake, and the address carries the token.
+ *   logs the address of a socket closed mid-handshake.
+ *
+ * The socket's address carries the access token, as the backend requires; the browser shows that
+ * address in its console when a connection fails.
  */
 
 /**

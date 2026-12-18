@@ -44,7 +44,7 @@ type DocinfoUpdate = {
  *
  * Vue acts on `comments` alone (the timeline and the document); React acts on every key
  * backend_v2 publishes (`activities/signals.py`, `DOCINFO_KEYS` and `COMMUNICATIONS_KEY`),
- * each refreshing what it changes (UNIT7 decision 2, VUE_DIVERGENCES 65):
+ * each refreshing what it changes (VUE_DIVERGENCES 65):
  *
  * - `comments`: the timeline, and the document, whose `_comments` cache the comment rebuilt;
  * - `attachments`: the timeline, which carries the record's files;
