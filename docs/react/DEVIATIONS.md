@@ -780,3 +780,23 @@ the owner).
   the typecheck and case-insensitive file systems.
 - **Why:** no DOM in unit tests and no new dependency (COMMON rules).
 - **Status:** Done.
+
+## 36. Placing a call: where the integrations read lives, and how the browser group reads the backend log
+
+- **Date, milestone:** 18 Dec 2026, `react/realtime-3`.
+- **Plan said:** the brief: "One shared read of the integrations answer (the existing key) and one
+  `makeCall(number)` for the whole app", reached through "a context provided where the hook lives";
+  the browser group asserts "the run's backend log has no `telephony/exotel/calls/` request".
+- **Done:** the read is the call panel's own query (`useCallPanel`, `CALL_INTEGRATIONS_KEY`); the
+  context (`src/telephony/callContext.ts`) hands every screen `enabled` (Exotel on) and `makeCall`,
+  so the record screens, the contact and the kanban card no longer read the answer themselves. The
+  Settings → Telephony page keeps its own query under the same key (one cache entry, invalidated
+  on save) so it still reads the answer afresh when opened. The browser group finds backend_v2's
+  log from `CRM_VERIFY_BACKEND_LOG`, else from the running `manage.py runserver …:8001` process's
+  output files (Linux `/proc`), else from `--mail-log`; it reads only what was written after the
+  group started, prints no line of it, and first checks the log holds the group's own
+  integrations reads. The shared pieces of the two call groups are in
+  `scripts/verify/calls-data.mjs`. `CallPanel.tsx`'s header comment already named
+  `callPanelState.ts`, so nothing needed correcting there.
+- **Why:** no second hook instance and no global (the brief); the log's path differs per machine.
+- **Status:** Done.
