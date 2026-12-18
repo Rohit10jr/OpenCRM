@@ -1,191 +1,54 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { ChevronDown, ChevronUp, ListTodo, StickyNote, X } from 'lucide-react'
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { ArrowUpRight, ListTodo, Minimize2, StickyNote, User, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
+import { useSession } from '@/auth/session'
+import { RichTextEditor } from '@/components/RichText'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Avatar } from '@/components/ui/primitives'
-import { useSocketEvent } from '@/realtime/useSocket'
-import { cn } from '@/lib/utils'
 import {
-  exotelCallStatus,
-  formatDuration,
-  type CallStatus,
-  type ExotelCallPayload,
-} from './callStatus'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Avatar, Tooltip } from '@/components/ui/primitives'
+import { TaskPriorityIcon, TaskStatusIcon } from '@/list/taskIcons'
+import { useUsers } from '@/list/useLookups'
+import { toLocalInput } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { CALL_INTEGRATIONS_KEY } from '@/pages/settings/telephonySettings'
+import { useSocketEvent } from '@/realtime/useSocket'
+import { LinkCombobox } from '@/record/LinkCombobox'
+import { taskPriorities, taskStatuses } from '@/record/activityTabs'
+import { useDoctypeMeta } from '@/record/useRecord'
+import {
+  callPanelReducer,
+  canClose,
+  elapsedSeconds,
+  exotelEnabled,
+  footerAction,
+  initialCallPanel,
+  initialPosition,
+  savesFor,
+  type CallPanelAction,
+  type CallPanelState,
+  type CallTask,
+} from './callPanelState'
+import { formatDuration, type CallStatus } from './callStatus'
 
 /**
- * The live call panel — `ExotelCallUI.vue`, minus the parts that are decoration.
- *
- * A call is the one thing in this app that happens *to* the user rather than because they
- * clicked something, so this is mounted once by `AppLayout` and is invisible until the
- * `exotel_call` socket event arrives. Everything it calls is served: the event is published
- * by `exotel/handler.py:209`, and note, task and contact lookup are all whitelisted in
- * `integrations/api.py`.
- *
- * **Exotel only, and that is the whole feature here.** Twilio also publishes
- * (`twilio_call_status`), but its UI is an in-browser softphone: it needs `@twilio/voice-sdk`,
- * an access token, and mute/hold/hangup controls that talk to the SDK rather than to us.
- * That is a dependency and a second screen, and it is recorded in `BACKEND_GAPS.md` rather
- * than half-built here. Exotel rings the agent's actual handset, so the browser only has to
- * *show* the call — which is the useful half and needs nothing installed.
- *
- * **Not ported: dragging the panel around.** Upstream makes it draggable with
- * `@vueuse/core`'s `useDraggable`. It is fixed bottom-right here.
+ * The Exotel call panel (`ExotelCallUI.vue`, set up as `CallUI.vue` does for an enabled Exotel):
+ * a popup for an incoming call to the signed-in user, minimised to a pill above the page,
+ * dragged by its header, with a note and a task saved to the call's log. Which events it takes
+ * is `callPanel.ts`. Twilio's in-browser phone is not built (CLAUDE.md rule 23).
  */
-export function CallPanel() {
-  const [payload, setPayload] = useState<ExotelCallPayload | null>(null)
-  const [status, setStatus] = useState<CallStatus>()
-  const [number, setNumber] = useState('')
-  const [duration, setDuration] = useState<number>()
-  const [expanded, setExpanded] = useState(true)
-  const [pane, setPane] = useState<'none' | 'note' | 'task'>('none')
 
-  // The elapsed counter. `exotelCallStatus` says when to start and stop rather than
-  // touching a timer itself, so the interval lives here and nowhere else.
-  const [elapsed, setElapsed] = useState(0)
-  const ticking = useRef<ReturnType<typeof setInterval>>()
-
-  const stopTicking = useCallback(() => {
-    if (ticking.current) clearInterval(ticking.current)
-    ticking.current = undefined
-  }, [])
-
-  useEffect(() => stopTicking, [stopTicking])
-
-  useSocketEvent('exotel_call', (data: unknown) => {
-    const event = (data ?? {}) as ExotelCallPayload
-    const result = exotelCallStatus(event)
-
-    /**
-     * A second call can arrive while the panel still shows the last one — a call that has
-     * ended stays on screen until dismissed, and the next one does not wait for that.
-     *
-     * `CallSid` is what distinguishes them. Without this check the panel carried the
-     * previous call's number and duration into the new one, because both are only ever
-     * *written* when the payload happens to supply them: an outbound call sets `number`
-     * only when it is currently empty, and `duration` is only set once a call ends. So the
-     * new call would show the old contact, and could end showing the old call's length.
-     *
-     * Found by the Codex review of this run.
-     */
-    const sid = event.CallSid ?? ''
-    const isNewCall = Boolean(payload) && sid !== (payload?.CallSid ?? '')
-    if (isNewCall) {
-      stopTicking()
-      setDuration(undefined)
-      setStatus(undefined)
-      setElapsed(0)
-    }
-
-    setPayload(event)
-    // An unrecognised payload keeps the last known status rather than blanking the panel
-    // mid-call: Exotel sends intermediate events this state machine does not name.
-    if (result.status) setStatus(result.status)
-    if (result.phoneNumber) setNumber(result.phoneNumber)
-    else if (!number || isNewCall) setNumber(event.To || event.CallFrom || event.From || '')
-    if (result.durationSeconds !== undefined) setDuration(result.durationSeconds)
-
-    if (result.timer === 'start' && !ticking.current) {
-      setElapsed(0)
-      ticking.current = setInterval(() => setElapsed((seconds) => seconds + 1), 1000)
-    }
-    if (result.timer === 'stop') stopTicking()
-  })
-
-  const contact = useQuery({
-    queryKey: ['call-contact', number],
-    queryFn: () =>
-      callGet<CallContact>('crm.integrations.api.get_contact_by_phone_number', {
-        phone_number: number,
-      }),
-    enabled: Boolean(number),
-    retry: false,
-  })
-
-  if (!payload || !status) return null
-
-  const sid = payload.CallSid ?? ''
-  const person = contact.data
-  const title = person?.full_name || number || 'Unknown caller'
-
-  function dismiss() {
-    stopTicking()
-    setPayload(null)
-    setStatus(undefined)
-    setNumber('')
-    setDuration(undefined)
-    setPane('none')
-  }
-
-  return (
-    <div className="fixed bottom-4 right-4 z-30 w-72 rounded-lg bg-surface-gray-10 p-3 text-ink-white shadow-2xl">
-      <div className="flex items-center gap-2">
-        <Avatar image={person?.image} label={title} size="md" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-base font-medium">{title}</div>
-          <div className="truncate text-sm text-ink-gray-4">
-            <StatusLine status={status} elapsed={elapsed} duration={duration} />
-          </div>
-        </div>
-        <button
-          type="button"
-          aria-label={expanded ? 'Collapse' : 'Expand'}
-          className="rounded p-1 hover:bg-surface-gray-9"
-          onClick={() => setExpanded((open) => !open)}
-        >
-          {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-        </button>
-        <button
-          type="button"
-          aria-label="Dismiss"
-          className="rounded p-1 hover:bg-surface-gray-9"
-          onClick={dismiss}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      {expanded ? (
-        <div className="mt-3 flex flex-col gap-2">
-          {person?.deal || person?.lead ? (
-            <Link
-              to={person.deal ? '/deals/$dealId' : '/leads/$leadId'}
-              params={
-                person.deal ? { dealId: person.deal } : { leadId: person.lead as string }
-              }
-              className="text-sm text-ink-gray-4 underline underline-offset-2 hover:text-ink-white"
-            >
-              Open the {person.deal ? 'deal' : 'lead'}
-            </Link>
-          ) : null}
-
-          <div className="flex gap-2">
-            <PaneButton
-              icon={StickyNote}
-              label="Note"
-              active={pane === 'note'}
-              onClick={() => setPane(pane === 'note' ? 'none' : 'note')}
-            />
-            <PaneButton
-              icon={ListTodo}
-              label="Task"
-              active={pane === 'task'}
-              onClick={() => setPane(pane === 'task' ? 'none' : 'task')}
-            />
-          </div>
-
-          {pane === 'note' ? <NotePane sid={sid} onDone={() => setPane('none')} /> : null}
-          {pane === 'task' ? <TaskPane sid={sid} onDone={() => setPane('none')} /> : null}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-type CallContact = {
+/** `get_contact_by_phone_number`: a contact (with `deal`), a lead (with `lead`), or the number. */
+export type CallContact = {
+  name?: string
   full_name?: string
   mobile_no?: string
   image?: string
@@ -193,140 +56,466 @@ type CallContact = {
   lead?: string
 }
 
-function StatusLine({
-  status,
-  elapsed,
-  duration,
-}: {
-  status: CallStatus
+export type CallPanelController = {
+  state: CallPanelState
+  dispatch: (action: CallPanelAction) => void
+  contact: CallContact | undefined
   elapsed: number
-  duration?: number
-}) {
-  if (status === 'In progress') return <>In progress · {formatDuration(elapsed)}</>
-  if (status === 'Call ended' && duration !== undefined) {
-    return <>Call ended · {formatDuration(duration)}</>
-  }
-  return <>{status}</>
+  saving: boolean
+  save: () => void
+  openRecord: () => void
 }
 
-function PaneButton({
-  icon: Icon,
+/** The panel's state, its socket event, the contact lookup and the note and task saves. */
+export function useCallPanel(): CallPanelController {
+  const { user } = useSession()
+  const navigate = useNavigate()
+  const integrations = useQuery({
+    queryKey: CALL_INTEGRATIONS_KEY,
+    queryFn: () => callGet<unknown>('crm.integrations.api.is_call_integration_enabled'),
+    enabled: Boolean(user),
+    staleTime: Infinity,
+    retry: false,
+  })
+  const exotel = exotelEnabled(integrations.data)
+  const [state, dispatch] = useReducer(callPanelReducer, undefined, () =>
+    initialCallPanel(initialPosition(window.innerWidth, window.innerHeight)),
+  )
+
+  useSocketEvent('exotel_call', (payload) => dispatch({ type: 'event', payload, user, exotel, now: Date.now() }))
+
+  // `CountUpTimer.vue`: one tick a second while the call is in progress.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (state.timerStartedAt === null) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [state.timerStartedAt])
+
+  const contact = useQuery({
+    queryKey: ['call-contact', state.number],
+    queryFn: () =>
+      callGet<CallContact>('crm.integrations.api.get_contact_by_phone_number', { phone_number: state.number }),
+    enabled: state.shown !== 'none' && Boolean(state.number),
+    retry: false,
+  })
+
+  const [saving, setSaving] = useState(false)
+  const save = () => {
+    const { sid, note, task } = state
+    const wants = savesFor(state)
+    const requests: Promise<void>[] = []
+    // `createUpdateNote` / `createUpdateTask`: a name in the body changes the saved one.
+    if (wants.note) {
+      requests.push(
+        call<{ name: string }>('crm.integrations.api.add_note_to_call_log', {
+          call_sid: sid,
+          note: { name: note.name, content: note.content },
+        }).then((answer) => dispatch({ type: 'saved', kind: 'note', name: answer.name, sid })),
+      )
+    }
+    if (wants.task) {
+      requests.push(
+        call<{ name: string }>('crm.integrations.api.add_task_to_call_log', { call_sid: sid, task }).then(
+          (answer) => dispatch({ type: 'saved', kind: 'task', name: answer.name, sid }),
+        ),
+      )
+    }
+    if (!requests.length) return
+    setSaving(true)
+    void Promise.all(requests.map((request) => request.catch((error) => toast.error(errorMessage(error))))).finally(
+      () => setSaving(false),
+    )
+  }
+
+  const openRecord = () => {
+    const found = contact.data
+    if (found?.deal) void navigate({ to: '/deals/$dealId', params: { dealId: found.deal } })
+    else if (found?.lead) void navigate({ to: '/leads/$leadId', params: { leadId: found.lead } })
+  }
+
+  return {
+    state,
+    dispatch,
+    contact: contact.data,
+    elapsed: elapsedSeconds(state, now),
+    saving,
+    save,
+    openRecord,
+  }
+}
+
+/** The minimised call, above the page (Vue draws it in the header's right-hand end). */
+export function CallPill({ panel }: { panel: CallPanelController }) {
+  if (panel.state.shown !== 'pill') return null
+  return <CallPillView {...panel} />
+}
+
+/** The popup, wherever it was dragged to. */
+export function CallPopup({ panel }: { panel: CallPanelController }) {
+  if (panel.state.shown !== 'popup') return null
+  return <CallPopupView {...panel} />
+}
+
+type ViewProps = Pick<CallPanelController, 'state' | 'dispatch' | 'contact' | 'elapsed'>
+
+export function CallPillView({ state, dispatch, contact, elapsed }: ViewProps) {
+  return (
+    <div className="flex shrink-0 justify-end border-b border-outline-gray-1 px-5 py-1.5" data-testid="call-pill-bar">
+      <button
+        type="button"
+        data-testid="call-pill"
+        className="flex cursor-pointer select-none items-center justify-between gap-1 rounded-full bg-gray-900 px-2 py-[7px] text-base text-gray-50"
+        onClick={() => dispatch({ type: 'toggle' })}
+      >
+        <span className="mr-1 flex size-5 shrink-0 items-center justify-center rounded-full bg-gray-700">
+          {contact?.image ? (
+            <Avatar image={contact.image} label={contact.full_name} size="sm" />
+          ) : (
+            <User className="size-3" />
+          )}
+        </span>
+        <span data-testid="call-contact-name">{displayName(contact, state.number)}</span>
+        <span>·</span>
+        <StatusText status={state.status} elapsed={elapsed} duration={state.duration} />
+      </button>
+    </div>
+  )
+}
+
+export function CallPopupView({
+  state,
+  dispatch,
+  contact,
+  elapsed,
+  saving,
+  save,
+  openRecord,
+}: ViewProps & Pick<CallPanelController, 'saving' | 'save' | 'openRecord'>) {
+  const drag = useRef<{ dx: number; dy: number } | null>(null)
+  const action = footerAction(state)
+  const name = displayName(contact, state.number)
+  const mobile = contact?.mobile_no || state.number
+
+  return (
+    <div
+      data-testid="call-popup"
+      className="fixed z-30 flex min-h-44 w-[280px] flex-col gap-2 rounded-xl bg-gray-900 p-4 pt-2.5 text-gray-50 shadow-2xl"
+      style={{ left: state.position.x, top: state.position.y }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <div
+        className="flex cursor-move select-none touch-none items-center justify-between gap-1 text-base"
+        data-testid="call-popup-header"
+        // `useDraggable` on the header: the popup follows the pointer from where it was taken.
+        onPointerDown={(event) => {
+          if ((event.target as HTMLElement).closest('button')) return
+          event.preventDefault()
+          drag.current = { dx: event.clientX - state.position.x, dy: event.clientY - state.position.y }
+          event.currentTarget.setPointerCapture?.(event.pointerId)
+        }}
+        onPointerMove={(event) => {
+          if (!drag.current) return
+          dispatch({ type: 'move', position: { x: event.clientX - drag.current.dx, y: event.clientY - drag.current.dy } })
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+      >
+        <div className="flex items-center gap-2 truncate">
+          {state.pane !== 'none' ? (
+            <div className="flex items-center gap-3 truncate">
+              <ContactMark contact={contact} size="size-7" />
+              <div className="flex flex-col gap-1 overflow-hidden text-base leading-4">
+                <div className="truncate font-medium" data-testid="call-contact-name">
+                  {name}
+                </div>
+                <div className="text-gray-400">
+                  {state.status === 'In progress' ? (
+                    <span>
+                      <span>{mobile}</span>
+                      <span> · </span>
+                      <span data-testid="call-timer">{formatDuration(elapsed)}</span>
+                    </span>
+                  ) : (
+                    <StatusText status={state.status} elapsed={elapsed} duration={state.duration} />
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <StatusText status={state.status} elapsed={elapsed} duration={state.duration} />
+          )}
+        </div>
+        <div className="flex">
+          <Tooltip text="Minimize">
+            <button
+              type="button"
+              aria-label="Minimize"
+              data-testid="call-minimise"
+              className="grid size-8 shrink-0 place-items-center rounded hover:bg-gray-800"
+              onClick={() => dispatch({ type: 'toggle' })}
+            >
+              <Minimize2 className="size-4" />
+            </button>
+          </Tooltip>
+          {canClose(state.status) ? (
+            <button
+              type="button"
+              aria-label="Close"
+              data-testid="call-close"
+              className="grid size-8 shrink-0 place-items-center rounded hover:bg-gray-800"
+              onClick={() => dispatch({ type: 'close' })}
+            >
+              <X className="size-4" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex-1">
+        {state.pane === 'note' ? (
+          <div data-testid="call-note">
+            <RichTextEditor
+              value={state.note.content}
+              placeholder="Take a note..."
+              onChange={(content) => dispatch({ type: 'note', content })}
+              className="mt-1"
+              contentClassName="h-[290px] overflow-auto"
+            />
+          </div>
+        ) : state.pane === 'task' ? (
+          <TaskPanel task={state.task} onChange={(patch) => dispatch({ type: 'task', patch })} />
+        ) : (
+          <div className="flex items-center gap-3">
+            <ContactMark contact={contact} size="size-8" />
+            {contact?.full_name ? (
+              <div className="flex flex-col gap-1">
+                <div className="text-lg font-medium leading-5" data-testid="call-contact-name">
+                  {contact.full_name}
+                </div>
+                <div className="text-base leading-4 text-gray-400" data-testid="call-number">
+                  {mobile}
+                </div>
+              </div>
+            ) : (
+              <div className="text-lg font-medium leading-5" data-testid="call-number">
+                {mobile}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex justify-between gap-2">
+        <div className="flex gap-2">
+          <PanelButton label="Add a Note" testId="call-note-button" active={state.pane === 'note'} onClick={() => dispatch({ type: 'pane', pane: 'note' })}>
+            <StickyNote className="size-4" />
+          </PanelButton>
+          <PanelButton label="Add a Task" testId="call-task-button" active={state.pane === 'task'} onClick={() => dispatch({ type: 'pane', pane: 'task' })}>
+            <ListTodo className="size-4" />
+          </PanelButton>
+          {contact?.deal || contact?.lead ? (
+            <button
+              type="button"
+              data-testid="call-record-link"
+              className="flex h-8 items-center gap-1.5 rounded bg-gray-800 px-3 text-base hover:bg-gray-700"
+              onClick={openRecord}
+            >
+              {contact.deal ? 'Deal' : 'Lead'}
+              <ArrowUpRight className="size-4" />
+            </button>
+          ) : null}
+        </div>
+        {action ? (
+          <Button
+            size="md"
+            data-testid="call-save"
+            className="bg-white text-gray-900 hover:bg-gray-200"
+            loading={saving}
+            onClick={save}
+          >
+            {action === 'update' ? 'Update' : 'Save'}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/** `TaskPanel.vue`: title, description, status, priority, assignee and due date. */
+function TaskPanel({ task, onChange }: { task: CallTask; onChange: (patch: Partial<CallTask>) => void }) {
+  const meta = useDoctypeMeta('CRM Task')
+  const fields = meta.data?.docs?.find((doc) => doc.name === 'CRM Task')?.fields
+  const { users, getUser } = useUsers()
+  const person = (name: string) => (
+    <span className="flex items-center gap-1.5">
+      <Avatar image={getUser(name).user_image} label={getUser(name).full_name} size="xs" />
+      <span className="truncate">{getUser(name).full_name}</span>
+    </span>
+  )
+
+  return (
+    <div className="flex flex-col gap-2 text-base" data-testid="call-task">
+      <Input
+        placeholder="Schedule a task..."
+        value={task.title}
+        data-testid="call-task-title"
+        className="border-none bg-transparent px-0 text-gray-50 placeholder:text-gray-500 focus-visible:ring-0"
+        onChange={(event) => onChange({ title: event.target.value })}
+      />
+      <RichTextEditor
+        value={task.description}
+        placeholder="Add description..."
+        onChange={(description) => onChange({ description })}
+        contentClassName="h-[110px] overflow-auto"
+      />
+      <div className="flex gap-2">
+        <Choice
+          label="Status"
+          value={task.status}
+          options={taskStatuses(fields)}
+          icon={(value) => <TaskStatusIcon status={value} className="text-current" />}
+          onPick={(status) => onChange({ status })}
+        />
+        <Choice
+          label="Priority"
+          value={task.priority}
+          options={taskPriorities(fields)}
+          icon={(value) => <TaskPriorityIcon priority={value} />}
+          onPick={(priority) => onChange({ priority })}
+        />
+      </div>
+      <div className="text-ink-gray-8" data-testid="call-task-assignee">
+        <LinkCombobox
+          doctype="User"
+          value={task.assigned_to}
+          placeholder="John Doe"
+          filters={{ name: ['in', users.map((user) => user.name)], ignore_user_type: 1 }}
+          renderValue={person}
+          renderOption={person}
+          onChange={(value) => onChange({ assigned_to: value ?? '' })}
+        />
+      </div>
+      <input
+        type="datetime-local"
+        aria-label="Due date"
+        data-testid="call-task-due"
+        className="h-7 w-48 rounded bg-gray-800 px-2 text-sm text-gray-50 [color-scheme:dark]"
+        value={toLocalInput(task.due_date)}
+        onChange={(event) =>
+          onChange({ due_date: event.target.value ? new Date(event.target.value).toISOString() : '' })
+        }
+      />
+    </div>
+  )
+}
+
+function Choice({
   label,
+  value,
+  options,
+  icon,
+  onPick,
+}: {
+  label: string
+  value: string
+  options: string[]
+  icon: (value: string) => React.ReactNode
+  onPick: (value: string) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          data-testid={`call-task-${label.toLowerCase()}`}
+          className="flex h-7 items-center gap-1.5 rounded bg-gray-800 px-2 text-sm hover:bg-gray-700"
+        >
+          {icon(value)}
+          {value}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {options.map((option) => (
+          <DropdownMenuItem key={option} onSelect={() => onPick(option)}>
+            {icon(option)}
+            {option}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function PanelButton({
+  label,
+  testId,
   active,
   onClick,
+  children,
 }: {
-  icon: typeof StickyNote
   label: string
+  testId: string
   active: boolean
   onClick: () => void
+  children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'flex flex-1 items-center justify-center gap-1.5 rounded px-2 py-1.5 text-sm',
-        active ? 'bg-surface-gray-8' : 'bg-surface-gray-9 hover:bg-surface-gray-8',
-      )}
-    >
-      <Icon className="h-3.5 w-3.5" />
-      {label}
-    </button>
+    <Tooltip text={label}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={active}
+        data-testid={testId}
+        className="grid size-8 place-items-center rounded bg-gray-800 hover:bg-gray-700"
+        onClick={onClick}
+      >
+        {children}
+      </button>
+    </Tooltip>
   )
 }
 
-/**
- * Attach a note to the call log.
- *
- * The server links whatever it creates to the `CRM Call Log` row for this `CallSid`
- * (`integrations/api.py:116`), so the note is reachable from the call afterwards. It needs
- * a call log to exist — a note taken before Exotel's webhook has landed will 404, which is
- * upstream's behaviour too.
- */
-function NotePane({ sid, onDone }: { sid: string; onDone: () => void }) {
-  const [content, setContent] = useState('')
-
-  const save = useMutation({
-    mutationFn: () =>
-      call('crm.integrations.api.add_note_to_call_log', {
-        call_sid: sid,
-        note: { title: 'Call Note', content },
-      }),
-    onSuccess: () => {
-      toast.success('Note saved to the call')
-      setContent('')
-      onDone()
-    },
-    onError: (error) => toast.error(errorMessage(error, 'Could not save the note')),
-  })
-
+function ContactMark({ contact, size }: { contact: CallContact | undefined; size: string }) {
+  if (contact?.image) return <Avatar image={contact.image} label={contact.full_name} className={cn(size, 'shrink-0')} />
   return (
-    <div className="flex flex-col gap-2">
-      <textarea
-        className="min-h-20 rounded border border-outline-gray-2 bg-surface-white p-2 text-base text-ink-gray-8"
-        placeholder="What was said"
-        autoFocus
-        value={content}
-        onChange={(event) => setContent(event.target.value)}
-      />
-      <Button
-        variant="solid"
-        size="sm"
-        className="self-end"
-        loading={save.isPending}
-        disabled={!content.trim()}
-        onClick={() => save.mutate()}
-      >
-        Save note
-      </Button>
-    </div>
+    <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-gray-700', size)}>
+      <User className="size-3" />
+    </span>
   )
 }
 
-/** Attach a task to the call log. Same shape as the note, one field wider. */
-function TaskPane({ sid, onDone }: { sid: string; onDone: () => void }) {
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-
-  const save = useMutation({
-    mutationFn: () =>
-      call('crm.integrations.api.add_task_to_call_log', {
-        call_sid: sid,
-        task: { title, description, status: 'Backlog', priority: 'Medium' },
-      }),
-    onSuccess: () => {
-      toast.success('Task added to the call')
-      setTitle('')
-      setDescription('')
-      onDone()
-    },
-    onError: (error) => toast.error(errorMessage(error, 'Could not add the task')),
-  })
-
+/** The status, the timer while in progress, and the ended or unanswered call in red, blinking. */
+function StatusText({ status, elapsed, duration }: { status: CallStatus | undefined; elapsed: number; duration?: number }) {
+  if (status === 'In progress') {
+    return (
+      <span data-testid="call-status" data-status={status}>
+        <span data-testid="call-timer">{formatDuration(elapsed)}</span>
+      </span>
+    )
+  }
+  if (canClose(status)) {
+    return (
+      <span data-testid="call-status" data-status={status} className="call-blink text-red-500">
+        <span>{status}</span>
+        {status === 'Call ended' && duration !== undefined ? (
+          <span>
+            <span> · </span>
+            <span data-testid="call-duration">{formatDuration(duration)}</span>
+          </span>
+        ) : null}
+      </span>
+    )
+  }
   return (
-    <div className="flex flex-col gap-2">
-      <Input
-        placeholder="Follow up on…"
-        autoFocus
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-      />
-      <textarea
-        className="min-h-16 rounded border border-outline-gray-2 bg-surface-white p-2 text-base text-ink-gray-8"
-        placeholder="Details"
-        value={description}
-        onChange={(event) => setDescription(event.target.value)}
-      />
-      <Button
-        variant="solid"
-        size="sm"
-        className="self-end"
-        loading={save.isPending}
-        disabled={!title.trim()}
-        onClick={() => save.mutate()}
-      >
-        Add task
-      </Button>
-    </div>
+    <span data-testid="call-status" data-status={status ?? ''}>
+      {status ?? ''}
+    </span>
   )
+}
+
+function displayName(contact: CallContact | undefined, number: string): string {
+  return contact?.full_name || contact?.mobile_no || number
 }
