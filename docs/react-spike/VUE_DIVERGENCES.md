@@ -1425,7 +1425,12 @@ Vue's. Where a user notices a difference:
 
 * **The panel follows the call it opened for.** Once a call shows, only that call's events change
   it. Vue lets any call's event (another agent's, since the event goes to everyone signed in)
-  overwrite the open popup's status and timer.
+  overwrite the open popup's status and timer. One event of another call does change it, as in
+  Vue: a new incoming call for the signed-in user (the event that reads "Incoming call") opens the
+  popup for that call with its number, over an ended call, a call still reading "Calling...", or
+  the minimised pill (Vue changes the popup's status and number but leaves the pill minimised).
+  The new call's note and task start empty, with no saved names; Vue keeps the earlier call's note
+  and task, so a Save or Update would write them to the new call's log.
 * **The minimised pill sits in a bar of its own above the page**, at the right; Vue draws it in the
   page header's row. React pages draw their own headers, and a pill laid over them would cover
   their right-hand buttons (Create, among others).

@@ -96,14 +96,22 @@ describe('callEventDecision: which events the panel takes', () => {
     expect(callEventDecision(start(), { ...incoming('A'), AgentEmail: '' }, '', true)).toBe('ignore')
   })
 
-  it("follows only its own call once one shows, the pill included (Vue lets any call's event overwrite it)", () => {
+  it("follows its own call once one shows, the pill included, and no other call's status (Vue lets any call's event overwrite it)", () => {
     const shown = run([incoming('A')])
     expect(callEventDecision(shown, ringing('A'), ME, true)).toBe('update')
     expect(callEventDecision(shown, ringing('B'), ME, true)).toBe('ignore')
-    expect(callEventDecision(shown, incoming('B'), ME, true)).toBe('ignore')
+    expect(callEventDecision(shown, incomingEnded('B'), ME, true)).toBe('ignore')
     const pill = callPanelReducer(shown, { type: 'toggle' })
     expect(callEventDecision(pill, ringing('B'), ME, true)).toBe('ignore')
     expect(callEventDecision(pill, completed('A'), ME, true)).toBe('update')
+  })
+
+  it('opens for a new incoming call for this user while another shows, as Vue; not for another user\'s', () => {
+    const shown = run([incoming('A')])
+    expect(callEventDecision(shown, incoming('B'), ME, true)).toBe('open')
+    expect(callEventDecision(shown, incoming('B', 'grace@example.com'), ME, true)).toBe('ignore')
+    expect(callEventDecision(shown, incoming('B'), null, true)).toBe('ignore')
+    expect(callEventDecision(shown, incoming('B'), ME, false)).toBe('ignore')
   })
 
   it('ignores a payload that is not an object', () => {
@@ -139,9 +147,9 @@ describe('callPanelReducer: the states', () => {
     expect(elapsedSeconds(state, now + 60_000)).toBe(0)
   })
 
-  it("leaves the panel as it is on another call's event", () => {
+  it("leaves the panel as it is on another call's status event, or another user's incoming call", () => {
     const before = run([incoming('A'), inProgress('A')])
-    const after = run([completed('B'), incoming('B'), ringing('B')], { state: before })
+    const after = run([completed('B'), incoming('B', 'grace@example.com'), ringing('B')], { state: before })
     expect(after).toBe(before)
   })
 
@@ -153,6 +161,37 @@ describe('callPanelReducer: the states', () => {
   it('ends an incoming call with its duration, and reads an unanswered one as No answer', () => {
     expect(run([incoming('A'), incomingEnded('A')])).toMatchObject({ status: 'Call ended', duration: 65 })
     expect(run([incoming('A'), incomingMissed('A')]).status).toBe('No answer')
+  })
+
+  it("a new incoming call for this user over an ended call opens the popup for it, with an empty note and task", () => {
+    let state = run([incoming('A'), inProgress('A'), completed('A')])
+    state = callPanelReducer(state, { type: 'note', content: '<p>Spoke to them</p>' })
+    state = callPanelReducer(state, { type: 'saved', kind: 'note', name: 'N-1', sid: 'A' })
+    state = callPanelReducer(state, { type: 'task', patch: { title: 'Call back' } })
+    state = callPanelReducer(state, { type: 'pane', pane: 'task' })
+    const next = run([{ ...incoming('B'), CallFrom: '+1 555 0799', From: '+1 555 0799' }], { state })
+    expect(next).toMatchObject({
+      shown: 'popup',
+      sid: 'B',
+      status: 'Incoming call',
+      number: '+1 555 0799',
+      timerStartedAt: null,
+      duration: undefined,
+      pane: 'none',
+      note: { name: '', content: '' },
+      task: emptyTask(),
+      dirty: false,
+    })
+    expect(next.position).toEqual(state.position)
+    // A save answered for the earlier call belongs to no panel.
+    expect(callPanelReducer(next, { type: 'saved', kind: 'task', name: 'T-1', sid: 'A' })).toBe(next)
+  })
+
+  it("over the pill it opens the popup for the new call; another user's incoming call, or the earlier call's late event, leaves the pill", () => {
+    const pill = callPanelReducer(run([incoming('A'), incomingEnded('A')]), { type: 'toggle' })
+    expect(pill.shown).toBe('pill')
+    expect(run([incoming('B', 'grace@example.com'), incomingMissed('OLD')], { state: pill })).toBe(pill)
+    expect(run([incoming('B')], { state: pill })).toMatchObject({ shown: 'popup', sid: 'B', status: 'Incoming call' })
   })
 
   it('minimises to the pill and restores by the same toggle', () => {
@@ -270,9 +309,14 @@ describe('placing a call: ExotelCallUI.vue makeOutgoingCall', () => {
     expect(state).toMatchObject({ status: 'Call ended', duration: 42, number: '+1 555 0720' })
   })
 
-  it("takes no other call's event, nor an incoming call for this user, while it shows", () => {
+  it("takes no other call's status event, nor another user's incoming call, while it shows", () => {
     const state = placed()
-    expect(run([ringing('OTHER'), completed('OTHER'), incoming('IN-1')], { state })).toBe(state)
+    expect(run([ringing('OTHER'), completed('OTHER'), incoming('IN-1', 'grace@example.com')], { state })).toBe(state)
+  })
+
+  it('a new incoming call for this user over "Calling..." opens the popup for the incoming call', () => {
+    const state = callPanelReducer(placed(), { type: 'toggle' })
+    expect(run([incoming('IN-1')], { state })).toMatchObject({ shown: 'popup', sid: 'IN-1', status: 'Incoming call', number: '+1 555 0710' })
   })
 
   it('a call placed while another shows replaces it, with an empty note and task', () => {
