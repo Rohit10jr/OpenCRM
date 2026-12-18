@@ -22,7 +22,10 @@ import { getAccessToken, refreshAccessToken } from '@/auth/tokens'
  *   client is closed (signing out) connects again once it answers; here it does not, so a
  *   closed client never opens a socket with the next user's token. A socket still
  *   connecting when the client closes is closed once it opens, not at once: the browser
- *   logs the address of a socket closed mid-handshake, and the address carries the token.
+ *   logs the address of a socket closed mid-handshake.
+ *
+ * The socket's address carries the access token, as the backend requires; the browser shows that
+ * address in its console when a connection fails.
  */
 
 /**

@@ -760,8 +760,11 @@ the owner).
   of their own mention). The step that proves sign-out closes the socket publishes an event to the
   user afterwards and sees no frame reach the tab: the browser reports no close for a socket whose
   page was replaced.
-- **Why:** a token must never appear in a log, an error message or a screenshot; the brief's step (c) assumed a
-  publisher that does not exist, and the backend is not changed (rule 17).
+- **Why:** a token must never appear in a log, an error message or a screenshot that the app or
+  the checks write; the client closes no socket mid-handshake for that reason. The socket's address
+  carries the access token, as the backend requires; the browser shows that address in its console
+  when a connection fails. The brief's step (c) assumed a publisher that does not exist, and the
+  backend is not changed (rule 17).
 - **Status:** Done. The missing publisher is reported to the owner, not built.
 
 ## 35. The call panel: a reducer and its markup in place of a mounted component test
