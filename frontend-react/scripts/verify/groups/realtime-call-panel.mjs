@@ -162,9 +162,9 @@ export async function run(ctx) {
     waitFor(async () => (await status()).startsWith(want), timeout, `the panel reading "${want}"`).catch(async () => {
       throw new Error(`the panel reads "${await status()}", not "${want}", ${timeout} ms after the event reached the socket`)
     })
-  const openApp = async () => {
+  const openApp = async (route = '/leads/view') => {
     const since = Date.now()
-    await page.goto(`${BASE}/leads/view`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('aside', { timeout: 20000 })
     await waitFor(liveSocket, 15000, 'a /ws/realtime handshake answered 101')
     // A request: one answered inside the browser may report no response to the page.
@@ -173,8 +173,7 @@ export async function run(ctx) {
       15000,
       'the integrations request',
     )
-    // The socket's handler is registered once the page has drawn with the answer.
-    await sleep(800)
+    return since
   }
   const nothingShown = async () => {
     await sleep(QUIET)
@@ -206,6 +205,7 @@ export async function run(ctx) {
   // ---------------------------------------------------------------- set-up
   let mine = null
   let admin = null
+  let contactId = null
   const forgets = []
   let ready = false
   const removeOwn = () =>
@@ -253,11 +253,11 @@ export async function run(ctx) {
     admin = await apiSession(BASE, userFor('administrator'))
     await removeOwn()
     forgets.push(addCleanup('the realtime-call-panel test records', removeOwn))
-    await admin.request('POST', '/api/v1/contacts/', {
+    contactId = (await admin.request('POST', '/api/v1/contacts/', {
       first_name: CALL_PANEL_PREFIX,
       last_name: user.key,
       phone_nos: [{ phone: number, is_primary_mobile_no: 1 }],
-    })
+    })).name
     const made = (await backendShellAsync(RECORD_CALL, { CP_SID: sid.main, CP_NUMBER: number })).split('\n').pop()
     if (made !== sid.main) throw new Error(`record_call answered "${made}"`)
     const found = await mine.request('GET', `/api/v1/telephony/contact-by-number/?phone_number=${encodeURIComponent(number)}`)
@@ -269,18 +269,24 @@ export async function run(ctx) {
     return
   }
 
-  await step(`with the backend's own answer (Exotel off), this user's incoming call opens nothing (watched ${QUIET} ms after the event reached the socket)`, async () => {
-    const since = Date.now()
-    await openApp()
+  await step(`with the backend's own answer (Exotel off, received before the event is published), this user's incoming call opens nothing (watched ${QUIET} ms after the event reached the socket)`, async () => {
+    const since = await openApp()
     const answer = await waitFor(() => responses.find((r) => r.at >= since && r.path === '/api/v1/telephony/integrations/'), 5000, "the backend's integrations answer")
     if (answer.status !== 200) throw new Error(`the integrations answer is ${answer.status}`)
+    // The answer's body has arrived, not only its status line.
+    await waitFor(
+      () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('/api/v1/telephony/integrations/') && e.responseEnd > 0)),
+      5000,
+      'the integrations answer reaching the page',
+    )
     await deliver(incoming(sid.elsewhere))
     await nothingShown()
   })
 
-  await step(`with Exotel answered on in the browser: another user's (${other}) incoming call opens nothing (watched ${QUIET} ms)`, async () => {
+  await step(`with Exotel answered on in the browser (the contact's Make Call shown first, so the page has drawn with the answer): another user's (${other}) incoming call opens nothing (watched ${QUIET} ms)`, async () => {
     telephony.exotel = true
-    await openApp()
+    await openApp(`/contacts/${encodeURIComponent(contactId)}`)
+    await page.waitForSelector('[data-testid="contact-make-call"]', { visible: true, timeout: 10000 })
     await deliver(incoming(sid.other, other))
     await nothingShown()
   })
