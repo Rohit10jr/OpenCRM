@@ -244,3 +244,45 @@ describe('the note and the task: Save, then Update', () => {
     expect(noteHasContent('<p>x</p>')).toBe(true)
   })
 })
+
+describe('placing a call (`makeOutgoingCall`)', () => {
+  const placed = (state = start(), sid = 'OUT-1') =>
+    callPanelReducer(state, { type: 'calling', number: '+1 555 0720', sid })
+
+  it("opens the popup reading Calling..., with the dialled number and the answer's CallSid", () => {
+    expect(placed()).toMatchObject({
+      shown: 'popup',
+      sid: 'OUT-1',
+      status: 'Calling...',
+      number: '+1 555 0720',
+      timerStartedAt: null,
+      pane: 'none',
+    })
+    expect(canClose('Calling...')).toBe(false)
+  })
+
+  it("follows its own call's status events: ringing → in progress → ended", () => {
+    let state = run([ringing('OUT-1')], { state: placed() })
+    expect(state.status).toBe('Ringing...')
+    state = run([inProgress('OUT-1')], { state, now: 2_000_000 })
+    expect(state).toMatchObject({ status: 'In progress', timerStartedAt: 2_000_000 })
+    state = run([completed('OUT-1', '42')], { state })
+    expect(state).toMatchObject({ status: 'Call ended', duration: 42, number: '+1 555 0720' })
+  })
+
+  it("takes no other call's event, nor an incoming call for this user, while it shows", () => {
+    const state = placed()
+    expect(run([ringing('OTHER'), completed('OTHER'), incoming('IN-1')], { state })).toBe(state)
+  })
+
+  it('a call placed while another shows replaces it, with an empty note and task', () => {
+    let state = run([incoming('A'), inProgress('A')])
+    state = callPanelReducer(state, { type: 'note', content: '<p>Spoke to them</p>' })
+    state = callPanelReducer(state, { type: 'toggle' })
+    const next = placed(state, 'OUT-2')
+    expect(next).toMatchObject({ shown: 'popup', sid: 'OUT-2', status: 'Calling...', timerStartedAt: null, note: { name: '', content: '' }, task: emptyTask(), dirty: false })
+    expect(next.position).toEqual(state.position)
+    // A save answered for the old call belongs to no panel.
+    expect(callPanelReducer(next, { type: 'saved', kind: 'note', name: 'N-1', sid: 'A' })).toBe(next)
+  })
+})

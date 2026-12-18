@@ -8,7 +8,7 @@ import { exotelCallStatus, type CallStatus, type ExotelCallPayload } from './cal
  * events the panel takes is decided here: nothing unless Exotel is enabled; with no call
  * showing, an incoming call for the signed-in user opens it; with a call showing, only that
  * call's events change it (Vue lets any call's event overwrite the open popup;
- * VUE_DIVERGENCES 66).
+ * VUE_DIVERGENCES 66). A call this user places (`calling`) opens it on `make_a_call`'s answer.
  */
 
 export type CallPane = 'none' | 'note' | 'task'
@@ -52,6 +52,7 @@ export type CallPanelState = {
 
 export type CallPanelAction =
   | { type: 'event'; payload: unknown; user: string | null; exotel: boolean; now: number }
+  | { type: 'calling'; number: string; sid: string }
   | { type: 'toggle' }
   | { type: 'close' }
   | { type: 'pane'; pane: Exclude<CallPane, 'none'> }
@@ -185,6 +186,17 @@ export function callPanelReducer(state: CallPanelState, action: CallPanelAction)
       }
       return applyStatus(state, event, action.now)
     }
+    case 'calling':
+      // `makeOutgoingCall`'s success: the answer's `CallSid` becomes the panel's call, so its
+      // status events follow it and the note and task go to its log. A call placed while another
+      // shows replaces it, as in Vue; the note and task start empty (Vue keeps the old call's).
+      return {
+        ...initialCallPanel(state.position),
+        sid: action.sid,
+        number: action.number,
+        status: 'Calling...',
+        shown: 'popup',
+      }
     case 'toggle':
       if (state.shown === 'none') return state
       return { ...state, shown: state.shown === 'popup' ? 'pill' : 'popup' }

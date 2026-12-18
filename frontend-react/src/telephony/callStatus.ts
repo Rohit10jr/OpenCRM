@@ -18,6 +18,8 @@
 export type ExotelCallPayload = Record<string, string | undefined>
 
 export type CallStatus =
+  /** Set when `make_a_call` answers (`makeOutgoingCall`), never by an event. */
+  | 'Calling...'
   | 'Ringing...'
   | 'In progress'
   | 'No answer'
