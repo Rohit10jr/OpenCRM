@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   callEventDecision,
   callPanelReducer,
+  callsOffered,
   canClose,
   elapsedSeconds,
   emptyTask,
@@ -76,6 +77,31 @@ describe('exotelEnabled (`is_call_integration_enabled`)', () => {
     expect(exotelEnabled({ integrations: { twilio: true, exotel: false } })).toBe(false)
     expect(exotelEnabled({ integrations: {} })).toBe(false)
     expect(exotelEnabled(undefined)).toBe(false)
+  })
+})
+
+describe('callsOffered: CallUI.vue makeCall would place an Exotel call', () => {
+  const answer = (exotel: boolean, twilio: boolean, medium: string | null = null) => ({
+    integrations: { twilio, exotel },
+    default_calling_medium: medium,
+  })
+  it('is offered with Exotel on, unless Twilio is on and the default medium', () => {
+    expect(callsOffered(answer(true, false))).toBe(true)
+    expect(callsOffered(answer(true, false, 'Twilio'))).toBe(true)
+    expect(callsOffered(answer(true, true, 'Exotel'))).toBe(true)
+    expect(callsOffered(answer(true, true, 'Twilio'))).toBe(false)
+  })
+  it('is offered with both on and no default (React shows no medium dialog)', () => {
+    expect(callsOffered(answer(true, true))).toBe(true)
+  })
+  it('is not offered with Exotel off', () => {
+    expect(callsOffered(answer(false, true))).toBe(false)
+    expect(callsOffered(answer(false, true, 'Exotel'))).toBe(false)
+    expect(callsOffered(answer(false, false))).toBe(false)
+    expect(callsOffered(undefined)).toBe(false)
+  })
+  it('leaves incoming calls to exotelEnabled: both on, default Twilio, Exotel is still enabled', () => {
+    expect(exotelEnabled(answer(true, true, 'Twilio'))).toBe(true)
   })
 })
 

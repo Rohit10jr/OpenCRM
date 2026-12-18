@@ -1471,7 +1471,8 @@ difference:
   default asks for the medium in a "Make Call" dialog that can also set it as the default. Twilio's
   in-browser phone is not built (CLAUDE.md rule 23), so with only Twilio on React shows no call
   button, and there is no medium dialog; the default medium is set in Settings → Telephony
-  (UNIT7 decision 5).
+  (UNIT7 decision 5). With both on and the user's default medium Twilio, where Vue places a
+  Twilio call, React shows no call button either; with both on and no default it offers Exotel's.
 * **A call placed while another call shows** replaces it, as in Vue, but its note and task start
   empty. Vue keeps the earlier call's note and task, and their saved names, so a Save or Update
   would write them to the new call's log.

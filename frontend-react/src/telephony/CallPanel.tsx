@@ -26,6 +26,7 @@ import { taskPriorities, taskStatuses } from '@/record/activityTabs'
 import { useDoctypeMeta } from '@/record/useRecord'
 import {
   callPanelReducer,
+  callsOffered,
   canClose,
   elapsedSeconds,
   exotelEnabled,
@@ -66,8 +67,8 @@ export type CallPanelController = {
   saving: boolean
   save: () => void
   openRecord: () => void
-  /** Exotel is enabled: calls may be offered and placed. */
-  exotel: boolean
+  /** Calls may be offered and placed (`callsOffered`). */
+  offered: boolean
   makeCall: (number: string) => void
 }
 
@@ -82,7 +83,10 @@ export function useCallPanel(): CallPanelController {
     staleTime: Infinity,
     retry: false,
   })
+  // Incoming events follow Exotel being on (`CallUI.vue` sets the Exotel UI up whenever it is);
+  // placing a call also needs Vue's `makeCall` not to choose Twilio.
   const exotel = exotelEnabled(integrations.data)
+  const offered = callsOffered(integrations.data)
   const [state, dispatch] = useReducer(callPanelReducer, undefined, () =>
     initialCallPanel(initialPosition(window.innerWidth, window.innerHeight)),
   )
@@ -157,7 +161,7 @@ export function useCallPanel(): CallPanelController {
     saving,
     save,
     openRecord,
-    exotel,
+    offered,
     makeCall,
   }
 }

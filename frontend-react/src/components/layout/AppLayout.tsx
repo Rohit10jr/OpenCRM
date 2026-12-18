@@ -89,8 +89,8 @@ function Shell() {
   useOnboardingSetUp(mobile)
   const callPanel = useCallPanel()
   const callPlacer = useMemo(
-    () => ({ enabled: callPanel.exotel, makeCall: callPanel.makeCall }),
-    [callPanel.exotel, callPanel.makeCall],
+    () => ({ enabled: callPanel.offered, makeCall: callPanel.makeCall }),
+    [callPanel.offered, callPanel.makeCall],
   )
 
   // Navigating is what closes the drawer — a tap on a link should not also need a tap on

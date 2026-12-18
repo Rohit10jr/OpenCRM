@@ -95,10 +95,23 @@ export function initialCallPanel(position: Position): CallPanelState {
   }
 }
 
+type IntegrationsAnswer = { integrations?: Record<string, unknown>; default_calling_medium?: unknown } | null
+
 /** `is_call_integration_enabled`'s answer names Exotel as enabled. */
 export function exotelEnabled(answer: unknown): boolean {
-  const integrations = (answer as { integrations?: Record<string, unknown> } | null)?.integrations
-  return integrations?.exotel === true
+  return (answer as IntegrationsAnswer)?.integrations?.exotel === true
+}
+
+/**
+ * A call may be offered and placed: Exotel is enabled, and `CallUI.vue` `makeCall` would not
+ * place a Twilio call instead (Twilio enabled and the user's default medium Twilio). Twilio's
+ * in-browser phone is not built, so there nothing is offered.
+ */
+export function callsOffered(answer: unknown): boolean {
+  const twilioDefault =
+    (answer as IntegrationsAnswer)?.integrations?.twilio === true &&
+    (answer as IntegrationsAnswer)?.default_calling_medium === 'Twilio'
+  return exotelEnabled(answer) && !twilioDefault
 }
 
 /**
