@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowUpRight, ChevronDown, ListTodo, Minimize2, StickyNote, User, X } from 'lucide-react'
@@ -43,7 +43,9 @@ import { formatDuration, type CallStatus } from './callStatus'
  * The Exotel call panel (`ExotelCallUI.vue`, set up as `CallUI.vue` does for an enabled Exotel):
  * a popup for an incoming call to the signed-in user, minimised to a pill above the page,
  * dragged by its header, with a note and a task saved to the call's log. Which events it takes
- * is `callPanelState.ts`. Twilio's in-browser phone is not built (CLAUDE.md rule 23).
+ * is `callPanelState.ts`. A call placed from any screen (`makeCall`, reached through
+ * `callContext.ts`) opens it as "Calling...". Twilio's in-browser phone is not built
+ * (CLAUDE.md rule 23).
  */
 
 /** `get_contact_by_phone_number`: a contact (with `deal`), a lead (with `lead`), or the number. */
@@ -64,6 +66,9 @@ export type CallPanelController = {
   saving: boolean
   save: () => void
   openRecord: () => void
+  /** Exotel is enabled: calls may be offered and placed. */
+  exotel: boolean
+  makeCall: (number: string) => void
 }
 
 /** The panel's state, its socket event, the contact lookup and the note and task saves. */
@@ -129,6 +134,13 @@ export function useCallPanel(): CallPanelController {
     )
   }
 
+  // `makeOutgoingCall`: the panel opens on the answer; a refusal shows the backend's sentence.
+  const makeCall = useCallback((number: string) => {
+    call<{ CallSid?: string }>('crm.integrations.exotel.handler.make_a_call', { to_number: number })
+      .then((answer) => dispatch({ type: 'calling', number, sid: String(answer?.CallSid ?? '') }))
+      .catch((error) => toast.error(errorMessage(error)))
+  }, [])
+
   const openRecord = () => {
     const found = contact.data
     if (found?.deal) void navigate({ to: '/deals/$dealId', params: { dealId: found.deal } })
@@ -143,6 +155,8 @@ export function useCallPanel(): CallPanelController {
     saving,
     save,
     openRecord,
+    exotel,
+    makeCall,
   }
 }
 
