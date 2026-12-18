@@ -65,3 +65,17 @@ heartbeat of its own, so a proxy's idle time-out decides how long a quiet socket
   fifteen minutes; then, in a second browser as another user, add a comment to that lead.
 - **Report back:** did the comment show in the first browser without a reload, and if not,
   did it show after the next click.
+
+## 6. Try a real incoming Exotel call (found in `react/realtime-2`)
+
+The call panel was tried only with made-up call events published on the local backend; no
+real provider was called. What a real Exotel webhook sends (the agent's address, the call's
+id, the status keys) was taken from the backend's code, not from a live call.
+
+- **Steps:** with `ENABLE_EXOTEL` on and Exotel enabled in Settings → Telephony, with your
+  user as an Exotel agent, sign in to the React app and call your Exotel number from a
+  phone. Answer, wait ten seconds, hang up. Then call again and do not answer.
+- **Report back:** did the panel open with "Incoming call" and the caller's number or name;
+  what it showed when you answered and after you hung up (the duration); what it showed for
+  the call you did not answer; and whether a note saved from the panel is on the call's log.
+

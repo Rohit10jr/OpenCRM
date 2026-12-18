@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 18 Dec 2026, after `react/realtime-1` (Unit 7, first of three). The run goes to the end of Unit 7 and stops there, on your word; Units 8 and 9 wait for you.
+Rewritten after every milestone. Last update: 18 Dec 2026, after `react/realtime-2` (Unit 7, second of three). The run goes to the end of Unit 7 and stops there, on your word; Units 8 and 9 wait for you.
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -246,6 +246,7 @@ whether to hide them.
 | 29 | #206 `react/settings-5` | `react/settings-4` | Unit 6: Assignment Rules (list, priority, enable, Duplicate, Delete, the rule view with schedule and assignees) and SLA Policies (list, switch, Duplicate, Delete, the policy view with priorities, working hours and the holiday list picker) as Vue's, without New and with conditions shown read-only (decision 4); the old pending `settings` script group retired; one fix to the browser script (the composed email's bold words) | open |
 | 30 | #207 `react/settings-6` | `react/settings-5` | Unit 6, the review's fix: the getting-started panel is not drawn on settings pages and comes back as it was on leaving them; the review's results in this file | open |
 | 31 | #209 `react/realtime-1` | `react/settings-6` | Unit 7: the socket client's tests ported from Vue with three fixes (a closed client stays closed, no socket address in the console, a new client for each user); an open lead or deal follows its comment, attachment, communication and WhatsApp events; live bell; bulk delete progress; the `realtime-events` browser group | open |
+| 32 | #PENDING `react/realtime-2` | `react/realtime-1` | Unit 7: the Exotel call panel in Vue's states (an incoming call for the signed-in user, ringing, in progress with its timer, ended with its duration, not answered), the popup and the pill, dragging, the contact lookup with its Deal or Lead button, a note and a task saved with one Save and changed with Update; the `realtime-call-panel` browser group | open |
 
 ## What is verified, and as which user
 
@@ -360,6 +361,14 @@ whether to hide them.
 | `realtime-1` | A comment on another lead changes nothing on the open one and causes no request | verified | verified | verified |
 | `realtime-1` | After sign-out the page stays on sign-in and receives no further socket frame; no socket address in the console during the run | verified | verified | verified |
 | `realtime-1` | Bulk delete of 11 leads: progress, then "Deleted all documents successfully" and an empty list; an `assignments` event published from the backend's shell refreshes the assignees; an event still arrives on a socket whose access token has expired (browser script) | verified | verified | verified |
+| `realtime-2` | An incoming call for this user opens the panel (status, number, the looked-up name) within a second; another user's call and a call with Exotel off open nothing (browser script, events published from the backend's shell) | verified | verified | verified |
+| `realtime-2` | Ringing, in progress (the timer moves), ended (the duration, the X); another call's event meanwhile changes nothing; the pill and back; not answered (browser script) | verified | verified | verified |
+| `realtime-2` | A note and a task with one Save (two requests, both linked to the call log), then Update (still one of each); the task's assignee picked, readable on the dark panel, and saved (browser script) | verified | verified | verified |
+| `realtime-2` | By hand: a caller who is a lead shows the lead's name and a Lead button that opens that lead with the panel still showing | verified | verified | verified |
+| `realtime-2` | By hand: the popup dragged by its header moves exactly as far as the mouse (300 px left, 150 px up) | verified | verified | verified |
+| `realtime-2` | By hand: a task with every field (title, description, Todo, High, assignee, due date) saved with one request and read back through the API; an edit then Update leaves one task | verified | verified | verified |
+| `realtime-2` | By hand: a save the backend refuses (no call log for that call) toasts its sentence, keeps the note and the Save button | verified | verified | verified |
+| `realtime-2` | By hand: the app loaded at 390 px wide shows the popup inside the window and minimises it | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -1082,6 +1091,34 @@ The tester raised these; each was checked against the Vue source or the backend'
 - The local services stopped with the container on 16 Dec and were started again on 18 Dec
   with the same database. The testers' mentions left each seed user's unread count a little
   higher than before.
+
+## Found in `realtime-2`
+
+- **No request reached Exotel or Twilio.** Both providers stayed off in the backend. The
+  browser tests answer the "which integrations are on" read inside the browser and publish
+  made-up call events from the backend's shell; the backend log of the runs has no call
+  route in it.
+- **One fault found by the browser test, fixed in the milestone:** the task form's picked
+  assignee was dark text on the dark panel. It is now a dark button with light text, as
+  Vue draws it, and the browser script measures the contrast. The control has no × to
+  clear a picked assignee; pick another instead.
+- **What differs from Vue** is VUE_DIVERGENCES 66: the panel follows the call it opened for
+  (Vue lets any call's event overwrite an open panel), the pill has a bar of its own above
+  the page, times read `00:07`, an empty note is not saved, a refused save is toasted.
+- **The panel's unit test renders markup, it does not mount the panel** (DEVIATIONS 35):
+  the repository's unit tests have no DOM and adding one is a new dependency.
+- **A popup keeps its place when the window is made narrower afterwards**, so shrinking a
+  desktop window to phone width with a call showing leaves it off-screen until the window
+  is widened again. Vue's popup behaves the same way. Loaded at phone width it is inside
+  the window.
+- **For Unit 8.** The contact lookup answers for any number without asking who may open
+  the lead or deal it names, so the panel can show a Deal or Lead button for a record the
+  user may not open; the button then leads to that record's refusal page. Saving a note or
+  a task needs write access to call logs, which every CRM role has today.
+- **Not checked:** a real incoming Exotel call (`OWNER_TASKS.md` 6); the Deal button (only
+  the Lead button was clicked); touch dragging; the blink of an ended call (its class only);
+  typing a due date by keyboard; a call arriving while the getting-started panel is open at
+  first sign-in (the tester closed that panel first: it overlaps the popup's corner).
 
 ## Found for later units
 
