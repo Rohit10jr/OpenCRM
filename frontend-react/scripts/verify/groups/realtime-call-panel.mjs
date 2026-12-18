@@ -23,6 +23,7 @@ import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { backendShell, backendShellAsync } from '../backend-shell.mjs'
 import { CALL_PREFIX } from '../pages-data.mjs'
 import { apiSession } from '../leads-data.mjs'
+import { FLAGS, PUBLISH, RECORD_CALL, answerTelephony, sleep, waitFor, watchRealtimeSocket } from '../calls-data.mjs'
 
 export const name = 'realtime-call-panel'
 export const signedIn = true
@@ -36,22 +37,6 @@ const NUMBER_SUFFIX = { administrator: '30', 'sales-manager': '31', 'sales-user'
 const ARRIVAL_LIMIT = 5000
 /** How long to watch for something that must not happen. */
 const QUIET = 3000
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-
-const PUBLISH = `
-import json, os
-from core import realtime
-ok = realtime.publish("exotel_call", json.loads(os.environ["CP_MESSAGE"]))
-print("published" if ok else "dropped")
-`
-
-const RECORD_CALL = `
-import os
-from integrations.calls import record_call
-log, created = record_call(call_id=os.environ["CP_SID"], medium="Exotel", call_type="Incoming", status="Ringing", user="Guest", from_number=os.environ["CP_NUMBER"])
-print(log.pk)
-`
 
 /** The group's own leftovers: its call logs (and what they link), its contact, its notes. */
 const REMOVE_OWN = `
@@ -89,41 +74,9 @@ export async function run(ctx) {
 
   // ---------------------------------------------------------------- the socket, through CDP
   // Which sockets are the app's (`/ws/realtime`), by request id; their URLs are never kept.
-  const cdp = await page.createCDPSession()
-  await cdp.send('Network.enable')
-  await cdp.send('Page.enable')
-  const ws = { ids: new Set(), opened: [], gone: new Set(), frames: [] }
-  cdp.on('Network.webSocketCreated', ({ requestId, url }) => {
-    if (url.includes('/ws/realtime')) ws.ids.add(requestId)
-  })
-  cdp.on('Network.webSocketHandshakeResponseReceived', ({ requestId, response }) => {
-    if (ws.ids.has(requestId) && response.status === 101) ws.opened.push(requestId)
-  })
-  cdp.on('Network.webSocketClosed', ({ requestId }) => {
-    if (ws.ids.has(requestId)) ws.gone.add(requestId)
-  })
-  cdp.on('Page.frameNavigated', ({ frame }) => {
-    if (!frame.parentId) for (const id of ws.ids) ws.gone.add(id)
-  })
-  cdp.on('Network.webSocketFrameReceived', ({ requestId, response }) => {
-    if (!ws.ids.has(requestId)) return
-    try {
-      const frame = JSON.parse(response.payloadData)
-      ws.frames.push({ at: Date.now(), event: frame.event, message: frame.message })
-    } catch {
-      // Not ours to read.
-    }
-  })
-  const liveSocket = () => [...ws.opened].reverse().find((id) => !ws.gone.has(id)) ?? null
-  const waitFor = async (predicate, timeout, what) => {
-    const until = Date.now() + timeout
-    while (Date.now() < until) {
-      const value = await predicate()
-      if (value) return value
-      await sleep(50)
-    }
-    throw new Error(`${what} did not happen within ${timeout} ms`)
-  }
+  const socket = await watchRealtimeSocket(page)
+  const ws = { frames: socket.frames }
+  const liveSocket = socket.liveSocket
 
   // Requests the page makes, by path.
   const requests = []
@@ -140,45 +93,9 @@ export async function run(ctx) {
   page.on('response', onResponse)
 
   // ---------------------------------------------------------------- the answers in the browser
-  // `telephony/integrations/` answers Exotel on while `exotelOn` is set; the call route is
+  // `telephony/integrations/` answers Exotel on once `telephony.exotel` is set; the call route is
   // answered with a refusal whatever happens, and counted: nothing here may place a call.
-  const fetcher = await page.createCDPSession()
-  let exotelOn = false
-  let callRouteHits = 0
-  await fetcher.send('Fetch.enable', {
-    patterns: [
-      { urlPattern: '*/api/v1/telephony/integrations/*', requestStage: 'Request' },
-      { urlPattern: '*/api/v1/telephony/exotel/calls/*', requestStage: 'Request' },
-    ],
-  })
-  fetcher.on('Fetch.requestPaused', ({ requestId, request }) => {
-    if (request.url.includes('/telephony/exotel/calls')) {
-      callRouteHits += 1
-      fetcher
-        .send('Fetch.fulfillRequest', {
-          requestId,
-          responseCode: 417,
-          responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
-          body: Buffer.from(JSON.stringify({ exception: 'Answered in the browser: no call is placed' })).toString('base64'),
-        })
-        .catch(() => {})
-      return
-    }
-    if (!exotelOn) {
-      fetcher.send('Fetch.continueRequest', { requestId }).catch(() => {})
-      return
-    }
-    fetcher
-      .send('Fetch.fulfillRequest', {
-        requestId,
-        responseCode: 200,
-        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
-        body: Buffer.from(
-          JSON.stringify({ message: { integrations: { twilio: false, exotel: true }, default_calling_medium: null } }),
-        ).toString('base64'),
-      })
-      .catch(() => {})
-  })
+  const telephony = await answerTelephony(page)
 
   const publish = (message) =>
     backendShellAsync(PUBLISH, { CP_MESSAGE: JSON.stringify(message) }).then((out) => {
@@ -299,27 +216,23 @@ export async function run(ctx) {
           `from activities.models import CRMCallLog; from contacts.models import Contact; print(CRMCallLog.objects.filter(name__startswith="${sidPrefix}").count() + Contact.objects.filter(first_name="${CALL_PANEL_PREFIX}", last_name="${user.key}").count())`,
         ).split('\n').pop()
         if (left !== '0') throw new Error(`${left} of the group's records are left`)
-        if (callRouteHits) throw new Error(`the call route was asked ${callRouteHits} times`)
+        if (telephony.calls.length) throw new Error(`the call route was asked ${telephony.calls.length} times`)
       } finally {
         page.off('request', onRequest)
         page.off('response', onResponse)
-        await fetcher.send('Fetch.disable').catch(() => {})
-        await fetcher.detach().catch(() => {})
-        await cdp.detach().catch(() => {})
+        await telephony.stop()
+        await socket.detach()
         await mine?.close()
         await admin?.close()
       }
     })
   }
 
-  const flags = backendShell(
-    'from django.conf import settings; print(settings.ENABLE_EXOTEL, settings.ENABLE_TWILIO, settings.ENABLE_REALTIME)',
-  ).split('\n').pop()
+  const flags = backendShell(FLAGS).split('\n').pop()
   if (flags !== 'False False True') {
     console.log(`  skip  ${name}: ENABLE_EXOTEL, ENABLE_TWILIO, ENABLE_REALTIME read "${flags}", not "False False True"; no step may run with a provider on`)
-    await fetcher.send('Fetch.disable').catch(() => {})
-    await fetcher.detach().catch(() => {})
-    await cdp.detach().catch(() => {})
+    await telephony.stop()
+    await socket.detach()
     page.off('request', onRequest)
     page.off('response', onResponse)
     return
@@ -356,7 +269,7 @@ export async function run(ctx) {
   })
 
   await step(`with Exotel answered on in the browser: another user's (${other}) incoming call opens nothing (watched ${QUIET} ms)`, async () => {
-    exotelOn = true
+    telephony.exotel = true
     await openApp()
     await deliver(incoming(sid.other, other))
     await nothingShown()
