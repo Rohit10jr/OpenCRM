@@ -19,14 +19,23 @@ export function callTabEntries<T extends { creation?: unknown }>(calls: T[], new
 
 /** `taskStatusOptions`: the status field's choices from the task's meta, else the five Vue names. */
 export function taskStatuses(fields?: { fieldname: string; options?: unknown }[]): string[] {
-  const options = fields?.find((field) => field.fieldname === 'status')?.options
+  return fieldChoices(fields, 'status') ?? ['Backlog', 'Todo', 'In Progress', 'Done', 'Canceled']
+}
+
+/** `taskPriorityOptions`: the priority field's choices from the task's meta, else Vue's three. */
+export function taskPriorities(fields?: { fieldname: string; options?: unknown }[]): string[] {
+  return fieldChoices(fields, 'priority') ?? ['Low', 'Medium', 'High']
+}
+
+function fieldChoices(fields: { fieldname: string; options?: unknown }[] | undefined, fieldname: string): string[] | null {
+  const options = fields?.find((field) => field.fieldname === fieldname)?.options
   const values = Array.isArray(options)
     ? options.map((option) => String((option as { value?: unknown })?.value ?? option ?? ''))
     : typeof options === 'string'
       ? options.split('\n')
       : null
   const chosen = values?.map((value) => value.trim()).filter(Boolean)
-  return chosen?.length ? chosen : ['Backlog', 'Todo', 'In Progress', 'Done', 'Canceled']
+  return chosen?.length ? chosen : null
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
