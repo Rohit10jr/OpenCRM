@@ -55,3 +55,13 @@ generated local one for this session's database.
 - **Steps:** if you want it changed, set a new `ADMIN_PWD` in `backend_v2/.env` and run the
   seed command again (`AS_BUILT.md` §3), or change it in Settings → Profile.
 - **Report back:** nothing.
+
+## 5. Try the live updates behind your real proxy (found in `react/realtime-1`)
+
+The socket was tried only straight against the local backend. The client sends no
+heartbeat of its own, so a proxy's idle time-out decides how long a quiet socket lives.
+
+- **Steps:** on your deployment, open a lead in one browser and leave it untouched for
+  fifteen minutes; then, in a second browser as another user, add a comment to that lead.
+- **Report back:** did the comment show in the first browser without a reload, and if not,
+  did it show after the next click.

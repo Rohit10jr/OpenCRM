@@ -1,27 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 15 Dec 2026, after `react/settings-6` (Unit 6 is built and reviewed; Unit 7, realtime, is next).
+Rewritten after every milestone. Last update: 18 Dec 2026, after `react/realtime-1` (Unit 7, first of three). The run goes to the end of Unit 7 and stops there, on your word; Units 8 and 9 wait for you.
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
 pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21), the dashboard (22), and the getting-started checklist with the error pages (23), and is reviewed, with the review's fixes in a fifth (24). Unit 6 (settings) has its shell and the General, Dashboard, Brand and Home Actions screens (25), Profile, Preferences and Defaults (26), Users, Invite User and the Sales Hierarchy (27), and Email Accounts, Email Templates and Telephony (28). Four backend questions, one question about Unit 6's scope and one about signing in after a reload are open (below). Nothing is merged.
-
-## Where the run stopped (15 Dec 2026, on your word)
-
-Stopped after the `react/realtime-1` builder handed back. `react/realtime-1` (Unit 7, first
-of three: the socket and the record events) is **built and pushed, not verified and with no
-pull request**: the supervisor has not read its diff or run its checks, and no tester has
-run it. The builder reports the four checks passing (809 unit tests) and the full browser
-run passing for the three users (441, 403 and 366 steps). Next on resuming: verify
-`realtime-1`, test it in a browser, open its pull request, then `realtime-2` (the call
-panel) and `realtime-3` (placing a call), the Unit 7 review, Unit 8 and Unit 9.
-
-One thing the builder found for you, not yet checked by the supervisor: neither backend
-announces an assignment or a like to an open record (`docinfo_update` is published for
-comments, attachments and communications only), so an assignee added by someone else shows
-on an open lead or deal only after a reload. Whether `backend_v2` should announce it is
-your call; nothing was changed in the backend.
 
 ## Needs your decision
 
@@ -212,6 +196,21 @@ whether to hide them.
   route that lists the accounts that may be added, and offer those.
   **Recommendation:** (a) now, (c) later if you want a picker.
 
+### 8. An assignment or a like made by someone else does not reach an open record (found in `react/realtime-1`)
+
+- **Found:** `backend_v2` announces a change to an open lead or deal (`docinfo_update`) when
+  a comment, an attachment or a communication is saved. Its publisher also knows the keys
+  `assignments` and `like_logs` (`activities/signals.py`), but nothing writes the Assignment
+  or Like comment that would send them (`activities/assignment.py`, `activities/likes.py`);
+  `backend/` is the same. Upstream Frappe writes both.
+- **What a user sees:** an assignee or a like added by someone else shows on a record
+  already open only after a reload, in Vue as in React. React does act on those two events
+  if they ever arrive (tried by publishing one from the backend's shell).
+- **Options:** (a) leave it, as both backends have it; (b) a backend change so an
+  assignment and a like are announced (its own pull request on `django-rebuild`, with a
+  parity entry if you count it a difference from `backend/`).
+  **Recommendation:** (b), small, when you next take backend changes. Nothing was changed.
+
 ## Pull requests, in merge order
 
 | # | Branch | Into | What | State |
@@ -246,6 +245,7 @@ whether to hide them.
 | 28 | #205 `react/settings-4` | `react/settings-3` | Unit 6: Email Accounts as Vue's (the cards, Add with the six services, Edit), Email Templates (list, New, Edit, Duplicate, Delete, the Enabled switch, the composer's Create), Telephony (the user's default medium, the Twilio and Exotel pages for managers); two fixes to the browser script (a call card's click, a page's session before a full load) | open |
 | 29 | #206 `react/settings-5` | `react/settings-4` | Unit 6: Assignment Rules (list, priority, enable, Duplicate, Delete, the rule view with schedule and assignees) and SLA Policies (list, switch, Duplicate, Delete, the policy view with priorities, working hours and the holiday list picker) as Vue's, without New and with conditions shown read-only (decision 4); the old pending `settings` script group retired; one fix to the browser script (the composed email's bold words) | open |
 | 30 | #207 `react/settings-6` | `react/settings-5` | Unit 6, the review's fix: the getting-started panel is not drawn on settings pages and comes back as it was on leaving them; the review's results in this file | open |
+| 31 | #PENDING `react/realtime-1` | `react/settings-6` | Unit 7: the socket client's tests ported from Vue with three fixes (a closed client stays closed, no socket address in the console, a new client for each user); an open lead or deal follows its comment, attachment, communication and WhatsApp events; live bell; bulk delete progress; the `realtime-events` browser group | open |
 
 ## What is verified, and as which user
 
@@ -354,6 +354,12 @@ whether to hide them.
 | `settings-5` | The SLA policy view: the fields, conditions read-only, Valid From, the priorities table and its modal ("Response time is required"; `2 hours` saved and shown after a reload), the working-hours table and Edit Workday ("End time must be after start time"), the holiday list picker | verified | verified (the priority change was made as this user) | not offered |
 | `settings-5` | Both lists and both views at 600 px: no sideways scroll | verified | lists and the SLA view by the browser script's screenshots | |
 | `settings-6` | The getting-started panel: shown on Leads, absent on every settings page tried, back and still minimised on leaving; Add Account's Create button uncovered at 1440 by 900; "Setup your password" still opens its dialog and "Invite your team" still goes to Invite User | verified | verified | verified (no Invite step for this user) |
+| `realtime-1` | A comment made by another user shows on the open lead without a click (two browsers at once; about a quarter of a second) | verified | verified | verified |
+| `realtime-1` | A mention raises the Notifications badge by one without a click and heads the panel | verified | verified | verified |
+| `realtime-1` | An attachment added by another user shows on the open lead's Attachments tab without a click | verified | verified | verified |
+| `realtime-1` | A comment on another lead changes nothing on the open one and causes no request | verified | verified | verified |
+| `realtime-1` | After sign-out the page stays on sign-in and receives no further socket frame; no socket address in the console during the run | verified | verified | verified |
+| `realtime-1` | Bulk delete of 11 leads: progress, then "Deleted all documents successfully" and an empty list; an `assignments` event published from the backend's shell refreshes the assignees; an event still arrives on a socket whose access token has expired (browser script) | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -1051,6 +1057,31 @@ The tester raised these; each was checked against the Vue source or the backend'
 - Not exercised by hand: the Sales Manager's Delete and Duplicate refusals on a rule, the
   rule with no users, renames, the SLA search (all by the script); the lower half of the
   SLA view at 600 px; the Vue app side by side.
+
+## Found in `realtime-1`
+
+- **Three faults in the socket client, found by porting Vue's tests, fixed here.** A client
+  closed at sign-out no longer connects again when a token refresh answers late. A socket
+  still connecting when its client closes is closed once it opens: closing it mid-handshake
+  made the browser print the socket's address in the console, which React's development
+  mode did on every page load. A new client is made for each user who signs in.
+- **Neither backend announces an assignment or a like** (decision 8).
+- **Only leads and deals subscribe to their events**, as Vue; contact and organization
+  screens no longer do (VUE_DIVERGENCES 65). React refreshes on every event key, Vue on
+  comments only.
+- **Bulk delete keeps React's progress toast** (VUE_DIVERGENCES 39); Vue shows nothing until
+  the end.
+- **For Unit 8.** `whatsapp_message` goes to every signed-in socket and the screen decides
+  whether it concerns the open record; a record's own events go only to sockets whose
+  subscription the backend allowed; the bell's go to its recipient. An open socket is
+  checked at connect only.
+- **Not checked:** a refused handshake after the access token expired, then refresh and
+  reconnect, in a real browser (unit tests only); an email or a like arriving live; a
+  stored WhatsApp message (the event was published from the shell); the socket behind a
+  real reverse proxy and its idle time-outs (`OWNER_TASKS.md` 5); 600 px.
+- The local services stopped with the container on 16 Dec and were started again on 18 Dec
+  with the same database. The testers' mentions left each seed user's unread count a little
+  higher than before.
 
 ## Found for later units
 
