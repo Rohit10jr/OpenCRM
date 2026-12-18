@@ -16,8 +16,9 @@
  * (the timer moves) → ended (the duration, the X), with another call's event meanwhile changing
  * nothing; minimise to the pill and restore; a note and a task saved with one Save (two
  * requests, both linked to the call log), edited and saved with Update (still one of each); X
- * closes and the next call starts with an empty note; the unanswered variant. No socket address
- * is printed: it carries the access token.
+ * closes and the next call starts with an empty note; the unanswered variant; with an ended call
+ * minimised to the pill, a new incoming call for this user shows the popup with its number. No
+ * socket address is printed: it carries the access token.
  */
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { backendShell, backendShellAsync } from '../backend-shell.mjs'
@@ -67,7 +68,9 @@ export async function run(ctx) {
   const other = OTHER[user.key]
   const number = `${CALL_PREFIX}${NUMBER_SUFFIX[user.key]}`
   const sidPrefix = `ZZverify-CP-${user.key}-`
-  const sid = { main: `${sidPrefix}1`, missed: `${sidPrefix}2`, other: `${sidPrefix}other`, elsewhere: `${sidPrefix}elsewhere` }
+  const sid = { main: `${sidPrefix}1`, missed: `${sidPrefix}2`, ended: `${sidPrefix}3`, next: `${sidPrefix}4`, other: `${sidPrefix}other`, elsewhere: `${sidPrefix}elsewhere` }
+  /** The caller of the call that arrives while an ended one is minimised. */
+  const nextNumber = `${number}9`
   const contactName = `${CALL_PANEL_PREFIX} ${user.key}`
   const noteText = `${CALL_PANEL_PREFIX} note ${user.key}`
   const taskTitle = `${CALL_PANEL_PREFIX} task ${user.key}`
@@ -114,13 +117,13 @@ export async function run(ctx) {
   }
 
   // ---------------------------------------------------------------- the events
-  const incoming = (callSid, agent = me) => ({
+  const incoming = (callSid, agent = me, from = number) => ({
     CallSid: callSid,
     EventType: 'Dial',
     Direction: 'incoming',
     Status: 'busy',
-    CallFrom: number,
-    From: number,
+    CallFrom: from,
+    From: from,
     AgentEmail: agent,
   })
   const ringing = (callSid) => ({
@@ -141,12 +144,12 @@ export async function run(ctx) {
     'Legs[0][OnCallDuration]': String(seconds),
     To: number,
   })
-  const missed = (callSid) => ({
+  const missed = (callSid, from = number) => ({
     CallSid: callSid,
     Direction: 'incoming',
     CallType: 'incomplete',
     DialCallStatus: 'no-answer',
-    CallFrom: number,
+    CallFrom: from,
     AgentEmail: me,
   })
 
@@ -479,6 +482,33 @@ export async function run(ctx) {
     if (!red) throw new Error('"No answer" is not red')
     await page.click('[data-testid="call-close"]')
     await waitFor(async () => !(await page.$(POPUP)), 3000, 'the panel closing')
+  })
+
+  await step(`with an ended call minimised to the pill, a new incoming call for this user from ${nextNumber} shows the popup within ${ARRIVAL_LIMIT} ms: "Incoming call" with the new number, an empty note`, async () => {
+    await deliver(incoming(sid.ended))
+    await page.waitForSelector(POPUP, { visible: true, timeout: ARRIVAL_LIMIT })
+    await deliver(missed(sid.ended))
+    await waitStatus('No answer')
+    await page.click('[data-testid="call-minimise"]')
+    await page.waitForSelector(PILL, { visible: true, timeout: 3000 })
+    const arrived = await deliver(incoming(sid.next, me, nextNumber))
+    await page.waitForSelector(POPUP, { visible: true, timeout: ARRIVAL_LIMIT })
+    const took = Date.now() - arrived
+    await waitStatus('Incoming call')
+    if (await page.$(PILL)) throw new Error('the pill is still shown')
+    const shown = await panelText()
+    if (!shown.includes(nextNumber)) throw new Error(`the new number is not shown: "${shown}"`)
+    await page.click('[data-testid="call-note-button"]')
+    await page.waitForSelector('[data-testid="call-note"] .ProseMirror', { visible: true, timeout: 15000 })
+    const left = await page.$eval('[data-testid="call-note"] .ProseMirror', (el) => el.innerText.trim())
+    if (left) throw new Error(`the note reads "${left}"`)
+    await page.click('[data-testid="call-note-button"]')
+    await shot(page, 'call-panel-incoming-over-pill')
+    await deliver(missed(sid.next, nextNumber))
+    await waitStatus('No answer')
+    await page.click('[data-testid="call-close"]')
+    await waitFor(async () => !(await page.$(POPUP)), 3000, 'the panel closing')
+    console.log(`        shown ${took} ms after the event reached the socket: "${shown}"`)
   })
 
   await finish()
