@@ -434,7 +434,7 @@ the owner).
 ## 21. The Emails tab: the received emails, the sanitiser's tests and the `activities-emails` group
 
 - **Date, milestone:** 14 Dec 2026, `react/activities-1`.
-- **Plan said:** UNIT4: show a received email by creating the `Communication` "through the API if
+- **Plan said:** the brief: show a received email by creating the `Communication` "through the API if
   a route allows it, or through the backend shell helper in test set-up only"; "unit-test the
   sanitiser with hostile samples"; reuse the browser script's mail catcher and its temporary
   outgoing Email Account.
@@ -751,8 +751,8 @@ the owner).
   once it answers, with whatever token is then stored); a socket still in its handshake when the
   client closes is closed once it opens (the browser logs the address of a socket closed
   mid-handshake, and the address carries the access token; the development build's double mount
-  did this on every page load); `refetch_resource` is an ordinary event with no listener (UNIT7
-  decision 3). In the browser, step (c) is two steps: the assignment through the API is checked to
+  did this on every page load); `refetch_resource` is an ordinary event with no listener (nothing
+  in backend_v2 publishes it). In the browser, step (c) is two steps: the assignment through the API is checked to
   send no event (backend_v2, like `backend/`, writes no Assignment comment, so nothing publishes
   `docinfo_update` with the key `assignments`), and then that event is published from the backend's
   shell with the payload `activities/signals.py` gives it, and the assignees show the new assignee.
@@ -760,7 +760,7 @@ the owner).
   of their own mention). The step that proves sign-out closes the socket publishes an event to the
   user afterwards and sees no frame reach the tab: the browser reports no close for a socket whose
   page was replaced.
-- **Why:** a token must not reach a log (UNIT7 decision 1); the brief's step (c) assumed a
+- **Why:** a token must never appear in a log, an error message or a screenshot; the brief's step (c) assumed a
   publisher that does not exist, and the backend is not changed (rule 17).
 - **Status:** Done. The missing publisher is reported to the owner, not built.
 

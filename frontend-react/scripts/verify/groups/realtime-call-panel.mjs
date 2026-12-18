@@ -5,7 +5,7 @@
  * No request may reach Exotel or Twilio, so the providers stay off (asserted first; if either is
  * on, or realtime is off, that is a failed step and nothing else runs) and the browser's own
  * requests to `telephony/integrations/` are answered inside the browser with Exotel enabled (CDP
- * `Fetch`, switched off at the end; UNIT7 decision 6). The `exotel_call` events are published from backend_v2's shell through
+ * `Fetch`, switched off at the end). The `exotel_call` events are published from backend_v2's shell through
  * `core.realtime`, with the payloads `integrations/exotel.py` publishes as Exotel sends them,
  * and the call log the note and task go to is made through `integrations.calls.record_call`,
  * which writes only the row. Made-up call ids start `ZZverify`.

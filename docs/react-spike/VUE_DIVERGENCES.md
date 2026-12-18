@@ -1244,7 +1244,7 @@ option lists from the doctype meta, and the toasts are Vue's. What a user notice
   address and exception type (entry 13); on Emails & Signature Vue says nothing. Defaults shows the
   first message, or "Failed to save settings", as Vue.
 * **No Appearance section on Preferences.** Vue's theme switch (Light, Dark, System) is not built:
-  this app has no dark theme (UNIT6 decision 4; recorded for the owner). **Choosing a language
+  this app has no dark theme (not built; recorded for the owner). **Choosing a language
   stores it and changes no text**: translations are not built (PLAN.md §5).
 * **A send-from row's remove button also shows on keyboard focus**, not only on hover.
 * **Defaults' selects are the browser's own.** An empty Currency Precision shows blank where
@@ -1387,8 +1387,8 @@ has it), so what a user notices:
   leaves the rule unchanged ("Not Saved" goes away); Vue counts the new order as a change.
 * **No `assignment_rule_toggled` telemetry** is sent.
 
-**Us:** *Diverge, small* (`react/settings-5`); the first three follow from PLAN §5 and UNIT6
-decision 4, and go when the condition builder is built.
+**Us:** *Diverge, small* (`react/settings-5`); the first three follow from PLAN §5 and the
+decision not to build the rule condition builder, and go when it is built.
 
 
 ## 65. Live updates on a lead or deal: what differs from Vue
@@ -1411,7 +1411,7 @@ handshake, the bell reloading on `crm_notification` and the WhatsApp conversatio
   longer subscribe (React subscribed them before, to no visible effect).
 * **A queued bulk delete's progress and outcome** are shown as entry 39 says; unchanged here.
 
-**Us:** *Diverge, small* (`react/realtime-1`; UNIT7 decision 2).
+**Us:** *Diverge, small* (`react/realtime-1`).
 
 ## 66. The call panel: what differs from Vue
 
@@ -1435,8 +1435,7 @@ Vue's. Where a user notices a difference:
   page header's row. React pages draw their own headers, and a pill laid over them would cover
   their right-hand buttons (Create, among others).
 * **Only Exotel.** Twilio's in-browser phone is not built (CLAUDE.md rule 23), so no Twilio call
-  is shown and there is no "Make Call" medium dialog (UNIT7 decision 5; placing a call is
-  entry 67).
+  is shown and there is no "Make Call" medium dialog (placing a call is entry 67).
 * **Times read `00:07`** where Vue's counter reads `0:07`, and an ended call's duration is the
   seconds Exotel reports: Vue's `getTime` adds one second (65 seconds read `1:06`, 59 read `1:00`;
   a Vue bug, not reproduced).
@@ -1449,7 +1448,8 @@ Vue's. Where a user notices a difference:
   inside the dark panel; Vue's editor is borderless with a bubble menu. The due date is the
   browser's date-and-time field, saved as UTC as every date in this app is.
 
-**Us:** *Diverge, small* (`react/realtime-2`; UNIT7 decisions 5 and 6).
+**Us:** *Diverge, small* (`react/realtime-2`; calls are Exotel only while Twilio's in-browser
+phone is not built).
 
 ## 67. Placing a call: what differs from Vue
 
@@ -1470,8 +1470,8 @@ difference:
   is on, places a Twilio call from the browser when Twilio is the medium, and with both on and no
   default asks for the medium in a "Make Call" dialog that can also set it as the default. Twilio's
   in-browser phone is not built (CLAUDE.md rule 23), so with only Twilio on React shows no call
-  button, and there is no medium dialog; the default medium is set in Settings → Telephony
-  (UNIT7 decision 5). With both on and the user's default medium Twilio, where Vue places a
+  button, and there is no medium dialog; the default medium is set in Settings → Telephony.
+  With both on and the user's default medium Twilio, where Vue places a
   Twilio call, React shows no call button either; with both on and no default it offers Exotel's.
 * **A call placed while another call shows** replaces it, as in Vue, but its note and task start
   empty. Vue keeps the earlier call's note and task, and their saved names, so a Save or Update
@@ -1479,4 +1479,5 @@ difference:
 * **The Calls tab's button** is Vue's: Log a Call, with a menu of Log a Call and Make a Call;
   choosing one only changes what the button does. Vue's menu marks no option as chosen either.
 
-**Us:** *Diverge, small* (`react/realtime-3`; UNIT7 decisions 5 and 6).
+**Us:** *Diverge, small* (`react/realtime-3`; calls are Exotel only while Twilio's in-browser
+phone is not built).

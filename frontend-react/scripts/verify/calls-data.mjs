@@ -3,7 +3,7 @@
  * snippets that publish an `exotel_call` event and make a call log without any provider, the
  * app's own socket watched through CDP, and the telephony routes answered inside the browser.
  *
- * No request may reach Exotel or Twilio (UNIT7 decision 6): the providers stay off, and the
+ * No request may reach Exotel or Twilio: the providers stay off, and the
  * browser's requests to `telephony/integrations/` and `telephony/exotel/calls/` are answered by
  * CDP `Fetch` before they leave the page. A socket's address carries the access token, so no URL
  * of a socket is ever kept or printed.

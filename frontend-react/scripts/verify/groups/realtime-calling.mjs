@@ -10,7 +10,7 @@
  * answer (Exotel off) no call is offered anywhere. Then `telephony/integrations/` is answered
  * inside the browser with Exotel on, and the call route `telephony/exotel/calls/` is answered
  * inside the browser too, with a made-up `CallSid` (`ZZverify-CALL-…`) or with a refusal (CDP
- * `Fetch`, switched off at the end; UNIT7 decision 6): each button sends the right number, the
+ * `Fetch`, switched off at the end): each button sends the right number, the
  * panel opens reading "Calling...", and the `exotel_call` events published from backend_v2's
  * shell for that `CallSid` move it. With Twilio also answered on and the default medium Twilio no
  * call is offered. The run's backend log is read at the end: no request to the call route reached

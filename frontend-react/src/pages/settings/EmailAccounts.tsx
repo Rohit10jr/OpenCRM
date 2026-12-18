@@ -54,8 +54,9 @@ const LIST_PARAMS = {
 type Step = { page: 'list' } | { page: 'add' } | { page: 'edit'; account: EmailAccount }
 
 /**
- * The backend's own sentence for a refused write (UNIT6 decision 5), Vue's for anything else:
- * Vue's two screens say "invalid credentials" whatever the backend answered.
+ * The backend's own sentence for a refused write (where Vue offers a write the backend refuses,
+ * React offers it too and shows that sentence), Vue's for anything else: Vue's two screens say
+ * "invalid credentials" whatever the backend answered.
  */
 function failure(error: unknown, vueSentence: string): string {
   if (axios.isAxiosError(error) && error.response?.status === 403) return errorMessage(error, vueSentence)
