@@ -29,6 +29,21 @@ print(log.pk)
 /** The provider switches as the shell reads them; the call groups run only on "False False True". */
 export const FLAGS = 'from django.conf import settings; print(settings.ENABLE_EXOTEL, settings.ENABLE_TWILIO, settings.ENABLE_REALTIME)'
 
+/**
+ * The provider switches that differ from "False False True", named, or '' when all are as needed.
+ * `flags` is the shell's answer to `FLAGS`.
+ */
+export function wrongFlags(flags) {
+  const names = ['ENABLE_EXOTEL', 'ENABLE_TWILIO', 'ENABLE_REALTIME']
+  const want = ['False', 'False', 'True']
+  const read = String(flags).trim().split(/\s+/)
+  if (read.length !== 3) return `ENABLE_EXOTEL, ENABLE_TWILIO, ENABLE_REALTIME read "${flags}", not "False False True"`
+  return names
+    .map((name, i) => (read[i] === want[i] ? null : `${name} is ${read[i]}, not ${want[i]}`))
+    .filter(Boolean)
+    .join('; ')
+}
+
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export async function waitFor(predicate, timeout, what) {

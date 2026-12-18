@@ -2,10 +2,10 @@
  * The Exotel call panel, per user (`react/realtime-2`): `ExotelCallUI.vue` and `TaskPanel.vue`,
  * set up as `CallUI.vue` does for an enabled Exotel.
  *
- * No request may reach Exotel or Twilio, so the providers stay off (asserted first; the group
- * skips if either is on) and the browser's own requests to `telephony/integrations/` are
- * answered inside the browser with Exotel enabled (CDP `Fetch`, switched off at the end; UNIT7
- * decision 6). The `exotel_call` events are published from backend_v2's shell through
+ * No request may reach Exotel or Twilio, so the providers stay off (asserted first; if either is
+ * on, or realtime is off, that is a failed step and nothing else runs) and the browser's own
+ * requests to `telephony/integrations/` are answered inside the browser with Exotel enabled (CDP
+ * `Fetch`, switched off at the end; UNIT7 decision 6). The `exotel_call` events are published from backend_v2's shell through
  * `core.realtime`, with the payloads `integrations/exotel.py` publishes as Exotel sends them,
  * and the call log the note and task go to is made through `integrations.calls.record_call`,
  * which writes only the row. Made-up call ids start `ZZverify`.
@@ -24,7 +24,7 @@ import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { backendShell, backendShellAsync } from '../backend-shell.mjs'
 import { CALL_PREFIX } from '../pages-data.mjs'
 import { apiSession } from '../leads-data.mjs'
-import { FLAGS, PUBLISH, RECORD_CALL, answerTelephony, sleep, waitFor, watchRealtimeSocket } from '../calls-data.mjs'
+import { FLAGS, PUBLISH, RECORD_CALL, answerTelephony, sleep, waitFor, watchRealtimeSocket, wrongFlags } from '../calls-data.mjs'
 
 export const name = 'realtime-call-panel'
 export const signedIn = true
@@ -231,13 +231,20 @@ export async function run(ctx) {
     })
   }
 
-  const flags = backendShell(FLAGS).split('\n').pop()
-  if (flags !== 'False False True') {
-    console.log(`  skip  ${name}: ENABLE_EXOTEL, ENABLE_TWILIO, ENABLE_REALTIME read "${flags}", not "False False True"; no step may run with a provider on`)
-    await telephony.stop()
-    await socket.detach()
-    page.off('request', onRequest)
-    page.off('response', onResponse)
+  // A provider on, or realtime off: a failed step, not a skip, so the run cannot end green with
+  // nothing tested. Nothing is published and no request is made.
+  const wrong = wrongFlags(backendShell(FLAGS).split('\n').pop())
+  if (wrong) {
+    await step('the provider switches: Exotel and Twilio off, realtime on', async () => {
+      try {
+        throw new Error(`${wrong}; the group's steps did not run (no step may run with a provider on)`)
+      } finally {
+        await telephony.stop()
+        await socket.detach()
+        page.off('request', onRequest)
+        page.off('response', onResponse)
+      }
+    })
     return
   }
 

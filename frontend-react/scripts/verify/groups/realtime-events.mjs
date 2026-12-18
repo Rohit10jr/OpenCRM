@@ -199,7 +199,7 @@ export async function run(ctx) {
   await step(`set up: realtime is on and WhatsApp off; ${me} makes ${tag} A, B and eleven bulk leads, their own (API)`, async () => {
     // The shell's own first line says how many objects it imported; the answer is the last.
     const flags = backendShell('from django.conf import settings; print(settings.ENABLE_REALTIME, settings.ENABLE_WHATSAPP)').split('\n').pop()
-    if (flags !== 'True False') throw new Error(`ENABLE_REALTIME, ENABLE_WHATSAPP read "${flags}", not "True False"`)
+    if (flags !== 'True False') throw new Error(`ENABLE_REALTIME, ENABLE_WHATSAPP read "${flags}", not "True False"; the group's steps did not run`)
     mine = await apiSession(BASE, userFor(user.key))
     from = await apiSession(BASE, sender)
     await removeOwn()

@@ -5,15 +5,16 @@
  * card's "+" menu (`Leads.vue` `actions`), and the Activity tab's New menu and the Calls tab's
  * button (`ActivityHeader.vue`).
  *
- * No request may reach Exotel or Twilio, so the providers stay off (asserted first; the group
- * skips if either is on). With the backend's own answer (Exotel off) no call is offered
- * anywhere. Then `telephony/integrations/` is answered inside the browser with Exotel on, and
- * the call route `telephony/exotel/calls/` is answered inside the browser too, with a made-up
- * `CallSid` (`ZZverify-CALL-…`) or with a refusal (CDP `Fetch`, switched off at the end; UNIT7
- * decision 6): each button sends the right number, the panel opens reading "Calling...", and the
- * `exotel_call` events published from backend_v2's shell for that `CallSid` move it. With Twilio
- * also answered on and the default medium Twilio no call is offered. The run's
- * backend log is read at the end: no request to the call route reached the backend at all.
+ * No request may reach Exotel or Twilio, so the providers stay off (asserted first; if either is
+ * on, or realtime is off, that is a failed step and nothing else runs). With the backend's own
+ * answer (Exotel off) no call is offered anywhere. Then `telephony/integrations/` is answered
+ * inside the browser with Exotel on, and the call route `telephony/exotel/calls/` is answered
+ * inside the browser too, with a made-up `CallSid` (`ZZverify-CALL-…`) or with a refusal (CDP
+ * `Fetch`, switched off at the end; UNIT7 decision 6): each button sends the right number, the
+ * panel opens reading "Calling...", and the `exotel_call` events published from backend_v2's
+ * shell for that `CallSid` move it. With Twilio also answered on and the default medium Twilio no
+ * call is offered. The run's backend log is read at the end: no request to the call route reached
+ * the backend at all.
  * Records are named `ZZ verify Calling …`; numbers start `+1555098`. No socket address is
  * printed: it carries the access token.
  */
@@ -31,6 +32,7 @@ import {
   sleep,
   waitFor,
   watchRealtimeSocket,
+  wrongFlags,
 } from '../calls-data.mjs'
 
 export const name = 'realtime-calling'
@@ -251,12 +253,19 @@ export async function run(ctx) {
     })
   }
 
-  const flags = backendShell(FLAGS).split('\n').pop()
-  if (flags !== 'False False True') {
-    console.log(`  skip  ${name}: ENABLE_EXOTEL, ENABLE_TWILIO, ENABLE_REALTIME read "${flags}", not "False False True"; no step may run with a provider on`)
-    page.off('response', onResponse)
-    await telephony.stop()
-    await socket.detach()
+  // A provider on, or realtime off: a failed step, not a skip, so the run cannot end green with
+  // nothing tested. Nothing is published and no request is made.
+  const wrong = wrongFlags(backendShell(FLAGS).split('\n').pop())
+  if (wrong) {
+    await step('the provider switches: Exotel and Twilio off, realtime on', async () => {
+      try {
+        throw new Error(`${wrong}; the group's steps did not run (no step may run with a provider on)`)
+      } finally {
+        page.off('response', onResponse)
+        await telephony.stop()
+        await socket.detach()
+      }
+    })
     return
   }
 
