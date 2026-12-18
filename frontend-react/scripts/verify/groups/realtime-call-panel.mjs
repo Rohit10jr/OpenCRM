@@ -498,6 +498,50 @@ export async function run(ctx) {
     if (!String(after._notes[0].content).includes(`${noteText} edited`)) throw new Error(`the note reads "${after._notes[0].content}"`)
   })
 
+  await step('the task\'s assignee: picking this user shows their name, light on the dark panel; Update saves it (API: assigned_to)', async () => {
+    await page.click('[data-testid="call-task-button"]')
+    await page.waitForSelector('[data-testid="call-task-assignee"]', { visible: true, timeout: 3000 })
+    await page.click('[data-testid="call-task-assignee"]')
+    const search = '[data-radix-popper-content-wrapper] input'
+    await page.waitForSelector(search, { visible: true, timeout: 3000 })
+    // The directory's full name for this user, as the picker draws it.
+    const [, crmUsers] = await mine.request('GET', '/api/v1/users/directory/')
+    const fullName = crmUsers.find((u) => (u.name || u.email) === me || u.email === me)?.full_name?.trim() || me
+    await page.type(search, me.split('@')[0])
+    const option = '[data-radix-popper-content-wrapper] ul li button'
+    await waitFor(
+      () => page.$$eval(option, (els, n) => els.some((el) => el.innerText.includes(n)), fullName),
+      10000,
+      `"${fullName}" among the results`,
+    )
+    await page.$$eval(option, (els, n) => els.find((el) => el.innerText.includes(n)).click(), fullName)
+    await page.waitForFunction(() => !document.querySelector('[data-radix-popper-content-wrapper] input'), { timeout: 3000 })
+    const shown = await page.$eval('[data-testid="call-task-assignee-name"]', (box) => {
+      const luminance = (css) => {
+        const [r, g, b] = css.match(/[\d.]+/g).slice(0, 3).map((v) => {
+          const c = Number(v) / 255
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      // The innermost element holding the name's text.
+      const holder = [...box.querySelectorAll('*')].reverse().find((el) => el.childElementCount === 0 && el.textContent.trim().length > 1) ?? box
+      const text = luminance(getComputedStyle(holder).color)
+      const panel = luminance(getComputedStyle(document.querySelector('[data-testid="call-popup"]')).backgroundColor)
+      return { name: holder.textContent.trim(), contrast: (Math.max(text, panel) + 0.05) / (Math.min(text, panel) + 0.05), lighter: text > panel }
+    })
+    if (shown.name !== fullName) throw new Error(`the picked assignee reads "${shown.name}", not "${fullName}"`)
+    if (!shown.lighter || shown.contrast < 4.5) throw new Error(`the name "${shown.name}" is not light on the panel (contrast ${shown.contrast.toFixed(2)})`)
+    await shot(page, 'call-panel-task-assignee')
+    if ((await saveButton()) !== 'Update') throw new Error(`the footer offers "${await saveButton()}"`)
+    const since = Date.now()
+    await page.click('[data-testid="call-save"]')
+    await waitFor(() => responses.some((r) => r.at >= since && r.path === `/api/v1/call-logs/${sid.main}/add-task/`), 10000, 'the task\'s answer')
+    const saved = (await details())._tasks
+    if (saved?.length !== 1 || saved[0].assigned_to !== me) throw new Error(`the task's assigned_to is ${JSON.stringify(saved?.map((t) => t.assigned_to))}`)
+    console.log(`        "${shown.name}", contrast ${shown.contrast.toFixed(1)}:1`)
+  })
+
   await step('X closes the panel; the next call for this user opens with an empty note and no Save', async () => {
     await page.click('[data-testid="call-close"]')
     await waitFor(async () => !(await page.$(POPUP)) && !(await page.$(PILL)), 3000, 'the panel closing')

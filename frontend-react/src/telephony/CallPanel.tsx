@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowUpRight, ListTodo, Minimize2, StickyNote, User, X } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ListTodo, Minimize2, StickyNote, User, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
 import { useSession } from '@/auth/session'
@@ -43,7 +43,7 @@ import { formatDuration, type CallStatus } from './callStatus'
  * The Exotel call panel (`ExotelCallUI.vue`, set up as `CallUI.vue` does for an enabled Exotel):
  * a popup for an incoming call to the signed-in user, minimised to a pill above the page,
  * dragged by its header, with a note and a task saved to the call's log. Which events it takes
- * is `callPanel.ts`. Twilio's in-browser phone is not built (CLAUDE.md rule 23).
+ * is `callPanelState.ts`. Twilio's in-browser phone is not built (CLAUDE.md rule 23).
  */
 
 /** `get_contact_by_phone_number`: a contact (with `deal`), a lead (with `lead`), or the number. */
@@ -386,17 +386,26 @@ function TaskPanel({ task, onChange }: { task: CallTask; onChange: (patch: Parti
           onPick={(priority) => onChange({ priority })}
         />
       </div>
-      <div className="text-ink-gray-8" data-testid="call-task-assignee">
-        <LinkCombobox
-          doctype="User"
-          value={task.assigned_to}
-          placeholder="John Doe"
-          filters={{ name: ['in', users.map((user) => user.name)], ignore_user_type: 1 }}
-          renderValue={person}
-          renderOption={person}
-          onChange={(value) => onChange({ assigned_to: value ?? '' })}
-        />
-      </div>
+      {/* `TaskPanel.vue`'s `.user button`: a gray-9 button with light text, as the panel's
+          other controls; the picker's own trigger is drawn for a light page. */}
+      <LinkCombobox
+        doctype="User"
+        value={task.assigned_to}
+        filters={{ name: ['in', users.map((user) => user.name)], ignore_user_type: 1 }}
+        renderOption={person}
+        onChange={(value) => onChange({ assigned_to: value ?? '' })}
+      >
+        <button
+          type="button"
+          data-testid="call-task-assignee"
+          className="flex h-7 w-full items-center gap-1.5 rounded bg-gray-800 px-2 text-left text-sm text-gray-50 hover:bg-gray-700"
+        >
+          <span className="min-w-0 flex-1 truncate" data-testid="call-task-assignee-name">
+            {task.assigned_to ? person(task.assigned_to) : <span className="text-gray-400">John Doe</span>}
+          </span>
+          <ChevronDown className="size-3.5 shrink-0 text-gray-400" />
+        </button>
+      </LinkCombobox>
       <input
         type="datetime-local"
         aria-label="Due date"
