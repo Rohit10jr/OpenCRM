@@ -1,7 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios'
 import { describe, expect, it } from 'vitest'
 import {
-  anyCallIntegration,
   imageFileError,
   layoutControlField,
   loadErrorPage,
@@ -178,12 +177,6 @@ describe('small helpers', () => {
     expect(safeWebsiteUrl('http://a.test/x')).toBe('http://a.test/x')
     expect(safeWebsiteUrl('javascript:alert(1)')).toBeNull()
     expect(safeWebsiteUrl('  ')).toBeNull()
-  })
-
-  it('reads the call integrations as telephony.js does', () => {
-    expect(anyCallIntegration({ integrations: { twilio: false, exotel: false } })).toBe(false)
-    expect(anyCallIntegration({ integrations: { twilio: false, exotel: true } })).toBe(true)
-    expect(anyCallIntegration(undefined)).toBe(false)
   })
 })
 

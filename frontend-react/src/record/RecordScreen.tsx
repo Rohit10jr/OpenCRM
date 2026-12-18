@@ -61,7 +61,8 @@ import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
 import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
-import { anyCallIntegration, imageFileError, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
+import { imageFileError, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
+import { useMakeCall } from '@/telephony/callContext'
 import { SidePanel, type LinkActions } from './SidePanel'
 import { SlaSection } from './SlaSection'
 import { LostReasonDialog, StatusChange } from './StatusChange'
@@ -605,11 +606,13 @@ function TabBody({
   /** The New menu's WhatsApp Message, when WhatsApp is enabled: opens the WhatsApp tab. */
   onWhatsApp?: () => void
 }) {
+  const calls = useMakeCall()
+  const onMakeCall = calls.enabled ? () => calls.makeCall(typeof doc.mobile_no === 'string' ? doc.mobile_no : '') : undefined
   if (tab === 'activity' || tab === 'emails' || tab === 'comments') {
     const entries = tabEntries(tab, record.activities, record.calls as never[], record.newestFirst)
     return (
       <>
-        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} onWhatsApp={onWhatsApp} />
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} onWhatsApp={onWhatsApp} onMakeCall={onMakeCall} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <ActivityTimeline
             tab={tab}
@@ -632,7 +635,7 @@ function TabBody({
         : sortByModified((tab === 'tasks' ? record.tasks : record.notes) as Record<string, unknown>[])
     return (
       <>
-        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} onWhatsApp={onWhatsApp} />
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} onWhatsApp={onWhatsApp} onMakeCall={onMakeCall} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {record.activitiesPending ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-2xl font-medium text-ink-gray-4">
@@ -657,7 +660,7 @@ function TabBody({
     const rows = sortByModified(record.attachments as Record<string, unknown>[])
     return (
       <>
-        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} onWhatsApp={onWhatsApp} />
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} onActivity={onActivity} onUpload={onUpload} onWhatsApp={onWhatsApp} onMakeCall={onMakeCall} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {record.activitiesPending ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-2xl font-medium text-ink-gray-4">
@@ -681,8 +684,8 @@ function TabBody({
  * `ActivityHeader.vue`: the tab's title and its button — New Email, New Comment, Log a Call, New
  * Note, New Task, or on Activity a New menu. The menu offers Email, Comment, Log a Call, Note,
  * Task, Upload Attachment and, when WhatsApp is enabled, WhatsApp Message (the WhatsApp tab);
- * Vue's Make a Call is the call panel's (Unit 7). The WhatsApp tab draws its own header
- * (`WhatsAppTab`).
+ * while a call may be placed, Make a Call in the menu and on the Calls tab's button. The WhatsApp
+ * tab draws its own header (`WhatsAppTab`).
  */
 function ActivityHeader({
   tab,
@@ -691,6 +694,7 @@ function ActivityHeader({
   onActivity,
   onUpload,
   onWhatsApp,
+  onMakeCall,
 }: {
   tab: 'activity' | 'emails' | 'comments' | 'calls' | 'tasks' | 'notes' | 'attachments'
   onNewEmail: () => void
@@ -698,6 +702,8 @@ function ActivityHeader({
   onActivity: (kind: 'task' | 'note' | 'call') => void
   onUpload: () => void
   onWhatsApp?: () => void
+  /** Make a Call (`callEnabled`): the record's own mobile number, as Vue's `makeCall(doc.mobile_no)`. */
+  onMakeCall?: () => void
 }) {
   const titles = { activity: 'Activity', emails: 'Emails', comments: 'Comments', calls: 'Calls', tasks: 'Tasks', notes: 'Notes', attachments: 'Attachments' }
   const button = (label: string, onClick: () => void) => (
@@ -714,8 +720,12 @@ function ActivityHeader({
       ) : tab === 'comments' ? (
         button('New Comment', onNewComment)
       ) : tab === 'calls' ? (
-        // `MultiActionButton` with Log a Call alone (Make a Call is Unit 7's): a plain button.
-        button('Log a Call', () => onActivity('call'))
+        onMakeCall ? (
+          <CallsButton onLogCall={() => onActivity('call')} onMakeCall={onMakeCall} />
+        ) : (
+          // `MultiActionButton` with Log a Call alone draws a plain button.
+          button('Log a Call', () => onActivity('call'))
+        )
       ) : tab === 'notes' ? (
         button('New Note', () => onActivity('note'))
       ) : tab === 'tasks' ? (
@@ -744,6 +754,12 @@ function ActivityHeader({
               <Phone className="h-4 w-4" />
               Log a Call
             </DropdownMenuItem>
+            {onMakeCall ? (
+              <DropdownMenuItem onSelect={onMakeCall} data-testid="new-make-call">
+                <Phone className="h-4 w-4" />
+                Make a Call
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onSelect={() => onActivity('note')}>
               <StickyNote className="h-4 w-4" />
               Note
@@ -765,6 +781,46 @@ function ActivityHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+    </div>
+  )
+}
+
+/**
+ * `MultiActionButton.vue` on the Calls tab: the button does the option last chosen from its
+ * menu (Log a Call at first); choosing an option only changes what the button does.
+ */
+function CallsButton({ onLogCall, onMakeCall }: { onLogCall: () => void; onMakeCall: () => void }) {
+  const [active, setActive] = useState<'log' | 'make'>('log')
+  const options = [
+    { key: 'log' as const, label: 'Log a Call', icon: Plus, onClick: onLogCall },
+    { key: 'make' as const, label: 'Make a Call', icon: Phone, onClick: onMakeCall },
+  ]
+  const current = options.find((option) => option.key === active) ?? options[0]
+  return (
+    <div className="flex items-center" data-testid="calls-button">
+      <Button variant="solid" className="rounded-r-none" onClick={current.onClick} data-testid="tab-new">
+        <current.icon className="h-4 w-4" />
+        {current.label}
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="solid"
+            className="w-6 rounded-l-none border-l border-white/20 px-0"
+            aria-label="More call actions"
+            data-testid="tab-new-more"
+          >
+            <ChevronDown className="h-3.5 w-3.5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {options.map((option) => (
+            <DropdownMenuItem key={option.key} onSelect={() => setActive(option.key)}>
+              {option.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }
@@ -869,12 +925,7 @@ function RecordProfile({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
-  const callEnabled = useQuery({
-    queryKey: ['call-integration-enabled'],
-    queryFn: () => callGet<unknown>('crm.integrations.api.is_call_integration_enabled'),
-    staleTime: Infinity,
-    retry: false,
-  })
+  const calls = useMakeCall()
   const isDeal = variant === 'deal'
   const organizationName = isDeal && typeof doc.organization === 'string' ? doc.organization : ''
   const organization = useDoc<{ name?: string; organization_logo?: string }>('CRM Organization', organizationName, {
@@ -899,9 +950,7 @@ function RecordProfile({
     } else if (!number) {
       return void toast.error('Please set a mobile number to make calls')
     }
-    void call('crm.integrations.exotel.handler.make_a_call', { to_number: number }).catch((error) =>
-      toast.error(errorMessage(error)),
-    )
+    calls.makeCall(String(number))
   }
 
   async function copyName() {
@@ -1003,7 +1052,7 @@ function RecordProfile({
             </div>
           </Tooltip>
           <div className="flex gap-1.5">
-            {anyCallIntegration(callEnabled.data) ? (
+            {calls.enabled ? (
               <ProfileButton label="Make a Call" icon={Phone} onClick={makeCall} />
             ) : null}
             <ProfileButton
