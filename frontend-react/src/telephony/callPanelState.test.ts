@@ -245,7 +245,7 @@ describe('the note and the task: Save, then Update', () => {
   })
 })
 
-describe('placing a call (`makeOutgoingCall`)', () => {
+describe('placing a call: ExotelCallUI.vue makeOutgoingCall', () => {
   const placed = (state = start(), sid = 'OUT-1') =>
     callPanelReducer(state, { type: 'calling', number: '+1 555 0720', sid })
 
