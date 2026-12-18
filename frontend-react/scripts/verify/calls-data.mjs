@@ -92,8 +92,9 @@ export function refusalBody(message, title = 'Message') {
 /**
  * Answers `telephony/integrations/` and `telephony/exotel/calls/` inside the browser.
  *
- * - `exotel`: while true, the integrations read answers Exotel on; while false it goes to the
- *   backend as usual.
+ * - `exotel`: while true, the integrations read answers `integrationsAnswer` (Exotel on, Twilio
+ *   off, no default medium, unless a group changes it); while false it goes to the backend as
+ *   usual.
  * - `callAnswer(body)`: what the call route answers, `{ status, body }`. The default refuses, so
  *   a group that places no call notices one. The call route never reaches the backend.
  * - `calls`: each request to the call route, with its parsed JSON body.
@@ -102,6 +103,7 @@ export async function answerTelephony(page) {
   const fetcher = await page.createCDPSession()
   const state = {
     exotel: false,
+    integrationsAnswer: { integrations: { twilio: false, exotel: true }, default_calling_medium: null },
     calls: [],
     callAnswer: () => ({ status: 417, body: refusalBody('Answered in the browser: no call is placed') }),
   }
@@ -137,7 +139,7 @@ export async function answerTelephony(page) {
       fetcher.send('Fetch.continueRequest', { requestId }).catch(() => {})
       return
     }
-    void fulfil(requestId, 200, { message: { integrations: { twilio: false, exotel: true }, default_calling_medium: null } })
+    void fulfil(requestId, 200, { message: state.integrationsAnswer })
   })
   state.stop = async () => {
     await fetcher.send('Fetch.disable').catch(() => {})

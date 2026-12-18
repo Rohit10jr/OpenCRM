@@ -11,7 +11,8 @@
  * the call route `telephony/exotel/calls/` is answered inside the browser too, with a made-up
  * `CallSid` (`ZZverify-CALL-…`) or with a refusal (CDP `Fetch`, switched off at the end; UNIT7
  * decision 6): each button sends the right number, the panel opens reading "Calling...", and the
- * `exotel_call` events published from backend_v2's shell for that `CallSid` move it. The run's
+ * `exotel_call` events published from backend_v2's shell for that `CallSid` move it. With Twilio
+ * also answered on and the default medium Twilio no call is offered. The run's
  * backend log is read at the end: no request to the call route reached the backend at all.
  * Records are named `ZZ verify Calling …`; numbers start `+1555098`. No socket address is
  * printed: it carries the access token.
@@ -343,6 +344,32 @@ export async function run(ctx) {
   })
 
   telephony.exotel = true
+
+  await step(`integrations answered in the browser with Exotel and Twilio on and the default medium Twilio (Vue would place a Twilio call): no call button on lead A's header or Activity New menu (watched ${QUIET} ms) and no request; with the default Exotel the button shows`, async () => {
+    const before = telephony.calls.length
+    const usual = telephony.integrationsAnswer
+    try {
+      telephony.integrationsAnswer = { integrations: { twilio: true, exotel: true }, default_calling_medium: 'Twilio' }
+      await openTab('leads', made.leadA, 'activity')
+      const body = await integrationsAnswers.at(-1).response.json().catch(() => null)
+      if (body?.message?.default_calling_medium !== 'Twilio' || body?.message?.integrations?.twilio !== true) {
+        throw new Error(`the integrations answer read ${JSON.stringify(body?.message)}`)
+      }
+      await sleep(QUIET)
+      if (await page.$('[aria-label="Make a Call"]')) throw new Error("the lead's header offers Make a Call")
+      await page.click('[data-testid="new-activity"]')
+      const items = await menuLabels()
+      if (items.includes('Make a Call')) throw new Error(`the New menu offers ${items.join(', ')}`)
+      await closeMenu()
+      await shot(page, 'call-twilio-default-no-button')
+      telephony.integrationsAnswer = { integrations: { twilio: true, exotel: true }, default_calling_medium: 'Exotel' }
+      await openRecord('leads', made.leadA)
+      await page.waitForSelector('[aria-label="Make a Call"]', { visible: true, timeout: 5000 })
+      noRequestSince(before, 'opening the lead')
+    } finally {
+      telephony.integrationsAnswer = usual
+    }
+  })
 
   await step(`with Exotel answered on in the browser: the lead's call button sends lead A's ${leadMobile}; the panel reads "Calling..." within ${ARRIVAL_LIMIT} ms, then the shell's events for its CallSid move it to ringing, in progress (the timer moves) and ended`, async () => {
     await openRecord('leads', made.leadA)
