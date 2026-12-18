@@ -100,7 +100,10 @@ function duration(data: ExotelCallPayload): number | undefined {
   return Number.isNaN(seconds) ? undefined : seconds
 }
 
-/** `mm:ss`, or `h:mm:ss` past an hour. Matches `CountUpTimer.vue`'s output. */
+/**
+ * `mm:ss`, or `h:mm:ss` past an hour. `CountUpTimer.vue` leaves the minutes unpadded below an hour
+ * (`0:07` where this reads `00:07`; VUE_DIVERGENCES 66).
+ */
 export function formatDuration(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds))
   const hours = Math.floor(seconds / 3600)
