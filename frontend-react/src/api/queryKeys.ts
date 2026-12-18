@@ -27,6 +27,14 @@ export const keys = {
     list: (doctype: string, params: unknown) => ['doc', doctype, 'list', params] as const,
   },
 
+  /** What one lead or deal screen reads besides the document. */
+  record: {
+    /** Under `['activities', name]`, which the tabs that add to the timeline invalidate. */
+    activities: (doctype: string, name: string) => ['activities', name, doctype] as const,
+    assignees: (doctype: string, name: string) => ['assignees', doctype, name] as const,
+    whatsapp: (doctype: string, name: string) => ['whatsapp', doctype, name] as const,
+  },
+
   users: ['users'] as const,
   statuses: (doctype: string) => ['statuses', doctype] as const,
   fields: (doctype: string) => ['fields', doctype] as const,

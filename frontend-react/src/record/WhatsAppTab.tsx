@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
+import { keys } from '@/api/queryKeys'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from './ActivityTimeline'
 import { WhatsAppArea } from './WhatsAppArea'
@@ -24,7 +25,8 @@ const oldestFirst = (rows: WhatsAppMessage[] | null) => sortByCreation(rows ?? [
  * its lead's, oldest first) or the empty state, the box under it (`WhatsAppBox.vue`), and the
  * template picker. Every send, template and reaction goes to the record's own type and reloads
  * the conversation when the backend takes it; a refusal shows the backend's sentence. A message
- * arriving from outside reaches an open tab through the `whatsapp_message` event (Unit 7).
+ * stored from elsewhere reloads the conversation through the `whatsapp_message` event, which the
+ * record screen listens to (`useRecordEvents`).
  *
  * backend_v2 stores what is sent and sends nothing on (INTEGRATIONS §3.5): there is no provider.
  */
@@ -35,7 +37,7 @@ export function WhatsAppTab({ doctype, name, doc }: { doctype: string; name: str
   const [reply, setReply] = useState<WhatsAppMessage | null>(null)
   const [showTemplates, setShowTemplates] = useState(false)
   const record = { doctype, name, mobileNo: doc.mobile_no }
-  const queryKey = ['whatsapp', doctype, name]
+  const queryKey = keys.record.whatsapp(doctype, name)
 
   const messages = useQuery({
     queryKey,
