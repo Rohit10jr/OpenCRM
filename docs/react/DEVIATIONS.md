@@ -803,3 +803,21 @@ the owner).
   `callPanelState.ts`, so nothing needed correcting there.
 - **Why:** no second hook instance and no global (the brief); the log's path differs per machine.
 - **Status:** Done.
+
+## 37. Unit 8's shared pieces, and what the record permissions route can decide
+
+- **Date, milestone:** 19 Dec 2026, `react/permissions-1`.
+- **Plan said:** Unit 8 hides or disables what a user may not do "using the record permissions
+  route (`<resource>/<name>/permissions/`) and the user's roles".
+- **Done:** the inventory is `docs/react/PERMISSIONS.md`. The route's keys are each resource's
+  object rule, and on leads and deals that rule does not tell read, write and delete apart, so
+  for those two the route hides nothing today: anyone who can open one may do everything on it.
+  It decides visibly on contacts (Delete), files, email templates, saved views and users. Most
+  of Unit 8's hiding therefore comes from roles. The shared pieces are in
+  `frontend-react/src/permissions/` (`useRecordPermissions`, `rolesOf`/`useRoles`,
+  `refusalMessage`/`showRefusal`); `errorMessage` is kept as it is beside them, for the screens
+  that already call it, and the record screen's Delete now reads the route through the shared
+  hook with the same behaviour.
+- **Why:** what the backend's rules answer, tried on the running server; one way to read the
+  route and show a refusal, so later milestones do not each invent theirs.
+- **Status:** Done.
