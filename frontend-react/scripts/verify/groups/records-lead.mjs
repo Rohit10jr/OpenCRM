@@ -508,22 +508,38 @@ export async function run(ctx) {
 
     const missing = 'CRM-LEAD-0000-00000'
     await step('a lead that does not exist shows “Document not found”', async () => {
+      // The permissions route is asked with the record and answers the same refusal.
+      const permissionsRead = page.waitForResponse((r) => r.url().includes(`/api/v1/leads/${missing}/permissions/`), { timeout: 15000 })
       await page.goto(`${BASE}/leads/${missing}`, { waitUntil: 'domcontentloaded' })
       await page.waitForSelector('[data-testid="error-page"]', { timeout: 15000 })
       const text = await page.$eval('[data-testid="error-page"]', (el) => el.innerText)
       if (!text.includes('Document not found') || !text.includes(`CRM Lead ${missing} not found`)) throw new Error(text)
       await shot(page, 'lead-not-found')
-    }, { expect: [{ status: 404, path: `/api/v1/leads/${missing}/` }] })
+      await permissionsRead
+    }, {
+      expect: [
+        { status: 404, path: `/api/v1/leads/${missing}/` },
+        { status: 404, path: `/api/v1/leads/${missing}/permissions/` },
+      ],
+    })
 
     if (isSalesUser) {
       await step('another user’s lead is refused to a Sales User (“Error occurred”)', async () => {
+        // The permissions route is asked with the record and answers the same refusal.
+        const permissionsRead = page.waitForResponse((r) => r.url().includes(`/api/v1/leads/${leads.hidden}/permissions/`), { timeout: 15000 })
         await page.goto(`${BASE}/leads/${leads.hidden}`, { waitUntil: 'domcontentloaded' })
         await page.waitForSelector('[data-testid="error-page"]', { timeout: 15000 })
         const text = await page.$eval('[data-testid="error-page"]', (el) => el.innerText)
         if (!text.includes('Error occurred') || !text.includes(`No permission for CRM Lead ${leads.hidden}`)) throw new Error(text)
         if (await page.$('[data-testid="status-button"]')) throw new Error('the header offers actions on a refused lead')
         await shot(page, 'lead-not-permitted')
-      }, { expect: [{ status: 403, path: `/api/v1/leads/${leads.hidden}/` }] })
+        await permissionsRead
+      }, {
+        expect: [
+          { status: 403, path: `/api/v1/leads/${leads.hidden}/` },
+          { status: 403, path: `/api/v1/leads/${leads.hidden}/permissions/` },
+        ],
+      })
     } else {
       await step('another user’s lead opens for this role', async () => {
         await openLead(leads.hidden)

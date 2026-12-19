@@ -333,7 +333,13 @@ export async function run(ctx) {
       const words = await page.$eval('[data-testid="error-page"]', (el) => el.innerText.replace(/\s+/g, ' ').trim())
       if (!words.includes(goneLead)) throw new Error(`the error page reads "${words}"`)
       console.log(`        the error page: ${words}`)
-    }, { expect: [{ status: 404, path: `/api/v1/leads/${encodeURIComponent(goneLead)}/` }] })
+    }, {
+      expect: [
+        { status: 404, path: `/api/v1/leads/${encodeURIComponent(goneLead)}/` },
+        // The permissions route is asked with the record and answers the same.
+        { status: 404, path: `/api/v1/leads/${encodeURIComponent(goneLead)}/permissions/` },
+      ],
+    })
 
     await step('on a narrow screen the entry opens the Notifications page with the list', async () => {
       await page.setViewport({ width: 600, height: 900, deviceScaleFactor: 2 })

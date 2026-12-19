@@ -74,9 +74,12 @@ export function useRecord(doctype: string, name: string) {
 
   /**
    * `frappe.client.get_doc_permissions`: Delete follows `delete`, and every change on the
-   * screen follows `write` (`recordAccess.ts`).
+   * screen follows `write` (`recordAccess.ts`). Asked with the record, not after it, so the
+   * write controls are not drawn read-only for a round trip on every load. For a record the
+   * user may not open it answers the record's own 403 or 404, which only leaves `can` false:
+   * the record's refusal is the one shown.
    */
-  const permissions = useRecordPermissions(doctype, name, { enabled: doc.isSuccess })
+  const permissions = useRecordPermissions(doctype, name)
 
   const settings = useCrmSettings()
   const newestFirst = settings.data?.crm_timeline_sort_order === 'Newest First'

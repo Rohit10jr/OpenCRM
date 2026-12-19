@@ -481,7 +481,13 @@ export async function run(ctx) {
             await sleep(300)
             await shot(page, 'record-not-permitted')
           },
-          { expect: [{ status: 403, path: `/api/v1/leads/${privateLead}/` }] },
+          {
+            expect: [
+              { status: 403, path: `/api/v1/leads/${privateLead}/` },
+              // The permissions route is asked with the record and answers the same.
+              { status: 403, path: `/api/v1/leads/${privateLead}/permissions/` },
+            ],
+          },
         )
       }
     }
