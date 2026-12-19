@@ -26,18 +26,21 @@ export function StatusChange({
   current,
   colour,
   onChange,
+  readOnly = false,
 }: {
   statuses: CrmStatus[]
   current: string
   colour?: string
   onChange: (patch: Record<string, unknown>) => void
+  /** The record may not be changed: the status is shown, its dropdown disabled. */
+  readOnly?: boolean
 }) {
   const [open, setOpen] = useState(false)
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button variant="subtle" title="Status" data-testid="status-button">
+        <Button variant="subtle" title="Status" data-testid="status-button" disabled={readOnly}>
           <span className={statusDotClass(colour)} />
           {current}
           {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

@@ -6,6 +6,7 @@ import { useDoc } from '@/api/hooks'
 import { keys } from '@/api/queryKeys'
 import { useCrmSettings } from '@/components/layout/useShellData'
 import { useRecordPermissions } from '@/permissions/useRecordPermissions'
+import { recordEditable } from './recordAccess'
 import { loadErrorToast, missingMandatory, restoreRefusedFields, saveErrorToasts, type MetaField } from './recordState'
 import type { ActivitiesPayload, PanelSection } from './types'
 
@@ -71,7 +72,10 @@ export function useRecord(doctype: string, name: string) {
     enabled: Boolean(name) && doc.isSuccess,
   })
 
-  /** `frappe.client.get_doc_permissions`, which decides the Delete button (`canDelete`). */
+  /**
+   * `frappe.client.get_doc_permissions`: Delete follows `delete`, and every change on the
+   * screen follows `write` (`recordAccess.ts`).
+   */
   const permissions = useRecordPermissions(doctype, name, { enabled: doc.isSuccess })
 
   const settings = useCrmSettings()
@@ -138,6 +142,8 @@ export function useRecord(doctype: string, name: string) {
     reloadSections: () => sections.refetch(),
     assignees: assignees.data ?? [],
     permissions: permissions.permissions,
+    /** Whether the user may change this record: false until the permissions answer arrives. */
+    editable: recordEditable(permissions),
     activities: activityEntries,
     calls,
     notes,

@@ -20,9 +20,12 @@ import { describeSla } from './sla'
 export function SlaSection({
   doc,
   onUpdateField,
+  readOnly = false,
 }: {
   doc: Record<string, unknown>
   onUpdateField: (fieldname: string, value: unknown) => void
+  /** The record may not be changed: the status is shown, its dropdown disabled. */
+  readOnly?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const statuses = useQuery({
@@ -61,7 +64,7 @@ export function SlaSection({
         <div className="grid min-h-[28px] items-center">
           <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" data-testid="sla-status">
+              <Button variant="ghost" data-testid="sla-status" disabled={readOnly}>
                 {communicationStatus}
                 {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </Button>

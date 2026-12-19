@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Avatar, Popover, PopoverContent, PopoverTrigger, Switch, Tooltip } from '@/components/ui/primitives'
 import { useUsers } from '@/list/useLookups'
+import { cn } from '@/lib/utils'
 import { assignmentDiff, ownerAfterAssignment } from './assignment'
+import { assignToView } from './recordAccess'
 
 /**
  * Who a record is assigned to, and changing it: `AssignTo.vue` with `AssignToBody.vue`. The
@@ -26,6 +28,7 @@ export function AssignTo({
   ownerField,
   owner,
   onOwnerChange,
+  editable = true,
 }: {
   doctype: string
   name: string
@@ -34,6 +37,8 @@ export function AssignTo({
   ownerField?: string
   owner?: string | null
   onOwnerChange?: (owner: string) => void
+  /** The record may be changed (`recordAccess.ts`): otherwise the assignees open nothing. */
+  editable?: boolean
 }) {
   const { users, getUser } = useUsers()
   const { user: me } = useSession()
@@ -89,6 +94,46 @@ export function AssignTo({
       (!needle || `${user.full_name ?? ''} ${user.name}`.toLowerCase().includes(needle)),
   )
   const assignedToMe = Boolean(me && draft.includes(me))
+  const view = assignToView(assignees.length, editable)
+  if (!view.show) return null
+
+  const trigger = (
+    <div className="flex items-center" data-testid="assign-to">
+      {view.show === 'one' ? (
+        <Button variant="subtle" title="Assigned to" className={cn(!view.opens && 'cursor-default')}>
+          <Tooltip text={assignees[0]}>
+            <span className="flex items-center gap-2 text-base">
+              <Avatar image={getUser(assignees[0]).user_image} label={getUser(assignees[0]).full_name} />
+              <span className="truncate">{getUser(assignees[0]).full_name}</span>
+            </span>
+          </Tooltip>
+        </Button>
+      ) : view.show === 'many' ? (
+        <button
+          type="button"
+          title="Assigned to"
+          className={cn('mr-1.5 flex flex-row-reverse items-center', view.opens ? 'cursor-pointer' : 'cursor-default')}
+        >
+          {[...assignees].reverse().map((assignee) => (
+            <Tooltip key={assignee} text={assignee}>
+              <span data-name={assignee}>
+                <Avatar
+                  className="-mr-1.5 ring-2 ring-white transition hover:z-10 hover:scale-110"
+                  image={getUser(assignee).user_image}
+                  label={getUser(assignee).full_name}
+                />
+              </span>
+            </Tooltip>
+          ))}
+        </button>
+      ) : (
+        <Button variant="subtle" title="Assigned to">
+          Assign To
+        </Button>
+      )}
+    </div>
+  )
+  if (!view.opens) return trigger
 
   return (
     <Popover
@@ -104,38 +149,7 @@ export function AssignTo({
         }
       }}
     >
-      <PopoverTrigger asChild>
-        <div className="flex items-center" data-testid="assign-to">
-          {assignees.length === 1 ? (
-            <Button variant="subtle" title="Assigned to">
-              <Tooltip text={assignees[0]}>
-                <span className="flex items-center gap-2 text-base">
-                  <Avatar image={getUser(assignees[0]).user_image} label={getUser(assignees[0]).full_name} />
-                  <span className="truncate">{getUser(assignees[0]).full_name}</span>
-                </span>
-              </Tooltip>
-            </Button>
-          ) : assignees.length > 1 ? (
-            <button type="button" title="Assigned to" className="mr-1.5 flex cursor-pointer flex-row-reverse items-center">
-              {[...assignees].reverse().map((assignee) => (
-                <Tooltip key={assignee} text={assignee}>
-                  <span data-name={assignee}>
-                    <Avatar
-                      className="-mr-1.5 ring-2 ring-white transition hover:z-10 hover:scale-110"
-                      image={getUser(assignee).user_image}
-                      label={getUser(assignee).full_name}
-                    />
-                  </span>
-                </Tooltip>
-              ))}
-            </button>
-          ) : (
-            <Button variant="subtle" title="Assigned to">
-              Assign To
-            </Button>
-          )}
-        </div>
-      </PopoverTrigger>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
         align="end"
         className="flex w-[min(470px,calc(100vw-1rem))] flex-col gap-2 p-3"

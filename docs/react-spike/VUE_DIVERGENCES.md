@@ -1496,3 +1496,25 @@ Every other item of the view menu is offered as in Vue.
 
 **Us:** *Diverge, small* (`react/permissions-2`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md L9).
+
+## 69. A record's controls follow its permissions route's `write`
+
+**Where:** `frontend-react/src/record/recordAccess.ts`, `RecordScreen.tsx`, `DataTab.tsx`,
+`Grid.tsx`, `SidePanel.tsx`, `SlaSection.tsx`, `StatusChange.tsx`, `AssignTo.tsx`,
+`ContactsSection.tsx`; Vue: `pages/Lead.vue`, `pages/Deal.vue`, `Activities/DataFields.vue`,
+`Controls/Grid.vue`, `SidePanelLayout.vue`, `SLASection.vue`, `AssignTo.vue`,
+`Activities/ActivityHeader.vue`.
+
+Vue reads a record's permissions for its Delete button only. React also reads `write`: a user
+the route does not let change the record sees the Data tab, the products grid, the side panel's
+fields, the SLA status and the header status read-only (Save and Add Row disabled), and is not
+offered the deal contacts' +, Remove and Set as Primary Contact, Convert to Deal, Upload
+Attachment, Attach a File, a lead's image change, or Assign To (the assignees are still shown).
+Until the route has answered these controls are in their read-only form.
+
+`backend_v2` answers `write` true for whoever can open a lead or deal (and for every CRM role on
+contacts and organizations), so today every user who opens a record sees the same controls as in
+Vue.
+
+**Us:** *Diverge, small* (`react/permissions-3`; Unit 8: on a single record, follow the
+permissions route, docs/react/PERMISSIONS.md R4, R6, R11, R12, R14, T4).

@@ -26,10 +26,13 @@ export function DataTab({
   doc,
   saving,
   onSave,
+  readOnly = false,
 }: {
   doctype: string
   doc: Record<string, unknown>
   saving: boolean
+  /** The record may not be changed: the form and grid read-only, Save disabled. */
+  readOnly?: boolean
   /** Saves the changes; `onSaved` runs once the server has taken them. */
   onSave: (changes: Record<string, unknown>, onSaved: () => void) => void
 }) {
@@ -72,6 +75,7 @@ export function DataTab({
         parentFieldname={field.fieldname}
         rows={rows}
         parentDoc={draft}
+        readOnly={readOnly}
         onChange={(next) => changeTable(field.fieldname, childDoctype, () => next)}
         onRowChange={(rowName, fieldname, value) =>
           changeTable(field.fieldname, childDoctype, (current) =>
@@ -107,7 +111,7 @@ export function DataTab({
         </div>
         <Button
           variant="solid"
-          disabled={!dirty}
+          disabled={!dirty || readOnly}
           loading={saving}
           onClick={() => {
             const changed = Object.fromEntries(
@@ -128,6 +132,7 @@ export function DataTab({
           <FieldLayoutForm
             sections={sections}
             doc={draft}
+            readOnly={readOnly}
             onChange={(fieldname, value) => setChanges((current) => ({ ...current, [fieldname]: value }))}
             renderField={renderTable}
           />

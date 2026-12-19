@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronRight, SquarePen } from 'lucide-react'
 import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { FieldInput } from './FieldInput'
+import { openOnly } from './recordAccess'
 import { parsePanelField, readOnlyAsText, type ParsedPanelField } from './recordState'
 import type { PanelField, PanelSection } from './types'
 
@@ -25,6 +26,7 @@ export function SidePanel({
   linkActions,
   mapField,
   controls,
+  readOnly = false,
 }: {
   sections: PanelSection[]
   doc: Record<string, unknown> | undefined
@@ -44,6 +46,11 @@ export function SidePanel({
   mapField?: (field: PanelField) => PanelField
   /** A control the page draws itself for a field, by fieldname (a contact's `Dropdown` fields). */
   controls?: Record<string, (field: ParsedPanelField) => React.ReactNode>
+  /**
+   * The record may not be changed: each field keeps its place but its control is disabled,
+   * and a Link's Create New and Edit are left out (its arrow still opens the linked record).
+   */
+  readOnly?: boolean
 }) {
   const values = doc ?? {}
   const parsed = sections.map((section) => {
@@ -84,7 +91,8 @@ export function SidePanel({
                           value={values[field.fieldname]}
                           doc={values}
                           onCommit={(value) => onFieldChange(field.fieldname, value)}
-                          actions={linkActions?.[field.fieldname]}
+                          actions={readOnly ? openOnly(linkActions?.[field.fieldname]) : linkActions?.[field.fieldname]}
+                          readOnly={readOnly}
                           control={controls?.[field.fieldname]}
                         />
                       ))}
@@ -115,6 +123,7 @@ function FieldRow({
   onCommit,
   actions,
   control,
+  readOnly,
 }: {
   field: ParsedPanelField
   value: unknown
@@ -122,6 +131,7 @@ function FieldRow({
   onCommit: (value: unknown) => void
   actions?: LinkActions
   control?: (field: ParsedPanelField) => React.ReactNode
+  readOnly: boolean
 }) {
   const isLink = field.fieldtype === 'Link'
   const textarea = TEXTAREA_TYPES.has(field.fieldtype)
@@ -154,7 +164,7 @@ function FieldRow({
               field={{ ...field, options: field.choices ?? field.options }}
               value={value}
               doc={doc}
-              disabled={field.readOnly}
+              disabled={field.readOnly || readOnly}
               onCommit={onCommit}
               onCreate={isLink ? actions?.create : undefined}
             />

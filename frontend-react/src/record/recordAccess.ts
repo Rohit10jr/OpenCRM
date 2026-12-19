@@ -1,0 +1,34 @@
+import type { RecordPermissions } from '@/permissions/recordPermissions'
+import type { LinkActions } from './SidePanel'
+
+/**
+ * What the open record's permissions route lets the user change (docs/react/PERMISSIONS.md
+ * R4, R6, R11, R12, R14, T4). Every change on a lead or deal screen is a write of the record:
+ * the Data tab and side-panel fields, the products grid, the SLA and header status, the deal's
+ * contacts, Convert to Deal, Assign To and an upload. Inputs and Save stay drawn but read-only
+ * without `write`; an action (a +, a menu entry, a button that opens a dialog) is not drawn.
+ *
+ * While the answer is awaited nothing is known, so nothing is editable: a control is enabled
+ * once allowed, never offered and then taken away.
+ */
+export function recordEditable(permissions: Pick<RecordPermissions, 'can'>): boolean {
+  return permissions.can('write')
+}
+
+/**
+ * How the header's Assign To is drawn (`AssignTo.vue`): one assignee by avatar and name,
+ * several as overlapping avatars, none as an "Assign To" button. Without write the assignees
+ * are still shown but open nothing, and the button is not drawn.
+ */
+export function assignToView(
+  assignees: number,
+  editable: boolean,
+): { show: 'one' | 'many' | 'button' | null; opens: boolean } {
+  const show = assignees === 1 ? 'one' : assignees > 1 ? 'many' : editable ? 'button' : null
+  return { show, opens: editable }
+}
+
+/** A Link's actions on a record that may not be changed: only the arrow that opens it. */
+export function openOnly(actions: LinkActions | undefined): LinkActions | undefined {
+  return actions?.open ? { open: actions.open } : undefined
+}
