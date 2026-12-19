@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { MoreHorizontal, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
+import { call, callGet } from '@/api/client'
+import { showRefusal } from '@/permissions/showRefusal'
 import type { DocField } from '@/api/types'
 import { RichTextEditor } from '@/components/RichText'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,7 @@ import {
   BULK_ACTION_LABELS,
   bulkActionsFor,
   bulkEditValue,
+  convertOutcomes,
   editableFields,
   failedUpdateMessage,
   selectionText,
@@ -190,7 +192,7 @@ function BulkEditDialog({
       if (failed) toast.error('Bulk Operation Failed', { description: failed })
       onDone()
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 
   return (
@@ -314,7 +316,7 @@ function BulkAssignDialog({
         re_assign: true,
       }),
     onSuccess: onDone,
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 
   const needle = search.trim().toLowerCase()
@@ -426,7 +428,7 @@ function ClearAssignmentDialog({
       toast.success('Assignment Cleared Successfully')
       onDone()
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
@@ -461,9 +463,9 @@ function ConvertDialog({
       selected.map((lead) => call('crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal', { lead })),
     )
     setBusy(false)
-    for (const result of results) {
-      if (result.status === 'fulfilled') toast.success('Converted Successfully')
-      else toast.error(errorMessage(result.reason))
+    for (const outcome of convertOutcomes(results)) {
+      if (outcome.ok) toast.success(outcome.text)
+      else toast.error(outcome.text)
     }
     if (results.some((result) => result.status === 'fulfilled')) onDone()
     else onClose()

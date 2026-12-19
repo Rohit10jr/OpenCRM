@@ -3,7 +3,8 @@
  *
  * The accounts are named `verify-people-…@example.com` and made through backend_v2's shell
  * (no route creates an account with a role), with the CRM roles each step needs and no usable
- * password: they never sign in. They are what the group changes roles of, removes, adds and
+ * password: they never sign in, except one made with `signIn` (`permissions-lists`), whose
+ * password is made here, travels to the shell in the environment and is never printed. They are what the group changes roles of, removes, adds and
  * places in the sales hierarchy, so no seed user's role is ever changed. They are removed
  * through the API as Administrator (their hierarchy nodes first), and by the start-of-run
  * sweep (`cleanup.mjs`) if a run stops early.
@@ -24,6 +25,8 @@ const ROLES = {
   'System Manager': ['System Manager', 'Sales Manager', 'Sales User'],
   'Sales Manager': ['Sales Manager', 'Sales User'],
   'Sales User': ['Sales User'],
+  // No CRM route gives this alone; Unit 8 checks what such an account is offered.
+  'System Manager alone': ['System Manager'],
   none: [],
 }
 
@@ -33,7 +36,7 @@ from django.contrib.auth.models import Group
 from accounts.models import User
 for spec in json.loads(os.environ["VERIFY_PEOPLE"]):
     User.objects.filter(name=spec["name"]).delete()
-    account = User.objects.create_user(spec["name"], None, first_name=spec["first"], last_name=spec["last"], enabled=True)
+    account = User.objects.create_user(spec["name"], spec.get("password"), first_name=spec["first"], last_name=spec["last"], enabled=True)
     for role in spec["roles"]:
         group, _ = Group.objects.get_or_create(name=role)
         account.groups.add(group)
@@ -49,17 +52,18 @@ User.objects.filter(name__in=names).delete()
 
 /**
  * Make throwaway accounts: `specs` maps a key to a CRM role (or `none`). Answers, per key,
- * `{ name, fullName }`.
+ * `{ name, fullName }`; with `signIn`, also a `password` to sign in with, kept in memory.
  */
-export function createPeople(runKey, specs) {
+export function createPeople(runKey, specs, { signIn = false } = {}) {
   const tag = randomBytes(3).toString('hex')
   const people = {}
   const rows = []
   for (const [key, role] of Object.entries(specs)) {
     const name = `${PEOPLE_PREFIX}${runKey}-${tag}-${key}@example.com`
     const last = `People ${key} ${tag}`
-    people[key] = { name, fullName: `ZZ verify ${last}` }
-    rows.push({ name, first: 'ZZ verify', last, roles: ROLES[role] })
+    const password = signIn ? randomBytes(18).toString('base64url') : undefined
+    people[key] = { name, fullName: `ZZ verify ${last}`, ...(password ? { password } : {}) }
+    rows.push({ name, first: 'ZZ verify', last, roles: ROLES[role], ...(password ? { password } : {}) })
   }
   backendShell(CREATE, { VERIFY_PEOPLE: JSON.stringify(rows) })
   return people

@@ -373,19 +373,47 @@ export async function run(ctx) {
       await page.click(`[data-field-picker] [data-value="${target}"]`)
       await page.waitForFunction(() => document.body.innerText.includes('Not Saved'), { timeout: 5000 })
       await shot(page, 'settings-preferences')
-      // The toast shows just before the reload: keep what it said across it.
-      await page.evaluate(() => {
+      // The toast shows just before the reload: keep what it said across it. The screen calls
+      // `toast.success` and then `location.reload()` in the same tick, and sonner (1.7.4) draws a
+      // new toast only in a timer after the call, so a fast reload could replace the page before
+      // the toast was ever drawn. The reload's page request is held until the toast has been
+      // seen (at most five seconds), so the step reads what the user would see.
+      const toastSeen = `__zzToastSeen${Date.now()}`
+      let release = () => {}
+      const seen = new Promise((resolve) => {
+        release = resolve
+      })
+      await page.exposeFunction(toastSeen, () => release())
+      await page.evaluate((notify) => {
         sessionStorage.removeItem('zz-verify-toasts')
         new MutationObserver(() => {
           const said = [...document.querySelectorAll('[data-sonner-toast]')].map((t) => t.innerText).join('|')
-          if (said) sessionStorage.setItem('zz-verify-toasts', said)
+          if (!said) return
+          sessionStorage.setItem('zz-verify-toasts', said)
+          window[notify]?.()
         }).observe(document.body, { childList: true, subtree: true, characterData: true })
         window.__zzBeforeReload = true
-      })
-      await Promise.all([
-        page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }),
-        clickButton('Save'),
-      ])
+      }, toastSeen)
+      const holdReload = (request) => {
+        if (request.isInterceptResolutionHandled()) return
+        if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+          void Promise.race([seen, sleep(5000)]).then(() => request.continue().catch(() => {}))
+        } else {
+          void request.continue().catch(() => {})
+        }
+      }
+      await page.setRequestInterception(true)
+      page.on('request', holdReload)
+      try {
+        await Promise.all([
+          page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }),
+          clickButton('Save'),
+        ])
+      } finally {
+        page.off('request', holdReload)
+        await page.setRequestInterception(false)
+        await page.removeExposedFunction(toastSeen).catch(() => {})
+      }
       const reloaded = await page.evaluate(() => window.__zzBeforeReload === undefined)
       if (!reloaded) throw new Error('the page did not reload')
       const toasts = await page.evaluate(() => sessionStorage.getItem('zz-verify-toasts') ?? '')

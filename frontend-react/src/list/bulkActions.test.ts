@@ -1,7 +1,10 @@
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { describe, expect, it } from 'vitest'
 import {
   bulkActionsFor,
   bulkEditValue,
+  convertOutcomes,
+  queuedDeleteOutcome,
   failedUpdateMessage,
   editableFields,
   exportFallbackName,
@@ -54,6 +57,15 @@ describe('the bulk delete answer (PE-40)', () => {
     ).toBe(
       'No permission to delete Contact b\nCannot delete or cancel because CRM Task c is linked with CRM Notification x',
     )
+  })
+
+  it('shows a refusal holding markup as text', () => {
+    expect(
+      failedDeleteMessage({
+        deleted: [],
+        failed: [{ name: 'b', message: 'Only <strong>System Manager</strong> may delete b' }],
+      }),
+    ).toBe('Only System Manager may delete b')
   })
 
   it('has nothing to say when every item went, or for a queued answer', () => {
@@ -172,5 +184,51 @@ describe('unlinkInputs', () => {
       remove_contact: true,
       delete: true,
     })
+  })
+})
+
+function failure(status: number | null, data?: unknown) {
+  const config = {} as InternalAxiosRequestConfig
+  const response = status === null ? undefined : { status, statusText: '', headers: {}, config, data }
+  return new AxiosError('Request failed with status code 403', 'ERR_BAD_REQUEST', config, null, response)
+}
+
+describe('convertOutcomes', () => {
+  it('says each lead converted, and the backend’s sentence for each it refused', () => {
+    const refused = failure(403, {
+      exc_type: 'PermissionError',
+      _server_messages: JSON.stringify([JSON.stringify({ message: 'Not allowed to convert Lead to Deal' })]),
+    })
+    expect(
+      convertOutcomes([
+        { status: 'fulfilled', value: 'D1' },
+        { status: 'rejected', reason: refused },
+      ]),
+    ).toEqual([
+      { ok: true, text: 'Converted Successfully' },
+      { ok: false, text: 'Not allowed to convert Lead to Deal' },
+    ])
+  })
+
+  it('says "Not permitted" for a refusal with no sentence, not the request’s own wording', () => {
+    expect(convertOutcomes([{ status: 'rejected', reason: failure(403, '') }])).toEqual([
+      { ok: false, text: 'Not permitted' },
+    ])
+  })
+})
+
+describe('queuedDeleteOutcome', () => {
+  it('reads the worker’s closing message, as text', () => {
+    expect(
+      queuedDeleteOutcome({ title: 'Bulk Operation Failed', message: 'Failed to delete 1 documents: <b>x</b>' }),
+    ).toEqual({ failed: true, title: 'Bulk Operation Failed', text: 'Failed to delete 1 documents: x' })
+    expect(
+      queuedDeleteOutcome({ title: 'Bulk Operation Successful', message: 'Deleted all documents successfully' }),
+    ).toEqual({ failed: false, title: 'Bulk Operation Successful', text: 'Deleted all documents successfully' })
+  })
+
+  it('ignores any other msgprint', () => {
+    expect(queuedDeleteOutcome({ title: 'Message', message: 'Hello' })).toBeNull()
+    expect(queuedDeleteOutcome(null)).toBeNull()
   })
 })

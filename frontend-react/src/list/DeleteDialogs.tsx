@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ExternalLink, Trash2, Unlock } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
+import { call, callGet } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Checkbox, Dialog, DialogContent } from '@/components/ui/primitives'
+import { showRefusal } from '@/permissions/showRefusal'
 import { failedDeleteMessage, isQueuedAnswer, linkedDocPath, linkedDoctypeLabel, unlinkInputs } from './bulkActions'
 
 type LinkedDoc = {
@@ -58,7 +59,7 @@ export function DeleteLinkedDocDialog({
       const chosen = selected.length ? docs.filter((doc) => selected.includes(doc.reference_docname)) : docs
       return call('crm.api.doc.remove_linked_doc_reference', unlinkInputs(doctype, docname, chosen, remove))
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
     onSettled: () => {
       setConfirming(null)
       setSelected([])
@@ -69,7 +70,7 @@ export function DeleteLinkedDocDialog({
   const remove = useMutation({
     mutationFn: () => call('frappe.client.delete', { doctype, name: docname }),
     onSuccess: onDeleted,
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 
   const count = selected.length
@@ -271,7 +272,7 @@ export function BulkDeleteDialog({
       setConfirming(null)
       onDone()
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 
   return (
