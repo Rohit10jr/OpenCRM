@@ -103,7 +103,8 @@ function parseJson(value: unknown): unknown {
  * `public` and `set_as_default`.
  *
  * * `public` is allowed to Administrator and Sales Manager alone (`view_settings.py`,
- *   `set_public`); Vue offers it to managers only (`isManager()`), and so does the picker.
+ *   `set_public`); the picker offers it to those users only (`canMakeViewPublic`), where Vue
+ *   offers it to every manager (VUE_DIVERGENCES 68).
  * * `set_as_default` clears the flag on the user's other views: one default per user.
  *
  * Every write reloads the views, the list's (its filters are read from them) and the

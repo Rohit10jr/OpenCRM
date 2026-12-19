@@ -1481,3 +1481,18 @@ difference:
 
 **Us:** *Diverge, small* (`react/realtime-3`; calls are Exotel only while Twilio's in-browser
 phone is not built).
+
+## 68. Make Public and Make Private on a saved view: who is offered them
+
+**Where:** `frontend-react/src/list/viewMenu.ts` (`viewActions`), `ViewBreadcrumbs.tsx`; Vue:
+`components/ViewControls.vue` (`viewActions`, `isManager()`).
+
+Vue offers Make Public and Make Private to every manager: a Sales Manager, a System Manager or
+Administrator. `backend_v2` makes a view public or private for Administrator and for a holder of
+the Sales Manager role (`configuration/view_settings.py`, `set_public`). React offers the two
+items to those users only. A System Manager made through the CRM's role routes also holds Sales
+Manager and sees them as in Vue; an account holding System Manager alone is not offered them.
+Every other item of the view menu is offered as in Vue.
+
+**Us:** *Diverge, small* (`react/permissions-2`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md L9).

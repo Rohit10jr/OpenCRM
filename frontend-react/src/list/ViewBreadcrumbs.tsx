@@ -38,9 +38,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { useRoles } from '@/permissions/useRoles'
 import { cn } from '@/lib/utils'
 import {
   currentViewLabel,
+  canMakeViewPublic,
   defaultViewOf,
   sameDialog,
   viewActions,
@@ -125,6 +127,7 @@ export function ViewBreadcrumbs({
   const groups = viewGroups({ views, allowed: allowedViews, defaultViewName, viewType, savedViewName })
   const label = currentViewLabel(savedView, viewType, defaultViewName)
   const fail = (fallback: string) => (error: unknown) => toast.error(errorMessage(error, fallback))
+  const canMakePublic = canMakeViewPublic(useRoles())
 
   const openView = (item: MenuView) =>
     void navigate({
@@ -244,7 +247,7 @@ export function ViewBreadcrumbs({
                 <ViewRow
                   key={`${group.label ?? ''}-${item.key}`}
                   item={item}
-                  actions={viewActions(item, { isManager, defaultView, stored: storedFor(item) })}
+                  actions={viewActions(item, { isManager, canMakePublic, defaultView, stored: storedFor(item) })}
                   onOpen={() => openView(item)}
                   onAction={(action) => run(action, item)}
                 />
