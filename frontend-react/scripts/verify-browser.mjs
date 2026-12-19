@@ -66,6 +66,7 @@ import * as listsViews from './verify/groups/lists-views.mjs'
 import * as listsKanban from './verify/groups/lists-kanban.mjs'
 import * as listsBulk from './verify/groups/lists-bulk.mjs'
 import * as permissionsLists from './verify/groups/permissions-lists.mjs'
+import * as permissionsRecords from './verify/groups/permissions-records.mjs'
 import * as recordsLead from './verify/groups/records-lead.mjs'
 import * as recordsDeal from './verify/groups/records-deal.mjs'
 import * as recordsContactOrg from './verify/groups/records-contact-org.mjs'
@@ -90,7 +91,7 @@ import * as settingsRules from './verify/groups/settings-rules.mjs'
 import * as signOut from './verify/groups/sign-out.mjs'
 
 // The order a run follows.
-const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, permissionsLists, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, pagesDashboard, pagesWelcomeErrors, realtimeEvents, realtimeCallPanel, realtimeCalling, shell, settingsShell, settingsAccount, settingsPeople, settingsEmailTelephony, settingsRules, signOut]
+const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, permissionsLists, permissionsRecords, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, pagesDashboard, pagesWelcomeErrors, realtimeEvents, realtimeCallPanel, realtimeCalling, shell, settingsShell, settingsAccount, settingsPeople, settingsEmailTelephony, settingsRules, signOut]
 
 let options
 let selection
