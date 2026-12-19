@@ -35,6 +35,9 @@ export const keys = {
     whatsapp: (doctype: string, name: string) => ['whatsapp', doctype, name] as const,
   },
 
+  /** One record's `<resource>/<name>/permissions/` answer (`useRecordPermissions`). */
+  permissions: (doctype: string, name: string) => ['permissions', doctype, name] as const,
+
   users: ['users'] as const,
   statuses: (doctype: string) => ['statuses', doctype] as const,
   fields: (doctype: string) => ['fields', doctype] as const,
