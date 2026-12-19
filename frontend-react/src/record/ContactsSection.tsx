@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowUpRight, ChevronRight, CircleCheck, Loader2, Mail, MoreHorizontal, Phone, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
+import { call, callGet } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, Badge, Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
+import { showRefusal } from '@/permissions/showRefusal'
 import { CreateModal } from './CreateModal'
 import { LinkCombobox } from './LinkCombobox'
 import { contactModal } from './quickModals'
@@ -69,7 +70,7 @@ function useContactChange(dealId: string) {
       // The deal's email and mobile follow its primary contact (`set_primary_email_mobile_no`).
       void queryClient.invalidateQueries({ queryKey: keys.doc.one('CRM Deal', dealId) })
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 }
 

@@ -22,7 +22,7 @@ import {
 /** The task, note or call log dialog open on the record (`AllModals.vue`), and what it edits. */
 type ActivityModal = { kind: 'task' | 'note' | 'call'; name?: string | null } | null
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
+import { call, callGet } from '@/api/client'
 import { useDoc } from '@/api/hooks'
 import { keys } from '@/api/queryKeys'
 import { useSession } from '@/auth/session'
@@ -37,6 +37,7 @@ import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { DeleteLinkedDocDialog } from '@/list/DeleteDialogs'
 import { useStatuses } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
+import { showRefusal } from '@/permissions/showRefusal'
 import { useRecordEvents } from '@/realtime/useSocket'
 import { ActivityTimeline, EmptyState, useTimelineReload } from './ActivityTimeline'
 import { CallLogModal, NoteModal, TaskModal } from './activityModals'
@@ -250,7 +251,7 @@ export function RecordScreen({
           saveFields(patched, onSaved)
         }
       })
-      .catch((error) => toast.error(errorMessage(error)))
+      .catch((error) => showRefusal(error))
   }
 
   /**
@@ -265,7 +266,7 @@ export function RecordScreen({
           void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
           void navigate({ to: '/organizations/$organizationId', params: { organizationId: newName } })
         })
-        .catch((error) => toast.error(errorMessage(error)))
+        .catch((error) => showRefusal(error))
       return
     }
     applyChanges({ [fieldname]: value })
@@ -998,7 +999,7 @@ function RecordProfile({
       const url = await uploadProfileImage(file)
       if (url) onImage?.(url)
     } catch (error) {
-      toast.error(errorMessage(error))
+      showRefusal(error)
     } finally {
       setUploading(false)
     }

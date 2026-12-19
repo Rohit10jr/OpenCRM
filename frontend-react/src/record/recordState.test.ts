@@ -69,6 +69,20 @@ describe('saveErrorToasts', () => {
   it('falls back to Vue’s sentence when there is no message', () => {
     expect(saveErrorToasts(new Error('network'))).toEqual(['An error occurred while updating the document'])
   })
+
+  it('shows a refused save as one sentence, as plain text', () => {
+    expect(
+      saveErrorToasts(
+        refusal(403, 'PermissionError', ['No permission for <strong>CRM Lead</strong> CRM-LEAD-1', 'Second line']),
+      ),
+    ).toEqual(['No permission for CRM Lead CRM-LEAD-1'])
+  })
+
+  it('shows a refused save with no sentence as the general one', () => {
+    expect(saveErrorToasts(refusal(403, 'PermissionError', []))).toEqual([
+      'An error occurred while updating the document',
+    ])
+  })
 })
 
 describe('missingMandatory', () => {

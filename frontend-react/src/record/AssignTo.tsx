@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Avatar, Popover, PopoverContent, PopoverTrigger, Switch, Tooltip } from '@/components/ui/primitives'
 import { useUsers } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
+import { showRefusal } from '@/permissions/showRefusal'
 import { assignmentDiff, ownerAfterAssignment } from './assignment'
 import { assignToView } from './recordAccess'
 
@@ -66,7 +67,7 @@ export function AssignTo({
         await call('frappe.desk.form.assign_to.add', { doctype, name, assign_to: added })
       }
     } catch (error) {
-      toast.error(errorMessage(error))
+      showRefusal(error)
       refresh()
       return
     }
