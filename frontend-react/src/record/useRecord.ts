@@ -5,6 +5,7 @@ import { call, callEnvelope, callGet } from '@/api/client'
 import { useDoc } from '@/api/hooks'
 import { keys } from '@/api/queryKeys'
 import { useCrmSettings } from '@/components/layout/useShellData'
+import { useRecordPermissions } from '@/permissions/useRecordPermissions'
 import { loadErrorToast, missingMandatory, restoreRefusedFields, saveErrorToasts, type MetaField } from './recordState'
 import type { ActivitiesPayload, PanelSection } from './types'
 
@@ -32,13 +33,6 @@ export function useDoctypeMeta(doctype: string) {
       callEnvelope<DoctypeMeta>('frappe.desk.form.load.getdoctype', { doctype, with_parent: 1 }),
     staleTime: Infinity,
   })
-}
-
-export type DocPermissions = {
-  read?: boolean
-  write?: boolean
-  delete?: boolean
-  create?: boolean
 }
 
 export const activitiesKey = keys.record.activities
@@ -78,15 +72,7 @@ export function useRecord(doctype: string, name: string) {
   })
 
   /** `frappe.client.get_doc_permissions`, which decides the Delete button (`canDelete`). */
-  const permissions = useQuery({
-    queryKey: ['permissions', doctype, name],
-    queryFn: () =>
-      callGet<{ permissions: DocPermissions }>('frappe.client.get_doc_permissions', {
-        doctype,
-        docname: name,
-      }),
-    enabled: Boolean(name) && doc.isSuccess,
-  })
+  const permissions = useRecordPermissions(doctype, name, { enabled: doc.isSuccess })
 
   const settings = useCrmSettings()
   const newestFirst = settings.data?.crm_timeline_sort_order === 'Newest First'
@@ -151,7 +137,7 @@ export function useRecord(doctype: string, name: string) {
     sections: sections.data ?? [],
     reloadSections: () => sections.refetch(),
     assignees: assignees.data ?? [],
-    permissions: permissions.data?.permissions ?? {},
+    permissions: permissions.permissions,
     activities: activityEntries,
     calls,
     notes,

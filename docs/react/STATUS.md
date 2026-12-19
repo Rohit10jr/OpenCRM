@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 18 Dec 2026, after `react/realtime-3` (Unit 7, third and last, with the Unit 7 review's fixes). **The run has stopped here, on your word: Unit 7 is built, reviewed and open as three pull requests (31 to 33); Units 8 and 9 are not started and wait for you.**
+Rewritten after every milestone. Last update: 19 Dec 2026, after `react/permissions-1` (Unit 8, first of six). **Unit 8 is started on your word and will stop at its half-way mark, after `react/permissions-3`; Unit 9 is not started.** Unit 7 is built, reviewed and open as three pull requests (31 to 33).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -1205,6 +1205,39 @@ The tester raised these; each was checked against the Vue source or the backend'
   it); the Calls tab's chosen option after Exotel is switched off with the page open; touch;
   the full browser run was not repeated by me (the builder's run at the last commit is the
   one counted; mine at the commit before the fixes was stopped when the review came in).
+
+## Found in `permissions-1`
+
+Unit 8's first milestone changes no screen. It wrote the inventory,
+`docs/react/PERMISSIONS.md`: every control whose use depends on who the user is, what Vue
+does, what `backend_v2` answers to Administrator, a Sales Manager, a Sales User on their own
+record and a Sales User on someone else's, and what React must do under your policy (hide
+what the role can never do; on one open record follow the permissions route; elsewhere keep
+the control and show the backend's refusal). It also built the three shared pieces the later
+milestones call: reading a record's permissions, the role checks, and showing a refusal.
+
+- **The permissions route does not tell read, write and delete apart on leads and deals**:
+  whoever can open one may do everything on it. So following the route hides nothing there
+  today; it decides on contacts (Delete), files, email templates, saved views and users.
+  Most of what Unit 8 hides comes from roles (DEVIATIONS 37).
+- **What the later milestones will hide that Vue shows** (each recorded in VUE_DIVERGENCES by
+  the milestone that builds it): Create New for a lead's Source for a Sales User; the template
+  picker's Create and the Email Templates editing unless a System Manager; Add Account unless
+  a System Manager; Assignment Rules read-only for a Sales Manager; Remove on one's own row
+  of Users; Make Public for a System Manager who does not also hold Sales Manager.
+- **Two earlier notes below were out of date**: since Unit 6 a Sales User does not see every
+  Settings section, and the dashboard's Reset shows only to a System Manager.
+- **Checked by me:** the four checks; the inventory read in full; four of its cells tried
+  again against the running backend (a Sales User creating a lead source, a Sales Manager
+  creating an email template and an assignment rule, a Sales Manager on a contact she did not
+  create), each answering as the inventory says. Not checked by me: the other cells, which
+  the builder marks "tried" or "read in code" one by one. No browser run and no fresh review:
+  no screen changed.
+- **Users:** the builder also tried a System Manager who is not Administrator and a user with
+  no CRM role, as accounts made in the dev database and removed afterwards. Not tried: anyone
+  inside a sales hierarchy (it is off in the dev database).
+- One backend question about who may save a list's quick filters is put to you in
+  conversation; nothing is built around it.
 
 ## Found for later units
 
