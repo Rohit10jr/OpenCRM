@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { useParams, useSearch } from '@tanstack/react-router'
 import { MoreHorizontal, Plus, StickyNote, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { errorMessage } from '@/api/client'
 import { useDocMutations } from '@/api/hooks'
 import type { DocRow } from '@/api/types'
 import { RichTextView } from '@/components/RichText'
@@ -18,6 +16,7 @@ import { formatDate, timeAgo } from '@/lib/format'
 import { ListView } from '@/list/ListView'
 import { noteToOpen, useOpenParam } from '@/list/openFromUrl'
 import { useUsers } from '@/list/useLookups'
+import { showRefusal } from '@/permissions/showRefusal'
 import { NoteModal } from '@/record/activityModals'
 
 /**
@@ -87,7 +86,7 @@ function NoteCards({
   const deleteNote = (name: string) =>
     remove.mutate(name, {
       onSuccess: onDeleted,
-      onError: (error) => toast.error(errorMessage(error)),
+      onError: (error) => showRefusal(error),
     })
 
   return (

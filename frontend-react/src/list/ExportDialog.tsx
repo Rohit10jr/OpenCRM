@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
-import { toast } from 'sonner'
-import { downloadFile, errorMessage } from '@/api/client'
+import { downloadFile } from '@/api/client'
+import { showRefusal } from '@/permissions/showRefusal'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/input'
 import { Checkbox, Dialog, DialogContent } from '@/components/ui/primitives'
@@ -49,7 +49,7 @@ export function ExportDialog({
       link.remove()
       URL.revokeObjectURL(link.href)
     } catch (error) {
-      toast.error(errorMessage(error, 'Export failed'))
+      showRefusal(error, 'Export failed')
     } finally {
       setBusy(false)
     }

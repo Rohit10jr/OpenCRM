@@ -12,8 +12,8 @@ import {
   StickyNote,
   Trash2,
 } from 'lucide-react'
-import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
+import { showRefusal } from '@/permissions/showRefusal'
 import type { DocRow } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -123,7 +123,7 @@ export function TaskCardActions({ row, reload }: { row: DocRow; reload: () => vo
   const isDeal = row.reference_doctype === 'CRM Deal'
   const remove = useMutation({
     mutationFn: () => call('frappe.client.delete', { doctype: 'CRM Task', name: row.name }),
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
     onSettled: reload,
   })
 

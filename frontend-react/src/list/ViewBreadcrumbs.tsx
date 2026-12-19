@@ -19,8 +19,6 @@ import {
   Unlock,
   type LucideIcon,
 } from 'lucide-react'
-import { toast } from 'sonner'
-import { errorMessage } from '@/api/client'
 import type { SavedView, ViewType } from '@/api/types'
 import { isEmoji } from '@/components/layout/shell'
 import { useAllViews } from '@/components/layout/useShellData'
@@ -38,6 +36,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { showRefusal } from '@/permissions/showRefusal'
 import { useRoles } from '@/permissions/useRoles'
 import { cn } from '@/lib/utils'
 import {
@@ -126,7 +125,7 @@ export function ViewBreadcrumbs({
 
   const groups = viewGroups({ views, allowed: allowedViews, defaultViewName, viewType, savedViewName })
   const label = currentViewLabel(savedView, viewType, defaultViewName)
-  const fail = (fallback: string) => (error: unknown) => toast.error(errorMessage(error, fallback))
+  const fail = (fallback: string) => (error: unknown) => showRefusal(error, fallback)
   const canMakePublic = canMakeViewPublic(useRoles())
 
   const openView = (item: MenuView) =>

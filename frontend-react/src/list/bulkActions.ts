@@ -1,4 +1,5 @@
 import type { Filters } from '@/api/types'
+import { plainText, refusalMessage } from '@/permissions/refusal'
 
 /**
  * The pure half of the bulk actions (`ListBulkActions.vue`) and the export
@@ -61,13 +62,35 @@ export function failedDeleteMessage(answer: unknown): string | null {
   if (!answer || typeof answer !== 'object') return null
   const failed = (answer as Partial<BulkDeleteResult>).failed ?? []
   if (!failed.length) return null
-  return failed.map((item) => item.message || item.name).join('\n')
+  return failed.map((item) => (item.message ? plainText(item.message) : '') || item.name).join('\n')
 }
 
 /**
  * The inline bulk update's answer is the names it did not update (null when queued). Worded as
  * the bulk delete's outcome is ("Failed to delete {n} documents: {names}").
  */
+/**
+ * The toasts of a bulk Convert to Deal, one per lead in the order sent: "Converted
+ * Successfully", or the backend's refusal of that lead (`ListBulkActions.vue`, `convertToDeal`).
+ */
+export function convertOutcomes(results: PromiseSettledResult<unknown>[]): { ok: boolean; text: string }[] {
+  return results.map((result) =>
+    result.status === 'fulfilled'
+      ? { ok: true, text: 'Converted Successfully' }
+      : { ok: false, text: refusalMessage(result.reason) },
+  )
+}
+
+/**
+ * The closing `msgprint` of a queued bulk delete (PE-40), when it is one: its title, and its
+ * message as text.
+ */
+export function queuedDeleteOutcome(payload: unknown): { failed: boolean; title: string; text: string } | null {
+  const { message, title } = (payload ?? {}) as { message?: string; title?: string }
+  if (title !== 'Bulk Operation Failed' && title !== 'Bulk Operation Successful') return null
+  return { failed: title === 'Bulk Operation Failed', title, text: plainText(message ?? '') || title }
+}
+
 export function failedUpdateMessage(answer: unknown): string | null {
   if (!Array.isArray(answer) || !answer.length) return null
   return `Failed to update ${answer.length} documents: ${answer.join(', ')}`
