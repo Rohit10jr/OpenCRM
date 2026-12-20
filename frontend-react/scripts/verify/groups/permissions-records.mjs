@@ -6,7 +6,7 @@
  * contact offers it to her (R2). A deal of the user's with a contact and a product row, opened
  * while the browser answers its permissions route with `write: false`, shows the Data tab,
  * grid, side panel and status read-only and offers no contacts +, Remove, Set as Primary
- * Contact or Attach a File; opened again with the backend's real answer, they are back (R4, R6,
+ * Contact or Attach a File, nor the email composer's and comment box's paperclips; opened again with the backend's real answer, they are back (R4, R6,
  * R14, T4), and the header status is never drawn disabled while the answer is awaited (the
  * owner's decision 9, "enabled while loading"). A refusal: the Sales User opens her lead, Administrator takes it out of her reach,
  * and her status change shows the backend's sentence word for word; a bulk Assign To on a lead
@@ -199,13 +199,28 @@ export async function run(ctx) {
           assignTo: Boolean(document.querySelector('[data-testid="assign-to"]')),
         }
       })
+    // Opens the Emails tab and the comment box, and reads which paperclips are drawn.
+    const uploadControls = async () => {
+      await page.click('[data-tab="emails"]')
+      await page.waitForSelector('[data-testid="open-comment-box"]', { timeout: 10000 })
+      await page.click('[data-testid="open-comment-box"]')
+      await page.waitForSelector('[data-testid="comment-box"] .ProseMirror', { timeout: 10000 })
+      await sleep(300)
+      return page.evaluate(() => ({
+        comment: Boolean(document.querySelector('[data-testid="comment-box"]')),
+        composer: Boolean(document.querySelector('[data-testid="email-editor"]')),
+        emailFile: Boolean(document.querySelector('[data-testid="email-file"]')),
+        commentFile: Boolean(document.querySelector('[data-testid="comment-file"]')),
+        commentClip: Boolean(document.querySelector('[data-testid="comment-box"] button[aria-label="Attach a File"]')),
+      }))
+    }
     const waitForData = () =>
       page.waitForFunction(
         () => document.querySelector('[data-testid="data-tab"] [data-testid="grid-products"] [data-row]') && document.querySelector('[data-deal-contact]'),
         { timeout: 20000 },
       )
 
-    await step('a deal whose permissions route answers write false (answered in the browser): Data tab, grid, side panel and status read-only; no contacts +, Remove, Set as Primary Contact or Attach a File', async () => {
+    await step('a deal whose permissions route answers write false (answered in the browser): Data tab, grid, side panel and status read-only; no contacts +, Remove, Set as Primary Contact, Attach a File, or paperclip in the composer and comment box', async () => {
       const fixture = { message: { permissions: { read: true, write: false, delete: true, create: true, share: true, print: true, email: true } } }
       const answer = (request) => {
         if (request.isInterceptResolutionHandled()) return
@@ -238,6 +253,13 @@ export async function run(ctx) {
         await sleep(400)
         if (await page.$('[data-testid="assign-to-panel"]')) throw new Error('Assign To opened')
         await shot(page, 'deal-write-false')
+        // An upload needs write on the record: the composer's and the comment box's paperclips
+        // are not drawn either (both boxes stay mounted, hidden, under the activity tabs).
+        const boxes = await uploadControls()
+        console.log(`        ${JSON.stringify(boxes)}`)
+        if (!boxes.comment || !boxes.composer) throw new Error('the comment box or the composer is not there')
+        if (boxes.emailFile || boxes.commentFile || boxes.commentClip) throw new Error('a paperclip is offered')
+        await shot(page, 'deal-write-false-comment')
       } finally {
         page.off('request', answer)
         await page.setRequestInterception(false)
@@ -286,6 +308,9 @@ export async function run(ctx) {
       if (marks.disabledFrames !== 0) wrong.push(`the status was drawn disabled in ${marks.disabledFrames} frames on load`)
       if (wrong.length) throw new Error(wrong.join('; '))
       await shot(page, 'deal-write-true')
+      const boxes = await uploadControls()
+      console.log(`        ${JSON.stringify(boxes)}`)
+      if (!boxes.emailFile || !boxes.commentFile || !boxes.commentClip) throw new Error('a paperclip is not offered')
     })
 
     // ------------------------------------------------------------------ refusals

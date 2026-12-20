@@ -409,6 +409,7 @@ export function RecordScreen({
                 name={name}
                 doc={doc}
                 composerRef={composer}
+                editable={editable}
                 box={box}
                 onBox={setBox}
                 onSent={reloadTimeline}
@@ -856,6 +857,7 @@ function CommunicationArea({
   name,
   doc,
   composerRef,
+  editable,
   box,
   onBox,
   onSent,
@@ -864,6 +866,7 @@ function CommunicationArea({
   name: string
   doc: Record<string, unknown>
   composerRef: React.Ref<EmailComposerHandle>
+  editable: boolean
   box: 'email' | 'comment' | null
   onBox: (box: 'email' | 'comment' | null) => void
   onSent: () => void
@@ -901,6 +904,7 @@ function CommunicationArea({
           open={box === 'email'}
           onOpenChange={(open) => onBox(open ? 'email' : null)}
           onSent={onSent}
+          editable={editable}
         />
       </div>
       <div hidden={box !== 'comment'}>
@@ -910,6 +914,7 @@ function CommunicationArea({
           name={name}
           onClose={() => onBox(null)}
           onSent={onSent}
+          editable={editable}
         />
       </div>
     </div>

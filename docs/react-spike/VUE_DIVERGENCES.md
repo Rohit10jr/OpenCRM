@@ -1501,15 +1501,17 @@ docs/react/PERMISSIONS.md L9).
 
 **Where:** `frontend-react/src/record/recordAccess.ts`, `RecordScreen.tsx`, `DataTab.tsx`,
 `Grid.tsx`, `SidePanel.tsx`, `SlaSection.tsx`, `StatusChange.tsx`, `AssignTo.tsx`,
-`ContactsSection.tsx`; Vue: `pages/Lead.vue`, `pages/Deal.vue`, `Activities/DataFields.vue`,
+`ContactsSection.tsx`, `EmailComposer.tsx`, `CommentBox.tsx`; Vue: `pages/Lead.vue`, `pages/Deal.vue`, `Activities/DataFields.vue`,
 `Controls/Grid.vue`, `SidePanelLayout.vue`, `SLASection.vue`, `AssignTo.vue`,
-`Activities/ActivityHeader.vue`.
+`Activities/ActivityHeader.vue`, `EmailEditor.vue`, `CommentBox.vue`.
 
 Vue reads a record's permissions for its Delete button only. React also reads `write`: a user
 the route does not let change the record sees the Data tab, the products grid, the side panel's
 fields, the SLA status and the header status read-only (Save and Add Row disabled), and is not
 offered the deal contacts' +, Remove and Set as Primary Contact, Convert to Deal, Upload
-Attachment, Attach a File, a lead's image change, or Assign To (the assignees are still shown).
+Attachment, Attach a File, a lead's image change, the email composer's and the comment box's
+paperclips (a picture pasted or dropped into either is not taken; the text is written and sent
+as before), or Assign To (the assignees are still shown).
 While the route's answer is awaited these controls are drawn as allowed, and become read-only
 or are taken away only if it says no (the owner's decision, 20 Dec 2026). A read the route
 refuses (403) or a record it does not find (404) leaves them read-only; a read that fails for

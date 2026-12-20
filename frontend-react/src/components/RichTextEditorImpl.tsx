@@ -123,6 +123,7 @@ export default function RichTextEditorImpl({
   focusKey,
   contentClassName,
   uploadImage,
+  keepImages,
 }: {
   value: string
   placeholder?: string
@@ -141,6 +142,8 @@ export default function RichTextEditorImpl({
   contentClassName?: string
   /** Uploads a pasted or dropped picture and answers its address; none, pictures are not taken. */
   uploadImage?: (file: File) => Promise<string>
+  /** Keep pictures already in the text even when no upload is given. */
+  keepImages?: boolean
 }) {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   // The key handler is registered once with the editor; it reads the current state from here.
@@ -194,7 +197,7 @@ export default function RichTextEditorImpl({
       StarterKit,
       ...(mentions ? [Mention] : []),
       ...(keepParagraphClass ? [ParagraphClass] : []),
-      ...(uploadImage ? [Image] : []),
+      ...(uploadImage || keepImages ? [Image] : []),
     ],
     content: value,
     editable: !disabled,

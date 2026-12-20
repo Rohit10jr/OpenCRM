@@ -29,9 +29,12 @@ export function CommentBox({
   name,
   onClose,
   onSent,
+  editable,
 }: {
   doctype: string
   name: string
+  /** Write on the record: an upload needs it, so without it no paperclip and no pasted picture. */
+  editable: boolean
   /** Closes the box: on Discard, and as a comment is sent. */
   onClose: () => void
   onSent: () => void
@@ -109,8 +112,14 @@ export function CommentBox({
           placeholder="@John, can you please check this?"
           onChange={setContent}
           mentions={mentionableUsers(users)}
-          // `uploadFile(file, doctype, docname)`: private, on the record.
-          uploadImage={(file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)}
+          keepImages
+          // `uploadFile(file, doctype, docname)`: private, on the record. An upload needs write on
+          // the record, so without it a pasted or dropped picture is not taken.
+          uploadImage={
+            editable
+              ? (file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)
+              : undefined
+          }
         />
       </div>
       {attachments.length ? (
@@ -132,27 +141,31 @@ export function CommentBox({
       ) : null}
       <div className="flex justify-between gap-2 overflow-hidden border-t px-4 py-2.5">
         <div className="flex items-center gap-1">
-          <input
-            ref={fileInput}
-            type="file"
-            className="hidden"
-            data-testid="comment-file"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file) void upload(file)
-            }}
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Attach a File"
-            aria-label="Attach a File"
-            loading={uploading}
-            onClick={() => fileInput.current?.click()}
-          >
-            <Paperclip className="h-4 w-4" />
-          </Button>
+          {editable ? (
+            <>
+              <input
+                ref={fileInput}
+                type="file"
+                className="hidden"
+                data-testid="comment-file"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file) void upload(file)
+                }}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Attach a File"
+                aria-label="Attach a File"
+                loading={uploading}
+                onClick={() => fileInput.current?.click()}
+              >
+                <Paperclip className="h-4 w-4" />
+              </Button>
+            </>
+          ) : null}
         </div>
         <div className="flex items-center justify-end gap-2">
           <Button variant="subtle" onClick={() => void discard()}>

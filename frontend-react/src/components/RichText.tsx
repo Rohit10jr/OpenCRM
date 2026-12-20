@@ -45,6 +45,8 @@ export function RichTextEditor(props: {
   contentClassName?: string
   /** Uploads a pasted or dropped picture and answers its address (`upload-function`). */
   uploadImage?: (file: File) => Promise<string>
+  /** Keep pictures already in the text even when no upload is given (`uploadImage` may come and go). */
+  keepImages?: boolean
 }) {
   return (
     <Suspense
