@@ -1594,3 +1594,18 @@ Template is already offered to them only (70).
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md S5).
+
+## 75. Assignment rules: read-only for a Sales Manager
+
+**Where:** `frontend-react/src/pages/settings/AssignmentRules.tsx`, `assignmentRules.ts`
+(`priorityLabel`), `permissions/roles.ts` (`canManageAssignmentRules`); Vue:
+`components/Settings/AssignmentRules/AssignmentRuleListItem.vue`, `AssignmentRuleView.vue`.
+
+Vue offers every manager the priority select, the Enabled switch, the row menu (Duplicate,
+Delete) and the rule's own page. `backend_v2` lists the rules to every CRM role and lets only a
+System Manager or Administrator read, change, duplicate or delete one (UPSTREAM_BUGS 53). For a
+Sales Manager React shows the list read-only: the priority as text, the switch disabled, no row
+menu, and a rule's name does not open it. A System Manager or Administrator sees it as before.
+
+**Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md S6).
