@@ -25,16 +25,25 @@ const ENTITIES: Record<string, string> = {
   gt: '>',
   quot: '"',
   apos: "'",
-  '#39': "'",
   nbsp: ' ',
 }
 
-/** A server sentence as text: tags dropped, the common entities read, spaces collapsed. */
+function numericEntity(match: string, hex: string | undefined, decimal: string | undefined): string {
+  const code = hex ? parseInt(hex, 16) : Number(decimal)
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match
+}
+
+/**
+ * A server sentence as text: well-formed tags dropped, the common and numeric entities read,
+ * spaces collapsed. Only `<` followed by a letter (or `/` and a letter) opens a tag, so a
+ * sentence quoting `Name <a@b.com>` keeps the address and "x < 5 and y > 2" keeps its text.
+ */
 export function plainText(message: string): string {
   return message
     .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(amp|lt|gt|quot|apos|#39|nbsp);/g, (_, name: string) => ENTITIES[name])
+    .replace(/<\/?[a-zA-Z][^<>]*>/g, (tag) => (/^<\/?[a-zA-Z][\w-]*(\s[^<>]*)?\/?>$/.test(tag) ? '' : tag))
+    .replace(/&#x([0-9a-fA-F]+);|&#([0-9]+);/g, numericEntity)
+    .replace(/&(amp|lt|gt|quot|apos|nbsp);/g, (_, name: string) => ENTITIES[name])
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -53,7 +62,12 @@ export function isPermissionRefusal(error: unknown): boolean {
 
 /** Every sentence of the refusal, as text. Empty when the backend sent none. */
 export function refusalMessages(error: unknown): string[] {
-  return errorMessages(error).map(plainText).filter(Boolean)
+  // The body is the server's (or a proxy's): a message that is not a string is skipped
+  // rather than thrown on inside a caller's onError.
+  return errorMessages(error)
+    .filter((message): message is string => typeof message === 'string')
+    .map(plainText)
+    .filter(Boolean)
 }
 
 /** The one sentence to show for a refused action. */

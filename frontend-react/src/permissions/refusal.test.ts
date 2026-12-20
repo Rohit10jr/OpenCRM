@@ -93,6 +93,29 @@ describe('plainText', () => {
     expect(plainText('&lt;b&gt; stays text')).toBe('<b> stays text')
     expect(plainText('  two   spaces ')).toBe('two spaces')
   })
+
+  it('keeps a quoted address and a comparison, which are not tags', () => {
+    expect(plainText('Could not send to Ada <ada@example.com>')).toBe('Could not send to Ada <ada@example.com>')
+    expect(plainText('x < 5 and y > 2')).toBe('x < 5 and y > 2')
+    expect(plainText('<strong>Ada</strong> <ada@example.com>')).toBe('Ada <ada@example.com>')
+    expect(plainText('<a href="/app/lead/L1">L1</a> is linked')).toBe('L1 is linked')
+  })
+
+  it('reads numeric entities, decimal and hexadecimal', () => {
+    expect(plainText('it&#39;s &#8220;done&#8221; &#x2014; ok')).toBe('it\'s \u201cdone\u201d \u2014 ok')
+    expect(plainText('&#0; &#x110000;')).toBe('&#0; &#x110000;')
+  })
+})
+
+describe('refusalMessages with a body that is not what the backend sends', () => {
+  it('skips a message that is not a string instead of throwing', () => {
+    const odd = failure(500, { message: { detail: 'x' } })
+    expect(() => refusalMessages(odd)).not.toThrow()
+    expect(refusalMessages(odd)).toEqual([])
+    expect(refusalMessage(odd, 'Failed to delete note')).toBe('Failed to delete note')
+    const listed = failure(403, { _server_messages: JSON.stringify([JSON.stringify({ message: 42 }), JSON.stringify({ message: 'Not permitted' })]) })
+    expect(refusalMessages(listed)).toEqual(['Not permitted'])
+  })
 })
 
 describe('errorMessage, which the existing screens call (pinned as it is)', () => {
