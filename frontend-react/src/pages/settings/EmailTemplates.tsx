@@ -172,7 +172,7 @@ function TemplateList({
         ) : !rows.length ? (
           <SettingsEmptyState
             name="Email Templates"
-            description="Add one to get started."
+            description={canManage ? 'Add one to get started.' : undefined}
             icon={FileText}
             testId="email-templates-empty"
           />

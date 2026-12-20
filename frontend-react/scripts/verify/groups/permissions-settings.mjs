@@ -187,6 +187,15 @@ export async function run(ctx) {
         await open('/settings/email-accounts', 'email-accounts')
         const offered = await hasButton('Add Account')
         if (offered !== isAdmin) throw new Error(`Add Account is ${offered ? 'offered' : 'not offered'}`)
+        // The empty state keeps "No Email Accounts Found" and invites an add only where Add
+        // Account is offered (the Sales Manager's list is always empty, PE-27).
+        if (isManager && !isAdmin) await page.waitForSelector('[data-testid="email-accounts-empty"]', { timeout: 10000 })
+        const empty = await page.$eval('[data-testid="email-accounts-empty"]', (el) => el.innerText).catch(() => null)
+        console.log(`        empty state: ${empty === null ? '(the list is not empty)' : JSON.stringify(empty)}`)
+        if (empty !== null) {
+          if (!empty.includes('No Email Accounts Found')) throw new Error(`the empty state reads ${JSON.stringify(empty)}`)
+          if (empty.includes('Add one to get started.') !== isAdmin) throw new Error(`the empty state reads ${JSON.stringify(empty)}`)
+        }
         await shot(page, 'perm-settings-email-accounts')
       },
     )

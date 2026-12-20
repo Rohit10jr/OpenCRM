@@ -1577,7 +1577,8 @@ Vue shows the Email Accounts page, with Add Account, to every manager. `backend_
 System Manager or Administrator add, read and change an email account, and lists none to a Sales
 Manager (PE-27). React keeps the page for a Sales Manager as Vue draws it (its list is empty, so
 it shows Vue's empty state) but offers Add Account, and so the add form, to a System Manager or
-Administrator only.
+Administrator only. Her empty state reads "No Email Accounts Found" without Vue's second line,
+"Add one to get started.", since she is not offered the add.
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md S4).
@@ -1593,7 +1594,8 @@ editable template with Save. `backend_v2` lets every CRM role read a template an
 Manager or Administrator create, change or delete one. For a Sales Manager or Sales User React
 shows the list with no New and no row menu and the Enabled switches disabled; a template still
 opens, read-only: Name, Subject, For, Content Type and an HTML content disabled, the editor not
-editable and drawn without its toolbar, the switch disabled and no Save.
+editable and drawn without its toolbar, the switch disabled and no Save. An empty list reads "No
+Email Templates Found" without Vue's "Add one to get started." for them.
 A System Manager or Administrator sees the page as in Vue. The composer's Create that opens New
 Template is already offered to them only (70).
 
@@ -1610,7 +1612,8 @@ Vue offers every manager the priority select, the Enabled switch, the row menu (
 Delete) and the rule's own page. `backend_v2` lists the rules to every CRM role and lets only a
 System Manager or Administrator read, change, duplicate or delete one (UPSTREAM_BUGS 53). For a
 Sales Manager React shows the list read-only: the priority as text, the switch disabled, no row
-menu, and a rule's name does not open it. A System Manager or Administrator sees it as before.
+menu, and a rule's name does not open it; an empty list reads "No Assignment Rules Found" without
+Vue's "Add one to get started.". A System Manager or Administrator sees it as before.
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md S6).
