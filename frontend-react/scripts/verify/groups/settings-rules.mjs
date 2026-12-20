@@ -537,29 +537,40 @@ export async function run(ctx) {
 
   // ================================================================ rules, Sales Manager
   async function managerRuleSteps() {
-    await step('Assignment Rules: a Sales Manager sees the list from summary/', async () => {
+    await step('Assignment Rules: a Sales Manager sees the list from summary/, read-only: the priority as text, the switch disabled, no row menu (Unit 8, S6)', async () => {
       await open('/settings/assignment-rules', 'assignment-rules')
       await page.waitForSelector(ruleRow(ruleName), { timeout: 10000 })
+      const row = await page.$eval(ruleRow(ruleName), (li) => ({
+        select: Boolean(li.querySelector('select')),
+        priority: li.querySelector('[data-testid="rule-priority"]')?.innerText.trim(),
+        switchDisabled: li.querySelector('[role="switch"]')?.disabled,
+        menu: Boolean(li.querySelector('[aria-label^="More for"]')),
+        opens: Boolean(li.querySelector('.truncate')?.closest('button')),
+      }))
+      if (row.select) throw new Error('the priority select shows')
+      if (row.priority !== 'Low-Medium') throw new Error(`the priority reads "${row.priority}"`)
+      if (!row.switchDisabled) throw new Error('the switch is enabled')
+      if (row.menu) throw new Error('the row menu shows')
+      if (row.opens) throw new Error('the rule is drawn as a button')
       await shot(page, 'settings-assignment-rules')
     })
 
-    await step('a priority change is refused with the backend\'s sentence; the select goes back (API unchanged)', async () => {
-      await page.select(`${ruleRow(ruleName)} select`, '3')
-      await waitForToast(`No permission for Assignment Rule ${ruleName}`)
-      await page.waitForFunction((sel) => document.querySelector(sel)?.value === '1', { timeout: 5000 }, `${ruleRow(ruleName)} select`)
-      if ((await ruleDoc(ruleName)).priority !== 1) throw new Error('the priority changed')
-      await dismissToasts()
-    }, { expect: [{ status: 403, path: `/api/v1/assignment-rules/${encoded(ruleName)}/` }] })
-
-    await step('opening the rule shows the backend\'s sentence and no form', async () => {
-      await page.click(`${ruleRow(ruleName)} button`)
-      await page.waitForSelector('[data-testid="rule-refused"]', { timeout: 10000 })
-      await expectAlert('[data-testid="rule-refused"]', `No permission for Assignment Rule ${ruleName}`)
+    await step('the rule does not open and the switch sends nothing; the backend still refuses a priority change and reading the rule (API unchanged)', async () => {
+      const sent = await watchRequests(async () => {
+        await page.click(`${ruleRow(ruleName)} .truncate`)
+        await page.click(`${ruleRow(ruleName)} [role="switch"]`).catch(() => {})
+        await sleep(800)
+      })
+      const asked = sent.filter((r) => r.path.startsWith(decodeURIComponent(ruleRoute(ruleName))))
+      if (asked.length) throw new Error(`asked ${lines(asked)}`)
       if (await page.$('[data-testid="assignment-rule"]')) throw new Error('the form shows')
-      await shot(page, 'settings-assignment-rule-refused')
-      await page.click('[data-testid="rule-back"]')
-      await page.waitForSelector(ruleRow(ruleName), { timeout: 10000 })
-    }, { expect: [{ status: 403, path: `/api/v1/assignment-rules/${encoded(ruleName)}/` }] })
+      if (await page.$('[data-testid="rule-refused"]')) throw new Error('a refusal shows')
+      const patched = await rawAs('sales-manager', 'PATCH', ruleRoute(ruleName), { priority: 3 })
+      console.log(`        PATCH ${ruleRoute(ruleName)}: ${patched.status} "${patched.message}"`)
+      if (patched.status !== 403 || patched.message !== `No permission for Assignment Rule ${ruleName}`) throw new Error(`the PATCH answered ${patched.status} "${patched.message}"`)
+      await expectRefusal('sales-manager', 'GET', ruleRoute(ruleName), 403, `No permission for Assignment Rule ${ruleName}`)
+      if ((await ruleDoc(ruleName)).priority !== 1) throw new Error('the priority changed')
+    })
   }
 
   // ================================================================ SLA, Administrator and Sales Manager

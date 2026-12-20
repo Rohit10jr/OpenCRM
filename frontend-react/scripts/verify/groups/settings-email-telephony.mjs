@@ -432,20 +432,10 @@ export async function run(ctx) {
       await shot(page, 'settings-email-accounts')
     })
 
-    await step('a Sales Manager\'s Create is refused: the backend\'s sentence in the form', async () => {
-      await clickButton('Add Account')
-      const scope = '[data-testid="email-account-add"]'
-      await page.waitForSelector(scope, { timeout: 10000 })
-      await page.click('[data-service="GMail"]')
-      await page.type(`${scope} input[name="email_account_name"]`, 'ZZ verify never created')
-      await page.type(`${scope} input[name="email_id"]`, 'zz-verify-never@verify.invalid')
-      // A made-up value: the backend's role check refuses the request before anything is read.
-      await page.type(`${scope} input[name="password"]`, 'zz-verify-not-a-password')
-      await clickButton('Create', scope)
-      await waitForAlert(scope, 'Not permitted')
-      await shot(page, 'settings-email-account-add')
-      await clickButton('Back', scope)
-    }, { expect: [{ status: 403, path: '/api/v1/email-accounts/setup/' }] })
+    await step('a Sales Manager is offered no Add Account (only a System Manager or Administrator may add one; Unit 8, S4)', async () => {
+      if (await hasButton('Add Account')) throw new Error('Add Account shows')
+      if (await page.$('[data-testid="email-account-add"]')) throw new Error('the Add form shows')
+    })
 
     await step('the backend refuses a Sales Manager setup/ and lists them no account (API)', async () => {
       await expectRefusal('sales-manager', 'POST', '/api/v1/email-accounts/setup/', { data: { service: 'GMail', email_account_name: 'ZZ verify never created' } }, 403, 'Not permitted')
@@ -633,34 +623,41 @@ export async function run(ctx) {
       await shot(page, 'settings-email-templates')
     })
 
-    await step('New: the form is offered as Vue; Save is refused with the backend\'s sentence', async () => {
-      await clickButton('New')
-      const scope = '[data-testid="email-template-new"]'
+    await step('no New; a template opens read-only: its fields locked, the switch disabled, no Save (Unit 8, S5)', async () => {
+      if (await hasButton('New')) throw new Error('New shows')
+      const first = await page.$eval('[data-template]', (row) => row.dataset.template)
+      if (await page.$(`${templateRow(first)} [aria-label="More for ${first}"]`)) throw new Error('the row menu shows')
+      await page.click(`${templateRow(first)} .truncate`)
+      const scope = '[data-testid="email-template-edit"]'
       await page.waitForSelector(scope, { timeout: 10000 })
-      await page.type(`${scope} input[name="name"]`, `${tag} refused`)
-      await page.type(`${scope} input[name="subject"]`, 'ZZ verify refused')
-      await page.click(`${scope} [data-testid="template-rich-content"] .ProseMirror`)
-      await page.keyboard.type('ZZ verify body')
-      await clickButton('Save', scope)
-      await waitForAlert(scope, 'Not permitted to create Email Template')
+      const form = await page.$eval(scope, (el) => ({
+        name: el.querySelector('input[name="name"]')?.readOnly,
+        subject: el.querySelector('input[name="subject"]')?.readOnly,
+        forSelect: el.querySelector('select[aria-label="For"]')?.disabled,
+        enabled: el.querySelector('[aria-label="Enabled"]')?.disabled,
+        save: [...el.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Save'),
+      }))
+      if (!form.name || !form.subject || !form.forSelect || !form.enabled || form.save) throw new Error(`the form is ${JSON.stringify(form)}`)
       await shot(page, 'settings-email-template-edit')
-      if (await templateByName(`${tag} refused`)) throw new Error('the template was stored')
-      await clickButton('New Template', scope)
+      await page.click('[data-testid="template-back"]')
       await page.waitForSelector('[data-testid="email-templates"]', { timeout: 10000 })
-    }, { expect: [{ status: 403, path: '/api/v1/email-templates/' }] })
+    })
 
     const filler = `${tag} filler 21`
-    await step('the Enabled switch is refused: the backend\'s sentence as a toast, the switch goes back', async () => {
+    await step('the Enabled switch is disabled and sends nothing; the backend still refuses a create and a change (API, status and sentence)', async () => {
       await page.waitForSelector('input[aria-label="Search Template"]', { timeout: 10000 })
       await typeInto('input[aria-label="Search Template"]', filler)
       await page.waitForSelector(templateRow(filler), { timeout: 10000 })
       const toggle = `${templateRow(filler)} [aria-label="Enabled: ${filler}"]`
-      await page.click(toggle)
-      await waitForToast(`No permission for Email Template ${filler}`)
-      await page.waitForFunction((sel) => document.querySelector(sel)?.getAttribute('data-state') === 'unchecked', { timeout: 5000 }, toggle)
+      if (!(await page.$eval(toggle, (b) => b.disabled))) throw new Error('the switch is enabled')
+      await page.click(toggle).catch(() => {})
+      await sleep(500)
+      if ((await page.$eval(toggle, (b) => b.getAttribute('data-state'))) !== 'unchecked') throw new Error('the switch moved')
+      await expectRefusal(user.key, 'POST', '/api/v1/email-templates/', { name: `${tag} refused`, subject: 'ZZ verify refused', response: 'ZZ verify body' }, 403, 'Not permitted to create Email Template')
+      await expectRefusal(user.key, 'PATCH', `/api/v1/email-templates/${encodeURIComponent(filler)}/`, { enabled: 1 }, 403, `No permission for Email Template ${filler}`)
+      if (await templateByName(`${tag} refused`)) throw new Error('the template was stored')
       if ((await templateByName(filler)).enabled) throw new Error('the template was enabled')
-      await dismissToasts()
-    }, { expect: [{ status: 403, path: `/api/v1/email-templates/${encodeURIComponent(filler)}/` }] })
+    })
   }
 
   // ================================================================ telephony
