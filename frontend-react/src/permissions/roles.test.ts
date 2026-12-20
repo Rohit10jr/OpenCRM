@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canManageEmailTemplates, rolesOf } from './roles'
+import { canManageAssignmentRules, canManageEmailAccounts, canManageEmailTemplates, rolesOf } from './roles'
 
 // `users/directory/` rows as backend_v2 gives them (`accounts/directory.py`), the role groups
 // as `update_user_role` sets them (`accounts/user_roles.py`).
@@ -65,5 +65,17 @@ describe('canManageEmailTemplates', () => {
     expect(canManageEmailTemplates(rolesOf(SYSTEM_MANAGER_ONLY))).toBe(true)
     expect(canManageEmailTemplates(rolesOf(MANAGER))).toBe(false)
     expect(canManageEmailTemplates(rolesOf(SALES))).toBe(false)
+  })
+})
+
+describe('canManageEmailAccounts and canManageAssignmentRules', () => {
+  it('are a System Manager\'s and Administrator\'s, not a Sales Manager\'s or Sales User\'s', () => {
+    for (const check of [canManageEmailAccounts, canManageAssignmentRules]) {
+      expect(check(rolesOf(ADMINISTRATOR))).toBe(true)
+      expect(check(rolesOf(SYSTEM_MANAGER))).toBe(true)
+      expect(check(rolesOf(SYSTEM_MANAGER_ONLY))).toBe(true)
+      expect(check(rolesOf(MANAGER))).toBe(false)
+      expect(check(rolesOf(SALES))).toBe(false)
+    }
   })
 })

@@ -57,3 +57,21 @@ export function rolesOf(user: RoleHolder | null | undefined): Roles {
 export function canManageEmailTemplates(roles: Pick<Roles, 'isAdmin'>): boolean {
   return roles.isAdmin
 }
+
+/**
+ * Whether the user may add or change an email account: a System Manager or Administrator
+ * (`backend_v2`, Email Account; a Sales Manager is refused, 403 "Not permitted", and lists none:
+ * PE-27).
+ */
+export function canManageEmailAccounts(roles: Pick<Roles, 'isAdmin'>): boolean {
+  return roles.isAdmin
+}
+
+/**
+ * Whether the user may change an assignment rule: a System Manager or Administrator
+ * (`backend_v2`, Assignment Rule; a Sales Manager reads the list and is refused the rest, 403
+ * "Not permitted to create Assignment Rule").
+ */
+export function canManageAssignmentRules(roles: Pick<Roles, 'isAdmin'>): boolean {
+  return roles.isAdmin
+}

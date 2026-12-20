@@ -1563,3 +1563,17 @@ the backend still refuses (an account changed after the page was drawn) shows it
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md S3).
+
+## 73. Email accounts: Add Account for a System Manager only
+
+**Where:** `frontend-react/src/pages/settings/EmailAccounts.tsx`, `permissions/roles.ts`
+(`canManageEmailAccounts`); Vue: `components/Settings/EmailAccountList.vue`.
+
+Vue shows the Email Accounts page, with Add Account, to every manager. `backend_v2` lets a
+System Manager or Administrator add, read and change an email account, and lists none to a Sales
+Manager (PE-27). React keeps the page for a Sales Manager as Vue draws it (its list is empty, so
+it shows Vue's empty state) but offers Add Account, and so the add form, to a System Manager or
+Administrator only.
+
+**Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md S4).
