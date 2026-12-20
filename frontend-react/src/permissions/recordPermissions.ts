@@ -9,10 +9,11 @@
  * read, write and delete apart (`backend_v2/sales/permissions.py`), and every key is true for
  * anyone who can open the record.
  *
- * Until the answer arrives nothing is known, and `can` answers false: a control drawn from
- * this appears once the answer allows it, never shown and then taken away. A failed read
- * (refused, missing, or the network) also answers false; the record screen shows the
- * record's own refusal.
+ * Until the answer arrives nothing is known, and `can` answers false ("known and true"): a
+ * control drawn from `can` appears once the answer allows it. A failed read (refused,
+ * missing, or the network) also answers false; the record screen shows the record's own
+ * refusal. A screen that draws a control as allowed while the answer is awaited (the record's
+ * write controls, `recordEditable`) reads `state` for that.
  */
 
 export const PERMISSION_ACTIONS = ['read', 'write', 'delete', 'create', 'share', 'print', 'email'] as const

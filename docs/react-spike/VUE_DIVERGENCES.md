@@ -1510,7 +1510,9 @@ the route does not let change the record sees the Data tab, the products grid, t
 fields, the SLA status and the header status read-only (Save and Add Row disabled), and is not
 offered the deal contacts' +, Remove and Set as Primary Contact, Convert to Deal, Upload
 Attachment, Attach a File, a lead's image change, or Assign To (the assignees are still shown).
-Until the route has answered these controls are in their read-only form.
+While the route's answer is awaited these controls are drawn as allowed, and become read-only
+or are taken away only if it says no (the owner's decision, 20 Dec 2026); a failed read leaves
+them read-only. Delete is offered only once the answer allows it.
 
 `backend_v2` answers `write` true for whoever can open a lead or deal (and for every CRM role on
 contacts and organizations), so today every user who opens a record sees the same controls as in

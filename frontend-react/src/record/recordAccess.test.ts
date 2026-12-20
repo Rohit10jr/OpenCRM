@@ -13,9 +13,16 @@ describe('recordEditable', () => {
     expect(recordEditable(readPermissions('success', { permissions: { ...ALL, write: false } }))).toBe(false)
   })
 
-  it('is read-only while the answer is awaited and when the read failed', () => {
-    expect(recordEditable(readPermissions('pending', undefined))).toBe(false)
+  it('is editable while the answer is awaited, so nothing is drawn grey on load', () => {
+    expect(recordEditable(readPermissions('pending', undefined))).toBe(true)
+  })
+
+  it('is read-only when the read failed (refused, missing or the network)', () => {
     expect(recordEditable(readPermissions('error', undefined))).toBe(false)
+  })
+
+  it('still offers Delete only once the answer allows it', () => {
+    expect(readPermissions('pending', undefined).can('delete')).toBe(false)
   })
 })
 
