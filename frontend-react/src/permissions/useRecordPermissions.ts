@@ -20,5 +20,5 @@ export function useRecordPermissions(
       callGet<DocPermissionsAnswer>('frappe.client.get_doc_permissions', { doctype, docname: name }),
     enabled: Boolean(doctype && name) && enabled,
   })
-  return readPermissions(query.status, query.data)
+  return readPermissions(query.status, query.data, query.error)
 }

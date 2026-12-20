@@ -1,3 +1,4 @@
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { describe, expect, it } from 'vitest'
 import { keys } from '@/api/queryKeys'
 import { PERMISSION_ACTIONS, readPermissions } from './recordPermissions'
@@ -6,6 +7,12 @@ import { PERMISSION_ACTIONS, readPermissions } from './recordPermissions'
 // (`backend_v2/contacts/views.py`: delete is the owner's, a System Manager's or Administrator's).
 const CONTACT_NOT_OWNER = {
   permissions: { read: true, write: true, delete: false, create: true, share: true, print: true, email: true },
+}
+
+function failure(status: number | null) {
+  const config = {} as InternalAxiosRequestConfig
+  const response = status === null ? undefined : { status, statusText: '', headers: {}, config, data: {} }
+  return new AxiosError('Request failed', 'ERR_NETWORK', config, null, response)
 }
 
 describe('readPermissions', () => {
@@ -21,6 +28,15 @@ describe('readPermissions', () => {
     expect(state.state).toBe('failed')
     expect(state.can('read')).toBe(false)
     expect(state.can('delete')).toBe(false)
+  })
+
+  it('tells the route\'s refusal (403, 404) from a failure that says nothing about the user', () => {
+    expect(readPermissions('error', undefined, failure(403)).refused).toBe(true)
+    expect(readPermissions('error', undefined, failure(404)).refused).toBe(true)
+    expect(readPermissions('error', undefined, failure(null)).refused).toBe(false)
+    expect(readPermissions('error', undefined, failure(502)).refused).toBe(false)
+    expect(readPermissions('error', undefined, failure(403)).can('read')).toBe(false)
+    expect(readPermissions('error', undefined, failure(null)).can('read')).toBe(false)
   })
 
   it('answers each action from the route', () => {

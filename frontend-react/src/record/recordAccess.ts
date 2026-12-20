@@ -10,11 +10,15 @@ import type { LinkActions } from './SidePanel'
  *
  * While the answer is awaited the controls are drawn as allowed, and taken away only if it
  * says no (the owner's decision, 20 Dec 2026): the backend refuses a write anyway, and the
- * controls do not flash grey on every load. A failed read (403, 404, the network) is a no.
- * Delete does not follow this: it reads `can('delete')`, offered only once known.
+ * controls do not flash grey on every load. A failed read is a no only when it was the route's
+ * refusal (403, 404); any other failure (the network, a 5xx) says nothing about the user and is
+ * treated like an answer still awaited. Delete does not follow this: it reads `can('delete')`,
+ * offered only once known.
  */
-export function recordEditable(permissions: Pick<RecordPermissions, 'can' | 'state'>): boolean {
-  return permissions.state === 'unknown' || permissions.can('write')
+export function recordEditable(permissions: Pick<RecordPermissions, 'can' | 'state' | 'refused'>): boolean {
+  if (permissions.state === 'unknown') return true
+  if (permissions.state === 'failed') return !permissions.refused
+  return permissions.can('write')
 }
 
 /**

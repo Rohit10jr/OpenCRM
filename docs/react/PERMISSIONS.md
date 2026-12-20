@@ -60,11 +60,15 @@ becomes finer.
 - `useRecordPermissions(doctype, name, { enabled })` reads the route under
   `keys.permissions(doctype, name)`; `readPermissions` turns the query into `can(action)`.
   **Loading is "not yet known"**: `can` answers false until the answer arrives, and false
-  if the read fails; `state` says which. The record screen's Delete reads `can('delete')`
+  if the read fails; `state` says which, and `refused` whether a failure was the route's 403
+  or 404. The record screen's Delete reads `can('delete')`
   (`useRecord`), so it appears only once allowed. The record's **write controls** follow the
   owner's decision of 20 Dec 2026 ("enabled while loading"): `recordEditable` draws them as
-  allowed while the answer is awaited and takes them away only if it says no; a failed read
-  (403, 404, the network) is still a no.
+  allowed while the answer is awaited and takes them away only if it says no: a read the route
+  refuses (403) or a record it does not find (404) is a no; a read that fails otherwise (the
+  network, a 5xx) says nothing about the user and is treated like an answer still awaited
+  (`refused`, permissions-6). Delete and the call panel's Deal / Lead button still need a known
+  `true`.
 - `rolesOf(user)` and `useRoles()`: Vue's `isAdmin()` (main role System Manager,
   Administrator included) and `isManager()` (Sales Manager or admin), `isSalesUser`,
   `hasCrmRole`, and `holds(role)` from the directory's role list for the rules that ask for
