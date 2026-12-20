@@ -48,3 +48,12 @@ export function rolesOf(user: RoleHolder | null | undefined): Roles {
     holds: (wanted) => isAdministrator || held.has(wanted),
   }
 }
+
+/**
+ * Whether the user may create, change or delete an email template: a System Manager or
+ * Administrator (`backend_v2`, Email Template; a Sales Manager or Sales User is refused, 403
+ * "Not permitted to create Email Template"). Every CRM role may read and apply one.
+ */
+export function canManageEmailTemplates(roles: Pick<Roles, 'isAdmin'>): boolean {
+  return roles.isAdmin
+}

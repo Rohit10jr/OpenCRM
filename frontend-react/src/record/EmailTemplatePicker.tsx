@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
 import { requestNewTemplate } from '@/pages/settings/templateStep'
+import { canManageEmailTemplates } from '@/permissions/roles'
+import { useRoles } from '@/permissions/useRoles'
 
 export type EmailTemplate = {
   name: string
@@ -20,7 +22,8 @@ export type EmailTemplate = {
  * `Modals/EmailTemplateSelectorModal.vue`: the enabled templates of this record type, newest
  * change first, searched by name or subject; each card shows its name, subject and body (the
  * HTML body when it uses HTML), and a click applies it. Create opens the email templates
- * settings page on its new-template form, for this record type, as Vue's does.
+ * settings page on its new-template form, for this record type, as Vue's does; it is offered
+ * only to those who may create a template (VUE_DIVERGENCES 70).
  */
 export function EmailTemplatePicker({
   open,
@@ -35,6 +38,7 @@ export function EmailTemplatePicker({
 }) {
   const [search, setSearch] = useState('')
   const navigate = useNavigate()
+  const mayCreate = canManageEmailTemplates(useRoles())
   const templates = useDocList<EmailTemplate>(
     'Email Template',
     {
@@ -71,10 +75,12 @@ export function EmailTemplatePicker({
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <Button onClick={create}>
-            <Plus className="h-4 w-4" />
-            Create
-          </Button>
+          {mayCreate ? (
+            <Button onClick={create}>
+              <Plus className="h-4 w-4" />
+              Create
+            </Button>
+          ) : null}
         </div>
         {shown.length ? (
           <div className="mt-4 grid max-h-[560px] grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-3">
@@ -100,7 +106,7 @@ export function EmailTemplatePicker({
         ) : (
           <div className="mt-2 flex h-56 flex-col items-center justify-center">
             <div className="text-lg text-ink-gray-4">{templates.isPending ? 'Loading...' : 'No Templates Found'}</div>
-            {templates.isPending ? null : (
+            {templates.isPending || !mayCreate ? null : (
               <Button className="mt-4" onClick={create}>
                 Create New
               </Button>

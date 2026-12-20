@@ -1520,3 +1520,16 @@ Vue.
 
 **Us:** *Diverge, small* (`react/permissions-3`; Unit 8: on a single record, follow the
 permissions route, docs/react/PERMISSIONS.md R4, R6, R11, R12, R14, T4).
+
+## 70. The email template picker's Create: who is offered it
+
+**Where:** `frontend-react/src/record/EmailTemplatePicker.tsx`, `permissions/roles.ts`
+(`canManageEmailTemplates`); Vue: `components/Modals/EmailTemplateSelectorModal.vue`.
+
+Vue's template picker in the email composer offers Create (and Create New when no template is
+found) to every user. `backend_v2` lets a System Manager or Administrator create an email
+template. React offers the two buttons to those users only; a Sales Manager or Sales User
+still opens the picker, searches and applies a template as in Vue.
+
+**Us:** *Diverge, small* (`react/permissions-4`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md T3).
