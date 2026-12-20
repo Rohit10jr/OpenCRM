@@ -1533,3 +1533,17 @@ still opens the picker, searches and applies a template as in Vue.
 
 **Us:** *Diverge, small* (`react/permissions-4`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md T3).
+
+## 71. The call panel's Deal / Lead button: drawn only for a record the user can open
+
+**Where:** `frontend-react/src/telephony/CallPanel.tsx`, `callPanelState.ts`
+(`callRecord`, `callRecordLink`); Vue: `components/Telephony/ExotelCallUI.vue`.
+
+Vue draws the Deal or Lead button whenever the number's lookup names a deal or a lead. React
+asks that record's permissions route and draws the button once it answers that this user may
+read the record; while that answer is awaited, and when the route refuses (a lead or deal the
+user cannot open) or the record does not exist, the button is not drawn. The lookup itself is
+asked and shown as before: the caller's name and picture do not change.
+
+**Us:** *Diverge, small* (`react/permissions-4`; Unit 8: on a single record, follow its
+permissions route, docs/react/PERMISSIONS.md T8).

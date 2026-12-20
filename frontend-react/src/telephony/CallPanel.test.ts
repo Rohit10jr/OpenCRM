@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/primitives'
 import { listen } from '@/realtime/events'
 import type { CrmSocket, SocketHandler } from '@/realtime/socket'
-import { callPanelReducer, initialCallPanel, initialPosition, type CallPanelState } from './callPanelState'
+import { callPanelReducer, callRecord, initialCallPanel, initialPosition, type CallPanelState, type CallRecord } from './callPanelState'
 
 vi.mock('@/api/client', () => ({
   call: vi.fn(() => Promise.resolve(null)),
@@ -71,7 +71,11 @@ function mountPanel({ user = ME, exotel = true }: { user?: string; exotel?: bool
     },
     off,
     /** The popup and the pill, as markup, `seconds` after the last event. */
-    draw(seconds = 0, contact?: { full_name?: string; mobile_no?: string; deal?: string; lead?: string }) {
+    draw(
+      seconds = 0,
+      contact?: { full_name?: string; mobile_no?: string; deal?: string; lead?: string },
+      recordLink: CallRecord | null = null,
+    ) {
       const props = {
         state,
         dispatch,
@@ -80,6 +84,7 @@ function mountPanel({ user = ME, exotel = true }: { user?: string; exotel?: bool
         saving: false,
         save: () => {},
         openRecord: () => {},
+        recordLink,
       }
       const wrap = (element: ReactElement) =>
         renderToStaticMarkup(
@@ -137,8 +142,12 @@ describe('CallPanel, driven by socket events', () => {
     expect(text(popup)).toContain(NUMBER)
     expect(popup).not.toContain('data-testid="call-close"')
     expect(popup).not.toContain('data-testid="call-save"')
-    const named = panel.draw(0, { full_name: 'ZZ verify Caller', mobile_no: NUMBER, deal: 'CRM-DEAL-1' })
-    expect(text(named.popup)).toContain('ZZ verify Caller')
+    const found = { full_name: 'ZZ verify Caller', mobile_no: NUMBER, deal: 'CRM-DEAL-1' }
+    // Not yet known whether the user may open the deal: no button.
+    const unknown = panel.draw(0, found)
+    expect(text(unknown.popup)).toContain('ZZ verify Caller')
+    expect(unknown.popup).not.toContain('data-testid="call-record-link"')
+    const named = panel.draw(0, found, callRecord(found))
     expect(named.popup).toContain('data-testid="call-record-link"')
     expect(text(named.popup)).toContain('Deal')
   })
