@@ -623,7 +623,7 @@ export async function run(ctx) {
       await shot(page, 'settings-email-templates')
     })
 
-    await step('no New; a template opens read-only: its fields locked, the switch disabled, no Save (Unit 8, S5)', async () => {
+    await step('no New; a template opens read-only: Name and Subject disabled, the switch disabled, no Save (Unit 8, S5)', async () => {
       if (await hasButton('New')) throw new Error('New shows')
       const first = await page.$eval('[data-template]', (row) => row.dataset.template)
       if (await page.$(`${templateRow(first)} [aria-label="More for ${first}"]`)) throw new Error('the row menu shows')
@@ -631,8 +631,8 @@ export async function run(ctx) {
       const scope = '[data-testid="email-template-edit"]'
       await page.waitForSelector(scope, { timeout: 10000 })
       const form = await page.$eval(scope, (el) => ({
-        name: el.querySelector('input[name="name"]')?.readOnly,
-        subject: el.querySelector('input[name="subject"]')?.readOnly,
+        name: el.querySelector('input[name="name"]')?.disabled,
+        subject: el.querySelector('input[name="subject"]')?.disabled,
         forSelect: el.querySelector('select[aria-label="For"]')?.disabled,
         enabled: el.querySelector('[aria-label="Enabled"]')?.disabled,
         save: [...el.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Save'),
