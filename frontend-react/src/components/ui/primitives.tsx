@@ -154,7 +154,7 @@ export const Switch = React.forwardRef<
   <SwitchPrimitive.Root
     ref={ref}
     className={cn(
-      'inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors data-[state=checked]:bg-ink-gray-8 data-[state=unchecked]:bg-surface-gray-4',
+      'inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-ink-gray-8 data-[state=unchecked]:bg-surface-gray-4',
       className,
     )}
     {...props}

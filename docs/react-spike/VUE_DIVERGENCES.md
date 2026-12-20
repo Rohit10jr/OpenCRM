@@ -1577,3 +1577,20 @@ Administrator only.
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md S4).
+
+## 74. Email templates: read-only for anyone but a System Manager
+
+**Where:** `frontend-react/src/pages/settings/EmailTemplates.tsx`, `permissions/roles.ts`
+(`canManageEmailTemplates`), `components/ui/primitives.tsx` (a disabled switch is drawn faded);
+Vue: `components/Settings/EmailTemplate/*.vue`.
+
+Vue offers every user New, the row menu's Duplicate and Delete, the Enabled switch, and an
+editable template with Save. `backend_v2` lets every CRM role read a template and a System
+Manager or Administrator create, change or delete one. For a Sales Manager or Sales User React
+shows the list with no New and no row menu and the Enabled switches disabled; a template still
+opens, read-only: its fields locked, the editor not editable, the switch disabled and no Save.
+A System Manager or Administrator sees the page as in Vue. The composer's Create that opens New
+Template is already offered to them only (70).
+
+**Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md S5).
