@@ -130,7 +130,7 @@ export async function run(ctx) {
         )
         console.log(`        offered: ${JSON.stringify(offered)}`)
         if (isAdmin ? !offered.includes('Create') : offered.length) throw new Error(`the picker offers ${JSON.stringify(offered)}`)
-        await shot(page, 'lead-email-template-picker')
+        await shot(page, 'lead-email-template-picker-create')
         await page.keyboard.press('Escape')
       },
     )
@@ -154,7 +154,7 @@ export async function run(ctx) {
         if (shown.title !== sentence) throw new Error(`the toast reads "${shown.all}"`)
         console.log(`        toast: ${shown.title}`)
         await sleep(600)
-        await shot(page, 'lead-comment-refused')
+        await shot(page, 'lead-comment-no-permission')
         await dismissToasts()
       }, {
         expect: [

@@ -315,7 +315,7 @@ export async function run(ctx) {
       )
       await page.mouse.move(5, 5)
       await sleep(800)
-      await shot(page, 'deals-kanban-lost-refused')
+      await shot(page, 'deals-kanban-lost-no-permission')
       await dismissToasts()
       const record = await asUser('GET', `/api/v1/deals/${made.deal}/`)
       if (record.status !== 'Negotiation') throw new Error(`the deal's status is ${record.status}`)
