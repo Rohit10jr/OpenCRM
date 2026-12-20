@@ -75,6 +75,17 @@ describe('uploadErrorMessage', () => {
     expect(await refuse(413, '<html>Request Entity Too Large</html>')).toBe('Size exceeds the maximum allowed file size.')
   })
 
+  it('shows a refusal\'s sentence as plain text, as every Unit 8 refusal', async () => {
+    const message = 'Not permitted to write <strong>CRM Lead</strong> L'
+    expect(await refuse(403, { message, _server_messages: JSON.stringify([JSON.stringify({ message })]) })).toBe(
+      'Not permitted to write CRM Lead L',
+    )
+  })
+
+  it('falls back to "Error Uploading File" when a refusal brings no sentence', async () => {
+    expect(await refuse(403, '')).toBe('Error Uploading File')
+  })
+
   it('falls back to "Error Uploading File"', async () => {
     expect(uploadErrorMessage(new Error('boom'))).toBe('Error Uploading File')
   })
