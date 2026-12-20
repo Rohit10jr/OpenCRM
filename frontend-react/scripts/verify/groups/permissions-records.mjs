@@ -199,20 +199,27 @@ export async function run(ctx) {
           assignTo: Boolean(document.querySelector('[data-testid="assign-to"]')),
         }
       })
-    // Opens the Emails tab and the comment box, and reads which paperclips are drawn.
+    // Opens the Emails tab and the comment box, reads which paperclips are drawn, and goes back.
     const uploadControls = async () => {
+      const lastTab = await page.evaluate(() => localStorage.getItem('lastDealTab'))
       await page.click('[data-tab="emails"]')
       await page.waitForSelector('[data-testid="open-comment-box"]', { timeout: 10000 })
       await page.click('[data-testid="open-comment-box"]')
       await page.waitForSelector('[data-testid="comment-box"] .ProseMirror', { timeout: 10000 })
       await sleep(300)
-      return page.evaluate(() => ({
+      const seen = await page.evaluate(() => ({
         comment: Boolean(document.querySelector('[data-testid="comment-box"]')),
         composer: Boolean(document.querySelector('[data-testid="email-editor"]')),
         emailFile: Boolean(document.querySelector('[data-testid="email-file"]')),
         commentFile: Boolean(document.querySelector('[data-testid="comment-file"]')),
         commentClip: Boolean(document.querySelector('[data-testid="comment-box"] button[aria-label="Attach a File"]')),
       }))
+      // Back to the Data tab and the remembered tab put back: the tab is kept in the address and
+      // per record type, and the next step and later groups open deals expecting them.
+      await page.click('[data-tab="data"]')
+      await page.waitForFunction(() => location.hash === '#data', { timeout: 5000 })
+      await page.evaluate((last) => (last === null ? localStorage.removeItem('lastDealTab') : localStorage.setItem('lastDealTab', last)), lastTab)
+      return seen
     }
     const waitForData = () =>
       page.waitForFunction(
