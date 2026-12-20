@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Info, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/input'
@@ -10,6 +10,7 @@ import { Avatar, Dialog, DialogContent } from '@/components/ui/primitives'
 import { isAdmin } from '@/components/layout/shell'
 import { useSessionUser } from '@/components/layout/useShellData'
 import { useUsers } from '@/list/useLookups'
+import { showRefusal } from '@/permissions/showRefusal'
 import { SettingSelect } from './SettingRow'
 import { ROLE_DESCRIPTION, addTyped, existingEmails, offersTyped, roleOptions, type CrmRole } from './people'
 
@@ -42,7 +43,7 @@ function AddExistingForm({ onDone }: { onDone: () => void }) {
       onDone()
       void queryClient.invalidateQueries({ queryKey: keys.users })
     },
-    onError: (error) => toast.error(errorMessage(error, 'Failed to Add Users')),
+    onError: (error) => showRefusal(error, 'Failed to Add Users'),
   })
 
   return (

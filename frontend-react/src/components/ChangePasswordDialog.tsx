@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { LockKeyhole } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import {
   canSubmitPasswordChange,
   changePasswordHint,
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { PasswordInput } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
 import { useOnboardingStep } from '@/onboarding/useOnboarding'
+import { showRefusal } from '@/permissions/showRefusal'
 
 /**
  * Change your own password, as `frontend/src/components/Modals/ChangePasswordModal.vue`:
@@ -46,7 +47,7 @@ export function ChangePasswordDialog({
       setConfirm('')
       onOpenChange(false)
     },
-    onError: (error) => toast.error(errorMessage(error, 'Failed to update password')),
+    onError: (error) => showRefusal(error, 'Failed to update password'),
   })
 
   const lock = <LockKeyhole className="h-4 w-4 text-ink-gray-4" />

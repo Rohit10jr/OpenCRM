@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { deleteDoc, getList } from '@/api/resource'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/input'
@@ -11,6 +11,8 @@ import { isAdmin } from '@/components/layout/shell'
 import { useSessionUser } from '@/components/layout/useShellData'
 import { useUsers } from '@/list/useLookups'
 import { useOnboardingStep } from '@/onboarding/useOnboarding'
+import { refusalMessage } from '@/permissions/refusal'
+import { showRefusal } from '@/permissions/showRefusal'
 import { SettingSelect } from './SettingRow'
 import { SettingsPage } from './SettingsLayout'
 import {
@@ -71,7 +73,7 @@ export function InviteUserSettingsPage() {
       tick('invite_your_team')
     },
     onError: (e) => {
-      const message = errorMessage(e, 'Something went wrong')
+      const message = refusalMessage(e, 'Something went wrong')
       setError(message)
       toast.error(message)
     },
@@ -80,7 +82,7 @@ export function InviteUserSettingsPage() {
   const remove = useMutation({
     mutationFn: (name: string) => deleteDoc('CRM Invitation', name),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: PENDING_INVITATIONS_KEY }),
-    onError: (e) => toast.error(errorMessage(e, 'Something went wrong')),
+    onError: (e) => showRefusal(e, 'Something went wrong'),
   })
 
   return (

@@ -1,8 +1,8 @@
 import { toast } from 'sonner'
-import { errorMessages } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { useDoctypeFields } from '@/list/useFieldOptions'
 import { LinkCombobox } from '@/record/LinkCombobox'
+import { showRefusal } from '@/permissions/showRefusal'
 import { metaSelectOptions } from './account'
 import { SettingRow, SettingSelect } from './SettingRow'
 import { SettingsPage } from './SettingsLayout'
@@ -44,7 +44,7 @@ export function DefaultsSettingsPage() {
   function update() {
     form.save.mutate(form.changes, {
       onSuccess: () => toast.success('Settings updated successfully'),
-      onError: (error) => toast.error(errorMessages(error)[0] || 'Failed to save settings'),
+      onError: (error) => showRefusal(error, 'Failed to save settings'),
     })
   }
 

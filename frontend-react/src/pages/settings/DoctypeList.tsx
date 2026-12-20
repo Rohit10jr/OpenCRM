@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { errorMessage } from '@/api/client'
 import { useDocList, useDocMutations } from '@/api/hooks'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { showRefusal } from '@/permissions/showRefusal'
 import { SettingsField } from './SettingsField'
 import { SettingsPage } from './SettingsLayout'
 
@@ -136,7 +136,7 @@ export function DoctypeListSettings({
                 onClick={() =>
                   remove.mutate(String(row.name), {
                     onError: (error) =>
-                      toast.error(errorMessage(error, 'Could not delete')),
+                      showRefusal(error, 'Could not delete'),
                   })
                 }
               >
@@ -167,7 +167,7 @@ export function DoctypeListSettings({
                   { name: editing, changes: draft },
                   {
                     onSuccess: done('Saved'),
-                    onError: (error) => toast.error(errorMessage(error, 'Could not save')),
+                    onError: (error) => showRefusal(error, 'Could not save'),
                   },
                 )
                 return
@@ -176,7 +176,7 @@ export function DoctypeListSettings({
               create.mutate(draft, {
                 onSuccess: done('Created'),
                 onError: (error) =>
-                  toast.error(errorMessage(error, 'Could not create')),
+                  showRefusal(error, 'Could not create'),
               })
             }}
           >

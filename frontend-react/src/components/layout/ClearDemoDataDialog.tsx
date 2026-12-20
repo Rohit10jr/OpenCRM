@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { showRefusal } from '@/permissions/showRefusal'
 
 /**
  * `composables/demoData.js`, `clearDemoData`: confirm, clear, and reload the page, as Vue
@@ -18,7 +18,7 @@ export function ClearDemoDataDialog({
   const clear = useMutation({
     mutationFn: () => call('crm.demo.api.clear_demo_data'),
     onSuccess: () => window.location.reload(),
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 
   return (

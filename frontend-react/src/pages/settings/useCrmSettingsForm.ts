@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
 import { errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { getDoc, updateDoc } from '@/api/resource'
+import { showRefusal } from '@/permissions/showRefusal'
 import { changedFields, type CrmSettingsDoc } from './crmSettings'
 
 const DOCTYPE = 'FCRM Settings'
@@ -39,7 +39,7 @@ export function useCrmSettingsForm() {
     mutationFn: (fields: Partial<CrmSettingsDoc>) => updateDoc<CrmSettingsDoc>(DOCTYPE, DOCTYPE, fields),
     onSuccess: (saved) => queryClient.setQueryData(queryKey, saved),
     // Vue's save fails without a word; here the backend's own sentence is shown.
-    onError: (error) => toast.error(errorMessage(error, 'Could not save the settings')),
+    onError: (error) => showRefusal(error, 'Could not save the settings'),
   })
 
   return {

@@ -3,7 +3,6 @@ import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { Check, Loader2, Pencil, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { uploadErrorMessage, uploadFile } from '@/api/upload'
 import { useSession } from '@/auth/session'
@@ -12,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { ErrorMessage, Input } from '@/components/ui/input'
 import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { imageFileError } from '@/record/recordState'
+import { showRefusal } from '@/permissions/showRefusal'
 import { fullNameOf, splitFullName, type UserDoc } from './account'
 import { SettingsPage } from './SettingsLayout'
 import { useDocForm } from './useDocForm'
@@ -49,7 +49,7 @@ export function ProfileSettingsPage() {
         // The sidebar, the settings list and the user menu draw the user from the directory.
         queryClient.invalidateQueries({ queryKey: keys.users })
       },
-      onError: (error) => toast.error(errorMessage(error, 'Could not save')),
+      onError: (error) => showRefusal(error, 'Could not save'),
     })
   }
 
