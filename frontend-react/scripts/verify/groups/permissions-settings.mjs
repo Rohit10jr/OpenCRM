@@ -210,17 +210,39 @@ export async function run(ctx) {
         await page.click(`${templateRow(templateName)} .truncate`)
         const scope = '[data-testid="email-template-edit"]'
         await page.waitForSelector(`${scope} .ProseMirror`, { timeout: 10000 })
-        const form = await page.$eval(scope, (el) => ({
-          nameReadOnly: el.querySelector('input[name="name"]')?.readOnly,
-          forDisabled: el.querySelector('select[aria-label="For"]')?.disabled,
-          switchDisabled: el.querySelector('[aria-label="Enabled"]')?.disabled,
-          save: [...el.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Save'),
-          editor: el.querySelector('.ProseMirror')?.getAttribute('contenteditable'),
-        }))
+        await sleep(500)
+        const readForm = () =>
+          page.$eval(scope, (el) => ({
+            nameDisabled: el.querySelector('input[name="name"]')?.disabled,
+            subjectDisabled: el.querySelector('input[name="subject"]')?.disabled,
+            forDisabled: el.querySelector('select[aria-label="For"]')?.disabled,
+            switchDisabled: el.querySelector('[aria-label="Enabled"]')?.disabled,
+            save: [...el.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Save'),
+            editor: el.querySelector('.ProseMirror')?.getAttribute('contenteditable'),
+            toolbar: Boolean(el.querySelector('[data-testid="editor-toolbar"]')),
+          }))
+        const form = await readForm()
         const want = isAdmin
-          ? { nameReadOnly: false, forDisabled: false, switchDisabled: false, save: true, editor: 'true' }
-          : { nameReadOnly: true, forDisabled: true, switchDisabled: true, save: false, editor: 'false' }
+          ? { nameDisabled: false, subjectDisabled: false, forDisabled: false, switchDisabled: false, save: true, editor: 'true', toolbar: true }
+          : { nameDisabled: true, subjectDisabled: true, forDisabled: true, switchDisabled: true, save: false, editor: 'false', toolbar: false }
         if (JSON.stringify(form) !== JSON.stringify(want)) throw new Error(`the form is ${JSON.stringify(form)}`)
+        if (!isAdmin) {
+          // Typed into, Name, Subject and the editor stay as they were.
+          const values = () =>
+            page.$eval(scope, (el) => [
+              el.querySelector('input[name="name"]')?.value,
+              el.querySelector('input[name="subject"]')?.value,
+              el.querySelector('.ProseMirror')?.innerHTML,
+            ])
+          const before = await values()
+          for (const target of ['input[name="name"]', 'input[name="subject"]', '.ProseMirror']) {
+            await page.click(`${scope} ${target}`).catch(() => {})
+            await page.keyboard.type('zz', { delay: 20 })
+          }
+          const after = await values()
+          console.log(`        typed into Name, Subject and the editor: ${JSON.stringify(before) === JSON.stringify(after) ? 'unchanged' : 'changed'}`)
+          if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error(`typing changed the template: ${JSON.stringify(after)}`)
+        }
         await shot(page, 'perm-settings-email-template-view')
         await page.click('[data-testid="template-back"]')
         await page.waitForSelector('[data-testid="email-templates"]', { timeout: 10000 })

@@ -1592,7 +1592,8 @@ Vue offers every user New, the row menu's Duplicate and Delete, the Enabled swit
 editable template with Save. `backend_v2` lets every CRM role read a template and a System
 Manager or Administrator create, change or delete one. For a Sales Manager or Sales User React
 shows the list with no New and no row menu and the Enabled switches disabled; a template still
-opens, read-only: its fields locked, the editor not editable, the switch disabled and no Save.
+opens, read-only: Name, Subject, For, Content Type and an HTML content disabled, the editor not
+editable and drawn without its toolbar, the switch disabled and no Save.
 A System Manager or Administrator sees the page as in Vue. The composer's Create that opens New
 Template is already offered to them only (70).
 

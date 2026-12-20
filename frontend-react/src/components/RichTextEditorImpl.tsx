@@ -263,6 +263,12 @@ export default function RichTextEditorImpl({
     }
   }, [editor, value])
 
+  // `editable` is read only when the editor is made; a form that turns read-only later (a
+  // record's permissions answer arriving) has to tell it.
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && editor.isEditable === Boolean(disabled)) editor.setEditable(!disabled, false)
+  }, [editor, disabled])
+
   // Once per new key, not again when `useEditor` replaces its instance: that would take the
   // cursor from whatever field the user went on to.
   const focused = useRef(0)
@@ -295,39 +301,42 @@ export default function RichTextEditorImpl({
 
   return (
     <div className={cn('relative rounded border border-outline-gray-2 bg-surface-white', className)}>
-      <div className="flex items-center gap-0.5 border-b border-outline-gray-1 px-1 py-1">
-        <ToolbarButton
-          label="Bold"
-          icon={Bold}
-          active={editor.isActive('bold')}
-          onClick={() => editor.chain().focus().toggleBold().run()}
-        />
-        <ToolbarButton
-          label="Italic"
-          icon={Italic}
-          active={editor.isActive('italic')}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-        />
-        <ToolbarButton
-          label="Strikethrough"
-          icon={Strikethrough}
-          active={editor.isActive('strike')}
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-        />
-        <ToolbarButton
-          label="Bullet list"
-          icon={List}
-          active={editor.isActive('bulletList')}
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-        />
-        <ToolbarButton
-          label="Numbered list"
-          icon={ListOrdered}
-          active={editor.isActive('orderedList')}
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        />
-        {toolbarEnd}
-      </div>
+      {/* A read-only editor draws no toolbar: its commands would still change the text. */}
+      {disabled ? null : (
+        <div className="flex items-center gap-0.5 border-b border-outline-gray-1 px-1 py-1" data-testid="editor-toolbar">
+          <ToolbarButton
+            label="Bold"
+            icon={Bold}
+            active={editor.isActive('bold')}
+            onClick={() => editor.chain().focus().toggleBold().run()}
+          />
+          <ToolbarButton
+            label="Italic"
+            icon={Italic}
+            active={editor.isActive('italic')}
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+          />
+          <ToolbarButton
+            label="Strikethrough"
+            icon={Strikethrough}
+            active={editor.isActive('strike')}
+            onClick={() => editor.chain().focus().toggleStrike().run()}
+          />
+          <ToolbarButton
+            label="Bullet list"
+            icon={List}
+            active={editor.isActive('bulletList')}
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+          />
+          <ToolbarButton
+            label="Numbered list"
+            icon={ListOrdered}
+            active={editor.isActive('orderedList')}
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+          />
+          {toolbarEnd}
+        </div>
+      )}
 
       {editor.isEmpty && placeholder ? (
         <p className="pointer-events-none absolute px-2 py-1.5 text-base text-ink-gray-4">
