@@ -1562,7 +1562,8 @@ or Administrator remove a user's CRM roles, but never their own ("You cannot rem
 and lets only a System Manager or Administrator remove a System Manager ("Only System Managers
 can modify other System Managers"). React draws no "..." menu on the signed-in user's own row,
 nor, for a Sales Manager, on a System Manager's row (where the role control is already the
-read-only Admin button). A System Manager or Administrator keeps it on every other row. A Remove
+read-only Admin button). A System Manager or Administrator keeps it on every other row.
+Administrator's own account is not listed at all, as in Vue, so it is never offered Remove. A Remove
 the backend still refuses (an account changed after the page was drawn) shows its sentence.
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
@@ -1617,3 +1618,36 @@ Vue's "Add one to get started.". A System Manager or Administrator sees it as be
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md S6).
+
+## 76. A refused or failed action shows the backend's sentence, as plain text
+
+**Where:** `frontend-react/src/permissions/refusal.ts` (`refusalMessage`, `plainText`),
+`permissions/showRefusal.ts`, and every screen that calls them; Vue: `Activities/CommentArea.vue`,
+`Activities/NoteArea.vue`, `pages/Dashboard.vue`, `composables/demoData.js`, among others.
+
+When the backend refuses an action or it fails, React shows the backend's own sentence first, as
+plain text, and a fixed sentence only when the backend sent none. Vue does the same on most
+screens (`error.messages?.[0] || __('…')`), and React keeps Vue's fixed sentence there as the
+fallback. Where Vue differs, a user notices:
+
+- **A comment's Edit and Delete on the timeline:** Vue always shows "Failed to update comment" or
+  "Failed to delete comment"; React shows the backend's sentence (for example "No permission for
+  CRM Lead …"), and Vue's words only when there is none.
+- **A note's Delete on a record's Notes tab:** Vue always shows "Failed to delete note"; React
+  shows the backend's sentence first, then Vue's words.
+- **The dashboard's Reset to Default and the sidebar's Clear Demo Data:** Vue prints the server's
+  sentence with its markup ("This action is only allowed for <strong>System Manager</strong>");
+  React shows the same sentence with the markup dropped.
+- **Any sentence holding markup or entities**, on every screen above: shown as text, tags dropped
+  and entities read; an address or comparison in angle brackets is kept.
+- **Where Vue has no message of its own** (a kanban card's move, a record's Like, an export, a
+  list's Delete and others), React's fallback, when the backend sends no sentence, is its own
+  short one ("Could not move the card", "Could not update", "Could not reset the dashboard",
+  "Export failed"), or "Not permitted" for a refusal and "Something went wrong" otherwise.
+
+Why: Unit 8's policy keeps a control the client cannot judge in advance and lets the backend
+decide; its sentence says what the user may not do, where Vue's fixed words do not, and markup
+printed as written is not readable.
+
+**Us:** *Diverge, small* (`react/permissions-2` to `react/permissions-5`, recorded in
+`react/permissions-6`; docs/react/PERMISSIONS.md, "The shared pieces").

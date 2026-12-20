@@ -78,8 +78,10 @@ becomes finer.
   first sentence word for word, as plain text (tags dropped, so "This action is only allowed
   for <strong>System Manager</strong>" reads as text); else the caller's fallback, as Vue's
   `error.messages?.[0] || __('…')`; else "Not permitted" for a 403 and "Something went wrong"
-  otherwise. `refusalMessages` gives every sentence; `isPermissionRefusal` tells a 403 from a
-  417.
+  otherwise. `refusalMessages` gives every sentence (a message that is not a string is
+  skipped); `isPermissionRefusal` tells a 403 from a 417. Only well-formed tags are dropped, so
+  an address in angle brackets is kept, and numeric entities are read (permissions-6). Where
+  this differs from Vue's words: VUE_DIVERGENCES 76.
 - **What the screens do today:** almost every control already toasts the backend's sentence
   through `errorMessage` (`src/api/client.ts`), which is right whenever the backend sends one
   (every refusal tried here did). It differs from `refusalMessage` in two cases only: with no
