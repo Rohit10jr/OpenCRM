@@ -1547,3 +1547,19 @@ asked and shown as before: the caller's name and picture do not change.
 
 **Us:** *Diverge, small* (`react/permissions-4`; Unit 8: on a single record, follow its
 permissions route, docs/react/PERMISSIONS.md T8).
+
+## 72. Users: Remove on one's own row and on a System Manager's row
+
+**Where:** `frontend-react/src/pages/settings/Users.tsx`, `people.ts` (`offersRemove`); Vue:
+`components/Settings/Users.vue`.
+
+Vue draws every row's "..." menu with Remove. `backend_v2` lets a Sales Manager, System Manager
+or Administrator remove a user's CRM roles, but never their own ("You cannot remove yourself."),
+and lets only a System Manager or Administrator remove a System Manager ("Only System Managers
+can modify other System Managers"). React draws no "..." menu on the signed-in user's own row,
+nor, for a Sales Manager, on a System Manager's row (where the role control is already the
+read-only Admin button). A System Manager or Administrator keeps it on every other row. A Remove
+the backend still refuses (an account changed after the page was drawn) shows its sentence.
+
+**Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md S3).

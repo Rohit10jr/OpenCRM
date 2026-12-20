@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,6 +30,7 @@ import { isAdmin, isManager } from '@/components/layout/shell'
 import { useSessionUser } from '@/components/layout/useShellData'
 import { useUsers } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
+import { showRefusal } from '@/permissions/showRefusal'
 import { AddExistingUserModal } from './AddExistingUserModal'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
@@ -37,6 +38,7 @@ import { SettingSelect } from './SettingRow'
 import {
   ROLE_LABEL,
   listedUsers,
+  offersRemove,
   roleLabel,
   roleMenu,
   showsUserFilters,
@@ -66,7 +68,7 @@ const ROLE_FILTER = [
 export function UsersSettingsPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { user: me } = useSessionUser()
+  const { name: myName, user: me } = useSessionUser()
   const directory = useUsers()
   const admin = isAdmin(me.role)
   const manager = isManager(me.role)
@@ -85,7 +87,7 @@ export function UsersSettingsPage() {
       toast.success(`${user.full_name} has been granted ${ROLE_LABEL[newRole]} access`)
       void reload()
     },
-    onError: (error) => toast.error(errorMessage(error, 'Something went wrong')),
+    onError: (error) => showRefusal(error, 'Something went wrong'),
   })
 
   const remove = useMutation({
@@ -94,7 +96,7 @@ export function UsersSettingsPage() {
       toast.success(`User ${user.full_name} has been removed`)
       void reload()
     },
-    onError: (error) => toast.error(errorMessage(error, 'Something went wrong')),
+    onError: (error) => showRefusal(error, 'Something went wrong'),
   })
 
   return (
@@ -170,7 +172,9 @@ export function UsersSettingsPage() {
                       }}
                     />
                   )}
-                  <MoreMenu user={user} onRemove={() => remove.mutate(user)} />
+                  {offersRemove({ name: myName, admin }, user) ? (
+                    <MoreMenu user={user} onRemove={() => remove.mutate(user)} />
+                  ) : null}
                 </div>
               </li>
             ))}
