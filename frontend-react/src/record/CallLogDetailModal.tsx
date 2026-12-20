@@ -37,6 +37,7 @@ import { callStatus } from '@/list/cellValues'
 import { CallLogModal, NoteModal, TaskModal } from './activityModals'
 import { callDetailRows, linkedName, offersCreateLead, type CallDetailRow } from './activityTabs'
 import { TASK_DEFAULTS } from './quickModals'
+import { showRefusal } from '@/permissions/showRefusal'
 
 type Row = Record<string, unknown>
 
@@ -112,7 +113,7 @@ export function CallLogDetailModal({
       call_sid: String(data?.id ?? data?.name ?? name),
       [kind]: doc,
     })
-      .catch((error) => toast.error(errorMessage(error)))
+      .catch((error) => showRefusal(error))
       .finally(reload)
 
   return (

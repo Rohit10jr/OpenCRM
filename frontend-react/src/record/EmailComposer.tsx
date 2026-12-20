@@ -3,12 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import DOMPurify from 'dompurify'
 import { LayoutTemplate, Paperclip, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage, errorMessages } from '@/api/client'
+import { call, callGet } from '@/api/client'
 import { useDoc } from '@/api/hooks'
 import { useSession } from '@/auth/session'
 import { sanitizeEmailHtml } from '@/components/emailHtml'
 import { RichTextEditor } from '@/components/RichText'
-import { uploadFile, type UploadedFile } from '@/api/upload'
+import { uploadErrorMessage, uploadFile, type UploadedFile } from '@/api/upload'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
@@ -18,6 +18,8 @@ import { AttachmentItem } from './AttachmentItem'
 import { EmailRecipients, type EmailRecipientsHandle } from './EmailRecipients'
 import { EmailTemplatePicker, type EmailTemplate } from './EmailTemplatePicker'
 import { defaultSubject, fromOptions, isContentEmpty, replyDraft, withSignature, type EmailData } from './emailReply'
+import { showRefusal } from '@/permissions/showRefusal'
+import { refusalMessage } from '@/permissions/refusal'
 
 
 export type EmailComposerHandle = {
@@ -126,7 +128,7 @@ export const EmailComposer = forwardRef<
       const uploaded = await uploadFile(file, { doctype, docname: name, isPrivate: true })
       if (uploaded) setAttachments((current) => [...current, uploaded])
     } catch (error) {
-      toast.error(errorMessage(error))
+      toast.error(uploadErrorMessage(error))
     } finally {
       setUploading(false)
     }
@@ -169,7 +171,7 @@ export const EmailComposer = forwardRef<
     toast.promise(sending, {
       loading: 'Sending email...',
       success: 'Email sent',
-      error: (error: unknown) => errorMessages(error)[0] || 'Failed to send email!',
+      error: (error: unknown) => refusalMessage(error, 'Failed to send email!'),
     })
     try {
       await sending
@@ -193,7 +195,7 @@ export const EmailComposer = forwardRef<
       if (template.response) setContent(DOMPurify.sanitize(String(data?.message ?? '')))
       setPicking(false)
     } catch (error) {
-      toast.error(errorMessage(error))
+      showRefusal(error)
     }
   }
 

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Calendar, MoreHorizontal, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -15,6 +14,7 @@ import { TaskPriorityIcon, TaskStatusIcon } from '@/list/taskIcons'
 import { useUsers } from '@/list/useLookups'
 import { taskStatuses } from './activityTabs'
 import { useDoctypeMeta } from './useRecord'
+import { showRefusal } from '@/permissions/showRefusal'
 
 type Row = Record<string, unknown>
 
@@ -42,12 +42,12 @@ export function TaskArea({
   const setStatus = (task: Row, status: string) =>
     call('frappe.client.set_value', { doctype: 'CRM Task', name: String(task.name), fieldname: 'status', value: status })
       .then(onChanged)
-      .catch((error) => toast.error(errorMessage(error)))
+      .catch((error) => showRefusal(error))
 
   const remove = (task: Row) =>
     call('frappe.client.delete', { doctype: 'CRM Task', name: String(task.name) })
       .then(onChanged)
-      .catch((error) => toast.error(errorMessage(error)))
+      .catch((error) => showRefusal(error))
 
   return (
     <div data-testid="task-area">

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
+import { showRefusal } from '@/permissions/showRefusal'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from './ActivityTimeline'
 import { WhatsAppArea } from './WhatsAppArea'
@@ -59,7 +59,7 @@ export function WhatsAppTab({ doctype, name, doc }: { doctype: string; name: str
       void reload()
       return true
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to send WhatsApp message'))
+      showRefusal(error, 'Failed to send WhatsApp message')
       return false
     }
   }
@@ -68,13 +68,13 @@ export function WhatsAppTab({ doctype, name, doc }: { doctype: string; name: str
     setShowTemplates(false)
     call('crm.api.whatsapp.send_whatsapp_template', templatePayload(record, template))
       .then(() => reload())
-      .catch((error) => toast.error(errorMessage(error, 'Failed to send WhatsApp template')))
+      .catch((error) => showRefusal(error, 'Failed to send WhatsApp template'))
   }
 
   function react(message: WhatsAppMessage, emoji: string) {
     call('crm.api.whatsapp.react_on_whatsapp_message', reactionPayload(message.name, emoji))
       .then(() => reload())
-      .catch((error) => toast.error(errorMessage(error, 'Failed to add reaction to the message')))
+      .catch((error) => showRefusal(error, 'Failed to add reaction to the message'))
   }
 
   const rows = messages.data ?? []

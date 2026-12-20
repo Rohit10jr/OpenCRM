@@ -39,6 +39,7 @@ import {
   type CallTask,
 } from './callPanelState'
 import { formatDuration, type CallStatus } from './callStatus'
+import { showRefusal } from '@/permissions/showRefusal'
 
 /**
  * The Exotel call panel (`ExotelCallUI.vue`, set up as `CallUI.vue` does for an enabled Exotel):
@@ -133,7 +134,7 @@ export function useCallPanel(): CallPanelController {
     }
     if (!requests.length) return
     setSaving(true)
-    void Promise.all(requests.map((request) => request.catch((error) => toast.error(errorMessage(error))))).finally(
+    void Promise.all(requests.map((request) => request.catch((error) => showRefusal(error)))).finally(
       () => setSaving(false),
     )
   }

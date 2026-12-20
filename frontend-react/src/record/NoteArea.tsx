@@ -12,6 +12,7 @@ import {
 import { Avatar } from '@/components/ui/primitives'
 import { useUsers } from '@/list/useLookups'
 import { TimelineTimestamp } from './ActivityTimeline'
+import { refusalMessage } from '@/permissions/refusal'
 
 type Row = Record<string, unknown>
 
@@ -56,7 +57,7 @@ function NoteCard({ note, onChanged }: { note: Row; onChanged: () => void }) {
     toast.promise(deleting, {
       loading: 'Deleting note...',
       success: 'Note deleted',
-      error: 'Failed to delete note',
+      error: (error: unknown) => refusalMessage(error, 'Failed to delete note'),
     })
     void deleting.then(onChanged, () => undefined)
   }
