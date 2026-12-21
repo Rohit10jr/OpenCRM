@@ -462,7 +462,12 @@ backend_v2 answers unordered until the next load. The router writes a view's nam
 
 * **More Options** holds Export (everyone, not on kanban, not on Notes) and Customize Quick
   Filters (managers), as Vue's (since `react/lists-5`). Vue also offers Import (System Managers);
-  data import is a large missing feature (PLAN.md section 5), so React does not.
+  data import is a large missing feature (PLAN.md section 5), so React does not. Three rules
+  Vue added on 9 Nov 2026 (`0aee64d`) belong to that feature when it is built: the Import entry
+  is offered to a System Manager or Administrator only (`ViewControls.vue`, `isAdmin()`), an
+  import takes a CSV file only (Vue's `DataImport.vue` hides the framework screen's Google
+  Sheets choice), and the import's preview refreshes itself on the backend's
+  `data_import_refresh` event, which `backend_v2` sends (`core/data_import/services.py`).
 * **Create Lead** has no Edit Fields Layout button (layout editors, PLAN.md section 5) and its
   status Select shows no colour dot. Creating a lead ticks the onboarding step
   `create_first_lead` since `react/pages-4`, as Vue's does.
