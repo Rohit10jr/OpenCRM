@@ -535,11 +535,15 @@ priority's name; nothing reads it.
 
 * A task's row and card, a note's card and a call log's row open their dialogs, and `?open=<name>`
   is read, since `react/pages-1` (entry 56).
-* **The create modals** have no Edit Fields Layout button (PLAN.md section 5); the Deal's status
-  Select shows no colour dot; creating a deal, task or note does not tick its onboarding step
-  (Unit 5). Address on a new contact or organization is a text box, not Vue's picker with
-  create and edit through the Address form; Salutation and Gender are text boxes, not pickers.
-  A call's Duration is a number of seconds, not Vue's duration input.
+* **The create modals** have no Edit Fields Layout button (PLAN.md section 5), and the Deal's
+  status Select shows no colour dot. Since this entry was written these were built as Vue's: a
+  new task or note ticks its onboarding step (`react/pages-4`; Vue has no step for a new deal),
+  Address on a new contact or organization is a picker with Create New and Edit through the
+  Address form (`react/records-3`), Salutation and Gender are searchable pickers, and a call's
+  Duration is Vue's duration input (`react/activities-2`).
+* **Rows and cards are not links**, as 29 says for leads: a deal's, contact's or organization's
+  row and a lead's or deal's kanban card open on a click, so a middle-click does not open a new
+  tab, and no list returns to its scroll position (Vue keeps it per list, `ListRows.vue`).
 * **Cells:** a Rating column shows its number, not Vue's stars; a task's description column is
   its text, not the rendered rich text.
 * **Custom list actions** (`CustomActions`, from a form script's `listActions`) are not shown:
