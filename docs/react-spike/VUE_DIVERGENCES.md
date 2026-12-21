@@ -1261,8 +1261,10 @@ option lists from the doctype meta, and the toasts are Vue's. What a user notice
   Vue's select shows a grey "3" placeholder.
 * **After a signature save the composer reads the signature again** at once; Vue's composer reads
   it when it is next opened. Same result.
-* **Defaults, as in Vue, reloads nothing**: numbers and dates are formatted from the boot values
-  read when the app loads, so a change shows from the next load.
+* **Defaults, as in Vue, reloads nothing**: numbers are formatted from the boot values read when
+  the app loads, so a change shows from the next load. Dates and times are not: React shows them
+  in the browser's own format and time zone, so the Date Format, the Time Format and
+  Preferences' Time Zone change nothing on screen (a gap, `docs/react/GAPS.md`).
 * **On this backend a name edit does not change the name in the sidebar**: backend_v2 (as
   `backend/`) derives `full_name` only when it is empty, and the sidebar draws `full_name`. Vue on
   this backend does the same; reported to the owner (DEVIATIONS 30).
