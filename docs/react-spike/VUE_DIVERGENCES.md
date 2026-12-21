@@ -697,6 +697,7 @@ the user is told, not what is sent; nothing reads Vue's silence.
   HTML, Geolocation and the Dropdown control (none is on the stock lead layouts); the status
   colour in Convert to Deal's Status.
 * The unsaved-changes warning, and scrolling the timeline to its newest entry.
+* The side panel's width cannot be dragged (`Resizer`, `Lead.vue:59`), as on the deal (43).
 
 **Us:** *Gap.* Sizes are in the `react/records-1` report.
 
