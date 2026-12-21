@@ -281,8 +281,8 @@ const dataImportRoute = createRoute({
 })
 
 /**
- * A single import's detail. The mapping UI is not built (`BACKEND_GAPS.md` §2), so this
- * route exists to be linked to from the history list and says as much.
+ * A single import's detail. The mapping UI is not built (data import, PLAN.md section 5), so
+ * this route exists to be linked to from the history list and shows the same page.
  */
 const dataImportDetailRoute = createRoute({
   getParentRoute: () => authedRoute,
