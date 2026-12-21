@@ -1017,8 +1017,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   an emoji list needs a package or data of its own (no new dependency without the owner).
 * **Sending a template from the picker**: written and unit-tested, but with no templates served
   there is nothing to pick (reported to the owner, `react/activities-4`).
-* **A message arriving while the tab is open** (the `whatsapp_message` event): Unit 7. The tab
-  reloads after each send of its own.
+* A message arriving while the tab is open (the `whatsapp_message` event) reloads the
+  conversation since `react/realtime-1` (entry 65).
 * The telemetry Vue records on a send, a reaction, a template and an upload.
 
 **Us:** *Gap.* Sizes are in the `react/activities-4` report.
