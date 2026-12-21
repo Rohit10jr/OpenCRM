@@ -693,7 +693,7 @@ the user is told, not what is sent; nothing reads Vue's silence.
   refuses, leaves the text for when the box is opened again, as in Vue; a reload or leaving the
   record drops it. Keeping user-written text in the browser past sign-out is for the owner to
   decide (`react/records-5`).
-* Side-panel controls for Dynamic Link, Time, Password, Duration, Rating, Button, Attach,
+* Side-panel controls for Dynamic Link, Time, Password, Rating, Button, Attach,
   HTML, Geolocation and the Dropdown control (none is on the stock lead layouts); the status
   colour in Convert to Deal's Status.
 * The unsaved-changes warning, and scrolling the timeline to its newest entry.
