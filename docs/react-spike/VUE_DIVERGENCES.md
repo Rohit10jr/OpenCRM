@@ -463,9 +463,9 @@ backend_v2 answers unordered until the next load. The router writes a view's nam
 * **More Options** holds Export (everyone, not on kanban, not on Notes) and Customize Quick
   Filters (managers), as Vue's (since `react/lists-5`). Vue also offers Import (System Managers);
   data import is a large missing feature (PLAN.md section 5), so React does not.
-* **Create Lead** has no Edit Fields Layout button (layout editors, PLAN.md section 5), its
-  status Select shows no colour dot, and creating a lead does not mark the onboarding step
-  `create_first_lead` (Unit 5).
+* **Create Lead** has no Edit Fields Layout button (layout editors, PLAN.md section 5) and its
+  status Select shows no colour dot. Creating a lead ticks the onboarding step
+  `create_first_lead` since `react/pages-4`, as Vue's does.
 * **Rows** open on a click, not as links: a middle-click does not open the lead in a new tab,
   and the list does not return to its scroll position.
 
