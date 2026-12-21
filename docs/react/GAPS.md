@@ -8,12 +8,13 @@ promises**: S is a few lines to a couple of hours, M a component or dialog with 
 
 ## The answer first
 
-Besides the large features already known (PLAN section 5), React lacks **33 things**:
-**23 S, 8 M and 2 L** (the Geolocation field, and a dark theme, which is new and sits in the
-large table). The known large ones are **3 XL** (data import, the layout editors, translations)
+Besides the large features already known (PLAN section 5), React lacks **34 things**:
+**24 S, 8 M and 2 L** (the Geolocation field, and a dark theme, which sits in the large table). The known large ones are **3 XL** (data import, the layout editors, translations)
 and **2 L** (the rule condition builder, and Twilio's phone, which is decided not now); the
 form-script runner is decided not to be built. Gaps already recorded in `VUE_DIVERGENCES.md`
-are gathered, with sizes, under "Already recorded".
+are gathered, with sizes, under "Already recorded"; four of the 34 are recorded there too (L1 in
+29 and 34, P1 in 37, R22 in 41, 43 and 45, the dark theme in 61) and are kept in this list
+because they matter.
 
 The ones that matter most, in the order a user meets them:
 
@@ -76,7 +77,7 @@ Backend: none needed. Size: S. Blocks: nothing.
 **L3. "Name" in the filter's field list is not marked as the document ID** (Leads, Deals): Vue
 adds an ID-card icon with "Document ID, not the full name".
 Vue: `components/Filter.vue:222-244`. React: `list/FilterEditor.tsx` lists "Name" plain.
-Backend: none needed. Size: S. Added to Vue after 24 Aug 2026.
+Backend: none needed. Size: S.
 
 **L4. "@me" is not offered when filtering on a user field** (Lead Owner, Deal Owner, a task's
 Assigned To), in the filter and the quick filters. A saved view with "= @me" means "mine" for
@@ -86,11 +87,17 @@ React: `record/LinkCombobox.tsx` offers search results only. Backend: served
 (`core/filters.py` reads `@me` as the requesting user); a stored view that holds `@me` already
 works in React, the value is shown as typed text. Size: S.
 
-**L5. A Duration or Rating field's filter value is a text box.** Vue gives a Duration filter its
-duration input (`1h 30m`) and a Rating filter stars. Duration is on stock lists: a call's
-Duration, a deal's response times.
-Vue: `Filter.vue:451-458`. React: `list/filterGrammar.ts:131` (`valueControl`) has neither, so
-both fall to text. Backend: none needed. Size: S.
+**L5. A Rating field's filter value is a text box, not stars.** Vue: `Filter.vue:453-458`.
+React: `list/filterGrammar.ts:131` (`valueControl`) has no Rating branch. A Duration filter
+differs only rarely: Vue offers Like, Not like, In, Not in and Is on a Duration
+(`Filter.vue:360-369`, default `like`, `:482-492`), which are text boxes in both apps
+(`:428`); Vue's duration input shows only for a filter that arrives with `equals` (a cell click
+or a stored view), where React shows a text box. Backend: none needed. Size: S.
+
+**L6. An empty sort has no "Empty" popover.** With no sort set, Vue's Sort opens its popover
+reading "Empty - Choose a field to sort by" above Add Sort; React's Sort opens the field picker
+directly. Vue: `components/SortBy.vue:119-125`. React: `list/SortControl.tsx:54-67`. Backend:
+none needed. Size: S. Found by the Unit 9 review.
 
 The date controls in filters are listed under R17.
 
@@ -179,7 +186,7 @@ difference.
 
 **R18. Dates and times are shown in the browser's time zone, not the user's.** Vue converts every
 date to the user's zone from Preferences → Time Zone ("Change timezone of the application"),
-falling back to the system's: `App.vue:51-52` sets frappe-ui's `systemTimezone` and
+falling back to the system's: `App.vue:50-51` sets frappe-ui's `systemTimezone` and
 `localTimezone` from the boot, and `formatDate` and `prettyDate` go through `dayjsLocal`
 (frappe-ui 1.0.0-rc.2 `src/utils/dayjs.ts:34-42`). React formats with the browser's zone
 (`lib/format.ts`) and reads neither zone (`useShellData.ts:20` declares it, nothing uses it), so
@@ -193,7 +200,7 @@ value bare. Backend: served (the text comes in the side panel's answer,
 `configuration/fields_layout.py:193`). Size: S.
 
 **R20. A long side-panel section does not scroll inside itself.** Vue caps every section but the
-last at 300 px with a faded edge. Vue: `SidePanelLayout.vue:29-31`, `:708-713`. React:
+last at 300 px with a faded edge. Vue: `SidePanelLayout.vue:29-31`, `:736-739`. React:
 `SidePanel.tsx` has no cap. Backend: none needed. Size: S.
 
 **R21. A record that does not load shows Lead's wording everywhere.** Vue's deal says "Document
@@ -210,17 +217,18 @@ React: `RecordScreen.tsx:422` fixed width. Size: S, for all four records togethe
 
 ### Activities
 
-**A1. The comment button reads "Comment (Ctrl+Enter)" on a Mac too.** Vue shows `Comment (⌘⏎)`
-on a Mac and `Comment (Ctrl+⏎)` elsewhere; React's email composer already does, the comment box
-does not. Both keys work in both. Vue: `CommentBox.vue:71`. React: `record/CommentBox.tsx:175`.
+**A1. The comment button's shortcut label differs.** Vue shows `Comment (⌘⏎)` on a Mac and
+`Comment (Ctrl+⏎)` elsewhere; React's comment box reads "Comment (Ctrl+Enter)" everywhere, a Mac
+included (React's email composer follows the platform as Vue does). Both keys work in both. Vue: `CommentBox.vue:71`. React: `record/CommentBox.tsx:175`.
 Size: S.
 
 Everything else missing here is already recorded (VUE_DIVERGENCES 49, 51, 53, 55; table below).
 
 ### Settings
 
-**S1. The password field's Show/Hide tooltip has no shortcut hint.** Vue's tooltip shows the
-Ctrl+I key; React's title says "Show password" only. The shortcut itself works. Vue:
+**S1. The password field's Show/Hide tooltip differs.** Vue's tooltip reads "Show Password" or
+"Hide Password" followed by the Ctrl+I key; React's title reads "Show password" or "Hide
+password", lower case, with no key. The shortcut itself works. Vue:
 `Controls/Password.vue:13-24`. React: `components/ui/input.tsx:78`. Size: S.
 
 No other gap: Assignment Rules and SLA Policies differ only as VUE_DIVERGENCES 64 and 75 record;
@@ -360,6 +368,7 @@ data import row above.
 | VUE_DIVERGENCES 34 | Task and note skip their onboarding step; Address, Salutation, Gender are text boxes; Duration is seconds | All built as Vue's (`activityModals.tsx:53`, `CreateModal.tsx:63`, `api/routes.ts:55-56`, `FieldInput.tsx:109`); Vue has no step for a new deal |
 | VUE_DIVERGENCES 34 | (rows-not-links recorded for leads only, in 29) | Adds deals, contacts, organizations and the kanban cards, and the scroll position |
 | VUE_DIVERGENCES 41 | (no line for the lead's Resizer) | Adds it, as 43 and 45 have |
+| VUE_DIVERGENCES 41 | Duration is a missing side-panel control | Built: the side panel draws with `FieldInput` (`SidePanel.tsx:163`), which has Duration (`FieldInput.tsx:109`) |
 | VUE_DIVERGENCES 55 | A WhatsApp message arriving while the tab is open: Unit 7 | Built in `react/realtime-1` (`realtime/useSocket.tsx:74`) |
 | VUE_DIVERGENCES 61 | Dates are formatted from the boot values | Only numbers are; dates follow the browser (R17, R18) |
 | `frontend-react/src/pages/DataImport.tsx`, `router.tsx` (comments) | `upload_file` is not served (`BACKEND_GAPS.md` §2) | Served; the comments now point to PLAN section 5 and this list. What the page shows is P3 |
@@ -413,6 +422,11 @@ Read by the four surveyors and this milestone (`frontend/src`, at `origin/main`)
   surveyor C read the rest of `composables/` and `stores/`.
 - **The framework's screens**: the DataImport components of Frappe v15.126.0's `ui/` (the tag
   `frontend.yml` checks out) were read in this milestone for the data import row.
+
+- **A fresh review**: a reviewer independently read about 28 Vue files (`Activities`,
+  `ActivityHeader`, `EmailArea`, `TaskArea`, `CallArea`, `KanbanView`, `Users`, `UserDropdown`,
+  `App`, `ViewControls`, `Dashboard`, `Grid` and others) and searched every translatable string of
+  `frontend/src` in React; it found one missed gap (L6) and no false entry among 24 checked.
 
 **Not read**: `ERPNextSettings.vue` and the Lead Syncing form in detail (not built, hidden);
 `PersonaForm.vue` (left out); the layout editors and `ConditionsFilter/*` beyond their entry
