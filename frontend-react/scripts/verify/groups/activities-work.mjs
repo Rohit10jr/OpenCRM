@@ -105,6 +105,8 @@ export async function run(ctx) {
     await input.click({ count: 3 })
     await input.type(value)
     await page.keyboard.press('Tab')
+    // A date's popover is a dialog too, and closes just after the focus leaves its box.
+    await page.waitForFunction(() => !document.querySelector('[data-date-panel]'), { timeout: 5000 })
   }
   const selectField = async (fieldname, value) => {
     const select = await inDialog(fieldname, 'select')
