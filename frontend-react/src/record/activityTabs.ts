@@ -2,6 +2,7 @@
  * The Calls, Tasks and Notes tabs' rules from `Activities.vue`, `TaskArea.vue`, `CallArea.vue`
  * and `CallLogDetailModal.vue`, as functions the unit tests cover.
  */
+import { formatDate, type DateSettings } from '@/lib/dates'
 import { sortByCreation } from './recordState'
 
 type Row = Record<string, unknown>
@@ -38,16 +39,8 @@ function fieldChoices(fields: { fieldname: string; options?: unknown }[] | undef
   return chosen?.length ? chosen : null
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-
-/** `formatDate(call.creation, 'MMM D, dddd')`, in local time: the date badge of a call. */
-export function callDateBadge(value: unknown): string {
-  if (!value) return ''
-  const date = new Date(String(value))
-  if (Number.isNaN(date.getTime())) return ''
-  return `${MONTHS[date.getMonth()]} ${date.getDate()}, ${DAYS[date.getDay()]}`
-}
+/** `formatDate(call.creation, 'MMM D, dddd')`: the date badge of a call. */
+export const callDateBadge = (value: unknown, dates: DateSettings) => formatDate(value, dates, 'MMM D, dddd')
 
 /** `CallArea.vue`'s words for a call: who, what they did, and the card's heading. */
 export function callWords(type: unknown) {

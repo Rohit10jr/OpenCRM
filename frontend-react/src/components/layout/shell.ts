@@ -29,14 +29,17 @@ export type ShellGate = 'loading' | 'denied' | 'shell'
  * `router.js`'s guard: it waits for the users directory before deciding, then sends a user it
  * does not list as a CRM user to Not Permitted. Until the directory answers there is nothing
  * to decide by, so nothing of the shell is drawn. A failed read decides as Vue's does: its
- * store then has no CRM users, so `isCrmUser()` is false.
+ * store then has no CRM users, so `isCrmUser()` is false. The shell also waits until the boot
+ * values are read, or have failed (`main.js` reads them before it mounts the app).
  */
 export function shellGate(
   directory: 'pending' | 'error' | 'success',
   isCrmUser: boolean,
+  bootSettled: boolean,
 ): ShellGate {
   if (directory === 'pending') return 'loading'
-  return directory === 'success' && isCrmUser ? 'shell' : 'denied'
+  if (directory !== 'success' || !isCrmUser) return 'denied'
+  return bootSettled ? 'shell' : 'loading'
 }
 
 // ---------------------------------------------------------------- the sidebar

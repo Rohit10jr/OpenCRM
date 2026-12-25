@@ -3,7 +3,7 @@ import { MessageCircle } from 'lucide-react'
 import { Avatar } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { useUsers } from '@/list/useLookups'
-import { prettyDate } from '@/record/sla'
+import { prettyDate } from '@/lib/dates'
 import {
   markReadDoc,
   notificationLink,

@@ -31,7 +31,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, Tooltip } from '@/components/ui/primitives'
-import { formatDate, timeAgo } from '@/lib/format'
+import { formatDate, prettyDate } from '@/lib/dates'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { cn } from '@/lib/utils'
 import { useUsers } from '@/list/useLookups'
 import { AttachmentItem } from './AttachmentItem'
@@ -185,8 +186,8 @@ function EntryBody({
 export function TimelineTimestamp({ date }: { date: unknown }) {
   const settings = useCrmSettings()
   const exact = settings.data?.crm_timeline_timestamp_format === 'Exact'
-  const relative = timeAgo(date)
-  const full = formatDate(date, true)
+  const relative = prettyDate(date)
+  const full = formatDate(date, useDateSettings())
   return (
     <Tooltip text={exact ? relative : full}>
       <div className="text-sm text-ink-gray-5">{exact ? full : relative}</div>

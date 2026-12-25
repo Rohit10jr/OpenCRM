@@ -2,43 +2,9 @@
  * Value formatting for list cells.
  *
  * The Vue app spreads this across `utils/index.js`, `stores/meta.js`
- * (`getFormattedCurrency` and friends) and a `dayjs` dependency. Here it is `Intl`, which
- * ships with the browser and does the same job for the four types a list actually shows.
+ * (`getFormattedCurrency` and friends). Here it is `Intl`, which ships with the browser. Dates
+ * are in `dates.ts`.
  */
-
-export function formatDate(value: unknown, withTime = false): string {
-  if (!value) return ''
-  const date = new Date(value as string)
-  if (Number.isNaN(date.getTime())) return String(value)
-  return date.toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
-  })
-}
-
-const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-
-const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ['year', 365 * 24 * 60 * 60 * 1000],
-  ['month', 30 * 24 * 60 * 60 * 1000],
-  ['day', 24 * 60 * 60 * 1000],
-  ['hour', 60 * 60 * 1000],
-  ['minute', 60 * 1000],
-]
-
-/** "3 days ago". The `modified` and `creation` columns show this rather than a date. */
-export function timeAgo(value: unknown): string {
-  if (!value) return ''
-  const date = new Date(value as string)
-  if (Number.isNaN(date.getTime())) return ''
-  const elapsed = date.getTime() - Date.now()
-  for (const [unit, ms] of UNITS) {
-    if (Math.abs(elapsed) >= ms) return RELATIVE.format(Math.round(elapsed / ms), unit)
-  }
-  return RELATIVE.format(Math.round(elapsed / 1000), 'second')
-}
 
 /**
  * A stored UTC timestamp as the local wall-clock value `<input type="datetime-local">`

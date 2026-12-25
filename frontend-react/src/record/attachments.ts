@@ -1,3 +1,5 @@
+import { formatDate, type DateSettings } from '@/lib/dates'
+
 /**
  * The Attachments tab's and the upload dialog's rules, from `Activities/AttachmentArea.vue`,
  * `FilesUploader/FilesUploader.vue`, `FilesUploaderArea.vue` and `utils/index.js`.
@@ -130,7 +132,5 @@ export function uploadPercent(uploaded: number, total: number): number {
 }
 
 /** The camera's file name, `capture_YYYY_MM_DD_HH_mm_ss.png` (`uploadViaCamera`). */
-export function captureFileName(now: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `capture_${now.getFullYear()}_${pad(now.getMonth() + 1)}_${pad(now.getDate())}_${pad(now.getHours())}_${pad(now.getMinutes())}_${pad(now.getSeconds())}.png`
-}
+export const captureFileName = (now: Date, dates: DateSettings) =>
+  `capture_${formatDate(now, dates, 'YYYY_MM_DD_HH_mm_ss')}.png`

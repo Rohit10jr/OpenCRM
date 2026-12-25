@@ -4,11 +4,12 @@ import { useCrmSettings } from '@/components/layout/useShellData'
 import { Avatar, Badge, Checkbox, Tooltip } from '@/components/ui/primitives'
 import {
   formatCurrency,
-  formatDate,
   formatFloat,
   formatPercent,
   parseAssignees,
 } from '@/lib/format'
+import { formatField } from '@/lib/dates'
+import { useDateSettings } from '@/lib/useDateSettings'
 import {
   RESPONSE_COLUMNS,
   callStatus,
@@ -65,6 +66,7 @@ export function Cell({
 }) {
   const { getUser } = useUsers()
   const settings = useCrmSettings()
+  const dates = useDateSettings()
 
   const override = overrides?.[column.key]?.(row, column, onValueClick)
   if (override !== undefined) return <>{override}</>
@@ -156,7 +158,7 @@ export function Cell({
   }
 
   if (column.key === 'sla_status') {
-    const badge = slaBadge(row)
+    const badge = slaBadge(row, dates)
     if (!badge) return null
     return (
       <Tooltip text={badge.tooltip}>
@@ -168,7 +170,7 @@ export function Cell({
   // `modified` and `creation` read as "3 days ago" with the exact timestamp on hover
   // (`timestampCell`). They are Datetime columns, which never filter on a click.
   if (column.key === 'modified' || column.key === 'creation') {
-    const cell = timestampCell(value, settings.data?.crm_timeline_timestamp_format)
+    const cell = timestampCell(value, dates, settings.data?.crm_timeline_timestamp_format)
     if (!cell.shown) return null
     return (
       <Tooltip text={cell.tooltip}>
@@ -178,7 +180,7 @@ export function Cell({
   }
 
   if (RESPONSE_COLUMNS.includes(column.key)) {
-    const cell = responseCell(row, column.key)
+    const cell = responseCell(row, column.key, dates)
     if (!cell.shown) return null
     return (
       <Tooltip text={cell.tooltip}>
@@ -194,9 +196,9 @@ export function Cell({
 
   switch (column.type) {
     case 'Datetime':
-      return value ? <span className="truncate">{formatDate(value, true)}</span> : null
+      return value ? <span className="truncate">{formatField('Datetime', value, dates)}</span> : null
     case 'Date':
-      return value ? clickable(formatDate(value)) : null
+      return value ? clickable(formatField('Date', value, dates)) : null
     case 'Currency':
       // The row carries its own `currency` — a deal in EUR next to one in USD is normal
       // in this CRM, so formatting every amount as the site default would misreport it.
@@ -431,8 +433,10 @@ export const taskPriorityCell: CellOverride = (row, column, onValueClick) => {
  * A task's `due_date`: a calendar, then `D MMM, hh:mm a`, with the long date on hover. Vue
  * draws it outside `ListRowItem`, so a click opens the task rather than filtering.
  */
-export const taskDueDateCell: CellOverride = (row, column) => {
-  const due = taskDueDate(row[column.key])
+export const taskDueDateCell: CellOverride = (row, column) => <TaskDueDate value={row[column.key]} />
+
+function TaskDueDate({ value }: { value: unknown }) {
+  const due = taskDueDate(value, useDateSettings())
   if (!due.shown) return null
   return (
     <Tooltip text={due.tooltip}>

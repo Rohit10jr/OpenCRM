@@ -1,4 +1,4 @@
-import { formatDate, timeAgo } from '@/lib/format'
+import { formatDate, prettyDate, type DateSettings } from '@/lib/dates'
 
 /**
  * What a list cell shows for the columns `LeadsListView.vue` draws specially, from the
@@ -12,6 +12,7 @@ import { formatDate, timeAgo } from '@/lib/format'
  */
 export function slaBadge(
   row: Record<string, unknown>,
+  dates: DateSettings,
   now: Date = new Date(),
 ): { value: string; tooltip: string; theme: 'red' | 'green' | 'amber' } | null {
   const status = row.sla_status ? String(row.sla_status) : ''
@@ -21,8 +22,8 @@ export function slaBadge(
   let value = status
   let tooltip = status
   if (status === 'First Response Due' || status === 'Rolling Response Due') {
-    value = timeAgo(row.response_by)
-    tooltip = formatDate(row.response_by, true)
+    value = prettyDate(row.response_by, now)
+    tooltip = formatDate(row.response_by, dates)
     if (row.response_by && new Date(String(row.response_by)) < now) theme = 'red'
   }
   return { value, tooltip, theme }
@@ -34,11 +35,12 @@ export function slaBadge(
  */
 export function timestampCell(
   value: unknown,
+  dates: DateSettings,
   format?: string | null,
 ): { shown: string; tooltip: string } {
   if (!value) return { shown: '', tooltip: '' }
-  const exact = formatDate(value, true)
-  const relative = timeAgo(value)
+  const exact = formatDate(value, dates)
+  const relative = prettyDate(value)
   return format === 'Exact'
     ? { shown: exact, tooltip: relative }
     : { shown: relative, tooltip: exact }
@@ -50,13 +52,14 @@ export const RESPONSE_COLUMNS = ['first_response_time', 'first_responded_on', 'r
 export function responseCell(
   row: Record<string, unknown>,
   key: string,
+  dates: DateSettings,
 ): { shown: string; tooltip: string } {
   const dateField = key === 'response_by' ? 'response_by' : 'first_responded_on'
-  const tooltip = row[dateField] ? formatDate(row[dateField], true) : ''
+  const tooltip = row[dateField] ? formatDate(row[dateField], dates) : ''
   const value = row[key]
   if (!value) return { shown: '', tooltip }
   return {
-    shown: key === 'first_response_time' ? formatTime(Number(value)) : timeAgo(value),
+    shown: key === 'first_response_time' ? formatTime(Number(value)) : prettyDate(value),
     tooltip,
   }
 }
@@ -155,23 +158,13 @@ export function callStatus(status: unknown, type: unknown): { label: string; the
   return { label, theme: CALL_STATUS_THEMES[value] }
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
 /**
  * A task's due date (`TasksListView.vue`): `D MMM, hh:mm a` in the cell and
- * `ddd, MMM D, YYYY | hh:mm a` as the tooltip, dayjs's English names, local time.
+ * `ddd, MMM D, YYYY | hh:mm a` as the tooltip.
  */
-export function taskDueDate(value: unknown): { shown: string; tooltip: string } {
-  if (!value) return { shown: '', tooltip: '' }
-  const date = new Date(String(value))
-  if (Number.isNaN(date.getTime())) return { shown: String(value), tooltip: String(value) }
-  const hours = date.getHours()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const time = `${pad(hours % 12 || 12)}:${pad(date.getMinutes())} ${hours < 12 ? 'am' : 'pm'}`
-  const month = MONTHS[date.getMonth()]
+export function taskDueDate(value: unknown, dates: DateSettings): { shown: string; tooltip: string } {
   return {
-    shown: `${date.getDate()} ${month}, ${time}`,
-    tooltip: `${WEEKDAYS[date.getDay()]}, ${month} ${date.getDate()}, ${date.getFullYear()} | ${time}`,
+    shown: formatDate(value, dates, 'D MMM, hh:mm a'),
+    tooltip: formatDate(value, dates, 'ddd, MMM D, YYYY | hh:mm a'),
   }
 }

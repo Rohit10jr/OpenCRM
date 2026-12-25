@@ -4,7 +4,7 @@ import { Upload } from 'lucide-react'
 import { MissingEndpoint } from '@/components/MissingEndpoint'
 import { Button } from '@/components/ui/button'
 import { useDocList } from '@/api/hooks'
-import { timeAgo } from '@/lib/format'
+import { prettyDate } from '@/lib/dates'
 
 /**
  * Data import — the list of past imports, and a disabled start of a new one.
@@ -98,7 +98,7 @@ export function DataImportPage() {
                         {String(row.reference_doctype ?? row.name)}
                       </p>
                       <p className="text-sm text-ink-gray-5">
-                        {[row.status, row.creation ? timeAgo(row.creation) : null]
+                        {[row.status, row.creation ? prettyDate(row.creation) : null]
                           .filter(Boolean)
                           .join(' · ')}
                       </p>

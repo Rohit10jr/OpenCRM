@@ -106,6 +106,6 @@ describe('the upload dialog', () => {
   })
 
   it('names a camera picture by the time it was taken', () => {
-    expect(captureFileName(new Date(2026, 11, 4, 9, 5, 7))).toBe('capture_2026_12_04_09_05_07.png')
+    expect(captureFileName(new Date('2026-12-04T03:35:07Z'), { dateFormat: 'DD/MM/YYYY', timeFormat: 'HH:mm', zone: 'Asia/Kolkata', systemZone: 'UTC' })).toBe('capture_2026_12_04_09_05_07.png')
   })
 })

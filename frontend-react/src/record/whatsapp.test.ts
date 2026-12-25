@@ -214,11 +214,12 @@ describe('the rest', () => {
     expect(filterTemplates(undefined, 'x')).toEqual([])
   })
 
-  it('formats the time as hh:mm a and the day as ddd, MMM D, YYYY', () => {
-    expect(messageTime('2026-12-14T09:05:00')).toBe('09:05 am')
-    expect(messageTime('2026-12-14T21:30:00')).toBe('09:30 pm')
-    expect(messageTime('2026-12-14T00:10:00')).toBe('12:10 am')
-    expect(messageDay('2026-12-14T09:05:00')).toBe('Mon, Dec 14, 2026')
-    expect(messageTime('')).toBe('')
+  it('formats the time as hh:mm a and the day as ddd, MMM D, YYYY, in the shown zone', () => {
+    const dates = { dateFormat: 'DD/MM/YYYY', timeFormat: 'HH:mm', zone: 'Asia/Kolkata', systemZone: 'UTC' }
+    expect(messageTime('2026-12-14T03:35:00Z', dates)).toBe('09:05 am')
+    expect(messageTime('2026-12-14T16:00:00Z', dates)).toBe('09:30 pm')
+    expect(messageTime('2026-12-13T18:40:00Z', dates)).toBe('12:10 am')
+    expect(messageDay('2026-12-14T03:35:00Z', dates)).toBe('Mon, Dec 14, 2026')
+    expect(messageTime('', dates)).toBe('')
   })
 })

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Calendar, Clock, Play, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing } from 'lucide-react'
 import { Avatar, Badge, Tooltip } from '@/components/ui/primitives'
 import { callStatus } from '@/list/cellValues'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { cn } from '@/lib/utils'
 import { TimelineTimestamp } from './ActivityTimeline'
 import { callDateBadge, callMark, callWords, type Party } from './activityTabs'
@@ -55,6 +56,7 @@ export function CallsTab({ calls }: { calls: Row[] }) {
  * (`get_call_log`), which goes with the file cookie, and loads only when played.
  */
 export function CallArea({ call }: { call: Row }) {
+  const dates = useDateSettings()
   const [showDetail, setShowDetail] = useState(false)
   const [showRecording, setShowRecording] = useState(false)
   const name = String(call.name ?? '')
@@ -105,7 +107,7 @@ export function CallArea({ call }: { call: Row }) {
             label={
               <>
                 <Calendar className="size-3" />
-                {callDateBadge(call.creation)}
+                {callDateBadge(call.creation, dates)}
               </>
             }
           />

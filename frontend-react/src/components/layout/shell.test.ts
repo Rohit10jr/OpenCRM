@@ -245,18 +245,23 @@ describe('isOpenableRoute (user-menu links and apps)', () => {
 
 describe('shellGate (router.js guard)', () => {
   it('draws nothing of the shell until the directory answers, whoever it turns out to be', () => {
-    expect(shellGate('pending', false)).toBe('loading')
-    expect(shellGate('pending', true)).toBe('loading')
+    expect(shellGate('pending', false, true)).toBe('loading')
+    expect(shellGate('pending', true, true)).toBe('loading')
   })
 
   it('then the shell for a CRM user and Not Permitted for anyone else', () => {
-    expect(shellGate('success', true)).toBe('shell')
-    expect(shellGate('success', false)).toBe('denied')
+    expect(shellGate('success', true, true)).toBe('shell')
+    expect(shellGate('success', false, true)).toBe('denied')
+  })
+
+  it('waits for the boot values, whose formats and time zone every screen reads', () => {
+    expect(shellGate('success', true, false)).toBe('loading')
+    expect(shellGate('success', false, false)).toBe('denied')
   })
 
   it('decides a failed read as Vue does: no CRM users, so Not Permitted', () => {
-    expect(shellGate('error', true)).toBe('denied')
-    expect(shellGate('error', false)).toBe('denied')
+    expect(shellGate('error', true, true)).toBe('denied')
+    expect(shellGate('error', false, true)).toBe('denied')
   })
 })
 

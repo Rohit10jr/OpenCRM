@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { describeSla } from './sla'
 
 /**
@@ -39,7 +40,7 @@ export function SlaSection({
     retry: false,
   })
 
-  const response = describeSla(doc)
+  const response = describeSla(doc, useDateSettings())
   const communicationStatus = String(doc.communication_status ?? '')
 
   return (

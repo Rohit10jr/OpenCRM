@@ -32,7 +32,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
 import { useCrmSettings } from '@/components/layout/useShellData'
-import { formatDate, timeAgo } from '@/lib/format'
+import { formatDate, prettyDate } from '@/lib/dates'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { callStatus } from '@/list/cellValues'
 import { CallLogModal, NoteModal, TaskModal } from './activityModals'
 import { callDetailRows, linkedName, offersCreateLead, type CallDetailRow } from './activityTabs'
@@ -279,7 +280,8 @@ function DetailValue({ row, onNote, onTask }: { row: CallDetailRow; onNote: () =
 /** `timestampCell`: the exact date, or the relative one when FCRM Settings says Exact; the same as its tooltip. */
 function CreationValue({ date }: { date: unknown }) {
   const settings = useCrmSettings()
-  const label = settings.data?.crm_timeline_timestamp_format === 'Exact' ? timeAgo(date) : formatDate(date, true)
+  const dates = useDateSettings()
+  const label = settings.data?.crm_timeline_timestamp_format === 'Exact' ? prettyDate(date) : formatDate(date, dates)
   return (
     <Tooltip text={label}>
       <div>{label}</div>
