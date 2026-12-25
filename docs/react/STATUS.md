@@ -1,9 +1,19 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 21 Dec 2026, after `react/gaps-1` (Unit 9, the gap list). **Every unit written out in the plan, 0 to 9, is now built and open as 40 stacked pull requests; the plan says the session stops here, and you put the gap list in order. Nothing is merged.**
+Rewritten after every milestone. Last update: 26 Dec 2026, after `react/dates-1`. **Every unit written out in the plan, 0 to 9, is built and open as 40 stacked pull requests; a 41st, `react/dates-1`, answers the one finding of the outside review (Codex, 25 Dec) that was still present. Nothing is merged.**
 
-**What to read first:** `docs/react/GAPS.md` (what React still lacks, with a size for each: 34
-gaps besides the known large features, 24 small, 8 medium, 2 large), then the decisions below
+**The outside review (Codex, 25 Dec 2026)** read all 40 pull requests: 17 passed, 23 had
+findings, none rated high. Each finding is a real fault of the pull request it names; all but
+one were already corrected by a later pull request of the same stack (the unit reviews' fixes
+and Unit 8), which the review itself records and which was spot-checked in the code at
+`react/gaps-1`. The one still present (found on #203: the system's Date Format and Time Format
+and the user's Time Zone were saved and never used; GAPS R17 and R18) is built in
+`react/dates-1`. **Chosen without you:** GAPS had left open whether date boxes should be the
+Vue app's kind (a text box in the system's format with a calendar) or the browser's own; the
+Vue kind was built, as the reference. Say so if you want the browser's own instead.
+
+**What to read first:** `docs/react/GAPS.md` (what React still lacks, with a size for each: 31
+gaps besides the known large features, 23 small, 6 medium, 2 large), then the decisions below
 (1 to 8, 10 and 11 are open; 9 is decided and built), then `docs/react/OWNER_TASKS.md` (seven
 things only you can try). After that the next step is yours: the order of the pull requests'
 review and merge, and which gaps or large features come first (PLAN, "Unit 10 and after").
@@ -295,6 +305,7 @@ whether to hide them.
 | 38 | #217 `react/permissions-5` | `react/permissions-4` | Unit 8: settings and the shell. Remove on Users only where the backend allows it; Add Account for a System Manager; email templates read-only for everyone else; assignment rules a read-only list for a Sales Manager; refusals on the settings pages through the shared helper; the `permissions-settings` browser group | open |
 | 39 | #218 `react/permissions-6` | `react/permissions-5` | Unit 8: the unit review's fixes. Only a refusal locks a record; uploads from the composer and comment box follow write; backend sentences as plain text keep what is not a tag; a template opened read-only is read-only throughout; empty states invite an add only where it is offered; VUE_DIVERGENCES 76 | open |
 | 40 | #219 `react/gaps-1` | `react/permissions-6` | Unit 9: the gap list, `docs/react/GAPS.md` (what React still lacks against the Vue app as it is now, with sizes; the backend addresses only Vue calls; what Vue changed since 24 Aug 2026); stale entries of VUE_DIVERGENCES corrected. No screen changed | open |
+| 41 | #220 `react/dates-1` | `react/gaps-1` | After the outside review: dates and times follow the system's Date Format and Time Format and the user's Time Zone (GAPS R17, R18), with date, date-and-time and time boxes of the Vue kind (R8) in forms, the side panel, grids, filters, quick filters, Bulk Edit, the call panel, the dashboard range and SLA policy dates | open |
 
 ## What is verified, and as which user
 
@@ -454,10 +465,23 @@ whether to hide them.
 | `permissions-6` | A template opened read-only: fields disabled, no editor toolbar, nothing can be typed (browser script) | not applicable | verified | verified |
 | `permissions-6` | Email Accounts' empty state reads "No Email Accounts Found" only where Add Account is not offered | not applicable | verified | does not see the page |
 | `permissions-6` | The full browser script at the last commit, run by the supervisor: 497 / 455 / 422 steps, none failed | verified | verified | verified |
+| `dates-1` | Browser group `dates` (browser in Kolkata, user in New York, system UTC, formats changed): a task's due time in the list and its dialog; saving untouched keeps the stored instant; picking and typing store the right instant; a deal's Closed Date in the side panel and Data tab without a day's shift; `between`, `=` and a quick filter; the defaults after everything is put back | verified | verified | verified |
+| `dates-1` | By hand: Time Zone set in Preferences (Auckland) and formats `dd.mm.yyyy`, `HH:mm` set in Settings; list, timeline, Notes, Call Logs and Tasks tooltips in the user's zone; the task box shows and stores the right instant when typed; calendar's previous, next, Now and Clear by mouse and by keyboard; a `between` filter; everything put back | verified | verified | verified |
+| `dates-1` | By hand: a format saved in Settings shows in an open app without a reload; a deal's Closed Date typed, stored as that day, shown the same after a reload | verified | not tried | not tried |
+| `dates-1` | The full browser script at the last commit, run by the supervisor: 511 / 468 / 435 steps, none failed | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
 ## What is not verified
+
+**`react/dates-1`:** not seen in a browser, unit tests only: the Time field and date cells in
+a grid (no layout here has one), a system zone other than UTC, a 12-hour Time Format, and the
+two clock-change hours. No picture shows the Tasks list's time in full (the column cuts it;
+the tooltip was read by hand). In the calendar, Tab from the box leaves it; the calendar is
+reached with the Down arrow. As in Vue: a `between` filter's days are the system zone's days,
+and the dashboard's "Last 7/30/90 Days" count the browser's days. Entry 77's sentence on how
+the Vue app reads `backend_v2`'s times comes from reading frappe-ui, not from running Vue.
+The unit-style review by a fresh reviewer was not run for this single milestone.
 
 - In the shell, with unit tests only because the seed gives nothing to show: Public and
   Pinned views in the sidebar, the unread badge, a brand logo or name, Clear Demo Data, Help
