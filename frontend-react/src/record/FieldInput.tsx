@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RichTextEditor } from '@/components/RichText'
 import { useBootValues } from '@/components/layout/useShellData'
+import { DatePicker, DateTimePicker, TimePicker } from '@/components/ui/datePickers'
 import { Input } from '@/components/ui/input'
 import { Avatar, Checkbox } from '@/components/ui/primitives'
 import { useUsers } from '@/list/useLookups'
-import { toLocalInput } from '@/lib/format'
 import { flt, formattedCurrency, formattedFloat, formattedPercent, type Sysdefaults } from '@/lib/numberFormat'
 import { cn } from '@/lib/utils'
 import { isSearchable } from '@/api/routes'
@@ -42,6 +42,14 @@ export function FieldInput({
   doc?: Record<string, unknown>
 }) {
   const readOnly = disabled || Boolean(field.read_only)
+  const picker = {
+    value,
+    onCommit,
+    disabled: readOnly,
+    ariaLabel: field.label,
+    placeholder: field.placeholder || undefined,
+    className: 'border-transparent bg-transparent hover:border-outline-gray-2 focus:border-outline-gray-2',
+  }
 
   switch (field.fieldtype) {
     // A checkbox, as `SidePanelLayout.vue` and `Field.vue` draw it; a click that leaves the
@@ -74,28 +82,13 @@ export function FieldInput({
       )
 
     case 'Date':
-      return (
-        <TextLike
-          field={field}
-          type="date"
-          // The API returns `2026-08-24`; `<input type="date">` wants exactly that, but a
-          // Datetime field arrives with a time part that would make the input blank.
-          value={String(value ?? '').slice(0, 10)}
-          onCommit={onCommit}
-          disabled={readOnly}
-        />
-      )
+      return <DatePicker {...picker} />
 
     case 'Datetime':
-      return (
-        <TextLike
-          field={field}
-          type="datetime-local"
-          value={toLocalInput(value)}
-          onCommit={(next) => onCommit(next ? new Date(next).toISOString() : null)}
-          disabled={readOnly}
-        />
-      )
+      return <DateTimePicker {...picker} />
+
+    case 'Time':
+      return <TimePicker {...picker} />
 
     // `SidePanelLayout.vue` and `Field.vue`: a `FormattedInput` showing the formatted value
     // (focused too, all of it selected); what is typed is read with `flt`.

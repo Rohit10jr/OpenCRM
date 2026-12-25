@@ -13,8 +13,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { DatePicker } from '@/components/ui/datePickers'
 import { Input } from '@/components/ui/input'
 import { Avatar, Checkbox, Dialog, DialogContent, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/components/ui/primitives'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { LinkCombobox } from '@/record/LinkCombobox'
 import {
   BULK_ACTION_LABELS,
@@ -177,6 +179,7 @@ function BulkEditDialog({
   })
   const [field, setField] = useState<(DocField & { label: string; value: string }) | null>(null)
   const [value, setValue] = useState('')
+  const dates = useDateSettings()
 
   const update = useMutation({
     mutationFn: () =>
@@ -184,7 +187,7 @@ function BulkEditDialog({
         doctype,
         docnames: selected,
         action: 'update',
-        data: { [field?.fieldname ?? '']: bulkEditValue(field?.fieldtype ?? '', value) },
+        data: { [field?.fieldname ?? '']: bulkEditValue(field?.fieldtype ?? '', value, dates) },
       }),
     onSuccess: (answer) => {
       // Records the server would not update come back by name; Vue reads no answer.
@@ -270,7 +273,7 @@ function ValueInput({
     return <Input data-testid="bulk-edit-value" type="number" value={value} onChange={(event) => onChange(event.target.value)} />
   }
   if (fieldtype === 'Date' || fieldtype === 'Datetime') {
-    return <Input data-testid="bulk-edit-value" type="date" value={value} onChange={(event) => onChange(event.target.value)} />
+    return <DatePicker testId="bulk-edit-value" value={value} onCommit={(next) => onChange(next ?? '')} />
   }
   if (fieldtype === 'Text Editor') {
     return <RichTextEditor value={value} onChange={onChange} />

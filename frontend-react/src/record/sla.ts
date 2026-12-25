@@ -1,4 +1,5 @@
-import { formatDate, prettyDate, type DateSettings } from '@/lib/dates'
+// By path: the browser script's `records-deal` group imports this file with node alone.
+import { formatDate, prettyDate, type DateSettings } from '../lib/dates.ts'
 
 /**
  * What `SLASection.vue` shows, as functions of the record and the time: the row's label, the

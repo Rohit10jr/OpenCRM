@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRange, formatter, getLastXDays, orderRange, parseDateRange, periodParams } from './dateRange'
+import { formatRange, formatter, getLastXDays, parseDateRange, periodParams } from './dateRange'
 
 const TODAY = new Date(2026, 11, 14)
 
@@ -26,10 +26,5 @@ describe('the dashboard period (utils/dashboard.ts)', () => {
     expect(formatRange('2026-11-01', TODAY)).toBe('Nov 1')
     expect(formatRange('2025-11-01', TODAY)).toBe('Nov 1, 2025')
     expect(formatter(['2026-11-01', '2026-11-30'], TODAY)).toBe('Nov 1 to Nov 30')
-  })
-
-  it('puts the earlier day first', () => {
-    expect(orderRange('2026-12-10', '2026-12-01')).toEqual(['2026-12-01', '2026-12-10'])
-    expect(orderRange('2026-12-01', '2026-12-10')).toEqual(['2026-12-01', '2026-12-10'])
   })
 })

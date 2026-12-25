@@ -15,6 +15,7 @@
  * no provider is called. Every record is removed at the end.
  */
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
+import { bootDates, instantIn } from '../dates-data.mjs'
 import { apiSession } from '../leads-data.mjs'
 import { CALL_PREFIX } from '../pages-data.mjs'
 
@@ -109,19 +110,6 @@ export async function run(ctx) {
     const select = await inDialog(fieldname, 'select')
     await select.select(value)
   }
-  /** A `datetime-local` box: the value set as typing would, then the box left so it commits. */
-  const dateTimeField = (fieldname, value) =>
-    page.evaluate(
-      (f, v) => {
-        const input = [...document.querySelectorAll('[role="dialog"]')].pop().querySelector(`[data-field="${f}"] input`)
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, v)
-        input.dispatchEvent(new Event('input', { bubbles: true }))
-        input.focus()
-        input.blur()
-      },
-      fieldname,
-      value,
-    )
   /** The editor of a Text Editor field: plain words, then bold ones. */
   const writeRich = async (fieldname, plain, bold) => {
     const editor = await inDialog(fieldname, '.ProseMirror')
@@ -286,7 +274,7 @@ export async function run(ctx) {
       await writeRich('description', `${tag} description `, 'in bold')
       await selectField('priority', 'High')
       await selectField('status', 'Todo')
-      await dateTimeField('due_date', '2026-12-21T15:45')
+      await typeField('due_date', '2026-12-21 15:45')
       await pickUser('assigned_to', isAdmin ? 'Admin' : user.username.split('@')[0], records.meFull ?? me)
       await sleep(300)
       await shot(page, 'lead-task-modal')
@@ -303,7 +291,7 @@ export async function run(ctx) {
         if (stored[field] !== value) throw new Error(`${field} stored as ${JSON.stringify(stored[field])}`)
       }
       if (!/<strong>in bold<\/strong>/.test(stored.description)) throw new Error(`description stored as ${stored.description}`)
-      if (new Date(stored.due_date).getTime() !== new Date(2026, 11, 21, 15, 45).getTime()) throw new Error(`due stored as ${stored.due_date}`)
+      if (new Date(stored.due_date).getTime() !== instantIn((await bootDates(mine)).user, '2026-12-21 15:45')) throw new Error(`due stored as ${stored.due_date}`)
       records.task = row.name
       console.log(`        task ${row.name}: ${JSON.stringify(row)}`)
       await dismissToasts()

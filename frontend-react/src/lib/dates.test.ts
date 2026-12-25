@@ -4,11 +4,14 @@ import {
   addMonths,
   commitDate,
   commitDateTime,
+  commitRange,
   commitTime,
   datePattern,
+  dayForKey,
   dateSettings,
   formatDate,
   formatField,
+  formatRangeText,
   instantOf,
   monthDays,
   parseDate,
@@ -19,6 +22,8 @@ import {
   pickTime,
   prettyDate,
   readInstant,
+  timeOptionAt,
+  TIME_OPTIONS,
   today,
   wallOf,
   type DateSettings,
@@ -219,6 +224,17 @@ describe('what a control commits', () => {
     expect(commitTime('3pm', null, s)).toBe('15:00:00')
   })
 
+  it('a range once both ends are read', () => {
+    const range = ['2026-12-01', '2026-12-05'] as const
+    expect(formatRangeText(range, s)).toBe('01/12/2026 to 05/12/2026')
+    expect(formatRangeText(['2026-12-01', ''], s)).toBe('')
+    expect(commitRange('01/12/2026 to 05/12/2026', range, s)).toBeUndefined()
+    expect(commitRange('01/12/2026 to 06/12/2026', range, s)).toEqual(['2026-12-01', '2026-12-06'])
+    expect(commitRange('01/12/2026 to', range, s)).toBeUndefined()
+    expect(commitRange('', range, s)).toBeNull()
+    expect(commitRange('', ['', ''], s)).toBeUndefined()
+  })
+
   it("the instant of the typed wall clock in the user's zone, summer and winter", () => {
     expect(commitDateTime('14/12/2026 09:00', value, s)).toBe('2026-12-14T14:00:00.000Z')
     expect(commitDateTime('14/07/2026 09:00', value, s)).toBe('2026-07-14T13:00:00.000Z')
@@ -256,6 +272,23 @@ describe('the calendar', () => {
     expect(addMonths('2026-01-31', 1)).toBe('2026-02-28')
     expect(addMonths('2026-01-15', -1)).toBe('2025-12-15')
     expect(addMonths('2026-12-31', 12)).toBe('2027-12-31')
+  })
+
+  it('moves by the keys frappe-ui moves by', () => {
+    const from = '2026-12-16' // a Wednesday
+    expect(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].map((key) => dayForKey(from, key, false))).toEqual([
+      '2026-12-15', '2026-12-17', '2026-12-09', '2026-12-23',
+    ])
+    expect(['Home', 'End'].map((key) => dayForKey(from, key, false))).toEqual(['2026-12-13', '2026-12-19'])
+    expect(['PageUp', 'PageDown'].map((key) => dayForKey(from, key, false))).toEqual(['2026-11-16', '2027-01-16'])
+    expect(['PageUp', 'PageDown'].map((key) => dayForKey(from, key, true))).toEqual(['2025-12-16', '2027-12-16'])
+    expect(dayForKey(from, 'a', false)).toBeNull()
+  })
+
+  it('opens the time list at the quarter hour at or before the time', () => {
+    expect(TIME_OPTIONS[timeOptionAt({ hour: 15, minute: 37, second: 0 })]).toBe('15:30')
+    expect(TIME_OPTIONS[timeOptionAt({ hour: 0, minute: 0, second: 0 })]).toBe('00:00')
+    expect(TIME_OPTIONS).toHaveLength(96)
   })
 
   it("today is the user's", () => {

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { GripVertical, SquarePen } from 'lucide-react'
 import { callGet } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { DatePicker, DateTimePicker, TimePicker } from '@/components/ui/datePickers'
 import { Input } from '@/components/ui/input'
 import { Checkbox, Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
 import { formatField, isDateField } from '@/lib/dates'
@@ -329,7 +330,20 @@ function Cell({
       />
     )
   }
+  const picker = {
+    value,
+    onCommit: onChange,
+    ariaLabel: field.label,
+    placeholder: field.placeholder || field.label,
+    className: 'h-9 rounded-none border-0 bg-transparent focus:ring-1 focus:ring-outline-gray-3',
+  }
   switch (field.fieldtype) {
+    case 'Date':
+      return <DatePicker {...picker} />
+    case 'Datetime':
+      return <DateTimePicker {...picker} />
+    case 'Time':
+      return <TimePicker {...picker} />
     case 'Link':
       return (
         <LinkCombobox

@@ -12,8 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
-import { Avatar, Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives'
+import { DateRangePicker } from '@/components/ui/datePickers'
+import { Avatar } from '@/components/ui/primitives'
 import type { DashboardItem } from '@/dashboard/charts'
 import { DashboardGrid } from '@/dashboard/DashboardGrid'
 import {
@@ -21,7 +21,6 @@ import {
   PRESETS,
   formatter,
   getLastXDays,
-  orderRange,
   periodParams,
   type DashboardPeriod,
 } from '@/dashboard/dateRange'
@@ -56,7 +55,6 @@ export function DashboardPage() {
   const [period, setPeriod] = useState<DashboardPeriod>(() => getLastXDays(30))
   const [user, setUser] = useState<string>('')
   const [applied, setApplied] = useState<{ period: DashboardPeriod; user: string }>(() => ({ period, user }))
-  const [customOpen, setCustomOpen] = useState(false)
   const [editing, setEditing] = useState(false)
 
   const params = { ...periodParams(applied.period), ...(applied.user ? { user: applied.user } : {}) }
@@ -76,20 +74,17 @@ export function DashboardPage() {
     const next = getLastXDays(days)
     setPreset(label)
     setPeriod(next)
-    setCustomOpen(false)
     reload({ period: next, user })
   }
 
   const chooseCustom = () => {
     setPreset('Custom Range')
     setPeriod(null)
-    setCustomOpen(true)
   }
 
   const commitCustom = (range: [string, string]) => {
     setPeriod(range)
     setPreset(formatter(range))
-    setCustomOpen(false)
     reload({ period: range, user })
   }
 
@@ -143,7 +138,7 @@ export function DashboardPage() {
 
       <div className="flex items-center gap-4 p-5 pb-2">
         {preset === 'Custom Range' ? (
-          <CustomRange open={customOpen} onOpenChange={setCustomOpen} onCommit={commitCustom} />
+          <CustomRange onCommit={commitCustom} />
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -206,44 +201,18 @@ export function DashboardPage() {
   )
 }
 
-/**
- * The custom range: Vue's `DateRangePicker`, which opens as soon as Custom Range is chosen and
- * sends the range once both ends are set. Here the two ends are the browser's date inputs.
- */
-function CustomRange({
-  open,
-  onOpenChange,
-  onCommit,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onCommit: (range: [string, string]) => void
-}) {
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const change = (nextFrom: string, nextTo: string) => {
-    setFrom(nextFrom)
-    setTo(nextTo)
-    if (nextFrom && nextTo) onCommit(orderRange(nextFrom, nextTo))
-  }
+/** The custom range (`DateRangePicker`), open as soon as Custom Range is chosen. */
+function CustomRange({ onCommit }: { onCommit: (range: [string, string]) => void }) {
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" className="w-48 justify-start font-normal text-ink-gray-4" data-testid="dashboard-custom-range">
-          <Calendar className="h-4 w-4 text-ink-gray-5" />
-          Period
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-64 space-y-2" data-testid="dashboard-custom-range-picker">
-        <label className="block text-xs text-ink-gray-5">
-          From
-          <Input type="date" aria-label="From" value={from} onChange={(event) => change(event.target.value, to)} />
-        </label>
-        <label className="block text-xs text-ink-gray-5">
-          To
-          <Input type="date" aria-label="To" value={to} onChange={(event) => change(from, event.target.value)} />
-        </label>
-      </PopoverContent>
-    </Popover>
+    <DateRangePicker
+      startOpen
+      ariaLabel="Period"
+      placeholder="Period"
+      testId="dashboard-custom-range"
+      wrapperClassName="w-48"
+      icon={<Calendar className="h-4 w-4 text-ink-gray-5" />}
+      value={['', '']}
+      onCommit={(range) => range && onCommit(range)}
+    />
   )
 }

@@ -371,8 +371,35 @@ export function monthDays(iso: string): string[] {
   return Array.from({ length: 42 }, (_, index) => addDays(start, index))
 }
 
+/** The day a key moves to from another in the calendar; null for a key that does not move. */
+export function dayForKey(iso: string, key: string, shift: boolean): string | null {
+  switch (key) {
+    case 'ArrowLeft':
+      return addDays(iso, -1)
+    case 'ArrowRight':
+      return addDays(iso, 1)
+    case 'ArrowUp':
+      return addDays(iso, -7)
+    case 'ArrowDown':
+      return addDays(iso, 7)
+    case 'Home':
+      return addDays(iso, -weekdayOf(iso))
+    case 'End':
+      return addDays(iso, 6 - weekdayOf(iso))
+    case 'PageUp':
+      return addMonths(iso, shift ? -12 : -1)
+    case 'PageDown':
+      return addMonths(iso, shift ? 12 : 1)
+    default:
+      return null
+  }
+}
+
 /** The time list's rows: every quarter of an hour, as `HH:mm`. */
 export const TIME_OPTIONS = Array.from({ length: 96 }, (_, index) => `${pad(Math.floor(index / 4))}:${pad((index % 4) * 15)}`)
+
+/** The last row of the list at or before a time: where the list opens. */
+export const timeOptionAt = (clock: Clock) => clock.hour * 4 + Math.floor(clock.minute / 15)
 
 // ---------------------------------------------------------------------------------------------
 // What a control commits
@@ -401,6 +428,22 @@ export function commitTime(text: string, value: unknown, settings: DateSettings)
   if (text.trim() === formatField('Time', value, settings)) return undefined
   const clock = parseTime(text)
   return clock ? `${pad(clock.hour)}:${pad(clock.minute)}:${pad(clock.second)}` : undefined
+}
+
+/** A range's text; nothing until both ends are set. */
+export const formatRangeText = (range: readonly [string, string], settings: DateSettings) =>
+  range[0] && range[1]
+    ? `${formatField('Date', range[0], settings)} to ${formatField('Date', range[1], settings)}`
+    : ''
+
+export function commitRange(
+  text: string,
+  value: readonly [string, string],
+  settings: DateSettings,
+): [string, string] | null | undefined {
+  if (!text.trim()) return value[0] || value[1] ? null : undefined
+  const next = parseRange(text, settings)
+  return !next || (next[0] === value[0] && next[1] === value[1]) ? undefined : next
 }
 
 export function commitDateTime(

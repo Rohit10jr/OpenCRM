@@ -3,9 +3,12 @@ import { Filter as FilterIcon, Plus, X } from 'lucide-react'
 import { isSearchable } from '@/api/routes'
 import type { DocField } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { DatePicker, DateRangePicker, DateTimePicker } from '@/components/ui/datePickers'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/components/ui/primitives'
 import { LinkCombobox } from '@/record/LinkCombobox'
+import { formatField, formatRangeText } from '@/lib/dates'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { cn } from '@/lib/utils'
 import { FieldPicker } from './FieldPicker'
 import {
@@ -209,6 +212,9 @@ function FilterValue({
 }) {
   const control = valueControl(field.fieldtype, operator)
   const placeholder = placeholderFor(field.fieldtype, operator)
+  const dates = useDateSettings()
+  // Vue's `01/01/2022`, in the format the box reads.
+  const dayPlaceholder = formatField('Date', '2022-01-01', dates)
 
   switch (control) {
     case 'is':
@@ -245,18 +251,32 @@ function FilterValue({
     case 'number':
       return <CommitInput type="number" value={value} placeholder={placeholder} onCommit={onCommit} />
     case 'date-range': {
-      const [from = '', to = ''] = value ? value.split(',') : []
+      // A pair with a time in it (a stored view's) is shown as its two days.
+      const [from = '', to = ''] = value.split(',').map((end) => end.trim().slice(0, 10))
       return (
-        <div className="flex items-center gap-1">
-          <CommitInput type="date" value={from} onCommit={(next) => onCommit(`${next},${to}`)} />
-          <CommitInput type="date" value={to} onCommit={(next) => onCommit(`${from},${next}`)} />
-        </div>
+        <DateRangePicker
+          ariaLabel="Value"
+          wrapperClassName="min-w-[220px]"
+          placeholder={formatRangeText(['2022-01-01', '2022-01-31'], dates)}
+          value={[from, to]}
+          onCommit={(range) => onCommit(range ? range.join(',') : '')}
+        />
       )
     }
     case 'date':
-      return <CommitInput type="date" value={value} placeholder={placeholder} onCommit={onCommit} />
+      return (
+        <DatePicker ariaLabel="Value" placeholder={dayPlaceholder} value={value} onCommit={(next) => onCommit(next ?? '')} />
+      )
     case 'datetime':
-      return <CommitInput type="datetime-local" value={value} placeholder={placeholder} onCommit={onCommit} />
+      return (
+        <DateTimePicker
+          ariaLabel="Value"
+          wire="system"
+          placeholder={dayPlaceholder}
+          value={value}
+          onCommit={(next) => onCommit(next ?? '')}
+        />
+      )
     default:
       return <CommitInput value={value} placeholder={placeholder} onCommit={onCommit} />
   }
