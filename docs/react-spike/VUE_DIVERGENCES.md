@@ -1703,11 +1703,13 @@ days.
 
 **Us:** *Diverge, small* (`react/dates-1`).
 
-## 78. The browser tab reads "OpenCRM"
+## 78. The app calls itself "OpenCRM"
 
 **Where:** `frontend-react/index.html`; Vue: `frontend/index.html`, whose title is "Frappe CRM".
 
-The tab's title is the port's own name (owner, 26 Dec 2026). The About dialog's "Based on Frappe
+The tab's title is the port's own name (owner, 26 Dec 2026), and the same name, written as one
+word, is in the sign-in title, the invitation page, the Getting started panel, the no-permission
+page and the About dialog. The About dialog's "Based on Frappe
 CRM" link stays: it names the project this one is ported from and leads to it. `frappecrm` in the
 onboarding code is the key `backend_v2` stores the checklist under, not a name a user sees.
 

@@ -238,7 +238,7 @@ export async function run(ctx) {
       if ((await panelHeading()) !== 'Getting started') throw new Error(`the panel's heading reads "${await panelHeading()}"`)
       const text = await page.$eval(panel, (el) => el.innerText)
       const percent = Math.floor((1 / total) * 100)
-      for (const want of ['Welcome to Open CRM', `1/${total} steps completed`, `${percent}% completed`, 'Reset all', 'Skip all', 'Help centre']) {
+      for (const want of ['Welcome to OpenCRM', `1/${total} steps completed`, `${percent}% completed`, 'Reset all', 'Skip all', 'Help centre']) {
         if (!text.includes(want)) throw new Error(`the panel lacks "${want}": ${text}`)
       }
       if ((await bannerCount()) !== `1/${total} steps`) throw new Error(`the banner reads ${await bannerCount()}`)
@@ -559,7 +559,7 @@ async function noCrmRole(ctx) {
       await other.click('button[type="submit"]')
       await other.waitForFunction(() => location.pathname === '/not-permitted' && document.body.innerText.includes('Access Denied'), { timeout: 20000 })
       const text = await other.evaluate(() => document.body.innerText)
-      for (const want of ['You do not have enough permissions to access Open CRM.', 'Login with Different Account']) {
+      for (const want of ['You do not have enough permissions to access OpenCRM.', 'Login with Different Account']) {
         if (!text.includes(want)) throw new Error(`the page reads ${text}`)
       }
       if (await other.$('aside')) throw new Error('the sidebar is drawn')

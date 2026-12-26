@@ -24,7 +24,7 @@ export function NotPermittedPage() {
         <h1 className="text-4xl font-semibold text-ink-gray-5">Access Denied</h1>
         <div className="my-[15px] w-full border-t border-outline-gray-1" />
         <p className="text-base text-ink-gray-4">
-          You do not have enough permissions to access Open CRM. Please contact your
+          You do not have enough permissions to access OpenCRM. Please contact your
           administrator if you believe this is an error.
         </p>
         <Button className="mt-5 w-full" variant="solid" onClick={() => void logout()}>

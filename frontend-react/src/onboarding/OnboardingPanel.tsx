@@ -151,7 +151,7 @@ function OnboardingSteps({ onboarding }: { onboarding: ReturnType<typeof useOnbo
     <>
       <div className="mb-7 mt-4 flex flex-col items-center justify-center gap-1">
         <CRMLogo className="mb-4 size-10 rounded" />
-        <div className="text-base font-medium">Welcome to Open CRM</div>
+        <div className="text-base font-medium">Welcome to OpenCRM</div>
         <div className="text-base font-normal" data-testid="onboarding-count">
           {`${stepsCompleted}/${totalSteps} steps completed`}
         </div>

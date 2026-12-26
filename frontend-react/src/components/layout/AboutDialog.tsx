@@ -25,7 +25,7 @@ export function AboutDialog({
         <div className="flex flex-col items-center">
           <CRMLogo className="mb-3 size-12" />
           <DialogPrimitive.Title asChild>
-            <h3 className="text-2xl font-semibold text-ink-gray-9">Open CRM</h3>
+            <h3 className="text-2xl font-semibold text-ink-gray-9">OpenCRM</h3>
           </DialogPrimitive.Title>
         </div>
         <hr className="mx-2 my-3 border-t border-outline-gray-1" />
@@ -48,7 +48,7 @@ export function AboutDialog({
           © Frappe Technologies Pvt. Ltd. and contributors
         </p>
         <p className="mt-1 px-2 text-sm text-ink-gray-6">
-          Open CRM port © 2026 Rohit10jr and contributors
+          OpenCRM port © 2026 Rohit10jr and contributors
         </p>
       </DialogContent>
     </Dialog>

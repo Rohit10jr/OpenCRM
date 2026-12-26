@@ -69,7 +69,7 @@ export function AcceptInvitationPage() {
   }, [key, acceptTokens, navigate])
 
   return (
-    <AuthLayout title="Joining Open CRM" subtitle={loading ? 'One moment…' : ''}>
+    <AuthLayout title="Joining OpenCRM" subtitle={loading ? 'One moment…' : ''}>
       <div className="text-center">
         {loading ? (
           <Loader2 className="mx-auto h-6 w-6 animate-spin text-ink-gray-5" />
