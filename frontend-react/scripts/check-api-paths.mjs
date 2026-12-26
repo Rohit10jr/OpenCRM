@@ -30,7 +30,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { transformWithEsbuild } from 'vite'
+import { transformWithOxc } from 'vite'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = path.join(ROOT, 'src')
@@ -103,10 +103,7 @@ const served = JSON.parse(snapshotText).routes.map((route) => ({
 
 /** `routes.ts` imports nothing, so its types stripped it runs as plain JavaScript. */
 async function loadTable() {
-  const { code } = await transformWithEsbuild(readFileSync(TABLE, 'utf8'), TABLE, {
-    loader: 'ts',
-    format: 'esm',
-  })
+  const { code } = await transformWithOxc(readFileSync(TABLE, 'utf8'), TABLE, { lang: 'ts' })
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 }
 
