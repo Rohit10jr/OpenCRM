@@ -55,10 +55,11 @@ import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
 import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
 import { LinkedRecords, NoteRow, TaskRow } from './LinkedRecords'
-import { anyCallIntegration, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
+import { anyCallIntegration, imageFileError, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
 import { SidePanel, type LinkActions } from './SidePanel'
 import { SlaSection } from './SlaSection'
-import { StatusChange } from './StatusChange'
+import { LostReasonDialog, StatusChange } from './StatusChange'
+import { statusChangeStep } from './statusChange'
 import { useRecord } from './useRecord'
 import { WhatsAppTab } from './WhatsAppTab'
 
@@ -187,19 +188,32 @@ export function RecordScreen({
     })
   }
 
+  /** A change waiting on the Lost Reason dialog, with what to run once it is saved. */
+  const [losing, setLosing] = useState<{ changes: Record<string, unknown>; onSaved?: () => void } | null>(null)
+
   /**
-   * `triggerStatusChange`: on a deal the new status's probability is read and saved with it
-   * (`forecasting.ts`); a failed read saves nothing, as the script's error stops Vue's save.
+   * `triggerStatusChange` and `beforeStatusChange`: a change made in the header, the side panel
+   * or the Data tab. One that carries a status reads, on a deal, the new status's probability
+   * and saves it with it (`forecasting.ts`; a failed read saves nothing, as the script's error
+   * stops Vue's save); a Lost status with no lost reason opens the Lost Reason dialog first
+   * (`statusChange.ts`). Any other change is saved.
    */
-  function changeStatus(patch: Record<string, unknown>) {
-    void withStatusProbability(doctype, patch, (value) =>
+  function applyChanges(changes: Record<string, unknown>, onSaved?: () => void) {
+    if (!Object.hasOwn(changes, 'status')) return saveFields(changes, onSaved)
+    void withStatusProbability(doctype, changes, (value) =>
       callGet<{ probability?: unknown }>('frappe.client.get_value', {
         doctype: 'CRM Deal Status',
         fieldname: 'probability',
         filters: { name: value },
       }).then((row) => row?.probability),
     )
-      .then((changes) => saveFields(changes))
+      .then((patched) => {
+        if (statusChangeStep(patched, (value) => getStatus(value)?.type, doc ?? {}) === 'ask-lost-reason') {
+          setLosing({ changes: patched, onSaved })
+        } else {
+          saveFields(patched, onSaved)
+        }
+      })
       .catch((error) => toast.error(errorMessage(error)))
   }
 
@@ -218,7 +232,7 @@ export function RecordScreen({
         .catch((error) => toast.error(errorMessage(error)))
       return
     }
-    saveFields({ [fieldname]: value })
+    applyChanges({ [fieldname]: value })
   }
 
   /** `Deal.vue`'s `getParsedSections`: Organization offers Create New and opens the organization. */
@@ -276,13 +290,10 @@ export function RecordScreen({
             />
             {statusDoctype && status ? (
               <StatusChange
-                doctype={doctype}
                 statuses={statuses}
                 current={status}
                 colour={getStatus(status)?.color}
-                lostReason={doc.lost_reason as string | null}
-                lostNotes={doc.lost_notes as string | null}
-                onChange={changeStatus}
+                onChange={(patch) => applyChanges(patch)}
               />
             ) : null}
             {convertToDeal ? (
@@ -338,7 +349,7 @@ export function RecordScreen({
                   record={record}
                   onNewEmail={() => setBox('email')}
                   onNewComment={() => setBox('comment')}
-                  onSaveData={saveFields}
+                  onSaveData={applyChanges}
                   reloadTimeline={reloadTimeline}
                 />
               ) : profile === 'contact' ? (
@@ -443,6 +454,18 @@ export function RecordScreen({
             initial: () => ({ ...organizationModal.initial?.(), organization_name: newOrganization ?? '' }),
           }}
           onCreated={(organization) => saveFields({ organization })}
+        />
+      ) : null}
+      {losing && doc ? (
+        <LostReasonDialog
+          doctype={doctype}
+          initialReason={String({ ...doc, ...losing.changes }.lost_reason ?? '')}
+          initialNotes={String({ ...doc, ...losing.changes }.lost_notes ?? '')}
+          onCancel={() => setLosing(null)}
+          onSave={(patch) => {
+            saveFields({ ...losing.changes, ...patch }, losing.onSaved)
+            setLosing(null)
+          }}
         />
       ) : null}
       {convertToDeal && doc ? (
@@ -601,7 +624,8 @@ function ActivityHeader({
 
 /**
  * `CommunicationArea.vue`: Reply and Comment under the timeline, each opening its box (one at a
- * time); a box that sends closes and the timeline reloads.
+ * time); a box that sends closes and the timeline reloads. The comment box stays mounted while
+ * closed (`v-show`), so its text survives closing it, and a refused send.
  */
 function CommunicationArea({
   doctype,
@@ -649,17 +673,15 @@ function CommunicationArea({
           }}
         />
       ) : null}
-      {box === 'comment' ? (
+      <div hidden={box !== 'comment'}>
         <CommentBox
+          key={`${doctype}:${name}`}
           doctype={doctype}
           name={name}
-          onSent={() => {
-            onBox(null)
-            onSent()
-          }}
-          onDiscard={() => onBox(null)}
+          onClose={() => onBox(null)}
+          onSent={onSent}
         />
-      ) : null}
+      </div>
     </div>
   )
 }
@@ -744,11 +766,8 @@ function RecordProfile({
   }
 
   async function uploadImage(file: File) {
-    const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-    if (!['png', 'jpg', 'jpeg', 'gif', 'svg', 'bmp', 'webp', 'ico'].includes(extension)) {
-      toast.error('Only image files are allowed')
-      return
-    }
+    const problem = imageFileError(file.name)
+    if (problem) return void toast.error(problem)
     setUploading(true)
     try {
       // `Lead.vue`'s `FileUploader` changes nothing: private, folder Home, as on a contact.

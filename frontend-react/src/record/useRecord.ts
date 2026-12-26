@@ -5,7 +5,7 @@ import { call, callEnvelope, callGet } from '@/api/client'
 import { useDoc } from '@/api/hooks'
 import { keys } from '@/api/queryKeys'
 import { useCrmSettings } from '@/components/layout/useShellData'
-import { loadErrorToast, missingMandatory, saveErrorToasts, type MetaField } from './recordState'
+import { loadErrorToast, missingMandatory, restoreRefusedFields, saveErrorToasts, type MetaField } from './recordState'
 import type { ActivitiesPayload, PanelSection } from './types'
 
 /**
@@ -102,7 +102,8 @@ export function useRecord(doctype: string, name: string) {
   /**
    * `document.save.submit`: the changed fields in one `set_value`, after the mandatory check.
    * The screen shows the new values at once and puts the old ones back if the server refuses,
-   * as `createDocumentResource` does; the toasts are `useDocument`'s.
+   * as `createDocumentResource` does: only the refused save's own fields, so a second save
+   * already sent keeps its value; the toasts are `useDocument`'s.
    */
   const save = useMutation({
     mutationFn: async (changes: Record<string, unknown>) => {
@@ -125,8 +126,10 @@ export function useRecord(doctype: string, name: string) {
       if (saved && typeof saved === 'object') queryClient.setQueryData(docKey, saved)
       toast.success('Document updated successfully')
     },
-    onError: (error, _changes, context) => {
-      queryClient.setQueryData(docKey, context?.previous)
+    onError: (error, changes, context) => {
+      queryClient.setQueryData(docKey, (current: Record<string, unknown> | undefined) =>
+        restoreRefusedFields(current, context?.previous as Record<string, unknown> | undefined, changes),
+      )
       if (error instanceof MandatoryCheck) toast.error(error.message)
       else saveErrorToasts(error).forEach((message) => toast.error(message))
     },

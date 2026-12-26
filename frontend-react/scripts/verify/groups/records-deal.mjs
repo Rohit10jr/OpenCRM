@@ -10,12 +10,15 @@
  * only to a record whose Next Step (deal) or Job Title (lead) is `ZZ verify Deal SLA`; the
  * working deal and the lead are made under them.
  *
- * The stock deal side panel holds no Select and no Lost Reason; the group adds No. of Employees
- * and Lost Reason to it for its run and writes the stored layout back at the end (DEVIATIONS 18).
+ * The stock deal side panel holds no Select, no Lost Reason and no Status; the group adds No. of
+ * Employees, Lost Reason and Status to it for its run and writes the stored layout back at the
+ * end (DEVIATIONS 18).
  *
  * Steps: the deal opens; the header, the panel and the contacts show the API's values; a text,
  * a Select, a Link (searched), a Currency, a Percent and a Date field save and survive a
- * reload, equal in the API; the status moves to Won; then to Lost: the Lost Reason dialog
+ * reload, equal in the API; the status changed in the side panel brings its probability, and a
+ * Lost status chosen there asks for a reason (cancelled: nothing changes); the status moves to
+ * Won; then to Lost: the Lost Reason dialog
  * refuses to save without a reason (Vue's own check), saves with one, and clearing the reason
  * afterwards is refused by the backend with its message; contacts: add an existing one, add a
  * new one through New Contact, set the primary, remove one; the organization changes by search
@@ -28,7 +31,7 @@
  * lead shows its SLA section; a missing deal, and the other user's deal for a Sales User.
  */
 import { VERIFY_USERS } from '../config.mjs'
-import { addCleanup } from '../cleanup.mjs'
+import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { LEAD_PREFIX, apiSession } from '../leads-data.mjs'
 import { describeSla, formatTime } from '../../../src/record/sla.ts'
 
@@ -287,7 +290,7 @@ export async function run(ctx) {
     const layout = await api.request('GET', LAYOUT)
     const sections = JSON.parse(layout.layout)
     const details = sections.find((section) => section.name === 'organization_section')
-    const missing = ['no_of_employees', 'lost_reason'].filter((field) => !details.columns[0].fields.includes(field))
+    const missing = ['no_of_employees', 'lost_reason', 'status'].filter((field) => !details.columns[0].fields.includes(field))
     if (missing.length) {
       layoutBefore = layout.layout
       details.columns[0].fields.push(...missing)
@@ -398,6 +401,71 @@ export async function run(ctx) {
           throw new Error(`${field}: API ${JSON.stringify(deal[field])}, shown ${JSON.stringify(shown[field])}`)
         }
       }
+    })
+
+    await step('a status changed in the side panel brings its probability; Lost there asks for a reason', async () => {
+      await openDeal(deals.work)
+      const path = `/api/v1/deals/${deals.work}/`
+      const status = 'Proposal/Quotation'
+      const expected = Number(
+        (await asUser('GET', `/api/v1/deal-statuses/value/?fieldname=probability&filters=${q({ name: status })}`)).message.probability,
+      )
+      // Status is a Link to CRM Deal Status: chosen from its search, as in the side panel of Vue.
+      const panelStatus = '[data-testid="side-panel"] [data-field="status"] button'
+      // The field sits at the panel's foot, where the toasts stack: shown, and clicked in the DOM.
+      const pickStatus = async (text, label) => {
+        await dismissToasts()
+        await page.$eval(panelStatus, (button) => button.scrollIntoView({ block: 'center' }))
+        await page.$eval(panelStatus, (button) => button.click())
+        await page.waitForSelector('[data-radix-popper-content-wrapper] input', { timeout: 5000 })
+        await page.type('[data-radix-popper-content-wrapper] input', text)
+        await page.waitForFunction(
+          (wanted) => [...document.querySelectorAll('[data-radix-popper-content-wrapper] li button')].some((b) => b.innerText.trim() === wanted),
+          { timeout: 10000 },
+          label,
+        )
+        await page.evaluate(
+          (wanted) => [...document.querySelectorAll('[data-radix-popper-content-wrapper] li button')].find((b) => b.innerText.trim() === wanted).click(),
+          label,
+        )
+      }
+      const saved = waitFor('PATCH', path)
+      await pickStatus('Proposal', status)
+      const response = await saved
+      if (!response.ok()) throw new Error(`the save answered ${response.status()}`)
+      const sent = JSON.parse(response.request().postData() ?? '{}')
+      if (Number(sent.probability) !== expected) throw new Error(`sent ${JSON.stringify(sent)}, expected probability ${expected}`)
+      await page.waitForFunction(
+        (want) => document.querySelector('[data-testid="side-panel"] [data-field="probability"] input')?.value === want,
+        { timeout: 10000 },
+        `${expected.toFixed(3)}%`,
+      )
+      if ((await statusText()) !== status) throw new Error(`the header shows ${await statusText()}`)
+      let deal = await dealOf(deals.work)
+      if (deal.status !== status || Number(deal.probability) !== expected) throw new Error(`API: ${deal.status}, ${deal.probability}`)
+      await dismissToasts()
+
+      let patches = 0
+      const onRequest = (request) => {
+        if (request.method() === 'PATCH' && request.url().includes(path)) patches++
+      }
+      page.on('request', onRequest)
+      try {
+        await pickStatus('Lost', 'Lost')
+        await page.waitForSelector('[data-testid="lost-reason-dialog"]', { timeout: 10000 })
+        await sleep(300)
+        await shot(page, 'deal-side-panel-lost-reason')
+        await clickDialogButton('Cancel')
+        await page.waitForFunction(() => !document.querySelector('[data-testid="lost-reason-dialog"]'), { timeout: 5000 })
+        await sleep(500)
+      } finally {
+        page.off('request', onRequest)
+      }
+      if (patches) throw new Error('a cancelled Lost status was saved')
+      const shown = await page.$eval(panelStatus, (button) => button.innerText.trim())
+      if (shown !== status || (await statusText()) !== status) throw new Error(`after Cancel the panel shows ${shown}, the header ${await statusText()}`)
+      deal = await dealOf(deals.work)
+      if (deal.status !== status) throw new Error(`API status ${deal.status}`)
     })
 
     await step('the status moves to Won', async () => {
@@ -719,11 +787,11 @@ export async function run(ctx) {
     }
   } finally {
     await step('remove the test records, the SLAs and the territory, and put the side panel back', async () => {
-      if (!api) return
-      if (layoutBefore) await api.request('PATCH', LAYOUT, { layout: layoutBefore })
-      await removeOwnRecords(api)
-      for (const forget of forgets) forget()
-      await api.close()
+      try {
+        await runOwnCleanups(forgets)
+      } finally {
+        await api?.close()
+      }
     })
   }
 }

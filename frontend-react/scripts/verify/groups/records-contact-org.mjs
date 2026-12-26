@@ -23,7 +23,7 @@ import { writeFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { VERIFY_USERS } from '../config.mjs'
-import { addCleanup } from '../cleanup.mjs'
+import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { LEAD_PREFIX, apiSession } from '../leads-data.mjs'
 
 export const name = 'records-contact-org'
@@ -653,10 +653,11 @@ export async function run(ctx) {
   } finally {
     await step('remove the test records', async () => {
       rmSync(imageFile, { force: true })
-      if (!api) return
-      await removeOwnRecords(api)
-      for (const forget of forgets) forget()
-      await api.close()
+      try {
+        await runOwnCleanups(forgets)
+      } finally {
+        await api?.close()
+      }
     })
   }
 }

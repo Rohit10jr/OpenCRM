@@ -688,6 +688,12 @@ the user is told, not what is sent; nothing reads Vue's silence.
   Email and Comment only (Log a Call, Make a Call, Note, Task, Upload Attachment and WhatsApp
   Message are the activity tabs', Unit 4); a call in the timeline is one line, not `CallArea`.
 * The comment box's emoji picker and its fuller toolbar (headings, tables, links).
+* No stored draft of an unsent comment: Vue keeps the comment box's text in the browser's
+  storage (`useStorage('commentBoxContent-…')`), so it comes back after a reload and stays after
+  sign-out. React keeps it only while the record is open: closing the box, or a send the backend
+  refuses, leaves the text for when the box is opened again, as in Vue; a reload or leaving the
+  record drops it. Keeping user-written text in the browser past sign-out is for the owner to
+  decide (`react/records-5`).
 * Side-panel controls for Dynamic Link, Time, Password, Duration, Rating, Button, Attach,
   HTML, Geolocation and the Dropdown control (none is on the stock lead layouts); the status
   colour in Convert to Deal's Status.

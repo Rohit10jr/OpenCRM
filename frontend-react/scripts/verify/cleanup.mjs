@@ -13,8 +13,8 @@
  *
  * - each group registers its clean-up here while the thing exists (`addCleanup`), and
  *   unregisters it once removed;
- * - SIGINT and SIGTERM run every registered clean-up before the process ends
- *   (`runCleanups`); on `exit`, whatever is still registered is removed synchronously through
+ * - a group's last step runs its own clean-ups (`runOwnCleanups`); a run that ends normally,
+ *   and SIGINT and SIGTERM, run every clean-up still registered (`runCleanups`); on `exit`, whatever is still registered is removed synchronously through
  *   backend_v2's shell (`sweepLeftoversSync`), since nothing asynchronous runs then;
  * - every run starts by removing leftovers of all these kinds, through the API as
  *   Administrator (`sweepLeftovers`).
@@ -50,11 +50,37 @@ export function markStopping() {
   stopping = true
 }
 
-/** Register a clean-up; answers the function that unregisters it. */
+/**
+ * Register a clean-up; answers the function that unregisters it, which `runOwnCleanups` also
+ * takes to run the clean-up itself.
+ */
 export function addCleanup(label, run) {
   const id = Symbol(label)
   tasks.set(id, { label, run })
-  return () => tasks.delete(id)
+  const forget = () => tasks.delete(id)
+  forget.id = id
+  return forget
+}
+
+/**
+ * A group's own clean-ups at the end of its run (`forgets`, as `addCleanup` answered them),
+ * newest first, each in its own try: one that throws does not stop the next. Each that succeeds
+ * is unregistered; each that fails stays registered, so the run's end tries it again (see
+ * `verify-browser.mjs`). Throws naming what was left changed, so the step fails.
+ */
+export async function runOwnCleanups(forgets) {
+  const failures = []
+  for (const forget of [...forgets].reverse()) {
+    const task = tasks.get(forget.id)
+    if (!task) continue
+    try {
+      await task.run()
+      forget()
+    } catch (error) {
+      failures.push(`${task.label} (${error.message})`)
+    }
+  }
+  if (failures.length) throw new Error(`left changed: ${failures.join('; ')}`)
 }
 
 export const pendingCleanups = () => [...tasks.values()].map((task) => task.label)
