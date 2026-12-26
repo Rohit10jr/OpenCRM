@@ -88,8 +88,9 @@ const REFRESH_LOCK = 'crm:refresh'
  *
  * Other tabs share the stored pair but not `refreshInFlight`, so the same race exists between
  * them. A lock lets one tab refresh at a time, and the ones that waited find the new pair
- * stored and send nothing. `navigator.locks` exists only on https and localhost; without it
- * `exchange` still recognises a pair another tab has stored.
+ * stored and send nothing. `navigator.locks` exists only on https and localhost, and a browser
+ * may show one tab's write to another a few milliseconds after the lock passes on; in both cases
+ * `exchange` still recognises, on being refused, a pair another tab has stored.
  */
 export function refreshAccessToken(): Promise<boolean> {
   const refresh = getRefreshToken()

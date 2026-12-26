@@ -91,10 +91,11 @@ import * as settingsAccount from './verify/groups/settings-account.mjs'
 import * as settingsPeople from './verify/groups/settings-people.mjs'
 import * as settingsEmailTelephony from './verify/groups/settings-email-telephony.mjs'
 import * as settingsRules from './verify/groups/settings-rules.mjs'
+import * as reviewFixes from './verify/groups/review-fixes.mjs'
 import * as signOut from './verify/groups/sign-out.mjs'
 
 // The order a run follows.
-const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, permissionsLists, permissionsRecords, permissionsActivities, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, pagesDashboard, pagesWelcomeErrors, realtimeEvents, realtimeCallPanel, realtimeCalling, dates, shell, settingsShell, settingsAccount, settingsPeople, settingsEmailTelephony, settingsRules, permissionsSettings, signOut]
+const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, permissionsLists, permissionsRecords, permissionsActivities, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, pagesDashboard, pagesWelcomeErrors, realtimeEvents, realtimeCallPanel, realtimeCalling, dates, shell, settingsShell, settingsAccount, settingsPeople, settingsEmailTelephony, settingsRules, permissionsSettings, reviewFixes, signOut]
 
 let options
 let selection
