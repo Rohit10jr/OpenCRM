@@ -667,8 +667,9 @@ the user is told, not what is sent; nothing reads Vue's silence.
   stored scripts (PLAN.md section 6).
 * The Edit buttons a manager sees on the side panel, the Data tab and Convert to Deal, which open
   the layout editors (PLAN.md section 5).
-* The New menu has no Make a Call (Unit 7) or WhatsApp Message (`react/activities-4`); Attach a
-  File and Upload Attachment open the upload dialog since `react/activities-3`.
+* The New menu has no Make a Call (Unit 7); Attach a File and Upload Attachment open the upload
+  dialog since `react/activities-3`, and WhatsApp Message (when WhatsApp is enabled) the WhatsApp
+  tab since `react/activities-4`.
 * The comment box's emoji picker and its fuller toolbar (headings, tables, links).
 * No stored draft of an unsent comment: Vue keeps the comment box's text in the browser's
   storage (`useStorage('commentBoxContent-…')`), so it comes back after a reload and stays after
@@ -895,8 +896,6 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 * **Make a Call** in the Calls tab's button and the Activity tab's New menu (Vue's
   `MultiActionButton` and `makeCall`, shown when a call integration is enabled): the call panel is
   Unit 7's. The Calls tab's button is Log a Call alone, as Vue's is with no integration.
-* **WhatsApp Message** in the Activity tab's New menu: `react/activities-4`. (Upload Attachment is
-  there since `react/activities-3`.)
 * **Edit Fields Layout** in the task, note and call log dialogs (Vue's pencil, for a manager): the
   Quick Entry layout editor is Unit 6's.
 * **Create Lead** in the call's detail, for a call that belongs to no lead or deal: on a record's
@@ -952,3 +951,53 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 
 **Us:** *Gap.* Sizes are in the `react/activities-3` report.
 
+## 54. The WhatsApp tab: what React does that Vue does not
+
+**Where:** `frontend-react/src/record/WhatsAppTab.tsx`, `WhatsAppArea.tsx`, `WhatsAppBox.tsx`,
+`WhatsappTemplateSelectorModal.tsx`, `whatsapp.ts`; Vue: `Activities/Activities.vue`,
+`ActivityHeader.vue`, `WhatsAppArea.vue`, `WhatsAppBox.vue`, `Modals/WhatsappTemplateSelectorModal.vue`,
+`IconPicker.vue`.
+
+* **A message's tick and failed badge follow backend_v2's statuses.** backend_v2 stores "Sent",
+  "Delivered", "Read" and "Failed"; Vue compares "sent", "delivered", "read" and "failed", so on
+  backend_v2 it would draw no tick and no badge. React compares them without case.
+* **An image's or a video's caption is hidden when it is the file's own address, private files
+  included.** Vue checks for `/files/` only, so a private file's address (`/private/files/…`,
+  what the box's own uploads are) shows as the caption.
+* **A message's text keeps only the formatting WhatsApp's markup makes and links.** Vue sanitises
+  it with DOMPurify's defaults, which keep images, styles and the like written into a message;
+  React keeps bold, italic, strike, code, quotes, line breaks, list items and links (a safe address
+  only, opening in a new tab with no opener). A file is drawn or opened only at the app's own path
+  or a web address, and opens with no opener.
+* **Enter in an empty box sends nothing.** Vue sends an empty message.
+* **A send the backend refuses keeps the text and the quoted message**, with the backend's sentence
+  in a toast. Vue clears both before the answer comes.
+* **A reply whose original is not in the conversation shows an empty quote.** Vue's formatter
+  throws on it and the conversation stops drawing.
+* **Upload Image offers images and Upload Video videos in the file picker.** frappe-ui's
+  `openFileSelector` ignores the type Vue passes, so Vue's picker offers any file for each.
+* **The template picker draws no Create New Template or Create New.** Both open Frappe's desk form
+  for WhatsApp Templates, which neither backend has. No backend serves the templates either
+  (INTEGRATIONS §3.5), so the picker always shows "No Templates Found", as Vue's does when its list
+  call fails; React asks for nothing.
+* **A conversation the backend refuses to read shows its sentence under the empty state**; Vue shows
+  the empty state alone. The conversation is read when the tab opens, not on every record screen
+  as Vue's is; nothing on screen differs.
+* **Pressing the quote's X keeps the cursor in the box.**
+
+**Us:** *Diverge, small* (`react/activities-4`).
+
+## 55. What the WhatsApp tab does not have yet
+
+**Where:** the files of 54.
+
+* **The full emoji picker** (`IconPicker.vue`, from the `gemoji` package): the reaction's "+" for any
+  emoji, and the box's smiley that adds an emoji to the text. React offers the six quick reactions;
+  an emoji list needs a package or data of its own (no new dependency without the owner).
+* **Sending a template from the picker**: written and unit-tested, but with no templates served
+  there is nothing to pick (reported to the owner, `react/activities-4`).
+* **A message arriving while the tab is open** (the `whatsapp_message` event): Unit 7. The tab
+  reloads after each send of its own.
+* The telemetry Vue records on a send, a reaction, a template and an upload.
+
+**Us:** *Gap.* Sizes are in the `react/activities-4` report.
