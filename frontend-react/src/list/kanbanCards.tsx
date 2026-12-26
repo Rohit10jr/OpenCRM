@@ -22,8 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { CreateModal } from '@/record/CreateModal'
-import { doctypeModal } from '@/record/quickModals'
+import { NoteModal, TaskModal } from '@/record/activityModals'
 
 /** Keeps a click inside a card's footer from opening the card. */
 const stop = (event: React.SyntheticEvent) => {
@@ -98,19 +97,15 @@ export function useActivityCardActions(doctype: 'CRM Lead' | 'CRM Deal') {
 
   const modals = (
     <>
-      <CreateModal
-        doctype="FCRM Note"
-        title="Note"
+      <NoteModal
         open={noteFor !== null}
         onOpenChange={(open) => !open && setNoteFor(null)}
-        behaviour={doctypeModal('Note', reference(noteFor ?? ''))}
+        defaults={reference(noteFor ?? '')}
       />
-      <CreateModal
-        doctype="CRM Task"
-        title="Task"
+      <TaskModal
         open={taskFor !== null}
         onOpenChange={(open) => !open && setTaskFor(null)}
-        behaviour={doctypeModal('Task', reference(taskFor ?? ''))}
+        defaults={reference(taskFor ?? '')}
       />
     </>
   )

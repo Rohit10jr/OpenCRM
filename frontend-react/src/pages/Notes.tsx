@@ -17,10 +17,7 @@ import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { formatDate, timeAgo } from '@/lib/format'
 import { ListView } from '@/list/ListView'
 import { useUsers } from '@/list/useLookups'
-import { CreateModal } from '@/record/CreateModal'
-import { doctypeModal } from '@/record/quickModals'
-
-const CREATE_NOTE = doctypeModal('Note')
+import { NoteModal } from '@/record/activityModals'
 
 /**
  * Notes (`pages/Notes.vue`): `FCRM Note`, not `CRM Note`, the doctype really is spelled that
@@ -55,13 +52,7 @@ export function NotesPage() {
         }
       />
       {/* `noteCallbacks.afterInsert` reloads the list; creating invalidates it. */}
-      <CreateModal
-        doctype="FCRM Note"
-        title="Note"
-        open={creating}
-        onOpenChange={setCreating}
-        behaviour={CREATE_NOTE}
-      />
+      <NoteModal open={creating} onOpenChange={setCreating} />
     </>
   )
 }

@@ -862,3 +862,51 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   (no `mime` package), so a file named without one opens in a new tab.
 
 **Us:** *Gap.* Sizes are in the `react/activities-1` report.
+
+## 50. The Tasks, Notes and Calls tabs: what React does that Vue does not
+
+**Where:** `frontend-react/src/record/TaskArea.tsx`, `NoteArea.tsx`, `CallsTab.tsx`,
+`CallLogDetailModal.tsx`, `activityModals.tsx`, `CreateModal.tsx`, `RecordScreen.tsx`; Vue:
+`Activities/Activities.vue`, `ActivityHeader.vue`, `AllModals.vue`, `TaskArea.vue`, `NoteArea.vue`,
+`CallArea.vue`, `AudioPlayer.vue`, `Modals/DoctypeModal.vue`, `CallLogDetailModal.vue`.
+
+* **A refused task delete or status change shows the backend's sentence in a toast.** Vue sends
+  both without a catch, so a refusal (a task an assignment notification names, UPSTREAM_BUGS 62:
+  "Cannot delete or cancel because CRM Task … is linked with CRM Notification …") shows nothing
+  and the task simply stays.
+* **An unassigned task shows no assignee.** Vue's `getUser` with no name answers the signed-in
+  user, so an unassigned task shows the viewer as its assignee.
+* **The recording loads only when played** (`preload="none"`), in the call's card and its detail.
+  Vue's player and the detail's `<audio>` load as soon as they are drawn, which makes the backend
+  fetch the recording from the provider every time the detail opens. A recording that cannot be
+  played says "Recording not available" once play is pressed, not on opening.
+* **The recording player is the browser's own** (`<audio controls>`); Vue's `AudioPlayer.vue` has
+  its own controls and a speed menu.
+* **A call's details are read when they are needed** (the detail opened, or Listen pressed); Vue's
+  `CallArea` reads every call's details as the tab draws. Nothing on screen differs.
+* **An edit sends the changed fields alone** (`PATCH`), where Vue's `DoctypeModal` saves the whole
+  document; a refusal reads the same.
+* **Changing the call from its detail (a note or task added, the call log edited) also reloads the
+  record's tabs**; Vue reloads only the detail.
+* **The call log dialog has no `reference_doc`** among its starting values: Vue passes the record
+  for a form script, and React runs none (rule 22).
+
+**Us:** *Diverge, small* (`react/activities-2`).
+
+## 51. What the Tasks, Notes and Calls tabs do not have yet
+
+**Where:** the files of 50.
+
+* **Make a Call** in the Calls tab's button and the Activity tab's New menu (Vue's
+  `MultiActionButton` and `makeCall`, shown when a call integration is enabled): the call panel is
+  Unit 7's. The Calls tab's button is Log a Call alone, as Vue's is with no integration.
+* **Upload Attachment** and **WhatsApp Message** in the Activity tab's New menu: `react/activities-3`
+  and `react/activities-4`.
+* **Edit Fields Layout** in the task, note and call log dialogs (Vue's pencil, for a manager): the
+  Quick Entry layout editor is Unit 6's.
+* **Create Lead** in the call's detail, for a call that belongs to no lead or deal: on a record's
+  tab every call belongs to it; the Call Logs page, whose rows can have none, is Unit 5's (its row
+  still opens its own read-only dialog until then).
+* The onboarding steps and telemetry Vue records on a new task, note or call log.
+
+**Us:** *Gap.* Sizes are in the `react/activities-2` report.

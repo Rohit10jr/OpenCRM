@@ -14,7 +14,7 @@
 import { VERIFY_USERS } from '../config.mjs'
 import { addCleanup } from '../cleanup.mjs'
 import { apiSession } from '../leads-data.mjs'
-import { restoreViews, snapshotViews } from '../views-data.mjs'
+import { clearStandardFilters, restoreViews, snapshotViews } from '../views-data.mjs'
 import {
   CALL_PREFIX,
   PREFIX,
@@ -42,6 +42,9 @@ const apiLike = (fieldname, value) => ({ [fieldname]: ['like', `%${value}%`] })
  * finds the test records, the sort and the narrowing filter the steps use, and where a row
  * goes.
  */
+/** The record types of `LISTS`, whose standard views the set-up starts unfiltered. */
+const LIST_DOCTYPES = ['CRM Deal', 'Contact', 'CRM Organization', 'CRM Task', 'FCRM Note', 'CRM Call Log']
+
 const LISTS = [
   {
     key: 'deals',
@@ -228,11 +231,12 @@ export async function run(ctx) {
   })
 
   let viewsBefore = null
-  await step('note the user’s views', async () => {
+  await step('note the user’s views and start from their standard views unfiltered', async () => {
     await open('/deals/view/list')
     const request = async (method, route, body) => apiAsUser(method, route, body)
     viewsBefore = await snapshotViews(request, user.username)
-    console.log(`        ${viewsBefore.size} views`)
+    const cleared = await clearStandardFilters(request, user.username, LIST_DOCTYPES)
+    console.log(`        ${viewsBefore.size} views; filters cleared on the standard views of ${cleared.length ? cleared.join(', ') : 'none (none had any)'}`)
   })
 
   try {

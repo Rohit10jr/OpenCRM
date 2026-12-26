@@ -19,7 +19,7 @@ import { VERIFY_USERS } from '../config.mjs'
 import { addCleanup } from '../cleanup.mjs'
 import { LEAD_PREFIX, apiSession, removeTestLeads } from '../leads-data.mjs'
 import { removeTestRecords } from '../pages-data.mjs'
-import { VIEW_PREFIX, restoreViews, snapshotViews } from '../views-data.mjs'
+import { VIEW_PREFIX, clearStandardFilters, restoreViews, snapshotViews } from '../views-data.mjs'
 
 export const name = 'lists-kanban'
 export const signedIn = true
@@ -212,7 +212,7 @@ export async function run(ctx) {
   const forgets = []
   const leads = {}
   const deals = {}
-  await step('set up ZZ verify leads and deals (API, Administrator); note the user’s views', async () => {
+  await step('set up ZZ verify leads and deals (API, Administrator); note the user’s views; their standard views start unfiltered', async () => {
     api = await apiSession(BASE, admin)
     await removeTestLeads(api)
     await removeTestRecords(api)
@@ -274,7 +274,8 @@ export async function run(ctx) {
         }
       }),
     )
-    console.log(`        leads ${Object.values(leads).join(', ')}; deals ${Object.values(deals).join(', ')}`)
+    const cleared = await clearStandardFilters((method, route, body) => asUser(method, route, body), user.username, ['CRM Lead', 'CRM Deal'])
+    console.log(`        leads ${Object.values(leads).join(', ')}; deals ${Object.values(deals).join(', ')}; filters cleared on the standard views of ${cleared.length ? cleared.join(', ') : 'none (none had any)'}`)
   })
 
   try {

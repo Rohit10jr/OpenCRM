@@ -1,6 +1,14 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { describe, expect, it } from 'vitest'
-import { contactModal, createDocumentModal, doctypeModalError, prepareContact, validateContact } from './quickModals'
+import {
+  changedFields,
+  contactModal,
+  createDocumentModal,
+  doctypeModalError,
+  doctypeModalUpdateError,
+  prepareContact,
+  validateContact,
+} from './quickModals'
 import type { PanelField } from './types'
 
 const refusal = (data: Record<string, unknown>) =>
@@ -72,5 +80,20 @@ describe('createDocumentModal (CreateDocumentModal.vue)', () => {
       _server_messages: JSON.stringify([JSON.stringify({ message: 'Lost Reason Too slow already exists' })]),
     })
     expect(modal.errorText!(error)).toBe('Lost Reason Too slow already exists')
+  })
+})
+
+describe('the edit half of DoctypeModal', () => {
+  it('shows the first message of a refused update, else Vue’s sentence', () => {
+    const error = refusal({ exc_type: 'ValidationError', _server_messages: serverMessages('title: This field is required.') })
+    expect(doctypeModalUpdateError(error)).toBe('title: This field is required.')
+    expect(doctypeModalUpdateError(new Error('x'))).toBe('Could not update document')
+  })
+
+  it('sends only the fields the edit changed', () => {
+    const loaded = { name: 7, title: 'a', description: '<p>x</p>', due_date: null, status: 'Todo' }
+    expect(changedFields(loaded, { ...loaded, title: 'b', due_date: undefined })).toEqual({ title: 'b' })
+    expect(changedFields(loaded, { ...loaded, status: 'Done', priority: 'High' })).toEqual({ status: 'Done', priority: 'High' })
+    expect(changedFields(loaded, { ...loaded })).toEqual({})
   })
 })
