@@ -535,7 +535,9 @@ export async function run(ctx) {
     })
 
     await step('Calls: the detail, then a note and a task added to the call; they show in the detail', async () => {
-      await page.click(`[data-call="${records.call}"] [data-testid="call-card"]`)
+      // Inside the card's top padding, off its rounded corner: its centre can land on the Listen / Hide Recording badge, a
+      // control that does not open the detail, and where it falls moves with the date badge's width.
+      await page.click(`[data-call="${records.call}"] [data-testid="call-card"]`, { offset: { x: 20, y: 5 } })
       await page.waitForFunction(() => document.querySelector('[data-testid="call-detail"] [data-detail="status"]'), { timeout: 15000 })
       const detail = await page.$eval('[data-testid="call-detail"]', (el) => el.innerText)
       for (const words of ['Call Details', 'Outgoing Call', 'Lead', '1m 5s', 'Completed']) {

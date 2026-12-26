@@ -688,3 +688,28 @@ the owner).
   a dialog that can add no one.
 - **Status:** Done; the Add Existing difference is for the owner to confirm.
 
+
+## 32. Email and telephony: the edited password, the call button with the switches off, and the browser steps
+
+- **Date, milestone:** 15 Dec 2026, `react/settings-4`.
+- **Plan said:** the brief: Edit sends the password "only when typed, as Vue does (read
+  `EmailEdit.vue` for what it sends when the password is untouched and do the same)"; Exotel:
+  "Enable … Update, the call button appears on a lead with a phone number, Disable → it goes";
+  Twilio: "Refresh Apps → the backend's sentence"; "the `telephony/integrations/` read is
+  refreshed".
+- **Done:** read from the code. `EmailEdit.vue` sends the whole form, password included, but its
+  own check refuses a save whose password is empty, and backend_v2 never answers the password
+  (PE-30), so on this backend Vue's Edit cannot save without retyping it. React does not ask for
+  it on Edit and sends it only when typed (VUE_DIVERGENCES 63). The call button cannot appear in
+  this environment: `ENABLE_EXOTEL` and `ENABLE_TWILIO` are off, and with a switch off the backend
+  answers that integration off whatever its record says (`integrations/telephony.py`). The browser
+  group checks instead that the answer is read again after a provider save and that the lead's
+  button follows it (absent here); seeing it appear is an owner task. Vue's Refresh Apps sits in
+  the app picker, which shows only with an account SID and a list of apps stored; the group
+  stores a made-up SID and two app names through the API while `ENABLE_TWILIO` is off (stored
+  only, PE-78), clicks Refresh Apps for the backend's sentence, and puts both back. Add Email
+  Account's Create is exercised only for the form's sentences (Administrator) and the backend's
+  role refusal (Sales Manager): any other Create asks the mail server. The steps of each screen
+  are steps of one page, as Vue draws them, not addresses of their own.
+- **Why:** the code wins over the brief; no request may reach a provider.
+- **Status:** Done; the Edit password difference is for the owner to confirm.

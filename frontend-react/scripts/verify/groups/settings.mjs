@@ -25,9 +25,6 @@ export async function run(ctx) {
   // inside one step.
   for (const [path, marker] of [
     ['/settings/assignment-rules', 'ssignment'],
-    ['/settings/email-accounts', 'mail'],
-    ['/settings/email-templates', 'emplate'],
-    ['/settings/telephony', 'wilio'],
     ['/settings/whatsapp', 'WhatsApp'],
     ['/settings/lead-syncing', 'ead'],
     ['/settings/sla', 'ervice'],

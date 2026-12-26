@@ -25,3 +25,33 @@ the real mail server, which this session never calls.
 
 Until step 1 is done, an invitation is recorded and the page says it was sent, but the
 backend's mail task fails and nothing goes out.
+
+## 3. Try the email and telephony settings with real accounts (found in `react/settings-4`)
+
+This session never reaches a mail server or a telephony provider, so these paths were built
+from the Vue screens and the backend's code and not seen working end to end.
+
+1. **Add Email Account, Create.** Settings → Email → Accounts → Add Account, with a real
+   account and its app password. Report: is the account created and listed with its badge,
+   and what the page says when the password is wrong.
+2. **Edit Email Account without retyping the password.** Change only Enable Outgoing and
+   press Update. Report: does it save, and does the account still send (the React form does
+   not ask for the password again; `VUE_DIVERGENCES.md` 63).
+3. **Twilio.** With `ENABLE_TWILIO` on: Settings → Telephony → Twilio, Enable, a real Account
+   SID and Auth Token, Update. Report: does it save; does Refresh Apps fill the app picker.
+4. **The call button.** With `ENABLE_EXOTEL` or `ENABLE_TWILIO` on and that provider enabled
+   in Settings: open a lead with a mobile number. Report: is Make a Call shown, does it go
+   after Disable, and do the Twilio Number, Exotel Number and Personal Mobile Number rows
+   show on Telephony.
+
+## 4. Decide whether to change the local Administrator password (found in `react/settings-4`)
+
+While building `react/settings-4`, a scratch script of the builder's printed one sign-in
+request, and with it the local Administrator password from `backend_v2/.env`, into that
+builder's own tool output inside this session. It was not written to the repository, a
+commit, a pull request or this chat, and the script was corrected at once. The value is the
+generated local one for this session's database.
+
+- **Steps:** if you want it changed, set a new `ADMIN_PWD` in `backend_v2/.env` and run the
+  seed command again (`AS_BUILT.md` §3), or change it in Settings → Profile.
+- **Report back:** nothing.

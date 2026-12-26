@@ -285,6 +285,8 @@ export const ROUTES = {
   },
 
   // CONFIGURATION
+  /** `EmailAdd.vue`'s Create: `data` in the body; the account's server is asked before it is saved. */
+  'crm.api.settings.create_email_account': { method: 'POST', route: '/api/v1/email-accounts/setup/' },
   'crm.api.doc.get_data': {
     method: 'GET',
     route: '/api/v1/<resource>/list-view/',
@@ -401,13 +403,16 @@ export const ROUTES = {
     nameFrom: 'docname',
     on: LINKED_DOCUMENTS,
   },
-  /** `Organization.vue`'s rename: `new_name` (and `merge`) in the body; answers the new name. */
+  /**
+   * `Organization.vue`'s rename, and the email account and template screens': `new_name` (and
+   * `merge`) in the body; answers the new name.
+   */
   'frappe.client.rename_doc': {
     method: 'POST',
     route: '/api/v1/<resource>/<name>/rename/',
     resourceFrom: 'doctype',
     nameFrom: 'old_name',
-    on: RECORD_SCREENS,
+    on: [...RECORD_SCREENS, 'Email Account', 'Email Template'],
   },
   'frappe.desk.like.toggle_like': {
     method: 'POST',
@@ -615,6 +620,11 @@ export const ROUTES = {
   },
 
   // INTEGRATIONS
+  /** `TwilioSettings.vue`'s Refresh Apps: the document method `fetch_applications`, no inputs. */
+  'run_doc_method/CRM Twilio Settings/fetch_applications': {
+    method: 'POST',
+    route: '/api/v1/twilio-settings/fetch-applications/',
+  },
   'crm.api.whatsapp.create_whatsapp_message': {
     method: 'POST',
     route: '/api/v1/<resource>/<name>/whatsapp-messages/',

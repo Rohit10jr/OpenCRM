@@ -179,6 +179,10 @@ through the same field list as creating.
 **Update (`react/settings-3`):** the Sales Hierarchy has left the shared form for its own page
 (entry 62); the shared form named a field the model does not have.
 
+**Update (`react/settings-4`):** Email Accounts and Email Templates have their own pages as Vue
+draws them (entry 63), a template's name is renamed on Edit, and the shared form is left with
+SLA and Lead Syncing.
+
 **Us:** *Diverge.* The shared form is the right trade for six screens that are the same
 shape, and it is why editing arrived on all of them in one change rather than six.
 
@@ -837,7 +841,9 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   after sign-out. React keeps them while the record is open (closing the box keeps them, as a
   refused send does); a reload or leaving the record drops them. Keeping user-written text in the
   browser past sign-out is for the owner to decide, as for comments (41).
-* **Template Create opens the email templates settings page**; Vue opens its new-template form.
+* ~~**Template Create opens the email templates settings page**; Vue opens its new-template form.~~
+  **Closed in `react/settings-4`:** Create opens the new-template form for the record's type, as
+  Vue's does.
 * **The formatting toolbar is above the text**, and smaller (bold, italic, strike, lists); Vue's
   is in the footer.
 
@@ -1284,3 +1290,48 @@ notices:
 * **No `user_invited` telemetry** is sent.
 
 **Us:** *Diverge, small* (`react/settings-3`).
+
+## 63. Email Accounts, Email Templates and Telephony: what differs from Vue
+
+**Where:** `frontend-react/src/pages/settings/EmailAccounts.tsx`, `EmailTemplates.tsx`,
+`Telephony.tsx`, `emailAccounts.ts`, `emailTemplates.ts`, `telephonySettings.ts`, `templateStep.ts`,
+`record/EmailTemplatePicker.tsx`; Vue: `Settings/EmailConfig.vue`, `EmailAccountList.vue`,
+`EmailAccountCard.vue`, `EmailAdd.vue`, `EmailEdit.vue`, `EmailProviderIcon.vue`, `emailConfig.js`,
+`Settings/EmailTemplate/*`, `Settings/Telephony/*`, `composables/telephony.js`,
+`Modals/EmailTemplateSelectorModal.vue`.
+
+The steps (list, Add, Edit; list, New, Duplicate, Edit; the agent row and the two provider
+pages), the services and their info text and links, the fields per service and per provider, the
+badges, the validation sentences, the confirmations, the empty and disabled states, "Not Saved",
+and the toasts are Vue's, and who sees what is Vue's (`isManager()` for Accounts and the
+Integrations section; Templates and Telephony for everyone). What a user notices:
+
+* **Editing an email account does not ask for its password.** backend_v2 never answers an
+  account's password (PE-30), so Vue's form opens with it empty and its own check ("Password is
+  required") refuses every save on this backend. Here the field opens empty and an empty one keeps
+  the stored password; a typed one is sent. For the same reason "No changes made" can show here,
+  where Vue's form always finds the empty password changed.
+* **A refused account save shows the backend's sentence** when the backend refuses the write
+  itself (a Sales Manager's Create says "Not permitted"); Vue says "Failed to create email account:
+  invalid credentials" (or "Failed to update…") whatever the answer. Any other failure keeps
+  Vue's sentence.
+* **A new or duplicated template stores whether it is HTML.** Vue's New form sends its Content
+  Type, which is not a stored field, and never sets `use_html`, so a template written as HTML is
+  saved as rich text and the composer inserts its empty rich-text body; and its Duplicate opens
+  an HTML template on Rich Text. Here New and Duplicate store `use_html` from the Content Type, as
+  Vue's Edit does, and a duplicate opens on the template's own Content Type.
+* **Changing only a template's Content Type offers Save**; Vue's Save stays disabled until another
+  field changes. Edit's save sends the template's stored fields only, not every column of the row.
+* **A template without a subject** is searched as having an empty one; Vue's search stops on it.
+* **After a provider is enabled or disabled, the call buttons ask the backend again** which
+  integrations are on, so they follow what the backend says (with the deployment's
+  `ENABLE_EXOTEL` or `ENABLE_TWILIO` off, enabling a provider here leaves the buttons hidden).
+  Vue sets its own flag from the page and shows the button until the next reload. Saving the
+  agent row asks again too, for its default medium.
+* **A refused Refresh Apps shows the backend's sentence** ("Twilio configuration is missing" while
+  `ENABLE_TWILIO` is off); Vue's button shows nothing.
+* **The Twilio app picker** is this app's popover with a search box, the apps and Refresh Apps
+  under them, where Vue uses frappe-ui's Combobox with the same parts.
+* **No `email_account_created` telemetry** is sent.
+
+**Us:** *Diverge, small* (`react/settings-4`).
