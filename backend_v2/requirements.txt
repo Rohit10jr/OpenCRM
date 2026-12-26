@@ -1,5 +1,5 @@
 # Frappe CRM -> Django port. Pins chosen for Python 3.13.
-Django==5.2.18
+Django==5.2.20
 djangorestframework==3.18.3
 # 5.5.1, not 5.5.0: 5.5.0 has PYSEC-2026-1305 and caps PyJWT below 2.10, which holds
 # PyJWT on versions with known advisories. 5.5.1's for_user logs `user.id` for an inactive
