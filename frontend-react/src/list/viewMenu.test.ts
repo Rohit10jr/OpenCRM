@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SavedView } from '@/api/types'
-import { currentViewLabel, listLanding, viewActions, viewGroups, type MenuView } from './viewMenu'
+import { rolesOf } from '@/permissions/roles'
+import { canMakeViewPublic, currentViewLabel, listLanding, viewActions, viewGroups, type MenuView } from './viewMenu'
 
 const view = (name: string, extra: Partial<SavedView> = {}): SavedView => ({
   name,
@@ -72,16 +73,21 @@ describe('viewActions', () => {
 
   it('offers a standard view Set As Default until it is the default, and Duplicate', () => {
     const row = view('4', { is_standard: true })
-    expect(viewActions(standard, { isManager: false, stored: row })).toEqual(['set-default', 'duplicate'])
-    expect(viewActions(standard, { isManager: false })).toEqual(['set-default', 'duplicate'])
+    expect(viewActions(standard, { isManager: false, canMakePublic: false, stored: row })).toEqual(['set-default', 'duplicate'])
+    expect(viewActions(standard, { isManager: false, canMakePublic: false })).toEqual(['set-default', 'duplicate'])
     expect(
-      viewActions(standard, { isManager: false, stored: row, defaultView: { ...row, is_default: true } }),
+      viewActions(standard, { isManager: false, canMakePublic: false, stored: row, defaultView: { ...row, is_default: true } }),
     ).toEqual(['duplicate'])
   })
 
-  it('offers Make Public to managers only', () => {
-    expect(viewActions(saved({}), { isManager: false })).toEqual(['duplicate', 'edit', 'pin', 'delete'])
-    expect(viewActions(saved({ pinned: true }), { isManager: true })).toEqual([
+  it('offers Make Public only to whom the backend lets make a view public', () => {
+    expect(viewActions(saved({}), { isManager: false, canMakePublic: false })).toEqual([
+      'duplicate',
+      'edit',
+      'pin',
+      'delete',
+    ])
+    expect(viewActions(saved({ pinned: true }), { isManager: true, canMakePublic: true })).toEqual([
       'duplicate',
       'edit',
       'unpin',
@@ -91,13 +97,45 @@ describe('viewActions', () => {
   })
 
   it('offers a public view only Duplicate to a user who is not a manager, and no pin to anyone', () => {
-    expect(viewActions(saved({ public: true }), { isManager: false })).toEqual(['duplicate'])
-    expect(viewActions(saved({ public: true }), { isManager: true })).toEqual([
+    expect(viewActions(saved({ public: true }), { isManager: false, canMakePublic: false })).toEqual(['duplicate'])
+    expect(viewActions(saved({ public: true }), { isManager: true, canMakePublic: true })).toEqual([
       'duplicate',
       'edit',
       'make-private',
       'delete',
     ])
+  })
+
+  it('offers a manager who may not make views public everything else', () => {
+    expect(viewActions(saved({}), { isManager: true, canMakePublic: false })).toEqual([
+      'duplicate',
+      'edit',
+      'pin',
+      'delete',
+    ])
+    expect(viewActions(saved({ public: true }), { isManager: true, canMakePublic: false })).toEqual([
+      'duplicate',
+      'edit',
+      'delete',
+    ])
+  })
+})
+
+describe('canMakeViewPublic', () => {
+  it('is Administrator and every holder of Sales Manager, as set_public', () => {
+    expect(canMakeViewPublic(rolesOf({ name: 'Administrator', role: 'System Manager', roles: [] }))).toBe(true)
+    expect(canMakeViewPublic(rolesOf({ name: 'g@x', role: 'Sales Manager', roles: ['Sales Manager'] }))).toBe(true)
+    expect(
+      canMakeViewPublic(
+        rolesOf({ name: 's@x', role: 'System Manager', roles: ['System Manager', 'Sales Manager', 'Sales User'] }),
+      ),
+    ).toBe(true)
+  })
+
+  it('is not a System Manager without Sales Manager, nor a Sales User', () => {
+    expect(canMakeViewPublic(rolesOf({ name: 's@x', role: 'System Manager', roles: ['System Manager'] }))).toBe(false)
+    expect(canMakeViewPublic(rolesOf({ name: 'a@x', role: 'Sales User', roles: ['Sales User'] }))).toBe(false)
+    expect(canMakeViewPublic(rolesOf(null))).toBe(false)
   })
 })
 

@@ -1,11 +1,9 @@
 import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import { useSocketEvent } from '@/realtime/useSocket'
+import { queuedDeleteOutcome } from './bulkActions'
 
 type Progress = { progress?: [number, number]; title?: string; description?: string }
-type MsgPrint = { message?: string; title?: string }
-
-const OUTCOME_TITLES = ['Bulk Operation Successful', 'Bulk Operation Failed']
 
 /**
  * A bulk delete of more than ten records is queued: the request answers "success" before any
@@ -36,13 +34,13 @@ export function useQueuedDelete(onFinished: () => void): () => () => void {
 
   useSocketEvent('msgprint', (payload) => {
     if (!pending.current) return
-    const { message, title } = (payload ?? {}) as MsgPrint
-    if (!title || !OUTCOME_TITLES.includes(title)) return
+    const outcome = queuedDeleteOutcome(payload)
+    if (!outcome) return
     pending.current -= 1
     if (toastId.current !== undefined) toast.dismiss(toastId.current)
     toastId.current = undefined
-    if (title === 'Bulk Operation Failed') toast.error(title, { description: message })
-    else toast.success(message ?? title)
+    if (outcome.failed) toast.error(outcome.title, { description: outcome.text })
+    else toast.success(outcome.text)
     finished.current()
   })
 

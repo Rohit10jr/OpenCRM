@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
+import { showRefusal } from '@/permissions/showRefusal'
 import { keys } from '@/api/queryKeys'
 import type { Filters, KanbanColumn, ListColumn, SavedView, ViewType } from '@/api/types'
 
@@ -186,7 +186,7 @@ export function useViewSettings({
       }
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ['views'] }),
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 
   /** A change to the named view (`persistCustomView`, and Save Changes through the modal). */
@@ -202,7 +202,7 @@ export function useViewSettings({
       void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
       void queryClient.invalidateQueries({ queryKey: ['views'] })
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 
   return { saveStandard, saveView }

@@ -3,7 +3,6 @@ import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
 import { AlertCircle, ChevronDown, FileText, Loader2, type LucideIcon } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import type { DocRow, Filters, KanbanColumn, ViewType } from '@/api/types'
@@ -11,6 +10,7 @@ import { isManager } from '@/components/layout/shell'
 import { useAllViews, useSessionUser } from '@/components/layout/useShellData'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { showRefusal } from '@/permissions/showRefusal'
 import { BulkActions, SelectionBanner } from './BulkActions'
 import { Cell, type CellOverride } from './Cell'
 import { KanbanBoard, type KanbanCardSlots } from './KanbanBoard'
@@ -242,7 +242,7 @@ export function ListView({
   const moveCard = useMutation({
     mutationFn: ({ name, toColumn }: { name: string; toColumn: string }) =>
       call('frappe.client.set_value', { doctype, name, fieldname: columnField, value: toColumn }),
-    onError: (error) => toast.error(errorMessage(error, 'Could not move the card')),
+    onError: (error) => showRefusal(error, 'Could not move the card'),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
       void queryClient.invalidateQueries({ queryKey: keys.doc.all })
@@ -302,7 +302,7 @@ export function ListView({
       setKanbanState({ ...kanban, local: columns.length ? columns : undefined })
       void queryClient.invalidateQueries({ queryKey: ['views'] })
     } catch (error) {
-      toast.error(errorMessage(error))
+      showRefusal(error)
     }
   }
 
@@ -327,7 +327,7 @@ export function ListView({
     mutationFn: ({ row, liked }: { row: DocRow; liked: boolean }) =>
       call('frappe.desk.like.toggle_like', { doctype, name: row.name, add: liked ? 'No' : 'Yes' }),
     onSuccess: () => void list.refetch(),
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 
   /** `applyLikeFilter`: "liked by me" on or off. */

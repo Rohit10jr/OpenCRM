@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 19 Dec 2026, after `react/permissions-1` (Unit 8, first of six). **Unit 8 is started on your word and will stop at its half-way mark, after `react/permissions-3`; Unit 9 is not started.** Unit 7 is built, reviewed and open as three pull requests (31 to 33).
+Rewritten after every milestone. Last update: 19 Dec 2026, after `react/permissions-2` (Unit 8, second of six). **Unit 8 is started on your word and will stop at its half-way mark, after `react/permissions-3`; Unit 9 is not started.** Unit 8 so far: the inventory (34) and the lists (35). Nothing is merged.
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -248,6 +248,8 @@ whether to hide them.
 | 31 | #209 `react/realtime-1` | `react/settings-6` | Unit 7: the socket client's tests ported from Vue with three fixes (a closed client stays closed, no socket address in the console, a new client for each user); an open lead or deal follows its comment, attachment, communication and WhatsApp events; live bell; bulk delete progress; the `realtime-events` browser group | open |
 | 32 | #210 `react/realtime-2` | `react/realtime-1` | Unit 7: the Exotel call panel in Vue's states (an incoming call for the signed-in user, ringing, in progress with its timer, ended with its duration, not answered), the popup and the pill, dragging, the contact lookup with its Deal or Lead button, a note and a task saved with one Save and changed with Update; the `realtime-call-panel` browser group | open |
 | 33 | #211 `react/realtime-3` | `react/realtime-2` | Unit 7: placing a call (one `makeCall` for the whole app through the call panel, which opens reading "Calling..."; the call buttons on the lead, deal and contact, the kanban card's menu, the Activity tab's New menu and the Calls tab's two-way button, offered only while Exotel is enabled and Twilio is not the default medium); the Unit 7 review's fixes (a new incoming call shows over a call already showing; no call offered where Vue would use Twilio; the call groups fail when the provider switches are wrong); the `realtime-calling` browser group; the old pending `realtime` group removed | open |
+| 34 | #213 `react/permissions-1` | `react/realtime-3` | Unit 8: the inventory of who may do what, control by control (`docs/react/PERMISSIONS.md`), and the shared helpers (a record's permissions, the role checks, showing a refusal). No screen changed | open |
+| 35 | #214 `react/permissions-2` | `react/permissions-1` | Unit 8: the lists. Make Public offered to Administrator and holders of Sales Manager; every refusal on the list screens shown through one helper in the backend's words; the `permissions-lists` browser group; the Preferences time-zone step of the script made steady | open |
 
 ## What is verified, and as which user
 
@@ -380,6 +382,11 @@ whether to hide them.
 | `realtime-3` | Review fix: with an ended call minimised to the pill, a new incoming call for this user opens the popup with the new caller and an empty note; another user's incoming call changes nothing (browser script and by hand) | verified | verified | verified |
 | `realtime-3` | Review fix: with Exotel and Twilio both on and Twilio the default medium, no call is offered anywhere; with Exotel the default the button is back (browser script and by hand) | verified | verified | verified |
 | `realtime-3` | By hand: at 390 px wide a call placed from the lead's header shows the popup inside the window; it minimises, restores and closes | verified | verified | verified |
+| `permissions-2` | The saved view's menu offers Make Public (browser script, tester's run) | verified: offered | verified: offered | verified: not offered |
+| `permissions-2` | A System Manager who does not hold Sales Manager is not offered Make Public (a throwaway account, once per run) | — | — | — (verified as that account) |
+| `permissions-2` | A refused bulk action shows the backend's sentence: Clear Assignment on a lead moved out of reach; Delete of contacts made by someone else, as "Bulk Operation Failed" with a line per contact | nothing to refuse | verified (contacts) | verified (lead) |
+| `permissions-2` | Kanban: a deal dragged to Lost shows "Please specify a reason for losing the deal." and the card returns | verified | verified | verified |
+| `permissions-2` | By hand: bulk Assign To on the user's own lead succeeds | not tried | not tried | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -1238,6 +1245,28 @@ milestones call: reading a record's permissions, the role checks, and showing a 
   inside a sales hierarchy (it is off in the dev database).
 - One backend question about who may save a list's quick filters is put to you in
   conversation; nothing is built around it.
+
+## Found in `permissions-2`
+
+- **Built:** rows L1 to L14 of `docs/react/PERMISSIONS.md`. Only Make Public changes who
+  sees a control (VUE_DIVERGENCES 68); the rest of the lists already matched the inventory.
+- **My reading of your policy, for you to confirm:** kanban settings on a public view stay
+  as Vue. A Sales User may change them for the visit and nothing is saved. The alternative
+  is to hide them from a Sales User on a public view.
+- **Checked by me:** the diff; the four checks (890 unit tests); the log of the builder's
+  full browser run (exit 0; 478 / 437 / 400 steps passed, none failed); every screenshot of
+  the tester's run. **Not repeated by me:** the full browser run.
+- **Written, not tried in a browser:** the refusal toast on Like, Reload Columns, a task
+  card's Delete, unlink and one-row delete, saving and deleting a view, quick filters, export
+  and a note's Delete.
+- After a refused bulk action the dialog stays open behind the toast. Whether Vue does the
+  same is settled in `permissions-3`.
+- The script's Preferences time-zone step, which failed once in Unit 7, read its toast after
+  the page had already reloaded. The step now holds the reload until the toast is drawn; the
+  app is unchanged.
+- The tester noted that a lead cannot be deleted while a notification about its assignment
+  exists (the backend's link check answers 417). Not a React fault; the tester removed its
+  own test notification.
 
 ## Found for later units
 

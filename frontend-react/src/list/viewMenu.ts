@@ -4,6 +4,7 @@
  * current, and what can be done to each. Pure, so `viewMenu.test.ts` covers them.
  */
 import type { SavedView, ViewType } from '@/api/types'
+import type { Roles } from '@/permissions/roles'
 
 export const STANDARD_LABELS: Record<ViewType, string> = {
   list: 'List',
@@ -93,10 +94,22 @@ export type ViewAction =
   | 'delete'
 
 /**
+ * Who may make a view public or private (`view_settings.py`, `set_public`): Administrator, or a
+ * holder of the Sales Manager role, whatever the user's main role.
+ */
+export function canMakeViewPublic(roles: Pick<Roles, 'isAdministrator' | 'holds'>): boolean {
+  return roles.isAdministrator || roles.holds('Sales Manager')
+}
+
+/**
  * `viewActions`. A standard view: Set As Default (unless it is the default already) and
  * Duplicate. A saved view: Duplicate; and, when it is not public or the user is a manager,
- * Edit, Pin or Unpin (not on a public view), Make Public or Make Private (managers only) and
+ * Edit, Pin or Unpin (not on a public view), Make Public or Make Private (`canMakePublic`) and
  * Delete.
+ *
+ * `canMakePublic` is the backend's rule for `set_public` (`view_settings.py`): Administrator or a
+ * holder of Sales Manager. Vue offers it to every manager (`isManager()`), which includes a
+ * System Manager who does not hold Sales Manager; React does not (VUE_DIVERGENCES 68).
  *
  * `stored` is what the action works on: a standard view's own row when the user has one.
  */
@@ -104,9 +117,10 @@ export function viewActions(
   item: MenuView,
   {
     isManager,
+    canMakePublic,
     defaultView,
     stored,
-  }: { isManager: boolean; defaultView?: SavedView; stored?: SavedView },
+  }: { isManager: boolean; canMakePublic: boolean; defaultView?: SavedView; stored?: SavedView },
 ): ViewAction[] {
   if (item.kind === 'standard') {
     const isDefault = Boolean(
@@ -119,7 +133,7 @@ export function viewActions(
   if (view.public && !isManager) return actions
   actions.push('edit')
   if (!view.public) actions.push(view.pinned ? 'unpin' : 'pin')
-  if (isManager) actions.push(view.public ? 'make-private' : 'make-public')
+  if (canMakePublic) actions.push(view.public ? 'make-private' : 'make-public')
   actions.push('delete')
   return actions
 }
