@@ -1,0 +1,83 @@
+# React frontend CI: typecheck, production build and the Vitest unit tests.
+#
+# The React work's base is `react-on-v2`, and its milestone pull requests target that
+# branch. Milestones built while earlier ones wait unmerged are stacked: their pull
+# requests target the previous milestone's `react/...` branch, so those bases run this too
+# (the same reasoning as backend_v2.yml's `rebuild/**`). Pushes to `react-on-v2` and to
+# main run it once per commit. A newer push to the same pull request cancels the run still
+# going.
+#
+# As in backend_v2.yml, the workflow always starts and the `changes` job decides whether
+# the checks run — only when frontend-react/ or this file changed — so a required check
+# never waits forever on a skipped workflow.
+#
+# Not here yet: `npm run check:api` (Unit 1 re-points it at backend_v2) and the browser
+# script `npm run verify`, which needs backend_v2 and the dev server running.
+
+name: Frontend React
+
+on:
+  push:
+    branches: [react-on-v2, main]
+  pull_request:
+    branches: [react-on-v2, main, 'react/**']
+
+concurrency:
+  group: frontend-react-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    name: frontend-react changed?
+    runs-on: ubuntu-latest
+    outputs:
+      frontend_react: ${{ steps.filter.outputs.frontend_react }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            frontend_react:
+              - "frontend-react/**"
+              - ".github/workflows/frontend-react.yml"
+
+  checks:
+    name: Typecheck, build and unit tests
+    needs: changes
+    if: needs.changes.outputs.frontend_react == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: frontend-react
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend-react/package-lock.json
+
+      # Puppeteer is a devDependency for the browser script only; CI runs no browser, so
+      # its postinstall must not download one.
+      - name: Install dependencies
+        run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests (Vitest)
+        run: npm test

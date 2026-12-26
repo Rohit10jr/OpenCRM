@@ -1,0 +1,57 @@
+# Deviations from the plan
+
+Where the work differs from `docs/react/PLAN.md` or a milestone's brief (`CLAUDE.md`,
+rule 45). One entry each: date, milestone, what the plan said, what was done or proposed,
+why, and its status (`Done` for a minor one acted on, `Needs decision` for one waiting on
+the owner).
+
+## 1. The setup check's request is a login without credentials
+
+- **Date, milestone:** 13 Dec 2026, `react/setup-1`.
+- **Plan said:** the brief's example for proving the dev proxy and backend_v2 together was
+  a login with wrong credentials, answered 401.
+- **Done:** the `setup` group posts to `/api/v1/auth/login/` with no credentials and checks
+  the documented 417 `Both usr and pwd are required` (`backend_v2/docs/API_CONTRACT.md` §2).
+- **Why:** backend_v2 counts every wrong password toward the login lockout, by address as
+  well as by account (`accounts/services.py`, `login`). Every run, three times with
+  `--all-users`, would add to the count for 127.0.0.1, and the later groups sign in from
+  the same address. A request without credentials is refused before any password is
+  checked.
+- **Status:** Done.
+
+## 2. Browser script: groups, order and screenshot names
+
+- **Date, milestone:** 13 Dec 2026, `react/setup-1`.
+- **Plan said:** move the 67 existing steps into groups by area, unchanged in what they do.
+- **Done:** the step bodies are unchanged, with three side effects of grouping:
+  - **Order.** Steps of one area that were interleaved with another's now run together
+    (for example the list toolbar steps run with the other list steps, before the record
+    steps).
+  - **Sign-in and sign-out.** The sign-in step moved into the harness and runs before the
+    first group that needs a signed-in user. Signing out is its own `sign-out` group, run
+    last, rather than part of `auth`, so the groups between them need not sign in again.
+  - **Screenshot names.** The numeric prefixes are gone and each name says its screen
+    (`02-deals-list` became `deals-list`, `16-comment` became `deal-comment`), so the files
+    follow `<screen>--<user-key>.png`.
+- **Also added:** `--include-pending`, which runs a pending group on purpose, for the unit
+  that is migrating it. Without it `--only <pending group>` runs nothing and exits
+  non-zero.
+- **Pending assignments that are a judgement:** `shell` (the sidebar on a narrow viewport)
+  and `sign-out` are marked `unit-1`, where the plan puts the shell and sign-in, although
+  both open the deals list, whose calls move in Unit 2. Unit 1 may need to point them at a
+  screen it has migrated.
+- **Why:** each unit re-enables its own area's group; a group has to hold together to be
+  re-enabled at once.
+- **Status:** Done.
+
+## 3. The address check does not pass in Unit 0
+
+- **Date, milestone:** 13 Dec 2026, `react/setup-1`.
+- **Plan said:** every milestone is done only when the address check (`npm run check:api`)
+  passes (section 3), and Unit 1 is where the check is re-pointed at `backend_v2`.
+- **Done:** `react/setup-1` leaves `check:api` as it was. It still looks for the old
+  backend's Windows environment and fails here; the CI workflow does not run it yet.
+  `react/transport-1` rewrites it and adds it to CI.
+- **Why:** the check cannot pass before the client's addresses move, which is Unit 1's
+  work; making it pass earlier would mean a check that checks nothing.
+- **Status:** Done.
