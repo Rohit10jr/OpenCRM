@@ -1,5 +1,6 @@
 import axios from 'axios'
-import { callUpload, errorMessage } from './client'
+import { refusalMessage } from '@/permissions/refusal'
+import { callUpload } from './client'
 
 /** A File row as `upload/` answers it. */
 export type UploadedFile = {
@@ -55,5 +56,5 @@ export function uploadErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error) && error.response?.status === 413) {
     return 'Size exceeds the maximum allowed file size.'
   }
-  return errorMessage(error, 'Error Uploading File')
+  return refusalMessage(error, 'Error Uploading File')
 }

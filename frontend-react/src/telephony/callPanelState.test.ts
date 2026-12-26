@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { readPermissions } from '@/permissions/recordPermissions'
 import {
   callEventDecision,
+  callRecord,
+  callRecordLink,
   callPanelReducer,
   callsOffered,
   canClose,
@@ -354,5 +357,28 @@ describe('placing a call: ExotelCallUI.vue makeOutgoingCall', () => {
     expect(next.position).toEqual(state.position)
     // A save answered for the old call belongs to no panel.
     expect(callPanelReducer(next, { type: 'saved', kind: 'note', name: 'N-1', sid: 'A' })).toBe(next)
+  })
+})
+
+describe('the Deal / Lead button', () => {
+  const ALL = { permissions: { read: true, write: true, delete: true } }
+
+  it('names the contact\'s deal before a lead, and nothing for a bare number', () => {
+    expect(callRecord({ deal: 'D1', lead: 'L1' })).toEqual({ doctype: 'CRM Deal', name: 'D1', label: 'Deal' })
+    expect(callRecord({ lead: 'L1' })).toEqual({ doctype: 'CRM Lead', name: 'L1', label: 'Lead' })
+    expect(callRecord({})).toBeNull()
+    expect(callRecord(undefined)).toBeNull()
+  })
+
+  it('is drawn once the named record\'s permissions route answers that the user may read it', () => {
+    const lead = callRecord({ lead: 'L1' })
+    expect(callRecordLink(lead, readPermissions('success', ALL))).toEqual(lead)
+  })
+
+  it('is not drawn while that is unknown, nor when the route refuses or the record is missing', () => {
+    const lead = callRecord({ lead: 'L1' })
+    expect(callRecordLink(lead, readPermissions('pending', undefined))).toBeNull()
+    expect(callRecordLink(lead, readPermissions('error', undefined))).toBeNull()
+    expect(callRecordLink(null, readPermissions('success', ALL))).toBeNull()
   })
 })

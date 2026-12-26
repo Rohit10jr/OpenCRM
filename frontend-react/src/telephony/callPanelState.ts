@@ -242,3 +242,25 @@ export function callPanelReducer(state: CallPanelState, action: CallPanelAction)
         : { ...state, task: { ...state.task, name: action.name }, dirty: false }
   }
 }
+
+/** The record the call panel's Deal / Lead button names: the contact's deal, else the lead. */
+export type CallRecord = { doctype: 'CRM Deal' | 'CRM Lead'; name: string; label: 'Deal' | 'Lead' }
+
+export function callRecord(contact: { deal?: string; lead?: string } | undefined): CallRecord | null {
+  if (contact?.deal) return { doctype: 'CRM Deal', name: contact.deal, label: 'Deal' }
+  if (contact?.lead) return { doctype: 'CRM Lead', name: contact.lead, label: 'Lead' }
+  return null
+}
+
+/**
+ * Whether the Deal / Lead button is drawn (docs/react/PERMISSIONS.md T8): only once the named
+ * record's permissions route has answered that this user may read it. It is a link to the
+ * record, so it is not offered while that is unknown, nor when the route refuses (403) or the
+ * record is missing (404). Vue draws it whenever the lookup names one (VUE_DIVERGENCES 71).
+ */
+export function callRecordLink(
+  record: CallRecord | null,
+  permissions: { can: (action: 'read') => boolean },
+): CallRecord | null {
+  return record && permissions.can('read') ? record : null
+}

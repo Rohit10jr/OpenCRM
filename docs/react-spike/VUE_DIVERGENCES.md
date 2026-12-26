@@ -1510,7 +1510,9 @@ the route does not let change the record sees the Data tab, the products grid, t
 fields, the SLA status and the header status read-only (Save and Add Row disabled), and is not
 offered the deal contacts' +, Remove and Set as Primary Contact, Convert to Deal, Upload
 Attachment, Attach a File, a lead's image change, or Assign To (the assignees are still shown).
-Until the route has answered these controls are in their read-only form.
+While the route's answer is awaited these controls are drawn as allowed, and become read-only
+or are taken away only if it says no (the owner's decision, 20 Dec 2026); a failed read leaves
+them read-only. Delete is offered only once the answer allows it.
 
 `backend_v2` answers `write` true for whoever can open a lead or deal (and for every CRM role on
 contacts and organizations), so today every user who opens a record sees the same controls as in
@@ -1518,3 +1520,30 @@ Vue.
 
 **Us:** *Diverge, small* (`react/permissions-3`; Unit 8: on a single record, follow the
 permissions route, docs/react/PERMISSIONS.md R4, R6, R11, R12, R14, T4).
+
+## 70. The email template picker's Create: who is offered it
+
+**Where:** `frontend-react/src/record/EmailTemplatePicker.tsx`, `permissions/roles.ts`
+(`canManageEmailTemplates`); Vue: `components/Modals/EmailTemplateSelectorModal.vue`.
+
+Vue's template picker in the email composer offers Create (and Create New when no template is
+found) to every user. `backend_v2` lets a System Manager or Administrator create an email
+template. React offers the two buttons to those users only; a Sales Manager or Sales User
+still opens the picker, searches and applies a template as in Vue.
+
+**Us:** *Diverge, small* (`react/permissions-4`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md T3).
+
+## 71. The call panel's Deal / Lead button: drawn only for a record the user can open
+
+**Where:** `frontend-react/src/telephony/CallPanel.tsx`, `callPanelState.ts`
+(`callRecord`, `callRecordLink`); Vue: `components/Telephony/ExotelCallUI.vue`.
+
+Vue draws the Deal or Lead button whenever the number's lookup names a deal or a lead. React
+asks that record's permissions route and draws the button once it answers that this user may
+read the record; while that answer is awaited, and when the route refuses (a lead or deal the
+user cannot open) or the record does not exist, the button is not drawn. The lookup itself is
+asked and shown as before: the caller's name and picture do not change.
+
+**Us:** *Diverge, small* (`react/permissions-4`; Unit 8: on a single record, follow its
+permissions route, docs/react/PERMISSIONS.md T8).

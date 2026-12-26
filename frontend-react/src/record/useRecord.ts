@@ -74,8 +74,8 @@ export function useRecord(doctype: string, name: string) {
 
   /**
    * `frappe.client.get_doc_permissions`: Delete follows `delete`, and every change on the
-   * screen follows `write` (`recordAccess.ts`). Asked with the record, not after it, so the
-   * write controls are not drawn read-only for a round trip on every load. For a record the
+   * screen follows `write` (`recordAccess.ts`), drawn allowed until the answer says no. Asked
+   * with the record, not after it, so a "no" arrives as early as it can. For a record the
    * user may not open it answers the record's own 403 or 404, which only leaves `can` false:
    * the record's refusal is the one shown.
    */
@@ -145,7 +145,7 @@ export function useRecord(doctype: string, name: string) {
     reloadSections: () => sections.refetch(),
     assignees: assignees.data ?? [],
     permissions: permissions.permissions,
-    /** Whether the user may change this record: false until the permissions answer arrives. */
+    /** Whether the user may change this record: true while the permissions answer is awaited. */
     editable: recordEditable(permissions),
     activities: activityEntries,
     calls,

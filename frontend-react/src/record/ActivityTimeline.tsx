@@ -19,7 +19,6 @@ import {
   Trash2,
   Users,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { call } from '@/api/client'
 import { useSession } from '@/auth/session'
 import { RichTextEditor, RichTextView } from '@/components/RichText'
@@ -42,6 +41,7 @@ import { EmailEntry } from './EmailEntry'
 import type { EmailData } from './emailReply'
 import { startCase, sortByCreation, type TimelineEntry } from './recordState'
 import type { ActivityEntry } from './types'
+import { showRefusal } from '@/permissions/showRefusal'
 
 /**
  * The Activity, Emails and Comments tabs of `Activities/Activities.vue`: each entry beside its
@@ -368,8 +368,8 @@ function CommentArea({ activity, onChanged }: { activity: TimelineEntry; onChang
       })
       setEditing(false)
       onChanged()
-    } catch {
-      toast.error('Failed to update comment')
+    } catch (error) {
+      showRefusal(error, 'Failed to update comment')
     } finally {
       setSaving(false)
     }
@@ -379,8 +379,8 @@ function CommentArea({ activity, onChanged }: { activity: TimelineEntry; onChang
     try {
       await call('frappe.client.delete', { doctype: 'Comment', name: String(activity.name) })
       onChanged()
-    } catch {
-      toast.error('Failed to delete comment')
+    } catch (error) {
+      showRefusal(error, 'Failed to delete comment')
     }
   }
 

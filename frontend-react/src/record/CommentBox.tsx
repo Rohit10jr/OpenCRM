@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react'
 import { Paperclip, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
-import { uploadFile, type UploadedFile } from '@/api/upload'
+import { call } from '@/api/client'
+import { uploadErrorMessage, uploadFile, type UploadedFile } from '@/api/upload'
 import { Button } from '@/components/ui/button'
 import { RichTextEditor } from '@/components/RichText'
 import { mentionableUsers } from '@/components/mentions'
 import { useUsers } from '@/list/useLookups'
 import { useOnboardingStep } from '@/onboarding/useOnboarding'
 import { isContentEmpty } from './emailReply'
+import { refusalMessage } from '@/permissions/refusal'
 
 
 /**
@@ -50,7 +51,7 @@ export function CommentBox({
       const uploaded = await uploadFile(file, { doctype, docname: name, isPrivate: true })
       if (uploaded) setAttachments((current) => [...current, uploaded])
     } catch (error) {
-      toast.error(errorMessage(error))
+      toast.error(uploadErrorMessage(error))
     } finally {
       setUploading(false)
     }
@@ -78,7 +79,7 @@ export function CommentBox({
     toast.promise(sending, {
       loading: 'Sending comment...',
       success: 'Comment sent',
-      error: (error: unknown) => errorMessage(error, 'Failed to send comment!'),
+      error: (error: unknown) => refusalMessage(error, 'Failed to send comment!'),
     })
     try {
       await sending

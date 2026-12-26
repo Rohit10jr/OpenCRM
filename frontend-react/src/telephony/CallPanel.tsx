@@ -26,6 +26,8 @@ import { taskPriorities, taskStatuses } from '@/record/activityTabs'
 import { useDoctypeMeta } from '@/record/useRecord'
 import {
   callPanelReducer,
+  callRecord,
+  callRecordLink,
   callsOffered,
   canClose,
   elapsedSeconds,
@@ -36,9 +38,12 @@ import {
   savesFor,
   type CallPanelAction,
   type CallPanelState,
+  type CallRecord,
   type CallTask,
 } from './callPanelState'
 import { formatDuration, type CallStatus } from './callStatus'
+import { showRefusal } from '@/permissions/showRefusal'
+import { useRecordPermissions } from '@/permissions/useRecordPermissions'
 
 /**
  * The Exotel call panel (`ExotelCallUI.vue`, set up as `CallUI.vue` does for an enabled Exotel):
@@ -67,6 +72,8 @@ export type CallPanelController = {
   saving: boolean
   save: () => void
   openRecord: () => void
+  /** The Deal / Lead button's record, once the user is known to be able to open it. */
+  recordLink: CallRecord | null
   /** Calls may be offered and placed (`callsOffered`). */
   offered: boolean
   makeCall: (number: string) => void
@@ -133,7 +140,7 @@ export function useCallPanel(): CallPanelController {
     }
     if (!requests.length) return
     setSaving(true)
-    void Promise.all(requests.map((request) => request.catch((error) => toast.error(errorMessage(error))))).finally(
+    void Promise.all(requests.map((request) => request.catch((error) => showRefusal(error)))).finally(
       () => setSaving(false),
     )
   }
@@ -147,10 +154,16 @@ export function useCallPanel(): CallPanelController {
       .catch((error) => toast.error(errorMessage(error)))
   }, [])
 
+  // The named record's permissions route decides whether the button is drawn (T8).
+  const named = callRecord(contact.data)
+  const recordLink = callRecordLink(
+    named,
+    useRecordPermissions(named?.doctype ?? '', named?.name ?? '', { enabled: Boolean(named) }),
+  )
+
   const openRecord = () => {
-    const found = contact.data
-    if (found?.deal) void navigate({ to: '/deals/$dealId', params: { dealId: found.deal } })
-    else if (found?.lead) void navigate({ to: '/leads/$leadId', params: { leadId: found.lead } })
+    if (recordLink?.label === 'Deal') void navigate({ to: '/deals/$dealId', params: { dealId: recordLink.name } })
+    else if (recordLink) void navigate({ to: '/leads/$leadId', params: { leadId: recordLink.name } })
   }
 
   return {
@@ -161,6 +174,7 @@ export function useCallPanel(): CallPanelController {
     saving,
     save,
     openRecord,
+    recordLink,
     offered,
     makeCall,
   }
@@ -212,7 +226,8 @@ export function CallPopupView({
   saving,
   save,
   openRecord,
-}: ViewProps & Pick<CallPanelController, 'saving' | 'save' | 'openRecord'>) {
+  recordLink,
+}: ViewProps & Pick<CallPanelController, 'saving' | 'save' | 'openRecord' | 'recordLink'>) {
   const drag = useRef<{ dx: number; dy: number } | null>(null)
   const action = footerAction(state)
   const name = displayName(contact, state.number)
@@ -335,14 +350,14 @@ export function CallPopupView({
           <PanelButton label="Add a Task" testId="call-task-button" active={state.pane === 'task'} onClick={() => dispatch({ type: 'pane', pane: 'task' })}>
             <ListTodo className="size-4" />
           </PanelButton>
-          {contact?.deal || contact?.lead ? (
+          {recordLink ? (
             <button
               type="button"
               data-testid="call-record-link"
               className="flex h-8 items-center gap-1.5 rounded bg-gray-800 px-3 text-base hover:bg-gray-700"
               onClick={openRecord}
             >
-              {contact.deal ? 'Deal' : 'Lead'}
+              {recordLink.label}
               <ArrowUpRight className="size-4" />
             </button>
           ) : null}

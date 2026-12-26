@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Heart } from 'lucide-react'
-import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { Button } from '@/components/ui/button'
 import { parseAssignees } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { showRefusal } from '@/permissions/showRefusal'
 
 /**
  * Like a record.
@@ -34,7 +34,7 @@ export function LikeButton({
     mutationFn: () =>
       call('frappe.desk.like.toggle_like', { doctype, name, add: liked ? 'No' : 'Yes' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.doc.one(doctype, name) }),
-    onError: (error) => toast.error(errorMessage(error, 'Could not update')),
+    onError: (error) => showRefusal(error, 'Could not update'),
   })
 
   return (

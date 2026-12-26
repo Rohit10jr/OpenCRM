@@ -8,11 +8,13 @@ import type { LinkActions } from './SidePanel'
  * contacts, Convert to Deal, Assign To and an upload. Inputs and Save stay drawn but read-only
  * without `write`; an action (a +, a menu entry, a button that opens a dialog) is not drawn.
  *
- * While the answer is awaited nothing is known, so nothing is editable: a control is enabled
- * once allowed, never offered and then taken away.
+ * While the answer is awaited the controls are drawn as allowed, and taken away only if it
+ * says no (the owner's decision, 20 Dec 2026): the backend refuses a write anyway, and the
+ * controls do not flash grey on every load. A failed read (403, 404, the network) is a no.
+ * Delete does not follow this: it reads `can('delete')`, offered only once known.
  */
-export function recordEditable(permissions: Pick<RecordPermissions, 'can'>): boolean {
-  return permissions.can('write')
+export function recordEditable(permissions: Pick<RecordPermissions, 'can' | 'state'>): boolean {
+  return permissions.state === 'unknown' || permissions.can('write')
 }
 
 /**

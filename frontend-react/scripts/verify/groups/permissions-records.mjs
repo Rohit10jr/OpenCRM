@@ -7,7 +7,8 @@
  * while the browser answers its permissions route with `write: false`, shows the Data tab,
  * grid, side panel and status read-only and offers no contacts +, Remove, Set as Primary
  * Contact or Attach a File; opened again with the backend's real answer, they are back (R4, R6,
- * R14, T4). A refusal: the Sales User opens her lead, Administrator takes it out of her reach,
+ * R14, T4), and the header status is never drawn disabled while the answer is awaited (the
+ * owner's decision 9, "enabled while loading"). A refusal: the Sales User opens her lead, Administrator takes it out of her reach,
  * and her status change shows the backend's sentence word for word; a bulk Assign To on a lead
  * taken out of her reach likewise, and its dialog closes as Vue's does. Administrator and the
  * Sales Manager (the sales hierarchy is off, so she reaches every lead) meet no refusal here,
@@ -243,15 +244,20 @@ export async function run(ctx) {
       }
     })
 
-    await step('the same deal with the backend’s own answer (write true): the controls are back; how long they wait for the answer is measured', async () => {
+    await step('the same deal with the backend’s own answer (write true): the controls are back, and the header status is never drawn disabled on load (decision 9: enabled while loading)', async () => {
       const marker = await page.evaluateOnNewDocument(() => {
-        const marks = {}
+        // From the status's first draw, every frame for 600 ms: was it ever disabled?
+        const marks = { disabledFrames: 0, frames: 0 }
         window.__zzMarks = marks
         const tick = () => {
           const status = document.querySelector('[data-testid="status-button"]')
           if (status && marks.statusShown === undefined) marks.statusShown = performance.now()
-          if (status && !status.disabled && marks.statusEnabled === undefined) marks.statusEnabled = performance.now()
-          if (marks.statusEnabled === undefined) requestAnimationFrame(tick)
+          if (status) {
+            marks.frames += 1
+            if (status.disabled) marks.disabledFrames += 1
+          }
+          if (marks.statusShown === undefined || performance.now() - marks.statusShown < 600) requestAnimationFrame(tick)
+          else marks.done = true
         }
         requestAnimationFrame(tick)
       })
@@ -263,7 +269,7 @@ export async function run(ctx) {
       }
       if ((await response.json()).message?.permissions?.write !== true) throw new Error('the route did not allow write')
       await waitForData()
-      await sleep(500)
+      await page.waitForFunction(() => window.__zzMarks?.done, { timeout: 10000 })
       const seen = await readControls()
       console.log(`        ${JSON.stringify(seen)}`)
       const wrong = []
@@ -274,10 +280,11 @@ export async function run(ctx) {
       if (seen.status !== false) wrong.push('the status is disabled')
       if (!seen.addContact || !seen.contactOptions) wrong.push('the contacts cannot be changed')
       if (!seen.attach) wrong.push('Attach a File is not offered')
-      if (wrong.length) throw new Error(wrong.join('; '))
       const marks = await page.evaluate(() => window.__zzMarks)
-      const waited = marks?.statusEnabled !== undefined && marks?.statusShown !== undefined ? Math.round(marks.statusEnabled - marks.statusShown) : null
-      console.log(`        the header status was drawn disabled for ${waited} ms before the permissions answer enabled it`)
+      console.log(`        the header status, polled for 600 ms from its first draw: disabled in ${marks.disabledFrames} of ${marks.frames} frames`)
+      if (marks.frames < 1) wrong.push('the status was never drawn')
+      if (marks.disabledFrames !== 0) wrong.push(`the status was drawn disabled in ${marks.disabledFrames} frames on load`)
+      if (wrong.length) throw new Error(wrong.join('; '))
       await shot(page, 'deal-write-true')
     })
 

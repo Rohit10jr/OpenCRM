@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { FileAudio, FileText, FileVideo, Lock, LockOpen, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { TimelineTimestamp } from './ActivityTimeline'
 import { attachmentIcon, convertSize, fileExtension, previewUrl, safeFileUrl } from './attachments'
+import { showRefusal } from '@/permissions/showRefusal'
 
 const ICONS = { audio: FileAudio, video: FileVideo, text: FileText }
 
@@ -49,7 +49,7 @@ export function Attachments({
       onChanged()
       setConfirm(null)
     } catch (error) {
-      toast.error(errorMessage(error))
+      showRefusal(error)
     } finally {
       setBusy(false)
     }
