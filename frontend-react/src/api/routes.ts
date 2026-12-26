@@ -85,8 +85,6 @@ export const RESOURCES = {
   'CRM Exotel Settings': { segment: 'exotel-settings', kind: 'singleton' },
   'CRM Telephony Agent': { segment: 'telephony-agents', kind: 'collection' },
   'CRM Twilio Settings': { segment: 'twilio-settings', kind: 'singleton' },
-  'ERPNext CRM Settings': { unserved: 'ERPNext is not built in backend_v2 (PE-83)' },
-  'CRM Product Sync Issue': { unserved: 'ERPNext is not built in backend_v2 (PE-83)' },
   'Facebook Lead Form': { segment: 'facebook-lead-forms', kind: 'collection' },
   'Facebook Page': { segment: 'facebook-pages', kind: 'collection' },
   'Failed Lead Sync Log': { segment: 'failed-lead-sync-logs', kind: 'collection' },
@@ -203,8 +201,6 @@ export type ServedRoute = {
 export type UnservedRoute = { readonly unserved: string }
 
 export type RouteEntry = ServedRoute | UnservedRoute
-
-const ERPNEXT = 'ERPNext is not built in backend_v2 (PE-83); Unit 6 removes the screen'
 
 export const ROUTES = {
   // FOUNDATION: sign-in and the generic document calls. `resource.ts` uses the generic ones.
@@ -684,18 +680,6 @@ export const ROUTES = {
   'crm.integrations.exotel.handler.make_a_call': {
     method: 'POST',
     route: '/api/v1/telephony/exotel/calls/',
-  },
-  'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.dismiss_sync_issue': {
-    unserved: ERPNEXT,
-  },
-  'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.get_open_sync_issues': {
-    unserved: ERPNEXT,
-  },
-  'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.is_erpnext_installed': {
-    unserved: ERPNEXT,
-  },
-  'crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.run_product_sync': {
-    unserved: ERPNEXT,
   },
 } as const satisfies Record<string, RouteEntry>
 

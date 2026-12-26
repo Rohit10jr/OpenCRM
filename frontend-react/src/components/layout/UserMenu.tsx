@@ -45,8 +45,8 @@ const ICONS: Record<string, LucideIcon> = {
  * rows `FCRM Settings.dropdown_items` lists (Apps, Settings, Login to Frappe Cloud, About,
  * Log out, and any custom link).
  *
- * Settings opens the settings pages (`/settings/profile`): here they are routes, not Vue's
- * dialog (VUE_DIVERGENCES.md 18).
+ * Settings opens the settings pages on the first one the user's list shows (`/settings`): here
+ * they are routes, not Vue's dialog (VUE_DIVERGENCES.md 18).
  */
 export function UserMenu({ collapsed }: { collapsed: boolean }) {
   const navigate = useNavigate()
@@ -67,7 +67,7 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
   function select(entry: MenuEntry) {
     switch (entry.kind) {
       case 'settings':
-        void navigate({ to: '/settings/profile' })
+        void navigate({ to: '/settings' })
         break
       case 'about':
         setAboutOpen(true)

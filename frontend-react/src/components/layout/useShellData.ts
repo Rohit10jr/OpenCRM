@@ -47,6 +47,19 @@ export function useCrmSettings() {
   return useDoc<CrmSettings>('FCRM Settings', 'FCRM Settings', { staleTime: Infinity })
 }
 
+/**
+ * The brand's favicon in the browser tab (`brand.favicon`, which Vue's list and record pages
+ * give `usePageMeta`); the page's own icon when none is set, as `usePageMeta` falls back.
+ */
+export function useBrandFavicon(favicon: string | undefined) {
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!link) return
+    if (link.dataset.defaultHref === undefined) link.dataset.defaultHref = link.getAttribute('href') ?? ''
+    link.setAttribute('href', favicon || link.dataset.defaultHref)
+  }, [favicon])
+}
+
 /** `frappe.apps.get_apps`, the user menu's Apps submenu (`UserDropdown.vue`, `apps`). */
 export function useApps() {
   return useQuery({

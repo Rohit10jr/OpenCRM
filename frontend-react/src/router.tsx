@@ -33,14 +33,15 @@ import {
   LazyAssignmentRules,
   LazyBrand,
   LazyDashboard,
+  LazyDashboardSettings,
   LazyDataImport,
   LazyDefaults,
   LazyEmailAccounts,
   LazyEmailTemplates,
-  LazyERPNext,
   LazyGeneral,
   LazyHierarchy,
   LazyHomeActions,
+  LazyInviteUser,
   LazyLeadSyncing,
   LazyNotifications,
   LazyPreferences,
@@ -222,9 +223,10 @@ const organizationRoute = createRoute({
  * Settings is a nested route with its own shell, not a modal.
  *
  * `Settings.vue` renders the whole thing as a dialog over the app and tracks the open page
- * in a store. That is a router with worse ergonomics: you cannot link to a settings page,
- * reload into one, or press back out of one. Here `/settings/*` is real navigation and
- * `SettingsLayout` owns the section list.
+ * in a store. Here `/settings/*` is real navigation and `SettingsLayout` owns the section
+ * list, which follows the user's role: `/settings` and a page the list does not show open the
+ * first page it does (`settingsNav.ts`). An address under `/settings` that is no page at all
+ * is the invalid page, as any other.
  */
 const settingsRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -234,20 +236,23 @@ const settingsRoute = createRoute({
 
 const settingsChildren = (
   [
+    // Drawn by nothing: the layout sends it on to the first page of the user's list.
+    ['/settings', () => null],
     ['/settings/profile', LazyProfile],
     ['/settings/preferences', LazyPreferences],
     ['/settings/general', LazyGeneral],
+    ['/settings/dashboard', LazyDashboardSettings],
     ['/settings/brand', LazyBrand],
     ['/settings/defaults', LazyDefaults],
     ['/settings/home-actions', LazyHomeActions],
     ['/settings/users', LazyUsers],
+    ['/settings/invite', LazyInviteUser],
     ['/settings/hierarchy', LazyHierarchy],
     ['/settings/assignment-rules', LazyAssignmentRules],
     ['/settings/email-accounts', LazyEmailAccounts],
     ['/settings/email-templates', LazyEmailTemplates],
     ['/settings/telephony', LazyTelephony],
     ['/settings/whatsapp', LazyWhatsApp],
-    ['/settings/erpnext', LazyERPNext],
     ['/settings/lead-syncing', LazyLeadSyncing],
     ['/settings/sla', LazySla],
   ] as const

@@ -291,17 +291,28 @@ separate mobile one).
 
 ## 18. Settings opens as pages, not a dialog
 
-**Where:** `frontend-react/src/components/layout/UserMenu.tsx`, `src/router.tsx`
-(`settingsRoute`); Vue: `UserDropdown.vue` (`showSettings`), `components/Settings/Settings.vue`.
+**Where:** `frontend-react/src/pages/settings/SettingsLayout.tsx`, `settingsNav.ts`,
+`src/router.tsx` (`settingsRoute`), `src/components/layout/UserMenu.tsx`; Vue: `UserDropdown.vue`
+(`showSettings`), `components/Settings/Settings.vue`.
 
-The user menu's Settings row opens `/settings/profile`, a page with its own address, where Vue
-opens the settings dialog over the current screen. The row shows for every role, as in Vue.
-Vue's dialog hides some sections from users who are not managers (System Configuration, User
-Management, Email Accounts, Automation & Rules, Customization) and Defaults from all but
-admins; the React settings pages do not yet.
+The user menu's Settings opens `/settings`, which goes to the first page of the user's list
+(Profile), where Vue opens the settings dialog over the current screen on its first item. Each
+page has its own address. The list is Vue's: its groups, labels, order and conditions
+(`isManager()`, `isAdmin()`), so a Sales User sees Profile, Preferences, Templates and
+Telephony, a Sales Manager everything but Defaults, a System Manager everything. What follows
+from pages, and has no counterpart in a dialog:
 
-**Us:** *Diverge, deliberately* for the pages (a settings screen can be linked and reloaded);
-*gap* for the sections by role, which are Unit 6's.
+* **A typed address of a page the user's list does not show goes to the first page of their
+  list**, before anything of that page is drawn. `/settings` does the same. An address under
+  `/settings` that is no page at all (`/settings/erpnext`) is the invalid page, as any other.
+* **Brand and Home Actions stay on their page after Update**; Vue closes the dialog.
+* **The pages Vue's list hides by the owner's decision of 16 Oct 2026** (WhatsApp, Lead
+  Syncing) keep their old React pages at their addresses, unlisted, until the owner decides
+  whether they are built. ERPNext has no page (PE-83).
+* **The icons are this app's set** (entry 21).
+
+**Us:** *Diverge, deliberately* for the pages (a settings screen can be linked and reloaded).
+The sections by role, once a gap, are closed in `react/settings-1`.
 
 ## 19. ~~Notifications opens the Notifications page on a wide screen too~~ — CLOSED in `react/pages-2`
 
@@ -926,8 +937,6 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   Reported to the owner (`react/activities-3` report).
 * In the text editors: a video or any other file dropped into the text (frappe-ui has nodes for
   them), and an image's size, alignment and caption.
-* The brand logo and favicon uploads on the Brand settings page (`BrandSettings.vue`'s
-  `ImageUploader`): the page still takes addresses, under its old banner (Unit 6).
 * Data import's upload: data import is a large missing feature (PLAN.md section 5); its banner stays.
 
 **Us:** *Gap.* Sizes are in the `react/activities-3` report.
@@ -1155,3 +1164,42 @@ Vue's `Welcome.vue` as it is, including its fixed "John Doe" and two buttons tha
 links to it.
 
 **Us:** *Diverge, small* (`react/pages-4`).
+
+## 60. General, Dashboard, Brand and Home Actions: what differs from Vue
+
+**Where:** `frontend-react/src/pages/settings/General.tsx`, `DashboardSettings.tsx`, `Brand.tsx`,
+`HomeActions.tsx`, `useCrmSettingsForm.ts`, `crmSettings.ts`, `src/components/ImageUploader.tsx`,
+`src/record/Grid.tsx`, `src/components/layout/useShellData.ts` (`useBrandFavicon`); Vue:
+`GeneralSettings.vue`, `DashboardSettings.vue`, `BrandSettings.vue`, `HomeActions.vue`,
+`Controls/ImageUploader.vue`, `Controls/Grid.vue`, `GridRowModal.vue`, `stores/settings.js`.
+
+The fields, their labels and descriptions, the option values, save-on-change on General and
+Update on the other three, the toasts, the currency's confirmation and Vue's validation
+sentences are Vue's. What a user notices:
+
+* **A refused save shows the backend's sentence** in a toast. Vue's settings document fails
+  without a word. On General a refused switch or select goes back to the saved value; Vue
+  leaves it as clicked.
+* **Each page edits its own copy of FCRM Settings.** Vue's four pages share one document, so an
+  unsaved change on one (say Brand's name) is sent by the next save on another (a General
+  switch). Here a save sends only the page's own changes.
+* **The Dashboard's access key is masked** (a password box). Vue draws it as a text box; it is
+  a secret, never shown.
+* **The currency's confirmation keeps the dialog open on a refused save**, with the backend's
+  sentence; Vue shows the currency as set though it was not saved.
+* **Dashboard does not send `reload-deal-sections`**: Vue sends it only when the dialog was
+  opened over a deal, and a settings page never is.
+* **The favicon applies on every screen.** Vue's list and record pages set it through
+  `usePageMeta`, with the page's title; React sets no page titles yet, and sets the brand's
+  favicon (or keeps its own) app-wide.
+* **Home Actions**: a click on a row opens Editing Row, as Vue's grid does for a child doctype
+  that is not an editable grid. Editing Row draws the `Grid Row` layout without the fields'
+  descriptions (the icon's hint), and has no Edit Fields Layout and the grid no Edit Grid Fields
+  (layout editors, PLAN.md section 5). A row's `depends_on` is read as entry 31 says. As in Vue
+  (UPSTREAM_BUGS.md 47, reproduced), a standard row's Type can be changed and a standard row
+  deleted. A row's icon given as SVG or an unknown name draws no icon in the user menu.
+* **An image upload with Vue's `image/ico` type** offers the same file filter as Vue; a refused
+  upload shows the backend's sentence, which Vue's uploader drops.
+
+**Us:** *Diverge, small* (`react/settings-1`).
+

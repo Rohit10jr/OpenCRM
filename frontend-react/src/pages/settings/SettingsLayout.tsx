@@ -1,100 +1,103 @@
-import { Link, Outlet } from '@tanstack/react-router'
-import { useSession } from '@/auth/session'
+import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
+import {
+  FileText,
+  House,
+  LayoutDashboard,
+  Mail,
+  MonitorCog,
+  Network,
+  Phone,
+  Settings,
+  Settings2,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  User,
+  UserPlus,
+  type LucideIcon,
+} from 'lucide-react'
 import { Avatar } from '@/components/ui/primitives'
-import { useUsers } from '@/list/useLookups'
+import { useSessionUser } from '@/components/layout/useShellData'
 import { cn } from '@/lib/utils'
+import { settingsNav, settingsRedirect, type SettingsIcon } from './settingsNav'
+
+/** `Settings.vue`'s item icons, drawn with this app's set (VUE_DIVERGENCES.md 21). */
+const ICONS: Record<Exclude<SettingsIcon, 'avatar'>, LucideIcon> = {
+  sliders: SlidersHorizontal,
+  settings: Settings,
+  dashboard: LayoutDashboard,
+  'monitor-cog': MonitorCog,
+  sparkle: Sparkles,
+  user: User,
+  'user-plus': UserPlus,
+  network: Network,
+  email: Mail,
+  'email-template': FileText,
+  assignment: Settings2,
+  'shield-check': ShieldCheck,
+  house: House,
+  phone: Phone,
+}
 
 /**
- * The settings shell: a section list on the left, the chosen page on the right.
+ * The settings shell: `Settings.vue`'s list on the left, the chosen page on the right.
  *
- * `Settings.vue` renders this as a modal over the app. Here it is a route
- * (`/settings/...`), because a modal that holds fifteen screens is a router with worse
- * ergonomics — you cannot link to a settings page, reload into one, or press back out of
- * one. The Vue app's own URL scheme agrees with that instinct: it already tracks the active
- * page in `activeSettingsPage`.
+ * `Settings.vue` draws this as a dialog over the app; here each page has its own address
+ * (`/settings/...`), so it can be linked, reloaded and left with Back (VUE_DIVERGENCES.md 18).
+ * The list is Vue's, by role (`settingsNav.ts`). `/settings` opens the first page the user's
+ * list shows, and so does the address of a page their list does not show; nothing of that
+ * page is drawn first.
  */
-export const SETTINGS_NAV = [
-  {
-    group: 'Your account',
-    items: [
-      { to: '/settings/profile', label: 'Profile' },
-      { to: '/settings/preferences', label: 'Preferences' },
-    ],
-  },
-  {
-    group: 'Workspace',
-    items: [
-      { to: '/settings/general', label: 'General' },
-      { to: '/settings/brand', label: 'Brand' },
-      { to: '/settings/defaults', label: 'Defaults' },
-      { to: '/settings/home-actions', label: 'Home actions' },
-    ],
-  },
-  {
-    group: 'People',
-    items: [
-      { to: '/settings/users', label: 'Users' },
-      { to: '/settings/hierarchy', label: 'Sales hierarchy' },
-      { to: '/settings/assignment-rules', label: 'Assignment rules' },
-    ],
-  },
-  {
-    group: 'Communication',
-    items: [
-      { to: '/settings/email-accounts', label: 'Email accounts' },
-      { to: '/settings/email-templates', label: 'Email templates' },
-      { to: '/settings/telephony', label: 'Telephony' },
-      { to: '/settings/whatsapp', label: 'WhatsApp' },
-    ],
-  },
-  {
-    group: 'Integrations',
-    items: [
-      { to: '/settings/erpnext', label: 'ERPNext' },
-      { to: '/settings/lead-syncing', label: 'Lead syncing' },
-      { to: '/settings/sla', label: 'Service levels' },
-    ],
-  },
-] as const
-
 export function SettingsLayout() {
-  const { user } = useSession()
-  const { getUser } = useUsers()
-  const me = getUser(user)
+  const { user } = useSessionUser()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const groups = settingsNav(user.role)
+  const redirect = settingsRedirect(pathname, user.role)
+
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row">
       {/* A row of chips above the content on a phone, a column beside it on a desktop. */}
-      <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-outline-gray-1 bg-surface-gray-1 p-2 md:w-56 md:flex-col md:overflow-y-auto md:border-b-0 md:border-r md:p-3">
+      <nav
+        data-testid="settings-nav"
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-outline-gray-1 bg-surface-gray-1 p-2 md:w-56 md:flex-col md:overflow-y-auto md:border-b-0 md:border-r md:p-3"
+      >
         <h1 className="mb-3 hidden px-2 text-lg font-semibold text-ink-gray-8 md:block">Settings</h1>
-        {SETTINGS_NAV.map((section) => (
-          <div key={section.group} className="flex gap-1 md:mb-4 md:flex-col">
-            <p className="mb-1 hidden px-2 text-sm font-medium text-ink-gray-5 md:block">
-              {section.group}
-            </p>
-            {section.items.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="block whitespace-nowrap rounded px-2 py-1.5 text-base text-ink-gray-7 hover:bg-surface-gray-2"
-                activeProps={{ className: 'bg-surface-gray-3 font-medium text-ink-gray-8' }}
-              >
-                {item.to === '/settings/profile' ? (
-                  // `Settings.vue`'s Profile item: the user's photo as its icon.
-                  <span className="inline-flex items-center gap-2" data-testid="settings-profile-item">
-                    <Avatar size="xs" image={me.user_image} label={me.full_name} />
-                    {item.label}
-                  </span>
-                ) : (
-                  item.label
-                )}
-              </Link>
-            ))}
+        {groups.map((group) => (
+          <div key={group.label} className="flex gap-1 md:mb-4 md:flex-col" data-settings-group={group.label}>
+            <p className="mb-1 hidden px-2 text-sm font-medium text-ink-gray-5 md:block">{group.label}</p>
+            {group.items.map((item) => {
+              const Icon = item.icon === 'avatar' ? null : ICONS[item.icon]
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  data-settings-item={item.label}
+                  className="flex items-center gap-2 whitespace-nowrap rounded px-2 py-1.5 text-base text-ink-gray-7 hover:bg-surface-gray-2"
+                  activeProps={{ className: 'bg-surface-gray-3 font-medium text-ink-gray-8' }}
+                >
+                  {item.icon === 'avatar' ? (
+                    // `Settings.vue`'s Profile item: the user's photo as its icon.
+                    <span className="inline-flex items-center gap-2" data-testid="settings-profile-item">
+                      <Avatar size="xs" image={user.user_image} label={user.full_name} />
+                      {item.label}
+                    </span>
+                  ) : (
+                    <>
+                      {Icon ? (
+                        <Icon className={cn('size-4 shrink-0 text-ink-gray-7', item.icon === 'assignment' && 'rotate-90')} />
+                      ) : null}
+                      {item.label}
+                    </>
+                  )}
+                </Link>
+              )
+            })}
           </div>
         ))}
       </nav>
 
       <div className="min-w-0 flex-1 overflow-y-auto">
-        <Outlet />
+        {redirect ? <Navigate to={redirect} replace /> : <Outlet />}
       </div>
     </div>
   )
