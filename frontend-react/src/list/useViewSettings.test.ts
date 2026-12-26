@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SavedView } from '@/api/types'
-import { standardView, viewPayload } from './useColumnSettings'
+import { standardView, viewPayload, withStandardChange } from './useViewSettings'
 
 const stored: SavedView = {
   name: '7',
@@ -51,6 +51,39 @@ describe('viewPayload', () => {
       rows: '',
       load_default_columns: true,
     })
+  })
+})
+
+describe('a filter, sort or group-by change', () => {
+  /**
+   * `updateFilter` and friends write the standard view with what is on screen; what the
+   * change does not name, the columns among it, is sent back as stored.
+   */
+  it('sets what it names and carries the columns', () => {
+    const payload = viewPayload('CRM Lead', 'list', { ...stored, columns: '[{"key":"email"}]' }, {
+      filters: { status: 'Open' },
+      order_by: '',
+    })
+    expect(payload).toMatchObject({
+      filters: { status: 'Open' },
+      order_by: '',
+      columns: '[{"key":"email"}]',
+      rows: '[]',
+      is_default: true,
+    })
+    expect(payload).not.toHaveProperty('load_default_columns')
+  })
+
+  /** The list reads its filters from the cached view, so the cache takes the change at once. */
+  it('changes the cached standard view, or adds one with no name until the server answers', () => {
+    const views = [stored, { ...stored, name: '8', type: 'group_by' }]
+    const changed = withStandardChange(views, 'CRM Lead', 'list', { filters: { status: 'Lost' }, order_by: '' })
+    expect(changed[0]).toMatchObject({ name: '7', filters: '{"status":"Lost"}', order_by: 'modified desc' })
+    expect(changed[1]).toBe(views[1])
+    const added = withStandardChange([], 'CRM Deal', 'kanban', { group_by_field: 'status' })
+    expect(added).toEqual([
+      { name: '', dt: 'CRM Deal', type: 'kanban', is_standard: true, group_by_field: 'status' },
+    ])
   })
 })
 

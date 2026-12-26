@@ -101,3 +101,22 @@ describe('toFilterDict', () => {
     })
   })
 })
+
+/**
+ * A stored view's filters are drawn as editor rows and sent back from them (`useListView`
+ * reads `fromFilterDict`, then `toFilterDict`), so the round trip must not change them.
+ */
+describe('a stored view’s filters, through the editor rows and back', () => {
+  it('come back as stored', async () => {
+    const { fromFilterDict } = await import('./filterGrammar')
+    const stored = {
+      status: 'Open',
+      converted: false,
+      lead_name: ['like', '%acme%'],
+      source: ['in', ['Campaign', 'Advertisement']],
+      creation: ['between', ['2026-01-01', '2026-02-01']],
+      no_of_employees: ['!=', '1-10'],
+    }
+    expect(toFilterDict(fromFilterDict(stored))).toEqual(stored)
+  })
+})

@@ -109,3 +109,38 @@ export const DropdownMenuLabel = React.forwardRef<
   />
 ))
 DropdownMenuLabel.displayName = 'DropdownMenuLabel'
+
+/** A menu inside the menu: Vue's view actions open beside their view's row. */
+export const DropdownMenuSub = DropdownMenuPrimitive.Sub
+
+export const DropdownMenuSubTrigger = React.forwardRef<
+  React.ElementRef<typeof DropdownMenuPrimitive.SubTrigger>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger>
+>(({ className, ...props }, ref) => (
+  <DropdownMenuPrimitive.SubTrigger
+    ref={ref}
+    className={cn(
+      'flex cursor-pointer select-none items-center rounded outline-none focus:bg-surface-gray-3 data-[state=open]:bg-surface-gray-3',
+      className,
+    )}
+    {...props}
+  />
+))
+DropdownMenuSubTrigger.displayName = 'DropdownMenuSubTrigger'
+
+export const DropdownMenuSubContent = React.forwardRef<
+  React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
+>(({ className, ...props }, ref) => (
+  <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.SubContent
+      ref={ref}
+      className={cn(
+        'z-50 min-w-[10rem] overflow-hidden rounded-lg border border-outline-gray-1 bg-surface-white p-1 shadow-lg',
+        className,
+      )}
+      {...props}
+    />
+  </DropdownMenuPrimitive.Portal>
+))
+DropdownMenuSubContent.displayName = 'DropdownMenuSubContent'

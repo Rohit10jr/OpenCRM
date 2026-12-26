@@ -5,14 +5,14 @@ import { Button } from '@/components/ui/button'
 import { FormControl } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives'
 import { FieldPicker } from './FieldPicker'
-import type { ColumnChange } from './useColumnSettings'
+import type { ColumnChange } from './useViewSettings'
 
 /**
  * The Columns control, `ColumnSettings.vue`: the columns in order (drag to reorder, edit a
  * label and width, remove), Add Column from the doctype's fields and the standard ones, Reset
  * Changes (back to what the list opened with) once something changed, and Reset to Default
  * while the list is not on the doctype's defaults. Every change is saved at once
- * (`useColumnSettings`).
+ * (`useViewSettings`).
  */
 export function ColumnMenu({
   columns,

@@ -8,6 +8,9 @@ import type {
   DocRow,
   ViewType,
 } from '@/api/types'
+import { fromFilterDict } from './filterGrammar'
+import type { ColumnChange } from './useViewSettings'
+import { standardView } from './useViewSettings'
 import { useViews, viewParams } from './useViews'
 
 /**
@@ -51,13 +54,12 @@ export type UseListViewOptions = {
   /** The field a group_by view groups on. `ViewControls.vue:464` defaults it to `owner`. */
   groupByField?: string
   /**
-   * The user's filters and sort, owned by the caller.
-   *
-   * They live in the URL rather than in this hook, so a filtered list can be linked,
-   * survives a reload, and — the reason it changed this run — is still there after opening
-   * a record and pressing back.
+   * The user's filters, owned by the caller: the URL's, which win over the stored view's.
+   * `undefined` when the URL names none, so the view's own apply: the saved view's, or the
+   * user's standard view of this list (`getParams()` reads them from the view; the URL is
+   * this app's addition, VUE_DIVERGENCES 28). An empty list is a choice: no filters.
    */
-  filters: ListFilter[]
+  filters?: ListFilter[]
   /** The field a group_by view groups on, when the user has picked one. */
   groupBy?: string
   /**
@@ -69,6 +71,11 @@ export type UseListViewOptions = {
    * the URL already distinguishes them.
    */
   orderBy?: string
+  /**
+   * Columns changed on a public view and not saved yet (`updateColumns` keeps them in the
+   * request until Save Changes), sent in place of the view's.
+   */
+  pendingColumns?: ColumnChange
 }
 
 const DEFAULT_PAGE_LENGTH = 20
@@ -84,6 +91,7 @@ export function useListView({
   filters,
   orderBy,
   groupBy,
+  pendingColumns,
 }: UseListViewOptions) {
   const [pageLength, setPageLength] = useState(DEFAULT_PAGE_LENGTH)
   /**
@@ -93,37 +101,50 @@ export function useListView({
    * the Vue client never sends.
    */
   const [pageLengthCount, setPageLengthCount] = useState(DEFAULT_PAGE_LENGTH)
-  const { views, getView } = useViews(doctype)
+  const { views, getView, isPending: viewsPending } = useViews(doctype)
+  const currentViewType: ViewType =
+    viewType === 'kanban' || viewType === 'group_by' ? viewType : 'list'
   const savedView = getView(savedViewName)
-  const saved = useMemo(() => viewParams(savedView), [savedView])
+  /** The user's standard view of this list type: what the list opens as with no `?view=`. */
+  const standard = savedViewName ? undefined : standardView(views, doctype, currentViewType)
+  /** The view whose stored settings apply (`getView(route.query.view, viewType, doctype)`). */
+  const baseView = savedViewName ? savedView : standard
+  const saved = useMemo(() => viewParams(baseView), [baseView])
 
   /** The user's choice, else the view's, else the default. */
   const effectiveOrderBy = orderBy ?? saved.orderBy ?? DEFAULT_ORDER_BY
-
-  const currentViewType: ViewType =
-    viewType === 'kanban' || viewType === 'group_by' ? viewType : 'list'
+  const storedFilters = useMemo(() => fromFilterDict(saved.filters), [saved])
+  /** The filters on screen: the URL's, else the view's. */
+  const effectiveFilters = filters ?? storedFilters
+  const effectiveGroupBy = groupBy ?? saved.groupByField ?? groupByField
+  // A standard view's columns are read by the server (`get_data`, step 3); a saved view's are
+  // sent, and so are columns changed but not saved yet.
+  const sentColumns = pendingColumns
+    ? { columns: pendingColumns.isDefault ? undefined : pendingColumns.columns, rows: pendingColumns.isDefault ? undefined : pendingColumns.rows }
+    : savedViewName
+      ? { columns: saved.columns, rows: saved.rows }
+      : {}
 
   const params = useMemo<GetDataParams>(
     () => ({
       doctype,
-      // The saved view's stored filters are the baseline; the user's own filters, which
-      // live in the URL, replace them. `getParams()` reads the view's filters and the Vue
-      // filter UI writes back into the same object, so this is the same precedence
-      // expressed with two sources instead of one.
-      filters: filters.length ? toFilterDict(filters) : saved.filters,
+      // The stored view's filters, or the URL's in their place: `getParams()` reads the
+      // view's and the filter control writes back into the same object.
+      filters: toFilterDict(effectiveFilters),
       order_by: effectiveOrderBy,
       default_filters: defaultFilters,
       view: {
-        custom_view_name: savedViewName ?? '',
+        // Vue names the standard view too (`_view?.name`).
+        custom_view_name: baseView?.name ? String(baseView.name) : '',
         view_type: currentViewType,
-        // The user's choice, else the saved view's, else the server's default of `owner`.
-        group_by_field: groupBy ?? saved.groupByField ?? groupByField,
+        // The user's choice, else the view's, else the server's default of `owner`.
+        group_by_field: effectiveGroupBy,
       },
       // `columns` and `rows` set `custom_view = True` server-side, which is what makes it
       // skip the default-view lookup and honour the saved view's column set
       // (`doc.py:258`). Sending them is the whole point of resolving the view here.
-      ...(saved.columns ? { columns: saved.columns as GetDataParams['columns'] } : {}),
-      ...(saved.rows ? { rows: saved.rows as GetDataParams['rows'] } : {}),
+      ...(sentColumns.columns ? { columns: sentColumns.columns as GetDataParams['columns'] } : {}),
+      ...(sentColumns.rows ? { rows: sentColumns.rows as GetDataParams['rows'] } : {}),
       ...(saved.titleField ? { title_field: saved.titleField } : {}),
       // Only in kanban mode: `_kanban` uses it to build the columns, and sending it for a
       // list view would put a `column_field` the list does not use into the query key.
@@ -143,21 +164,23 @@ export function useListView({
     }),
     [
       doctype,
-      filters,
+      effectiveFilters,
       effectiveOrderBy,
       defaultFilters,
-      savedViewName,
+      baseView,
       saved,
+      sentColumns.columns,
+      sentColumns.rows,
       currentViewType,
       columnField,
-      groupByField,
-      groupBy,
+      effectiveGroupBy,
       pageLength,
       pageLengthCount,
     ],
   )
 
-  const query = useGetData(params)
+  // The views first, as the router waits for them (`router.js`): their filters are an input.
+  const query = useGetData(params, { enabled: !viewsPending })
   const payload = query.data
 
   const rows = useMemo<DocRow[]>(
@@ -171,7 +194,7 @@ export function useListView({
   )
 
   // The server's column set, whole. Hiding a column used to be local state here; it is a
-  // write to the view now (`useColumnSettings`), so what comes back *is* what to show.
+  // write to the view now (`useViewSettings`), so what comes back *is* what to show.
   const columns = payload?.columns ?? []
 
   /**
@@ -184,7 +207,7 @@ export function useListView({
     const field = payload?.group_by_field
     if (!field || typeof field === 'string') return []
     return field.options.map((option) => ({
-      label: option || 'No value',
+      label: option,
       value: option,
       rows: rows.filter((row) =>
         option ? row[field.fieldname] === option : !row[field.fieldname],
@@ -228,6 +251,19 @@ export function useListView({
      */
     views,
     savedView,
+    /** The user's standard view of this list type, when there is no `?view=`. */
+    standard,
+    /** The filters on screen, as editor rows. */
+    filters: effectiveFilters,
+    /** The group-by field on screen. */
+    groupBy: effectiveGroupBy,
+    /** Its label, as the list answered it (`group_by_field.label`). */
+    groupLabel:
+      payload?.group_by_field && typeof payload.group_by_field === 'object'
+        ? (payload.group_by_field.label ?? payload.group_by_field.fieldname)
+        : effectiveGroupBy,
+    /** Until the views are read the list is not asked for: their settings are its inputs. */
+    viewsPending,
     /** For the toolbar, which needs a concrete value to show as the current sort. */
     orderBy: effectiveOrderBy,
     viewType: currentViewType,

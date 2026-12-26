@@ -1,8 +1,8 @@
 /**
  * The list engine's old steps, written for the old backend and pending until each Unit 2
  * milestone moves its area into a live group: the leads list is `lists-leads`, the other six
- * lists and creating from them `lists-pages`; group by, saved views, kanban and bulk actions
- * are still here.
+ * lists and creating from them `lists-pages`, group by and saved views `lists-views`; kanban
+ * and bulk actions are still here.
  */
 export const name = 'lists'
 export const pending = 'unit-2'
@@ -10,53 +10,6 @@ export const signedIn = true
 
 export async function run(ctx) {
   const { page, BASE, step, shot, totalRows } = ctx
-
-  /**
-   * Filter the deals list on an email taken from the table itself.
-   *
-   * It used to hardcode a seeded value (`buyer1`). That coupled every filter assertion to a
-   * fixture the harness's own destructive steps could delete — and when they did, three
-   * steps failed far from the cause. Reading the value out of row one cannot go stale.
-   */
-  async function filterDealsByFirstEmail() {
-    const emailColumn = await page.$$eval('table thead th', (ths) =>
-      ths.findIndex((th) => /email/i.test(th.innerText)),
-    )
-    if (emailColumn < 1) throw new Error('no Email column to filter on')
-
-    // The *first non-empty* email. Row one is the most recently modified, which is usually a
-    // deal this harness just created and which has no email — an empty filter value is
-    // dropped by `toFilterDict`, so the filter silently did nothing and the assertion
-    // reported "22 rows narrowed to 22" instead of anything useful.
-    const value = await page.$$eval(
-      `table tbody tr td:nth-child(${emailColumn + 1})`,
-      (tds) => tds.map((td) => td.innerText.trim()).find(Boolean) ?? '',
-    )
-    if (!value) throw new Error('no row on this page has an email to filter on')
-
-    const [filterButton] = await page.$$('xpath/.//button[contains(., "Filter")]')
-    await filterButton.click()
-    const [addButton] = await page.$$('xpath/.//button[contains(., "Add filter")]')
-    await addButton.click()
-    await page.waitForSelector('input[placeholder="Value"]', { timeout: 5000 })
-    const [fieldSelect] = await page.$$('select')
-    await fieldSelect.select('email')
-    await page.type('input[placeholder="Value"]', value)
-    await page.keyboard.press('Enter')
-    await page.waitForFunction(() => location.search.includes('filters='), { timeout: 8000 })
-    await page.keyboard.press('Escape')
-    await new Promise((r) => setTimeout(r, 1500))
-    return value
-  }
-
-  await step('group_by view renders sections', async () => {
-    await page.goto(`${BASE}/deals/view/group_by`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('section h2', { timeout: 20000 })
-    const sections = await page.$$eval('section h2', (hs) => hs.map((h) => h.innerText))
-    console.log(`        groups: ${sections.join(' | ')}`)
-    if (sections.length === 0) throw new Error('no groups rendered')
-    await shot(page, 'deals-group-by')
-  })
 
   await step('kanban board renders columns', async () => {
     await page.goto(`${BASE}/deals/view/kanban`, { waitUntil: 'domcontentloaded' })
@@ -204,62 +157,6 @@ export async function run(ctx) {
       throw new Error(`expected ${before - selected} left, got ${after}`)
     }
     await shot(page, 'deals-bulk-delete')
-  })
-
-  console.log('saved views')
-  await step('save the current filter as a view, then reload into it', async () => {
-    // Start clean, then narrow the list.
-    await page.goto(`${BASE}/deals/view`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    const total = await page.$$eval('table tbody tr', (trs) => trs.length)
-    await filterDealsByFirstEmail()
-    const narrowed = await page.$$eval('table tbody tr', (trs) => trs.length)
-
-    const viewLabel = `verify-view-${Date.now() % 100000}`
-    const [picker] = await page.$$('xpath/.//button[normalize-space()="All"]')
-    await picker.click()
-    const [saveItem] = await page.$$('xpath/.//div[@role="menuitem"][contains(., "Save current view")]')
-    await saveItem.click()
-    await page.waitForSelector('input[name], [role="dialog"] input', { timeout: 5000 })
-    await page.type('[role="dialog"] input', viewLabel)
-    const [submit] = await page.$$('xpath/.//button[contains(., "Save view")]')
-    await submit.click()
-    await page.waitForFunction(() => location.search.includes('view='), { timeout: 10000 })
-    await new Promise((r) => setTimeout(r, 1500))
-
-    // The real assertion: land on the saved view's URL from cold, with no `filters=` in it,
-    // and still get the filtered rows. That is the gap run 1 had — the server does not
-    // hydrate a view from its name, so this only passes if the client sends its filters.
-    const url = await page.evaluate(() => location.pathname + location.search)
-    if (url.includes('filters=')) throw new Error(`view URL still carries filters: ${url}`)
-    await page.goto(`${BASE}${url}`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    await new Promise((r) => setTimeout(r, 1500))
-    const rows = await page.$$eval('table tbody tr', (trs) => trs.length)
-    console.log(`        ${total} rows unfiltered, ${rows} from the saved view alone`)
-    if (rows !== narrowed) {
-      throw new Error(`saved view returned ${rows} rows, expected the filtered ${narrowed}`)
-    }
-    await shot(page, 'deals-saved-view')
-  })
-
-  await step('delete the saved view', async () => {
-    const [picker] = await page.$$('xpath/.//button[contains(@class,"inline-flex")][contains(., "verify-view-")]')
-    if (!picker) throw new Error('the saved view is not the current one')
-    await picker.click()
-    // Run 5 moved delete out of the row and into a per-view "..." submenu, alongside rename,
-    // duplicate, pin and publish. Two clicks now: open the row's menu, then Delete.
-    const [manage] = await page.$$(
-      'xpath/.//button[starts-with(@aria-label, "Manage verify-view-")]',
-    )
-    if (!manage) throw new Error('the view row has no manage menu')
-    await manage.click()
-    const [del] = await page.$$('xpath/.//div[@role="menuitem"][normalize-space()="Delete"]')
-    if (!del) throw new Error('the manage menu has no Delete item')
-    await del.click()
-    await page.waitForFunction(() => !location.search.includes('view='), { timeout: 10000 })
-    await page.keyboard.press('Escape')
-    console.log('        deleted, back to All')
   })
 
   console.log('run 5 — list toolbar')

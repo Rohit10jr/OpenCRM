@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/lists-2`.
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/lists-3`.
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -59,8 +59,9 @@ Three choices made that you may want differently (both recorded, neither blocks 
 | 2 | #178 `react/transport-1` | `react/setup-1` | Unit 1: the route table, the client and record calls on `/api/v1/`, the address check, sign-in, refresh, sign-out, the private-file cookie | open, CI green |
 | 3 | #179 `react/transport-2` | `react/transport-1` | Unit 1: forgot, reset, set and change password; accepting an invitation; `/crm/…` links | open, CI green |
 | 4 | #180 `react/transport-3` | `react/transport-2` | Unit 1: the shell (sidebar, user menu, landing page, users directory), and the unit review's fixes | open |
-| 5 | `react/lists-1` | `react/transport-3` | Unit 2: the Leads list (rows, cells, filter, sort, quick filters, columns, paging, Create Lead) | open |
-| 6 | `react/lists-2` | `react/lists-1` | Unit 2: Deals, Contacts, Organizations, Tasks, Notes (cards) and Call Logs, and creating from each; columns sized as frappe-ui's | open |
+| 5 | #181 `react/lists-1` | `react/transport-3` | Unit 2: the Leads list (rows, cells, filter, sort, quick filters, columns, paging, Create Lead) | open |
+| 6 | #182 `react/lists-2` | `react/lists-1` | Unit 2: Deals, Contacts, Organizations, Tasks, Notes (cards) and Call Logs, and creating from each; columns sized as frappe-ui's | open |
+| 7 | `react/lists-3` | `react/lists-2` | Unit 2: saved views in Vue's breadcrumb dropdown (create, edit, duplicate, pin, public, default, delete), Group By, a list's settings kept per user | open |
 
 ## What is verified, and as which user
 
@@ -87,6 +88,10 @@ Three choices made that you may want differently (both recorded, neither blocks 
 | `lists-1` | A row opens the lead's address; Create Lead: Vue's "First Name is mandatory", the backend's sentence for a bad email, then the new lead opens | verified | verified | verified |
 | `lists-2` | Deals, Contacts, Organizations, Tasks, Notes, Call Logs: the rows the user may see (a Sales User 3 of the 9 test deals, every row of the other five lists), default columns (Notes: cards), cells as Vue draws them, one sort, one filter in the URL through a reload | verified | verified | verified |
 | `lists-2` | A row opens a deal, contact or organization, or a call's dialog; Create Deal (switches, the backend's refusal, the deal opens), New Contact, New Organization, Create Task, Create Note (then Delete from its card), Create Call Log, each with a refusal in the backend's words | verified | verified | verified |
+| `lists-3` | Saved views on Leads and Deals: create from a filter and sort, reopen after a reload, edit the name, duplicate, pin (sidebar), delete with Vue's confirmation; Save Changes through the Edit View dialog writes once and the view reopens with it | verified | verified | verified |
+| `lists-3` | Make Public / Private, and the view in everyone's Public Views | verified | verified | not offered, and the server refuses it (verified); sees a public view with Duplicate only (verified) |
+| `lists-3` | A column and filter change on a public view waits for Save Changes | | verified | |
+| `lists-3` | Set As Default on a standard view decides where `/` lands; a sort or column on the standard list is kept for that user and not seen by another; Group By with Vue's sections and collapse | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -114,8 +119,9 @@ For `setup-1` the three runs are the same signed-out page: nobody signs in until
   offered to managers and not to a Sales User.
 - Create Deal submitted empty makes a deal with no organization or contact, as Vue's modal
   does (it requires only the status); seen by the tester, left as Vue has it.
-- The deals filter offers Status as a text "like" box where the leads filter offers a
-  select; to be compared with Vue's `Filter.vue` in `lists-3`.
+- Views: opening a view by its name in the address, and the Deals list's view actions beyond
+  create and reopen, have unit tests or the Leads run only. Kanban settings on a view are
+  `lists-4`. React sets no browser-tab title on any screen (VUE_DIVERGENCES 37).
 - In the other six lists: group by, kanban, saved views and bulk actions (later milestones); the
   dialogs a task, a note or a call log opens (Unit 5); the record screens behind deal, contact
   and organization rows beyond opening without an error (Unit 3).
@@ -143,6 +149,20 @@ the login page, which Vue does not do.
 It did not check: visual likeness to Vue, the input names of the Units 2 to 7 routes in
 depth, the WebSocket client, or the pull request texts.
 
+## Notes on this run
+
+- A builder's probe printed the local test Administrator password into its own tool output.
+  It reached no file, commit or pull request. The password was a generated local value; it
+  was replaced at once and the seed re-run.
+- The first browser test of `lists-3` reported that Save Changes did nothing. It had stopped
+  one click early: as in Vue, the bar's button opens the Edit View dialog and that dialog's
+  button writes the view. Checked against `ViewControls.vue` and the tester's own screenshot;
+  the re-test passed. A real fault found on the way was fixed: what is typed in that dialog
+  was overwritten when the list reloaded.
+- The deals filter starts Status as a typed "like", as Vue's `Filter.vue` does for any link
+  field; the leads filter does the same (the tester had set an equality through the quick
+  filter first).
+
 ## Found for later units
 
 - Calls the route table cannot carry as the screens send them (each is refused or answered
@@ -164,7 +184,9 @@ depth, the WebSocket client, or the pull request texts.
   real links, the breadcrumb's view dropdown (`lists-3`), ticking the welcome step for a
   first lead (Unit 5), Lead Owner shown as a person in Create Lead. Large: the import entry
   and the Edit Fields Layout button (PLAN section 5).
-- For Unit 8: Create shows on every list for every user, and each create succeeded for a
+- For Unit 8: Make Public is offered to whoever Vue counts as a manager, which includes a
+  System Manager who is not Administrator; the backend allows only Administrator and a Sales
+  Manager. Create shows on every list for every user, and each create succeeded for a
   Sales User (no list's create is withheld from one); Delete on a note's card shows for every
   user, and backend_v2 lets any CRM user delete any note. "Make public" on a view shows for every user; More Options shows for managers
   only until Export exists (`lists-5`); the dashboard's Reset button and the Settings link show for every user, and

@@ -301,6 +301,15 @@ export const ROUTES = {
     method: 'GET',
     route: '/api/v1/fields-layouts/sidepanel-sections/',
   },
+  'crm.fcrm.doctype.crm_view_settings.crm_view_settings.create': {
+    method: 'POST',
+    route: '/api/v1/view-settings/create-view/',
+  },
+  'crm.fcrm.doctype.crm_view_settings.crm_view_settings.delete': {
+    method: 'POST',
+    route: '/api/v1/view-settings/<name>/delete-view/',
+    nameFrom: 'name',
+  },
   'crm.fcrm.doctype.crm_view_settings.crm_view_settings.create_or_update_standard_view': {
     method: 'POST',
     route: '/api/v1/view-settings/standard-view/',
