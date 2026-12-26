@@ -9,7 +9,7 @@ import { GettingStartedBanner, useOnboardingSetUp } from '@/onboarding/GettingSt
 import { OnboardingDialogs, OnboardingPanel } from '@/onboarding/OnboardingPanel'
 import { isFinished, onboardingUi, useOnboardingUi } from '@/onboarding/store'
 import { NotPermittedPage } from '@/pages/ErrorPages'
-import { CallPanel } from '@/telephony/CallPanel'
+import { CallPill, CallPopup, useCallPanel } from '@/telephony/CallPanel'
 import { ClearDemoDataDialog } from './ClearDemoDataDialog'
 import {
   shellGate,
@@ -86,6 +86,7 @@ function Shell() {
   useNotificationsLive()
   const onboardingUiState = useOnboardingUi()
   useOnboardingSetUp(mobile)
+  const callPanel = useCallPanel()
 
   // Navigating is what closes the drawer — a tap on a link should not also need a tap on
   // the backdrop. The desktop sidebar is unaffected because it is never in drawer state.
@@ -222,6 +223,7 @@ function Shell() {
           </Button>
         </div>
 
+        <CallPill panel={callPanel} />
         <Outlet />
       </main>
 
@@ -229,7 +231,7 @@ function Shell() {
       <OnboardingDialogs />
 
       {/* A call arrives without anyone clicking, so its panel cannot live on a route. */}
-      <CallPanel />
+      <CallPopup panel={callPanel} />
       <ClearDemoDataDialog open={clearDemoOpen} onOpenChange={setClearDemoOpen} />
     </div>
   )

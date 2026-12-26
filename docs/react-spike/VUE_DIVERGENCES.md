@@ -1413,3 +1413,36 @@ handshake, the bell reloading on `crm_notification` and the WhatsApp conversatio
 * **A queued bulk delete's progress and outcome** are shown as entry 39 says; unchanged here.
 
 **Us:** *Diverge, small* (`react/realtime-1`; UNIT7 decision 2).
+
+## 66. The call panel: what differs from Vue
+
+**Where:** `frontend-react/src/telephony/CallPanel.tsx`, `callPanelState.ts`; Vue:
+`components/Telephony/ExotelCallUI.vue`, `TaskPanel.vue`, `CallUI.vue`.
+
+The panel opens only while Exotel is enabled, for an incoming call whose agent is the signed-in
+user, as in Vue; its states, timer, pill, Minimize, drag, close X (once the call has ended or was
+not answered), contact lookup with the Deal or Lead button, note, task, one Save and Update are
+Vue's. Where a user notices a difference:
+
+* **The panel follows the call it opened for.** Once a call shows, only that call's events change
+  it. Vue lets any call's event (another agent's, since the event goes to everyone signed in)
+  overwrite the open popup's status and timer.
+* **The minimised pill sits in a bar of its own above the page**, at the right; Vue draws it in the
+  page header's row. React pages draw their own headers, and a pill laid over them would cover
+  their right-hand buttons (Create, among others).
+* **Only Exotel.** Twilio's in-browser phone is not built (CLAUDE.md rule 23), so no Twilio call
+  is shown and there is no "Make Call" medium dialog (UNIT7 decision 5; placing a call is
+  `react/realtime-3`).
+* **Times read `00:07`** where Vue's counter reads `0:07`, and an ended call's duration is the
+  seconds Exotel reports: Vue's `getTime` adds one second (65 seconds read `1:06`, 59 read `1:00`;
+  a Vue bug, not reproduced).
+* **An event the panel's states do not name keeps the last status**; Vue blanks it.
+* **An empty note is not saved.** Vue sends the note whenever its HTML is not empty, so a task saved
+  after the note pane was opened and cleared also saved a note reading `<p></p>`.
+* **Nothing is toasted on a successful save** (as Vue); a refusal toasts the backend's sentence;
+  Vue's note and task resources have no error handler.
+* **The note and description editors** are the app's rich-text editor, light, with its toolbar,
+  inside the dark panel; Vue's editor is borderless with a bubble menu. The due date is the
+  browser's date-and-time field, saved as UTC as every date in this app is.
+
+**Us:** *Diverge, small* (`react/realtime-2`; UNIT7 decisions 5 and 6).

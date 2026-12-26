@@ -763,3 +763,20 @@ the owner).
 - **Why:** a token must not reach a log (UNIT7 decision 1); the brief's step (c) assumed a
   publisher that does not exist, and the backend is not changed (rule 17).
 - **Status:** Done. The missing publisher is reported to the owner, not built.
+
+## 35. The call panel: a reducer and its markup in place of a mounted component test
+
+- **Date, milestone:** 18 Dec 2026, `react/realtime-2`.
+- **Plan said:** the brief: "A `CallPanel` component test with fake socket events (vitest, as the
+  repository's other component tests do it)".
+- **Done:** the repository has no DOM in its tests (`vitest.config.ts`: node environment, no jsdom,
+  and no new dependency may be added), so no component is mounted anywhere. The panel's state is a
+  reducer (`src/telephony/callPanelState.ts`, with its own tests); `CallPanel.test.ts` delivers
+  fake `exotel_call` events through a fake socket and the same `listen` the hook registers, runs
+  them through the reducer, and renders the popup and the pill to markup with
+  `react-dom/server` to check what they show. The hook's own wiring (the integrations query, the
+  timer's tick, the saves) is checked in the browser group `realtime-call-panel`. The pure module is
+  `callPanelState.ts`, not `callPanel.ts`: a name differing from `CallPanel.tsx` only in case breaks
+  the typecheck and case-insensitive file systems.
+- **Why:** no DOM in unit tests and no new dependency (COMMON rules).
+- **Status:** Done.

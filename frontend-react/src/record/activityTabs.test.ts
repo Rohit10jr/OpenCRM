@@ -9,6 +9,7 @@ import {
   linkedName,
   offersCreateLead,
   sortByModified,
+  taskPriorities,
   taskStatuses,
 } from './activityTabs'
 
@@ -42,6 +43,16 @@ describe('taskStatuses', () => {
   })
   it('falls back to Vue’s five', () => {
     expect(taskStatuses()).toEqual(['Backlog', 'Todo', 'In Progress', 'Done', 'Canceled'])
+  })
+})
+
+describe('taskPriorities', () => {
+  it('takes the meta’s priority choices', () => {
+    expect(taskPriorities([{ fieldname: 'priority', options: 'Low\nHigh' }])).toEqual(['Low', 'High'])
+    expect(taskPriorities([{ fieldname: 'status', options: 'Open' }])).toEqual(['Low', 'Medium', 'High'])
+  })
+  it('falls back to Vue’s three', () => {
+    expect(taskPriorities()).toEqual(['Low', 'Medium', 'High'])
   })
 })
 
