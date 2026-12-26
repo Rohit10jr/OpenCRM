@@ -316,7 +316,12 @@ function BulkAssignDialog({
         re_assign: true,
       }),
     onSuccess: onDone,
-    onError: (error) => showRefusal(error),
+    // `AssignmentModal.vue` closes as soon as the request is sent, so a refusal leaves the
+    // selection as it was and the dialog shut.
+    onError: (error) => {
+      showRefusal(error)
+      onClose()
+    },
   })
 
   const needle = search.trim().toLowerCase()

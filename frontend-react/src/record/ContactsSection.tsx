@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowUpRight, ChevronRight, CircleCheck, Loader2, Mail, MoreHorizontal, Phone, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
+import { call, callGet } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, Badge, Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
+import { showRefusal } from '@/permissions/showRefusal'
 import { CreateModal } from './CreateModal'
 import { LinkCombobox } from './LinkCombobox'
 import { contactModal } from './quickModals'
@@ -69,7 +70,7 @@ function useContactChange(dealId: string) {
       // The deal's email and mobile follow its primary contact (`set_primary_email_mobile_no`).
       void queryClient.invalidateQueries({ queryKey: keys.doc.one('CRM Deal', dealId) })
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => showRefusal(error),
   })
 }
 
@@ -115,7 +116,8 @@ export function DealContactsAdd({ dealId, organization }: { dealId: string; orga
   )
 }
 
-export function DealContactsList({ dealId }: { dealId: string }) {
+/** `editable`: the deal may be changed (`recordAccess.ts`); otherwise no Remove or Set as Primary Contact. */
+export function DealContactsList({ dealId, editable = true }: { dealId: string; editable?: boolean }) {
   const contacts = useDealContacts(dealId)
   const rows = contacts.data ?? []
 
@@ -139,7 +141,7 @@ export function DealContactsList({ dealId }: { dealId: string }) {
       {rows.map((contact, index) => (
         <div key={contact.name}>
           <div className={cn('px-2 pb-2.5', index === 0 ? 'pt-5' : 'pt-2.5')}>
-            <ContactRow dealId={dealId} contact={contact} />
+            <ContactRow dealId={dealId} contact={contact} editable={editable} />
           </div>
           {index !== rows.length - 1 ? <div className="mx-2 h-px border-t border-outline-gray-2" /> : null}
         </div>
@@ -148,7 +150,7 @@ export function DealContactsList({ dealId }: { dealId: string }) {
   )
 }
 
-function ContactRow({ dealId, contact }: { dealId: string; contact: DealContact }) {
+function ContactRow({ dealId, contact, editable }: { dealId: string; contact: DealContact; editable: boolean }) {
   const [opened, setOpened] = useState(false)
   const navigate = useNavigate()
   const change = useContactChange(dealId)
@@ -165,27 +167,29 @@ function ContactRow({ dealId, contact }: { dealId: string; contact: DealContact 
           ) : null}
         </div>
         <div className="flex items-center">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="text-ink-gray-5" aria-label="Contact options">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => change.mutate({ change: 'remove_contact', contact: contact.name })}>
-                <Trash2 className="h-4 w-4" />
-                Remove
-              </DropdownMenuItem>
-              {contact.is_primary ? null : (
-                <DropdownMenuItem
-                  onSelect={() => change.mutate({ change: 'set_primary_contact', contact: contact.name })}
-                >
-                  <CircleCheck className="h-4 w-4" />
-                  Set as Primary Contact
+          {editable ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-ink-gray-5" aria-label="Contact options">
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => change.mutate({ change: 'remove_contact', contact: contact.name })}>
+                  <Trash2 className="h-4 w-4" />
+                  Remove
                 </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                {contact.is_primary ? null : (
+                  <DropdownMenuItem
+                    onSelect={() => change.mutate({ change: 'set_primary_contact', contact: contact.name })}
+                  >
+                    <CircleCheck className="h-4 w-4" />
+                    Set as Primary Contact
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
           <Tooltip text="View Contact">
             <Button
               variant="ghost"

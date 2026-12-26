@@ -16,6 +16,7 @@ export function FieldLayoutForm({
   onChange,
   linkActions,
   renderField,
+  readOnly = false,
 }: {
   sections: (PanelSection & { columns: { name: string; fields: PanelField[] }[] })[]
   doc: Record<string, unknown>
@@ -24,7 +25,10 @@ export function FieldLayoutForm({
   linkActions?: Record<string, LinkActions>
   /** A control the caller draws itself under the field's label (a child table's grid). */
   renderField?: (field: PanelField) => React.ReactNode | undefined
+  /** Every control drawn read-only, its Create New and Edit left out (a record the user may not change). */
+  readOnly?: boolean
 }) {
+  const actions = readOnly ? undefined : linkActions
   return (
     <>
       {sections.map((section) => (
@@ -55,16 +59,17 @@ export function FieldLayoutForm({
                             field={layoutControlField(field)}
                             value={doc[field.fieldname]}
                             doc={doc}
+                            disabled={readOnly}
                             onCommit={(value) => onChange(field.fieldname, value)}
-                            onCreate={field.fieldtype === 'Link' ? linkActions?.[field.fieldname]?.create : undefined}
+                            onCreate={field.fieldtype === 'Link' ? actions?.[field.fieldname]?.create : undefined}
                           />
                         </div>
-                        {field.fieldtype === 'Link' && doc[field.fieldname] && linkActions?.[field.fieldname]?.edit ? (
+                        {field.fieldtype === 'Link' && doc[field.fieldname] && actions?.[field.fieldname]?.edit ? (
                           <Button
                             type="button"
                             className="shrink-0"
                             data-testid={`edit-${field.fieldname}`}
-                            onClick={() => linkActions[field.fieldname].edit?.(String(doc[field.fieldname]))}
+                            onClick={() => actions[field.fieldname].edit?.(String(doc[field.fieldname]))}
                           >
                             <SquarePen className="h-4 w-4" />
                             Edit

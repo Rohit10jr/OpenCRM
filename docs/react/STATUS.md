@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 19 Dec 2026, after `react/permissions-2` (Unit 8, second of six). **Unit 8 is started on your word and will stop at its half-way mark, after `react/permissions-3`; Unit 9 is not started.** Unit 8 so far: the inventory (34) and the lists (35). Nothing is merged.
+Rewritten after every milestone. Last update: 19 Dec 2026, after `react/permissions-3` (Unit 8, third of six). **The run has stopped here, on your word, at Unit 8's half-way mark: the inventory (34), the lists (35) and the records (36) are built, checked in a browser as the three users and open. Left of Unit 8: activities (`permissions-4`), settings and the shell (`permissions-5`), and the unit review with its fixes (`permissions-6`). Unit 9 is not started. Nothing is merged.** Two new decisions are below (9 and 10).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -211,6 +211,29 @@ whether to hide them.
   parity entry if you count it a difference from `backend/`).
   **Recommendation:** (b), small, when you next take backend changes. Nothing was changed.
 
+### 9. Unit 8: what a record's controls show while its permissions are not yet known (found in `react/permissions-3`)
+
+- **Found:** a record's write controls (status, Data tab, side panel, contacts, Assign To…)
+  now follow the record's permissions route. That answer arrives a moment after the record,
+  and until it does the controls are drawn "not allowed", so on each load the status
+  dropdown is grey for a moment: 0 to 165 ms as measured (101 to 490 ms before the route was
+  asked together with the record).
+- **Options:** (a) keep it: a control is never offered and then taken away, at the price of
+  the brief grey; (b) draw the controls enabled while the answer is awaited, and take them
+  away if it says no (no flash for the users who may write, which today is everyone who can
+  open a lead or deal); (c) hold the record's first draw until both answers are in.
+- **Recommendation:** (b) for the disabled-style controls, since the backend refuses anyway
+  and today nobody who can open a lead or deal lacks write. Not built: it changes the rule
+  you agreed.
+
+### 10. Unit 8: two readings of your policy to confirm
+
+- **Kanban settings on a public view** (`permissions-2`): kept as Vue. A Sales User may
+  change them for the visit; nothing is saved. The alternative is to hide them from a Sales
+  User on a public view. Recommendation: keep.
+- **Who may save a list's quick filters:** a backend question, put to you in conversation.
+  React offers Customize Quick Filters to managers only, as Vue. Nothing is built around it.
+
 ## Pull requests, in merge order
 
 | # | Branch | Into | What | State |
@@ -250,6 +273,7 @@ whether to hide them.
 | 33 | #211 `react/realtime-3` | `react/realtime-2` | Unit 7: placing a call (one `makeCall` for the whole app through the call panel, which opens reading "Calling..."; the call buttons on the lead, deal and contact, the kanban card's menu, the Activity tab's New menu and the Calls tab's two-way button, offered only while Exotel is enabled and Twilio is not the default medium); the Unit 7 review's fixes (a new incoming call shows over a call already showing; no call offered where Vue would use Twilio; the call groups fail when the provider switches are wrong); the `realtime-calling` browser group; the old pending `realtime` group removed | open |
 | 34 | #213 `react/permissions-1` | `react/realtime-3` | Unit 8: the inventory of who may do what, control by control (`docs/react/PERMISSIONS.md`), and the shared helpers (a record's permissions, the role checks, showing a refusal). No screen changed | open |
 | 35 | #214 `react/permissions-2` | `react/permissions-1` | Unit 8: the lists. Make Public offered to Administrator and holders of Sales Manager; every refusal on the list screens shown through one helper in the backend's words; the `permissions-lists` browser group; the Preferences time-zone step of the script made steady | open |
+| 36 | #215 `react/permissions-3` | `react/permissions-2` | Unit 8: the records. A record's write controls follow its permissions route (read-only or not offered without write); refusals on the record screens shown through the shared helper; bulk Assign To closes on a refusal; the permissions route asked together with the record; the `permissions-records` browser group | open |
 
 ## What is verified, and as which user
 
@@ -387,6 +411,11 @@ whether to hide them.
 | `permissions-2` | A refused bulk action shows the backend's sentence: Clear Assignment on a lead moved out of reach; Delete of contacts made by someone else, as "Bulk Operation Failed" with a line per contact | nothing to refuse | verified (contacts) | verified (lead) |
 | `permissions-2` | Kanban: a deal dragged to Lost shows "Please specify a reason for losing the deal." and the card returns | verified | verified | verified |
 | `permissions-2` | By hand: bulk Assign To on the user's own lead succeeds | not tried | not tried | verified |
+| `permissions-3` | Delete on a contact Administrator made (browser script, tester's run); the Sales User's own contact offers it | verified: offered | verified: not offered | verified: not offered; own contact offered |
+| `permissions-3` | A deal without write, the answer replaced in the browser: fields, grid, Save and status read-only; no contacts +, no upload, Assign To opens nothing. The same deal with the backend's answer has them all | verified | verified | verified |
+| `permissions-3` | A refused save and a refused bulk Assign To show the backend's sentence; the bulk dialog closes | nothing to refuse | nothing to refuse | verified |
+| `permissions-3` | By hand: an allowed edit on the Data tab saves with "Document updated successfully" | not tried | verified | not tried |
+| `permissions-3` | The full browser script at the last code commit, run by the supervisor: 484 / 443 / 408 steps, none failed | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -1267,6 +1296,28 @@ milestones call: reading a record's permissions, the role checks, and showing a 
 - The tester noted that a lead cannot be deleted while a notification about its assignment
   exists (the backend's link check answers 417). Not a React fault; the tester removed its
   own test notification.
+
+## Found in `permissions-3`
+
+- **Built:** rows R1 to R17 and T4 of `docs/react/PERMISSIONS.md` (VUE_DIVERGENCES 69). On
+  leads and deals nothing a user sees changes today, because the backend's rule gives write
+  to whoever can open one; the read-only screen was shown by replacing the permissions answer
+  in the browser, not with the backend's own answer.
+- **Sent back once:** the first build drew the status dropdown grey for 101 to 490 ms on
+  every load. The cause was my brief's rule together with asking the route after the record.
+  The fix asks both together; what remains is decision 9.
+- **Not built:** hiding Create New on a lead's Source. React offers no Create New on link
+  fields in the create forms, Convert to Deal or the Data tab at all, where Vue does for
+  every link field. That is a missing feature for Unit 9's list.
+- **For the unit review:** a refused save shows the sentence as a toast and again on the
+  "Error occurred" page (the record is re-read after the save); without write the header's
+  assignee still looks like a button; a contact's email and phone rows do not follow write;
+  the tester saw the Data tab's Save enable only after leaving the field (not compared with
+  Vue).
+- **Checked by me:** the diff; the four checks (899 unit tests); the full browser script at
+  the last code commit (exit 0); every screenshot of the tester's run.
+- The tester's first attempts left six test deals, which it removed; a deal with a
+  notification about it is refused on a plain delete (417) and needs the bulk delete.
 
 ## Found for later units
 

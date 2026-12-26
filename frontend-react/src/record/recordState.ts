@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { errorMessages, type FrappeErrorBody } from '@/api/client'
+import { isPermissionRefusal, refusalMessage } from '@/permissions/refusal'
 import { evaluateDependsOn } from './dependsOn'
 import type { ActivityEntry, PanelField, SelectChoice } from './types'
 
@@ -41,10 +42,13 @@ export function loadErrorToast(error: unknown): string | null {
   return null
 }
 
+const SAVE_FAILED = 'An error occurred while updating the document'
+
 /**
  * The toasts `useDocument`'s `setValue.onError` raises for a refused save: a `MandatoryError`
  * as one "Mandatory field error: …" naming the fields (the text after each message's last
- * ": "), otherwise one toast per message, or a general sentence when there is none.
+ * ": "), otherwise one toast per message, or a general sentence when there is none. A refusal
+ * (403) is Unit 8's one sentence, as `showRefusal` shows it: the backend's, as plain text.
  */
 export function saveErrorToasts(error: unknown): string[] {
   const messages = errorMessages(error)
@@ -52,8 +56,9 @@ export function saveErrorToasts(error: unknown): string[] {
     const fields = messages.map((message) => message.split(': ').pop()!.trim()).join(', ')
     return [`Mandatory field error: ${fields}`]
   }
+  if (isPermissionRefusal(error)) return [refusalMessage(error, SAVE_FAILED)]
   if (messages.length) return messages
-  return ['An error occurred while updating the document']
+  return [SAVE_FAILED]
 }
 
 /** A field of the doctype's meta, as `findMissingMandatory` reads it. */

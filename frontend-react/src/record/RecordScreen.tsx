@@ -22,7 +22,7 @@ import {
 /** The task, note or call log dialog open on the record (`AllModals.vue`), and what it edits. */
 type ActivityModal = { kind: 'task' | 'note' | 'call'; name?: string | null } | null
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
+import { call, callGet } from '@/api/client'
 import { useDoc } from '@/api/hooks'
 import { keys } from '@/api/queryKeys'
 import { useSession } from '@/auth/session'
@@ -37,6 +37,7 @@ import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { DeleteLinkedDocDialog } from '@/list/DeleteDialogs'
 import { useStatuses } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
+import { showRefusal } from '@/permissions/showRefusal'
 import { useRecordEvents } from '@/realtime/useSocket'
 import { ActivityTimeline, EmptyState, useTimelineReload } from './ActivityTimeline'
 import { CallLogModal, NoteModal, TaskModal } from './activityModals'
@@ -184,6 +185,8 @@ export function RecordScreen({
   const [address, setAddress] = useState<string | null | undefined>(undefined)
   const queryClient = useQueryClient()
   const isDeal = doctype === 'CRM Deal'
+  /** Whether the permissions route lets this user change the record (`recordAccess.ts`). */
+  const editable = record.editable
   const sideFirst = profile === 'contact' || profile === 'organization'
 
   const whatsappEnabled = useQuery({
@@ -248,7 +251,7 @@ export function RecordScreen({
           saveFields(patched, onSaved)
         }
       })
-      .catch((error) => toast.error(errorMessage(error)))
+      .catch((error) => showRefusal(error))
   }
 
   /**
@@ -263,7 +266,7 @@ export function RecordScreen({
           void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
           void navigate({ to: '/organizations/$organizationId', params: { organizationId: newName } })
         })
-        .catch((error) => toast.error(errorMessage(error)))
+        .catch((error) => showRefusal(error))
       return
     }
     applyChanges({ [fieldname]: value })
@@ -321,6 +324,7 @@ export function RecordScreen({
               ownerField={ownerField}
               owner={ownerField ? (doc[ownerField] as string | null) : undefined}
               onOwnerChange={(owner) => ownerField && saveFields({ [ownerField]: owner })}
+              editable={editable}
             />
             {statusDoctype && status ? (
               <StatusChange
@@ -328,9 +332,10 @@ export function RecordScreen({
                 current={status}
                 colour={getStatus(status)?.color}
                 onChange={(patch) => applyChanges(patch)}
+                readOnly={!editable}
               />
             ) : null}
-            {convertToDeal ? (
+            {convertToDeal && editable ? (
               <Button variant="solid" onClick={() => setShowConvert(true)} data-testid="convert-to-deal">
                 Convert to Deal
               </Button>
@@ -384,7 +389,8 @@ export function RecordScreen({
                   onNewEmail={() => setBox('email')}
                   onNewComment={() => setBox('comment')}
                   onActivity={(kind, open) => setActivityModal({ kind, name: open ? String(open.name) : null })}
-                  onUpload={() => setShowFilesUploader(true)}
+                  onUpload={editable ? () => setShowFilesUploader(true) : undefined}
+                  editable={editable}
                   onReply={(email, replyAll) => composer.current?.reply(email, replyAll)}
                   onSaveData={applyChanges}
                   reloadTimeline={reloadTimeline}
@@ -444,17 +450,24 @@ export function RecordScreen({
                   if (tab !== 'emails' && tab !== 'comments' && tab !== 'activity') setTab('emails')
                   setBox('email')
                 }}
-                onAttach={() => setShowFilesUploader(true)}
+                onAttach={editable ? () => setShowFilesUploader(true) : undefined}
                 onDelete={() => setShowDelete(true)}
-                onImage={(image) => saveFields({ image })}
+                onImage={editable ? (image) => saveFields({ image }) : undefined}
               />
             )}
-            {doc.sla_status ? <SlaSection doc={doc} onUpdateField={(field, value) => saveFields({ [field]: value })} /> : null}
+            {doc.sla_status ? (
+              <SlaSection
+                doc={doc}
+                onUpdateField={(field, value) => saveFields({ [field]: value })}
+                readOnly={!editable}
+              />
+            ) : null}
             <SidePanel
               sections={record.sections}
               doc={doc}
               onFieldChange={changeField}
               linkActions={linkActions}
+              readOnly={!editable}
               mapField={profile === 'contact' ? contactPanelField : undefined}
               controls={
                 profile === 'contact'
@@ -472,8 +485,10 @@ export function RecordScreen({
                 isDeal
                   ? {
                       contacts_section: {
-                        body: <DealContactsList dealId={name} />,
-                        actions: <DealContactsAdd dealId={name} organization={doc.organization as string | null} />,
+                        body: <DealContactsList dealId={name} editable={editable} />,
+                        actions: editable ? (
+                          <DealContactsAdd dealId={name} organization={doc.organization as string | null} />
+                        ) : undefined,
                       },
                     }
                   : undefined
@@ -584,6 +599,7 @@ function TabBody({
   onNewComment,
   onActivity,
   onUpload,
+  editable,
   onReply,
   onSaveData,
   reloadTimeline,
@@ -598,8 +614,10 @@ function TabBody({
   onNewComment: () => void
   /** Opens the task, note or call log dialog: a new one, or the row given. */
   onActivity: (kind: 'task' | 'note' | 'call', open?: Record<string, unknown>) => void
-  /** Opens the upload dialog (`showFilesUploader`). */
-  onUpload: () => void
+  /** Opens the upload dialog (`showFilesUploader`); absent when the record may not be changed. */
+  onUpload?: () => void
+  /** The record may be changed: otherwise the Data tab is read-only. */
+  editable: boolean
   onReply: (email: EmailData, replyAll: boolean) => void
   onSaveData: (changes: Record<string, unknown>, onSaved: () => void) => void
   reloadTimeline: () => void
@@ -626,7 +644,7 @@ function TabBody({
     )
   }
   if (tab === 'data') {
-    return <DataTab doctype={doctype} doc={doc} saving={record.save.isPending} onSave={onSaveData} />
+    return <DataTab doctype={doctype} doc={doc} saving={record.save.isPending} onSave={onSaveData} readOnly={!editable} />
   }
   if (tab === 'calls' || tab === 'tasks' || tab === 'notes') {
     const rows =
@@ -700,7 +718,8 @@ function ActivityHeader({
   onNewEmail: () => void
   onNewComment: () => void
   onActivity: (kind: 'task' | 'note' | 'call') => void
-  onUpload: () => void
+  /** Upload Attachment, offered only when the record may be changed. */
+  onUpload?: () => void
   onWhatsApp?: () => void
   /** Make a Call (`callEnabled`): the record's own mobile number, as Vue's `makeCall(doc.mobile_no)`. */
   onMakeCall?: () => void
@@ -731,7 +750,7 @@ function ActivityHeader({
       ) : tab === 'tasks' ? (
         button('New Task', () => onActivity('task'))
       ) : tab === 'attachments' ? (
-        button('Upload Attachment', onUpload)
+        onUpload ? button('Upload Attachment', onUpload) : null
       ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -768,10 +787,12 @@ function ActivityHeader({
               <SquareCheck className="h-4 w-4" />
               Task
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onUpload}>
-              <Paperclip className="h-4 w-4" />
-              Upload Attachment
-            </DropdownMenuItem>
+            {onUpload ? (
+              <DropdownMenuItem onSelect={onUpload} data-testid="new-upload">
+                <Paperclip className="h-4 w-4" />
+                Upload Attachment
+              </DropdownMenuItem>
+            ) : null}
             {onWhatsApp ? (
               <DropdownMenuItem onSelect={onWhatsApp} data-testid="new-whatsapp">
                 <MessageCircle className="h-4 w-4" />
@@ -919,9 +940,11 @@ function RecordProfile({
   title: string
   canDelete: boolean
   onEmail: () => void
-  onAttach: () => void
+  /** Attach a File; absent when the record may not be changed. */
+  onAttach?: () => void
   onDelete: () => void
-  onImage: (image: string) => void
+  /** A lead's image changed or removed; absent when the record may not be changed. */
+  onImage?: (image: string) => void
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -974,9 +997,9 @@ function RecordProfile({
     try {
       // `Lead.vue`'s `FileUploader` changes nothing: private, folder Home, as on a contact.
       const url = await uploadProfileImage(file)
-      if (url) onImage(url)
+      if (url) onImage?.(url)
     } catch (error) {
-      toast.error(errorMessage(error))
+      showRefusal(error)
     } finally {
       setUploading(false)
     }
@@ -1013,7 +1036,7 @@ function RecordProfile({
         ) : (
           <div className="group relative size-12 shrink-0">
             <Avatar image={image} label={title} className="size-12 text-xl" />
-            {image ? (
+            {!onImage ? null : image ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -1070,7 +1093,7 @@ function RecordProfile({
                 window.open(url, '_blank', 'noopener')
               }}
             />
-            <ProfileButton label="Attach a File" icon={Paperclip} onClick={onAttach} />
+            {onAttach ? <ProfileButton label="Attach a File" icon={Paperclip} onClick={onAttach} /> : null}
             {canDelete ? (
               <Tooltip text="Delete">
                 <Button

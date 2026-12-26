@@ -764,20 +764,36 @@ export async function run(ctx) {
 
     const missing = 'CRM-DEAL-0000-00000'
     await step('a deal that does not exist shows “Document not found”', async () => {
+      // The permissions route is asked with the record and answers the same refusal.
+      const permissionsRead = page.waitForResponse((r) => r.url().includes(`/api/v1/deals/${missing}/permissions/`), { timeout: 15000 })
       await page.goto(`${BASE}/deals/${missing}`, { waitUntil: 'domcontentloaded' })
       await page.waitForSelector('[data-testid="error-page"]', { timeout: 15000 })
       const text = await page.$eval('[data-testid="error-page"]', (el) => el.innerText)
       if (!text.includes('Document not found') || !text.includes(`CRM Deal ${missing} not found`)) throw new Error(text)
-    }, { expect: [{ status: 404, path: `/api/v1/deals/${missing}/` }] })
+      await permissionsRead
+    }, {
+      expect: [
+        { status: 404, path: `/api/v1/deals/${missing}/` },
+        { status: 404, path: `/api/v1/deals/${missing}/permissions/` },
+      ],
+    })
 
     if (isSalesUser) {
       await step('another user’s deal is refused to a Sales User (“Error occurred”)', async () => {
+        // The permissions route is asked with the record and answers the same refusal.
+        const permissionsRead = page.waitForResponse((r) => r.url().includes(`/api/v1/deals/${deals.hidden}/permissions/`), { timeout: 15000 })
         await page.goto(`${BASE}/deals/${deals.hidden}`, { waitUntil: 'domcontentloaded' })
         await page.waitForSelector('[data-testid="error-page"]', { timeout: 15000 })
         const text = await page.$eval('[data-testid="error-page"]', (el) => el.innerText)
         if (!text.includes('Error occurred') || !text.includes(`No permission for CRM Deal ${deals.hidden}`)) throw new Error(text)
         if (await page.$('[data-testid="status-button"]')) throw new Error('the header offers actions on a refused deal')
-      }, { expect: [{ status: 403, path: `/api/v1/deals/${deals.hidden}/` }] })
+        await permissionsRead
+      }, {
+        expect: [
+          { status: 403, path: `/api/v1/deals/${deals.hidden}/` },
+          { status: 403, path: `/api/v1/deals/${deals.hidden}/permissions/` },
+        ],
+      })
     } else {
       await step('another user’s deal opens for this role', async () => {
         await openDeal(deals.hidden)

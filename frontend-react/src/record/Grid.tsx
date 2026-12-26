@@ -66,6 +66,7 @@ export function Grid({
   onChange,
   onRowChange,
   editableGrid = true,
+  readOnly = false,
 }: {
   label?: string
   childDoctype: string
@@ -83,6 +84,11 @@ export function Grid({
    * Check cell cannot be changed in the grid, as `Grid.vue` does.
    */
   editableGrid?: boolean
+  /**
+   * The record may not be changed: every cell read-only, no selection, dragging or Add Row,
+   * and Edit Row opens the row read-only.
+   */
+  readOnly?: boolean
 }) {
   const defaults = useSysdefaults()
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -133,6 +139,7 @@ export function Grid({
           <div className="inline-flex h-8 w-12 shrink-0 items-center justify-center border-r border-outline-gray-2 p-2">
             <Checkbox
               aria-label="Select all rows"
+              disabled={readOnly}
               checked={allSelected}
               onCheckedChange={(checked) => setSelected(checked ? new Set(rows.map((row) => row.name)) : new Set())}
             />
@@ -183,13 +190,14 @@ export function Grid({
               <div className="inline-flex h-9 w-12 shrink-0 items-center justify-center border-r border-outline-gray-2 p-2">
                 <Checkbox
                   aria-label={`Select row ${index + 1}`}
+                  disabled={readOnly}
                   checked={selected.has(row.name)}
                   onClick={(event) => event.stopPropagation()}
                   onCheckedChange={() => toggle(row.name)}
                 />
               </div>
               <div
-                draggable
+                draggable={!readOnly}
                 onDragStart={(event) => {
                   event.dataTransfer.effectAllowed = 'move'
                   event.dataTransfer.setData(ROW_DRAG, String(index))
@@ -211,8 +219,10 @@ export function Grid({
                       parentDoc={parentDoc}
                       defaults={defaults}
                       editableGrid={editableGrid}
+                      readOnly={readOnly}
                       onChange={(value) => onRowChange(row.name, field.fieldname, value)}
                       onCreate={
+                        !readOnly &&
                         field.fieldtype === 'Link' && typeof field.options === 'string' && field.options !== 'User'
                           ? (_text, close) => {
                               setCreatingFor({ row: row.name, field: field.fieldname, doctype: String(field.options) })
@@ -241,12 +251,12 @@ export function Grid({
       </div>
 
       <div className="mt-2 flex flex-row gap-2">
-        {selected.size ? (
+        {selected.size && !readOnly ? (
           <Button variant="danger" onClick={deleteRows}>
             Delete
           </Button>
         ) : null}
-        <Button variant="subtle" onClick={addRow}>
+        <Button variant="subtle" onClick={addRow} disabled={readOnly}>
           Add Row
         </Button>
       </div>
@@ -257,6 +267,7 @@ export function Grid({
           row={rows[editing]}
           childDoctype={childDoctype}
           parentDoctype={parentDoctype}
+          readOnly={readOnly}
           onClose={() => setEditing(null)}
           onRowChange={(fieldname, value) => onRowChange(rows[editing].name, fieldname, value)}
         />
@@ -285,6 +296,7 @@ function Cell({
   parentDoc,
   defaults,
   editableGrid,
+  readOnly: locked,
   onChange,
   onCreate,
 }: {
@@ -293,11 +305,12 @@ function Cell({
   parentDoc: Record<string, unknown>
   defaults: Sysdefaults
   editableGrid: boolean
+  readOnly: boolean
   onChange: (value: unknown) => void
   onCreate?: (text: string, close: () => void) => void
 }) {
   const value = row[field.fieldname]
-  const readOnly = Boolean(field.read_only)
+  const readOnly = locked || Boolean(field.read_only)
   const numberField = { fieldname: field.fieldname, precision: field.precision, options: field.options }
   const cellInput = 'h-9 rounded-none border-0 bg-transparent text-right focus:ring-1 focus:ring-outline-gray-3 disabled:opacity-100 disabled:text-ink-gray-6'
   const commit = (typed: string) => onChange(flt(typed, defaults))
@@ -330,7 +343,7 @@ function Cell({
           <Checkbox
             aria-label={field.label}
             checked={Boolean(value)}
-            disabled={!editableGrid}
+            disabled={!editableGrid || readOnly}
             onCheckedChange={(checked) => onChange(Boolean(checked))}
           />
         </div>
@@ -428,6 +441,7 @@ function GridRowDialog({
   row,
   childDoctype,
   parentDoctype,
+  readOnly,
   onClose,
   onRowChange,
 }: {
@@ -435,6 +449,7 @@ function GridRowDialog({
   row: ProductRow
   childDoctype: string
   parentDoctype: string
+  readOnly: boolean
   onClose: () => void
   onRowChange: (fieldname: string, value: unknown) => void
 }) {
@@ -462,7 +477,7 @@ function GridRowDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent title={`Editing Row ${index + 1}`} className="max-w-4xl" data-testid="grid-row-dialog">
-        <FieldLayoutForm sections={sections} doc={row} onChange={onRowChange} />
+        <FieldLayoutForm sections={sections} doc={row} onChange={onRowChange} readOnly={readOnly} />
       </DialogContent>
     </Dialog>
   )
