@@ -1,4 +1,5 @@
 import type { Filters } from '@/api/types'
+import { pickDay, type DateSettings } from '@/lib/dates'
 import { plainText, refusalMessage } from '@/permissions/refusal'
 
 /**
@@ -99,9 +100,11 @@ export function failedUpdateMessage(answer: unknown): string | null {
 /**
  * `EditValueModal.vue`, `updateValues`: a Check's Yes/No as 1/0, any other empty value as null.
  * Vue's `fieldVal || null` also turns a Check's 0 into null, which backend_v2 refuses for a
- * Check on every record; here "No" is sent as 0 (VUE_DIVERGENCES 39).
+ * Check on every record; here "No" is sent as 0 (VUE_DIVERGENCES 39). A Datetime is picked as a
+ * day, as in Vue, and is that day's midnight in the user's zone.
  */
-export function bulkEditValue(fieldtype: string, value: unknown): unknown {
+export function bulkEditValue(fieldtype: string, value: unknown, dates: DateSettings): unknown {
+  if (fieldtype === 'Datetime' && value) return pickDay(String(value), null, dates)
   if (fieldtype === 'Check') return value === 'Yes' ? 1 : 0
   return value || null
 }

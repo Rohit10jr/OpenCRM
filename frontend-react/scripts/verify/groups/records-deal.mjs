@@ -33,10 +33,14 @@
 import { VERIFY_USERS } from '../config.mjs'
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { LEAD_PREFIX, apiSession } from '../leads-data.mjs'
+import { dateSettings } from '../../../src/lib/dates.ts'
 import { describeSla, formatTime } from '../../../src/record/sla.ts'
 
 export const name = 'records-deal'
 export const signedIn = true
+
+/** For `describeSla`'s tooltip alone, which this group does not read. */
+const dates = dateSettings(undefined)
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const q = (value) => encodeURIComponent(typeof value === 'string' ? value : JSON.stringify(value))
@@ -159,18 +163,6 @@ export async function run(ctx) {
     if (text) await input.type(text)
     await page.keyboard.press('Enter')
   }
-  /** A date input takes its value as the browser's picker would set it, then loses focus. */
-  const setDate = (field, value) =>
-    page.$eval(
-      `[data-field="${field}"] input`,
-      (input, next) => {
-        input.focus()
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, next)
-        input.dispatchEvent(new Event('input', { bubbles: true }))
-        input.blur()
-      },
-      value,
-    )
   /** Search a Link's list (opened from `trigger`) and pick the result reading `label`. */
   const pickFromSearch = async (trigger, text, label) => {
     await page.click(trigger)
@@ -369,7 +361,7 @@ export async function run(ctx) {
       await setInput('probability', '35')
       await saved
       saved = waitFor('PATCH', path)
-      await setDate('closed_date', '2027-01-15')
+      await setInput('closed_date', '2027-01-15')
       await saved
       await sleep(600)
 
@@ -617,9 +609,9 @@ export async function run(ctx) {
       })
       // Worked out on either side of reading the screen, so a minute turning over between the
       // two does not fail the step.
-      const dueBefore = describeSla(before)
+      const dueBefore = describeSla(before, dates)
       let seen = await shown()
-      const due = describeSla(before)
+      const due = describeSla(before, dates)
       if (![dueBefore, due].some((d) => seen.label === d.label && seen.text === d.text && seen.theme === d.theme)) {
         throw new Error(`shown ${JSON.stringify(seen)}, the API implies ${JSON.stringify(due)}`)
       }
@@ -752,10 +744,10 @@ export async function run(ctx) {
       await sleep(400)
       const fromApi = (await asUser('GET', `/api/v1/leads/${lead}/`)).message
       if (fromApi.sla !== SLAS[1].sla_name || fromApi.sla_status !== 'First Response Due') throw new Error(`API SLA ${fromApi.sla}, ${fromApi.sla_status}`)
-      const before = describeSla(fromApi)
+      const before = describeSla(fromApi, dates)
       const text = await page.$eval('[data-testid="sla-badge"]', (el) => el.innerText.trim())
       const label = await page.$eval('[data-testid="sla-label"]', (el) => el.innerText.trim())
-      const expected = describeSla(fromApi)
+      const expected = describeSla(fromApi, dates)
       if (![before, expected].some((d) => text === d.text && label === d.label)) {
         throw new Error(`shown ${label} "${text}", expected ${expected.label} "${expected.text}"`)
       }

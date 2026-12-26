@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { taskDueDate } from '@/list/cellValues'
 import { TaskPriorityIcon, TaskStatusIcon } from '@/list/taskIcons'
 import { useUsers } from '@/list/useLookups'
@@ -34,6 +35,7 @@ export function TaskArea({
   onOpen: (task: Row) => void
   onChanged: () => void
 }) {
+  const dates = useDateSettings()
   const { getUser } = useUsers()
   const meta = useDoctypeMeta('CRM Task')
   const statuses = taskStatuses(meta.data?.docs?.find((doc) => doc.name === 'CRM Task')?.fields)
@@ -53,7 +55,7 @@ export function TaskArea({
     <div data-testid="task-area">
       {tasks.map((task, index) => {
         const assignee = task.assigned_to ? getUser(String(task.assigned_to)) : null
-        const due = taskDueDate(task.due_date)
+        const due = taskDueDate(task.due_date, dates)
         const priority = String(task.priority ?? '')
         return (
           <div key={String(task.name)} data-task={String(task.name)}>

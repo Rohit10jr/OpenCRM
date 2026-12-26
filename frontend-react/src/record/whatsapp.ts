@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import { formatDate, type DateSettings } from '@/lib/dates'
 import { safeFileUrl } from './attachments'
 
 /**
@@ -195,24 +196,9 @@ export function replyPreview(row: WhatsAppMessage): { from: string; incoming: bo
   return { from: row.from_name || 'You', incoming: row.type === 'Incoming', html: String(row.message) }
 }
 
-const pad = (value: number) => String(value).padStart(2, '0')
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** `formatDate(creation, 'hh:mm a')`, in local time. */
-export function messageTime(value: unknown): string {
-  const date = new Date(String(value ?? ''))
-  if (!value || Number.isNaN(date.getTime())) return ''
-  const hours = date.getHours()
-  return `${pad(hours % 12 || 12)}:${pad(date.getMinutes())} ${hours < 12 ? 'am' : 'pm'}`
-}
-
-/** `formatDate(creation, 'ddd, MMM D, YYYY')`, the time's tooltip, in local time. */
-export function messageDay(value: unknown): string {
-  const date = new Date(String(value ?? ''))
-  if (!value || Number.isNaN(date.getTime())) return ''
-  return `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`
-}
+/** The time under a message, and the day as its tooltip (`WhatsAppArea.vue`). */
+export const messageTime = (value: unknown, dates: DateSettings) => formatDate(value, dates, 'hh:mm a')
+export const messageDay = (value: unknown, dates: DateSettings) => formatDate(value, dates, 'ddd, MMM D, YYYY')
 
 type RecordRef = { doctype: string; name: string; mobileNo: unknown }
 

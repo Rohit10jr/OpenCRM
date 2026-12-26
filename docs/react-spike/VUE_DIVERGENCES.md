@@ -1130,10 +1130,10 @@ formats, legend texts and ECharts' default colours. What a user notices:
 * **Edit offers only Reset to Default and Cancel.** Vue's Edit mode is a layout editor (Chart to add
   an item, drag, resize, remove, Save); that is not built (PLAN §5, layout editors). Who sees Edit
   and Reset is Vue's rule: a System Manager. Reset asks nothing first, as Vue.
-* **The custom range is two date inputs** in a popover, sent once both are set; Vue's is
-  frappe-ui's range calendar, which also takes a typed range and has a Clear (whose label then
-  reads "Invalid Date to Invalid Date"). A day is read in the browser's time zone; Vue's label reads
-  it as UTC and can show the day before west of UTC.
+* **The custom range is one box with a calendar**, sent once both days are set; it takes a typed
+  range, as Vue's does, and its Clear leaves the box empty, where Vue's label then reads "Invalid
+  Date to Invalid Date". The days are shown in the system's Date Format (entry 77); Vue's label
+  reads a day as UTC and can show the day before west of UTC.
 * **While the dashboard loads it says "Loading…"**, and a refused read shows the backend's
   sentence; Vue shows nothing in either case. A refused reset shows its sentence in a toast.
 * **The user filter clears with an × beside it**, not a Clear row under the results.
@@ -1261,10 +1261,9 @@ option lists from the doctype meta, and the toasts are Vue's. What a user notice
   Vue's select shows a grey "3" placeholder.
 * **After a signature save the composer reads the signature again** at once; Vue's composer reads
   it when it is next opened. Same result.
-* **Defaults, as in Vue, reloads nothing**: numbers are formatted from the boot values read when
-  the app loads, so a change shows from the next load. Dates and times are not: React shows them
-  in the browser's own format and time zone, so the Date Format, the Time Format and
-  Preferences' Time Zone change nothing on screen (a gap, `docs/react/GAPS.md`).
+* **A change on Defaults shows at once**: the boot values are read again after the save, so the
+  numbers and dates on the next screen follow it. Vue reads them when the app loads, so there a
+  change shows from the next load (entry 77).
 * **On this backend a name edit does not change the name in the sidebar**: backend_v2 (as
   `backend/`) derives `full_name` only when it is empty, and the sidebar draws `full_name`. Vue on
   this backend does the same; reported to the owner (DEVIATIONS 30).
@@ -1458,7 +1457,7 @@ Vue's. Where a user notices a difference:
   Vue's note and task resources have no error handler.
 * **The note and description editors** are the app's rich-text editor, light, with its toolbar,
   inside the dark panel; Vue's editor is borderless with a bubble menu. The due date is the
-  browser's date-and-time field, saved as UTC as every date in this app is.
+  app's date-and-time picker (entry 77), saved as UTC as every date in this app is.
 
 **Us:** *Diverge, small* (`react/realtime-2`; calls are Exotel only while Twilio's in-browser
 phone is not built).
@@ -1663,3 +1662,43 @@ printed as written is not readable.
 
 **Us:** *Diverge, small* (`react/permissions-2` to `react/permissions-5`, recorded in
 `react/permissions-6`; docs/react/PERMISSIONS.md, "The shared pieces").
+
+## 77. Dates and times: the pickers, the zone and the formats, where they differ from Vue
+
+**Where:** `frontend-react/src/lib/dates.ts`, `components/ui/datePickers.tsx` and every screen that
+shows or takes a date; Vue: `utils/index.js` (`formatDate`, `prettyDate`, `getFormat`), and
+frappe-ui 1.0.0-rc.2's `DatePicker`, `DateTimePicker`, `TimePicker`, `DateRangePicker` and
+`utils/dayjs.ts`.
+
+As in Vue, dates follow the system's Date Format and Time Format, times are in the user's Time Zone
+(the system's when none is set), the words of "x ago" are the same, and a date box takes typing or
+a day from a month calendar. What a user notices:
+
+* **The time shown is the user's, whatever the system's zone.** frappe-ui reads a stored time's
+  wall clock as being in the system's zone. `backend_v2` sends UTC, so Vue is right on it only while
+  the system's zone is UTC; React reads what is sent as UTC. (Read in frappe-ui's source; Vue was
+  not run on `backend_v2` for it.)
+* **A date-and-time box works in the user's zone.** Vue's works in the browser's, so its box and the
+  text beside it can differ when the two zones do.
+* **The system's format is used in more boxes**: filters, quick filters, Bulk Edit, SLA policy
+  dates and the call panel's due date, where Vue's boxes show `YYYY-MM-DD`; and in read-only date
+  fields, where Vue prints the stored value.
+* **Typed dates** are read in the system's order of day, month and year, with `-`, `/` or `.`
+  between, as `YYYY-MM-DD`, or with the month's name. Anything else puts the old value back.
+  frappe-ui hands what it cannot read to the browser, which guesses.
+* **Typed text is kept when the focus moves into the calendar**, as well as on Enter and on leaving.
+* **Opening a box and leaving it changes nothing**: seconds that the format hides stay stored, and
+  so does the second of two equal hours when the clocks go back. A time typed in that repeated hour
+  is the first of the two; one in the hour skipped in spring moves forward by the hour.
+* **Bulk Edit of a date-and-time field** sets midnight of the picked day in the user's zone.
+* **The popover** has a Clear button in the calendar, and is the app's own drawing, so its size and
+  spacing differ slightly.
+* **A format changed in Settings, Defaults shows without loading the page again** (entry 61).
+
+The same as in Vue, and easy to take for a fault: a "between" filter on a date-and-time field sends
+plain days, which the backend reads from midnight in the system's zone; a list's group headings and
+the timeline's "changed from … to …" show stored values; the Tasks list writes a due date as
+"28 Feb, 10:30 pm" whatever the formats; the dashboard's Last 7, 30 and 90 Days count the browser's
+days.
+
+**Us:** *Diverge, small* (`react/dates-1`).

@@ -1,38 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCurrency, parseAssignees, toLocalInput } from './format'
-
-/**
- * The timezone bug Codex found in run 2, pinned.
- *
- * The API stores and returns UTC; `<input type="datetime-local">` has no timezone. Slicing
- * the ISO string showed 14:30 to a reader in Berlin whose deadline was really 16:30, and
- * saved their local 14:30 back as 14:30 UTC — consistent, and wrong by the offset for
- * everyone outside UTC.
- *
- * These assertions are written against the *runner's* offset rather than a fixed zone, so
- * they hold wherever this is run — including in UTC, where the bug is invisible.
- */
-describe('toLocalInput', () => {
-  it('shifts a stored UTC timestamp into local wall-clock time', () => {
-    const stored = '2026-09-01T14:30:00Z'
-    const local = toLocalInput(stored)
-
-    // Reading it back as a local time must land on the same instant as the input.
-    expect(new Date(local).getTime()).toBe(new Date(stored).getTime())
-    expect(local).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
-  })
-
-  it('is the inverse of what the input sends back', () => {
-    // What `FieldInput` commits: `new Date(<local value>).toISOString()`.
-    const stored = '2026-01-15T08:05:00Z'
-    const roundTripped = new Date(toLocalInput(stored)).toISOString()
-    expect(roundTripped).toBe(stored.replace('Z', '.000Z'))
-  })
-
-  it.each([null, undefined, '', 'not a date'])('is empty for %j', (value) => {
-    expect(toLocalInput(value)).toBe('')
-  })
-})
+import { formatCurrency, parseAssignees } from './format'
 
 describe('parseAssignees', () => {
   /**

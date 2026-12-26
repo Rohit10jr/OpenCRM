@@ -63,8 +63,3 @@ export function formatter(range: DashboardPeriod, today: Date = new Date()): str
   const [from, to] = parseDateRange(range)
   return `${formatRange(from, today)} to ${formatRange(to, today)}`
 }
-
-/** frappe-ui's `orderRange`: the earlier day first. */
-export function orderRange(from: string, to: string): [string, string] {
-  return from && to && from > to ? [to, from] : [from, to]
-}

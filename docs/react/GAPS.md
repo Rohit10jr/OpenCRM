@@ -8,11 +8,12 @@ promises**: S is a few lines to a couple of hours, M a component or dialog with 
 
 ## The answer first
 
-Besides the large features already known (PLAN section 5), React lacks **34 things**:
-**24 S, 8 M and 2 L** (the Geolocation field, and a dark theme, which sits in the large table). The known large ones are **3 XL** (data import, the layout editors, translations)
+Besides the large features already known (PLAN section 5), React lacks **31 things**:
+**23 S, 6 M and 2 L** (the Geolocation field, and a dark theme, which sits in the large table).
+It was 34 when the list was written; R8, R17 and R18 were built in `react/dates-1`. The known large ones are **3 XL** (data import, the layout editors, translations)
 and **2 L** (the rule condition builder, and Twilio's phone, which is decided not now); the
 form-script runner is decided not to be built. Gaps already recorded in `VUE_DIVERGENCES.md`
-are gathered, with sizes, under "Already recorded"; four of the 34 are recorded there too (L1 in
+are gathered, with sizes, under "Already recorded"; four of the 31 are recorded there too (L1 in
 29 and 34, P1 in 37, R22 in 41, 43 and 45, the dark theme in 61) and are kept in this list
 because they matter.
 
@@ -21,14 +22,13 @@ The ones that matter most, in the order a user meets them:
 1. **Create New on every Link field** (M). A user filling a form cannot create the Source,
    Industry, Territory and other linked records in place; only Address, Organization, Contact,
    Lost Reason and Product offer it today.
-2. **Dates and times** (two Ms). React shows every date in the browser's own format and time
-   zone. The system's Date Format and Time Format and the user's Time Zone in Preferences change
-   nothing on screen.
+2. **Dates and times** (two Ms): built in `react/dates-1`. Dates follow the system's Date Format
+   and Time Format and the user's Time Zone (R17, R18).
 3. **Data import** (XL). Only the history list exists, and its banner wrongly says the upload is
    not served (S, a quick fix on its own).
 4. **Rows and kanban cards as links, and the list's scroll position** (M). A middle-click does not
    open a record in a new tab, and coming back from a record starts the list at the top.
-5. **The rarer field types in forms and the side panel** (Attach, Table MultiSelect, Time,
+5. **The rarer field types in forms and the side panel** (Attach, Table MultiSelect,
    Password, Rating, HTML and others). None is on the stock layouts, so this matters only once an
    administrator adds such a field to a layout.
 6. **"Open Lead" / "Open Deal" in the task and note dialogs** (S). Vue's shipped scripts add it;
@@ -99,7 +99,7 @@ reading "Empty - Choose a field to sort by" above Add Sort; React's Sort opens t
 directly. Vue: `components/SortBy.vue:119-125`. React: `list/SortControl.tsx:54-67`. Backend:
 none needed. Size: S. Found by the Unit 9 review.
 
-The date controls in filters are listed under R17.
+The date controls in filters are listed under R17 (built in `react/dates-1`).
 
 ### Records and fields
 
@@ -162,7 +162,7 @@ part; the forms are not recorded.
 
 | # | Type | Vue | Size | Note |
 |---|---|---|---|---|
-| R8 | Time | frappe-ui `TimePicker` (`Field.vue:161-168`, `SidePanelLayout.vue:197-206`) | S | |
+| R8 | Time | frappe-ui `TimePicker` (`Field.vue:161-168`, `SidePanelLayout.vue:197-206`) | S | Built in `react/dates-1` |
 | R9 | Password | masked, with Show/Hide (`Controls/Password.vue`) | S | React shows the value in clear |
 | R10 | Rating | stars from `options`, half steps (`RatingInput.vue`); list cells too (VUE_DIVERGENCES 34) | S | |
 | R11 | Attach, Attach Image | "Attach file…", the uploader, the file with Remove (`Controls/AttachControl.vue`); after a save the replaced file is deleted (`data/document.js:302`, `:57`, `composables/useAttachments.js`) | M | Upload and delete are served (`<resource>/upload/`, `<resource>/<name>/delete-attachment/`) |
@@ -172,7 +172,8 @@ part; the forms are not recorded.
 | R15 | Geolocation | a map with drawing and "locate me" (`Controls/GeolocationControl.vue`, 420 lines) | L | Vue uses `leaflet` and two plugins: a new dependency, the owner's decision (rule 25) |
 | R16 | Button | a button with the field's label (`Controls/ButtonControl.vue`) | S | With no form scripts a click has nothing to run; drawing it is all that is left |
 
-**R17. Dates and times ignore the system's Date Format and Time Format.** Settings → Defaults
+**R17. Dates and times ignore the system's Date Format and Time Format.** Built in
+`react/dates-1` (VUE_DIVERGENCES 77); what follows is how it was. Settings → Defaults
 sets them; Vue shows every Date, Datetime and Time field by them (`dd-mm-yyyy`, 12- or 24-hour),
 in forms, the side panel, grids and the call panel's task due date. React uses the browser's own
 date inputs, which show the browser's locale format, in fields and in the list filters (Vue uses
@@ -184,7 +185,8 @@ the Defaults page. Backend: served (`boot/` `sysdefaults`). Size: M. Blocks: eit
 control that formats by the boot values, or the owner accepts the browser's format as a recorded
 difference.
 
-**R18. Dates and times are shown in the browser's time zone, not the user's.** Vue converts every
+**R18. Dates and times are shown in the browser's time zone, not the user's.** Built in
+`react/dates-1` (VUE_DIVERGENCES 77); what follows is how it was. Vue converts every
 date to the user's zone from Preferences → Time Zone ("Change timezone of the application"),
 falling back to the system's: `App.vue:50-51` sets frappe-ui's `systemTimezone` and
 `localTimezone` from the boot, and `formatDate` and `prettyDate` go through `dayjsLocal`
@@ -370,7 +372,7 @@ data import row above.
 | VUE_DIVERGENCES 41 | (no line for the lead's Resizer) | Adds it, as 43 and 45 have |
 | VUE_DIVERGENCES 41 | Duration is a missing side-panel control | Built: the side panel draws with `FieldInput` (`SidePanel.tsx:163`), which has Duration (`FieldInput.tsx:109`) |
 | VUE_DIVERGENCES 55 | A WhatsApp message arriving while the tab is open: Unit 7 | Built in `react/realtime-1` (`realtime/useSocket.tsx:74`) |
-| VUE_DIVERGENCES 61 | Dates are formatted from the boot values | Only numbers are; dates follow the browser (R17, R18) |
+| VUE_DIVERGENCES 61 | Dates are formatted from the boot values | Only numbers were; dates are too since `react/dates-1` (R17, R18) |
 | `frontend-react/src/pages/DataImport.tsx`, `router.tsx` (comments) | `upload_file` is not served (`BACKEND_GAPS.md` §2) | Served; the comments now point to PLAN section 5 and this list. What the page shows is P3 |
 
 `docs/react-spike/BACKEND_GAPS.md` is a spike-era register for the old backend; PLAN section 2
@@ -378,14 +380,12 @@ already calls it out of date, so it was not rewritten.
 
 ## Not settled
 
-- **What the date and time controls should look like** (R17): whether the owner wants frappe-ui's
-  look (a calendar that formats by the system's Date Format) or accepts the browser's own control
-  with the system's format shown beside it. A decision, not a reading.
-- **Whether Vue's dates on `backend_v2` are right** (R18): Vue was written for the old backend,
-  which sends naive datetimes in the system's zone; `backend_v2` sends UTC with a `Z`. How
-  `dayjs.tz(string, zone)` reads a string that carries its own offset decides whether Vue on this
-  backend shows the right time. Only matters for the comparison; React's rule (UTC to the shown
-  zone) is right either way. Settled by running Vue on `backend_v2` in a browser.
+- **What the date and time controls should look like** (R17): settled in `react/dates-1`. They
+  are the app's own, with frappe-ui's calendar and typing.
+- **Whether Vue's dates on `backend_v2` are right** (R18): answered in `react/dates-1` by reading
+  frappe-ui's source, not by running Vue. Its `dayjsLocal` reads a string's wall clock as the
+  system's zone, so `backend_v2`'s UTC strings come out right only while the system's zone is
+  UTC. React reads the string as UTC (VUE_DIVERGENCES 77).
 - **The library restyle** (`070511f`): whether React's look still matches Vue 1.0's closely
   enough is a visual question for a side-by-side browser check, not a code gap.
 

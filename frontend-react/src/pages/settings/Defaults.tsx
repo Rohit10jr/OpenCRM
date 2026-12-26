@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useDoctypeFields } from '@/list/useFieldOptions'
@@ -33,17 +34,21 @@ const SELECTS = [
  * `DefaultsSettings.vue`: `System Settings`, which only a System Manager's list shows (and
  * only a System Manager or Administrator may read or write). The currency, and five selects
  * whose options are the doctype meta's (`getMeta('System Settings')`). Update sends what
- * changed. As in Vue, nothing else reloads: the app's number and date formats come from the
- * boot values, read when the page loads, so a change shows from the next load.
+ * changed. The app's number and date formats come from the boot values, which are read again
+ * once the change is saved; in Vue it shows from the next load (VUE_DIVERGENCES 61).
  */
 export function DefaultsSettingsPage() {
+  const queryClient = useQueryClient()
   const form = useDocForm<SystemSettingsDoc>(DOCTYPE, DOCTYPE)
   const fields = useDoctypeFields(DOCTYPE)
   const doc = form.draft
 
   function update() {
     form.save.mutate(form.changes, {
-      onSuccess: () => toast.success('Settings updated successfully'),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: ['boot'] })
+        toast.success('Settings updated successfully')
+      },
       onError: (error) => showRefusal(error, 'Failed to save settings'),
     })
   }

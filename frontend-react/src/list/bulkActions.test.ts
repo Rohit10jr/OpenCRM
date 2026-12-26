@@ -75,14 +75,22 @@ describe('the bulk delete answer (PE-40)', () => {
 })
 
 describe('bulkEditValue', () => {
+  const dates = { dateFormat: 'DD/MM/YYYY', timeFormat: 'HH:mm', zone: 'Asia/Kolkata', systemZone: 'UTC' }
+
   it('sends a Check’s Yes as 1, and an empty value as null, as EditValueModal does', () => {
-    expect(bulkEditValue('Check', 'Yes')).toBe(1)
-    expect(bulkEditValue('Data', '')).toBeNull()
-    expect(bulkEditValue('Select', 'Contacted')).toBe('Contacted')
+    expect(bulkEditValue('Check', 'Yes', dates)).toBe(1)
+    expect(bulkEditValue('Data', '', dates)).toBeNull()
+    expect(bulkEditValue('Select', 'Contacted', dates)).toBe('Contacted')
   })
 
   it('sends a Check’s No as 0: backend_v2 refuses null for a Check, and 0 is what No means', () => {
-    expect(bulkEditValue('Check', 'No')).toBe(0)
+    expect(bulkEditValue('Check', 'No', dates)).toBe(0)
+  })
+
+  it('sends a Date as the day picked, and a Datetime as that day’s midnight in the user’s zone', () => {
+    expect(bulkEditValue('Date', '2026-12-21', dates)).toBe('2026-12-21')
+    expect(bulkEditValue('Datetime', '2026-12-21', dates)).toBe('2026-12-20T18:30:00.000Z')
+    expect(bulkEditValue('Datetime', '', dates)).toBeNull()
   })
 })
 

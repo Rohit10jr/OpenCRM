@@ -68,9 +68,10 @@ describe('a call’s words and marks', () => {
     expect(callMark('Completed', 'Outgoing')).toBe('outbound')
   })
   it('dates the badge as MMM D, dddd', () => {
-    const date = new Date(2026, 11, 14, 15, 0)
-    expect(callDateBadge(date.toISOString())).toBe('Dec 14, Monday')
-    expect(callDateBadge(null)).toBe('')
+    const dates = { dateFormat: 'DD/MM/YYYY', timeFormat: 'HH:mm', zone: 'Asia/Kolkata', systemZone: 'UTC' }
+    expect(callDateBadge('2026-12-14T15:00:00Z', dates)).toBe('Dec 14, Monday')
+    expect(callDateBadge('2026-12-14T19:00:00Z', dates)).toBe('Dec 15, Tuesday')
+    expect(callDateBadge(null, dates)).toBe('')
   })
 })
 

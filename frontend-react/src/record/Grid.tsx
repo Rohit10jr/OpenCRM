@@ -3,9 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { GripVertical, SquarePen } from 'lucide-react'
 import { callGet } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { DatePicker, DateTimePicker, TimePicker } from '@/components/ui/datePickers'
 import { Input } from '@/components/ui/input'
 import { Checkbox, Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
+import { formatField, isDateField } from '@/lib/dates'
 import { currencyWithPrecision, flt, formattedCurrency, formattedFloat, type Sysdefaults } from '@/lib/numberFormat'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { cn } from '@/lib/utils'
 import { CreateModal } from './CreateModal'
 import { evaluateDependsOn } from './dependsOn'
@@ -309,6 +312,7 @@ function Cell({
   onChange: (value: unknown) => void
   onCreate?: (text: string, close: () => void) => void
 }) {
+  const dates = useDateSettings()
   const value = row[field.fieldname]
   const readOnly = locked || Boolean(field.read_only)
   const numberField = { fieldname: field.fieldname, precision: field.precision, options: field.options }
@@ -318,7 +322,7 @@ function Cell({
   if (readOnly && !NUMERIC.has(field.fieldtype) && field.fieldtype !== 'Check') {
     return (
       <Input
-        value={value == null ? '' : String(value)}
+        value={isDateField(field.fieldtype) ? formatField(field.fieldtype, value, dates) : value == null ? '' : String(value)}
         placeholder={field.placeholder || field.label}
         disabled
         aria-label={field.label}
@@ -326,7 +330,20 @@ function Cell({
       />
     )
   }
+  const picker = {
+    value,
+    onCommit: onChange,
+    ariaLabel: field.label,
+    placeholder: field.placeholder || field.label,
+    className: 'h-9 rounded-none border-0 bg-transparent focus:ring-1 focus:ring-outline-gray-3',
+  }
   switch (field.fieldtype) {
+    case 'Date':
+      return <DatePicker {...picker} />
+    case 'Datetime':
+      return <DateTimePicker {...picker} />
+    case 'Time':
+      return <TimePicker {...picker} />
     case 'Link':
       return (
         <LinkCombobox

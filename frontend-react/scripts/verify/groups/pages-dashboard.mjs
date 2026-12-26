@@ -151,15 +151,12 @@ export async function run(ctx) {
       await sleep(300)
     }
   }
-  const setDate = (selector, value) =>
-    page.$eval(
-      selector,
-      (el, v) => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v)
-        el.dispatchEvent(new Event('input', { bubbles: true }))
-      },
-      value,
-    )
+  /** The range typed in the box, which is open since Custom Range was chosen. */
+  const typeRange = async () => {
+    await page.click('[data-testid="dashboard-custom-range"]')
+    await page.keyboard.type(`${custom.from_date} to ${custom.to_date}`)
+    await page.keyboard.press('Enter')
+  }
 
   const last30 = { from_date: day(-30), to_date: day(0) }
   const last7 = { from_date: day(-7), to_date: day(0) }
@@ -237,9 +234,8 @@ export async function run(ctx) {
       await page.click('[data-testid="dashboard-period"]')
       await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
       await clickMenuItem(page, 'Custom Range')
-      await page.waitForSelector('[data-testid="dashboard-custom-range-picker"]', { visible: true, timeout: 5000 })
-      await setDate('[data-testid="dashboard-custom-range-picker"] input[aria-label="From"]', custom.from_date)
-      await setDate('[data-testid="dashboard-custom-range-picker"] input[aria-label="To"]', custom.to_date)
+      await page.waitForSelector('[data-testid="dashboard-custom-range-panel"]', { visible: true, timeout: 5000 })
+      await typeRange()
       await page.waitForSelector('[data-testid="dashboard-period"]', { visible: true, timeout: 5000 })
       const payload = await matchPayload(custom)
       expectRead(custom)
@@ -253,9 +249,9 @@ export async function run(ctx) {
       await page.click('[data-testid="dashboard-period"]')
       await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
       await clickMenuItem(page, 'Custom Range')
-      await page.waitForSelector('[data-testid="dashboard-custom-range-picker"]', { visible: true, timeout: 5000 })
+      await page.waitForSelector('[data-testid="dashboard-custom-range-panel"]', { visible: true, timeout: 5000 })
       await page.keyboard.press('Escape')
-      await page.waitForFunction(() => !document.querySelector('[data-testid="dashboard-custom-range-picker"]'), { timeout: 5000 })
+      await page.waitForFunction(() => !document.querySelector('[data-testid="dashboard-custom-range-panel"]'), { timeout: 5000 })
       requests.length = 0
       await page.click('[data-testid="dashboard-refresh"]')
       const deadline = Date.now() + 10000
@@ -265,9 +261,8 @@ export async function run(ctx) {
       console.log(`        no dates sent: total leads ${totalLeads(payload)} (the backend's current month)`)
       // The custom range again, for the steps that follow.
       await page.click('[data-testid="dashboard-custom-range"]')
-      await page.waitForSelector('[data-testid="dashboard-custom-range-picker"]', { visible: true, timeout: 5000 })
-      await setDate('[data-testid="dashboard-custom-range-picker"] input[aria-label="From"]', custom.from_date)
-      await setDate('[data-testid="dashboard-custom-range-picker"] input[aria-label="To"]', custom.to_date)
+      await page.waitForSelector('[data-testid="dashboard-custom-range-panel"]', { visible: true, timeout: 5000 })
+      await typeRange()
       await page.waitForSelector('[data-testid="dashboard-period"]', { visible: true, timeout: 5000 })
       // The range was read a moment ago, so the cache answers it without a request.
       await matchPayload(custom)

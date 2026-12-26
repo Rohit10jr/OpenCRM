@@ -50,7 +50,9 @@ export function AppLayout() {
   // not list as a CRM user to Not Permitted, whatever the address. `App.vue` draws that page
   // outside the layout, for everyone who reaches it. Nothing of the shell (nor its reads)
   // before that.
-  const gate = shellGate(directory, isCrmUser)
+  // The boot values too, as `main.js` reads them before it mounts: a date drawn or read before
+  // they arrive would be in the browser's zone.
+  const gate = shellGate(directory, isCrmUser, !useBootValues().isPending)
   if (gate === 'loading') {
     return (
       <div

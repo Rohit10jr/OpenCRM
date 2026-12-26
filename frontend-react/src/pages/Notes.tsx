@@ -12,7 +12,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, Tooltip } from '@/components/ui/primitives'
-import { formatDate, timeAgo } from '@/lib/format'
+import { formatDate, prettyDate } from '@/lib/dates'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { ListView } from '@/list/ListView'
 import { noteToOpen, useOpenParam } from '@/list/openFromUrl'
 import { useUsers } from '@/list/useLookups'
@@ -78,6 +79,7 @@ function NoteCards({
   onDeleted: () => void
   onOpen: (name: string) => void
 }) {
+  const dates = useDateSettings()
   const { getUser } = useUsers()
   const { remove } = useDocMutations('FCRM Note')
 
@@ -127,8 +129,8 @@ function NoteCards({
                 <Avatar image={owner.user_image} label={owner.full_name} size="xs" />
                 <div className="text-sm text-ink-gray-8">{owner.full_name}</div>
               </div>
-              <Tooltip text={formatDate(note.modified, true)}>
-                <div className="text-sm text-ink-gray-7">{timeAgo(note.modified)}</div>
+              <Tooltip text={formatDate(note.modified, dates)}>
+                <div className="text-sm text-ink-gray-7">{prettyDate(note.modified)}</div>
               </Tooltip>
             </div>
           </div>

@@ -3,6 +3,7 @@ import { Check, CheckCheck, ChevronDown, FileText, SmilePlus } from 'lucide-reac
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Badge, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/components/ui/primitives'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { cn } from '@/lib/utils'
 import {
   REACTION_EMOJIS,
@@ -38,6 +39,7 @@ export function WhatsAppArea({
   onReply: (message: WhatsAppMessage) => void
   onReact: (message: WhatsAppMessage, emoji: string) => void
 }) {
+  const dates = useDateSettings()
   const [lit, setLit] = useState<string | null>(null)
   const [reacting, setReacting] = useState<string | null>(null)
   useEffect(() => {
@@ -128,9 +130,9 @@ export function WhatsAppArea({
                 ) : null}
                 <MessageBody view={view} />
                 <div className="-mb-1 flex shrink-0 items-end gap-1 text-ink-gray-5">
-                  <Tooltip text={messageDay(view.creation)}>
+                  <Tooltip text={messageDay(view.creation, dates)}>
                     <div className="text-xs" data-testid="whatsapp-time">
-                      {messageTime(view.creation)}
+                      {messageTime(view.creation, dates)}
                     </div>
                   </Tooltip>
                   {view.tick ? (

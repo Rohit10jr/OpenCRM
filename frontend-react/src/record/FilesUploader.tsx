@@ -7,6 +7,7 @@ import { uploadErrorMessage, uploadFile, type UploadedFile } from '@/api/upload'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage, Input } from '@/components/ui/input'
 import { Checkbox, Dialog, DialogContent } from '@/components/ui/primitives'
+import { useDateSettings } from '@/lib/useDateSettings'
 import {
   captureFileName,
   convertSize,
@@ -58,6 +59,7 @@ export function FilesUploader({
   /** The files attached (`after`). */
   onAfter: (uploaded: UploadedFile[]) => void
 }) {
+  const dates = useDateSettings()
   const [files, setFiles] = useState<Item[]>([])
   const [mode, setMode] = useState<'files' | 'link' | 'camera'>('files')
   const [webLink, setWebLink] = useState('')
@@ -219,7 +221,7 @@ export function FilesUploader({
   async function uploadViaCamera() {
     if (!cameraImage) return
     const buffer = await (await fetch(cameraImage)).arrayBuffer()
-    addFiles([new File([buffer], captureFileName(new Date()), { type: 'image/png' })])
+    addFiles([new File([buffer], captureFileName(new Date(), dates), { type: 'image/png' })])
     setMode('files')
     setCameraImage(null)
   }

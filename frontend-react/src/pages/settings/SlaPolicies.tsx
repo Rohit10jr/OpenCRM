@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronLeft, ChevronUp, Loader2, MoreHorizontal, Pencil, Plus, Search, ShieldCheck, X } from 'lucide-react'
+import { Calendar, ChevronDown, ChevronLeft, ChevronUp, Loader2, MoreHorizontal, Pencil, Plus, Search, ShieldCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, errorMessages } from '@/api/client'
 import { keys } from '@/api/queryKeys'
@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { DatePicker } from '@/components/ui/datePickers'
 import { ErrorMessage, Input, Label } from '@/components/ui/input'
 import {
   Badge,
@@ -23,6 +24,8 @@ import {
   PopoverTrigger,
   Switch,
 } from '@/components/ui/primitives'
+import { formatField } from '@/lib/dates'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { showRefusal } from '@/permissions/showRefusal'
 import { SettingSelect } from './SettingRow'
 import { SettingsEmptyState } from './SettingsEmptyState'
@@ -246,6 +249,7 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
   const [form, setForm] = useState<SlaForm | null>(null)
   const [errors, setErrors] = useState<SlaErrors>(NO_SLA_ERRORS)
   const [saving, setSaving] = useState(false)
+  const dates = useDateSettings()
   const warned = useRef(false)
   useEffect(() => {
     if (!policy.data) return
@@ -402,13 +406,14 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
           {(['start_date', 'end_date'] as const).map((field) => (
             <div key={field} className="flex w-full flex-col gap-1.5">
               <Label htmlFor={`sla-${field}`}>{field === 'start_date' ? 'Start Date' : 'End Date'}</Label>
-              <Input
+              <DatePicker
                 id={`sla-${field}`}
-                type="date"
+                icon={<Calendar className="h-4 w-4 text-ink-gray-5" />}
+                placeholder={formatField('Date', field === 'start_date' ? '2025-01-11' : '2025-12-25', dates)}
                 value={form[field]}
-                onChange={(event) => {
-                  const next = { ...form, [field]: event.target.value }
-                  change({ [field]: event.target.value })
+                onCommit={(value) => {
+                  const next = { ...form, [field]: value ?? '' }
+                  change({ [field]: value ?? '' })
                   setErrors({ ...NO_SLA_ERRORS, [field]: validateSlaField(next, field) })
                 }}
               />

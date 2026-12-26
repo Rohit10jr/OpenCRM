@@ -6,6 +6,7 @@ import { call, callGet } from '@/api/client'
 import { showRefusal } from '@/permissions/showRefusal'
 import { isSearchable } from '@/api/routes'
 import { Button } from '@/components/ui/button'
+import { DatePicker, DateTimePicker } from '@/components/ui/datePickers'
 import { Input } from '@/components/ui/input'
 import { Checkbox, Tooltip } from '@/components/ui/primitives'
 import { LinkCombobox } from '@/record/LinkCombobox'
@@ -117,17 +118,16 @@ function QuickFilterField({
       return <DebouncedInput label={filter.label} value={value} onChange={onChange} />
     }
     case 'Date':
-    case 'Datetime':
-      return (
-        <Input
-          type={filter.fieldtype === 'Date' ? 'date' : 'datetime-local'}
-          aria-label={filter.label}
-          title={filter.label}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="bg-surface-gray-2"
-        />
-      )
+    case 'Datetime': {
+      const picker = {
+        ariaLabel: filter.label,
+        placeholder: filter.label,
+        value,
+        onCommit: (next: string | null) => onChange(next ?? ''),
+        className: 'bg-surface-gray-2',
+      }
+      return filter.fieldtype === 'Date' ? <DatePicker {...picker} /> : <DateTimePicker {...picker} wire="system" />
+    }
     default:
       return <DebouncedInput label={filter.label} value={value} onChange={onChange} />
   }

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { ArrowUpRight, ChevronRight, SquarePen } from 'lucide-react'
 import { Tooltip } from '@/components/ui/primitives'
+import { formatField, isDateField } from '@/lib/dates'
+import { useDateSettings } from '@/lib/useDateSettings'
 import { cn } from '@/lib/utils'
 import { FieldInput } from './FieldInput'
 import { openOnly } from './recordAccess'
@@ -133,6 +135,7 @@ function FieldRow({
   control?: (field: ParsedPanelField) => React.ReactNode
   readOnly: boolean
 }) {
+  const dates = useDateSettings()
   const isLink = field.fieldtype === 'Link'
   const textarea = TEXTAREA_TYPES.has(field.fieldtype)
   const wide = field.fieldtype === 'Button' || field.fieldtype === 'HTML'
@@ -157,7 +160,9 @@ function FieldRow({
             control(field)
           ) : readOnlyAsText(field) ? (
             <div className="flex h-7 cursor-pointer items-center px-2 py-1 text-ink-gray-5" data-read-only>
-              <div className="truncate">{value == null ? '' : String(value)}</div>
+              <div className="truncate">
+                {isDateField(field.fieldtype) ? formatField(field.fieldtype, value, dates) : value == null ? '' : String(value)}
+              </div>
             </div>
           ) : (
             <FieldInput

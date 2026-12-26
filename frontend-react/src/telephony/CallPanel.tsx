@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { TaskPriorityIcon, TaskStatusIcon } from '@/list/taskIcons'
 import { useUsers } from '@/list/useLookups'
-import { toLocalInput } from '@/lib/format'
+import { DateTimePicker } from '@/components/ui/datePickers'
 import { cn } from '@/lib/utils'
 import { CALL_INTEGRATIONS_KEY } from '@/pages/settings/telephonySettings'
 import { useSocketEvent } from '@/realtime/useSocket'
@@ -441,15 +441,13 @@ function TaskPanel({ task, onChange }: { task: CallTask; onChange: (patch: Parti
           <ChevronDown className="size-3.5 shrink-0 text-gray-400" />
         </button>
       </LinkCombobox>
-      <input
-        type="datetime-local"
-        aria-label="Due date"
-        data-testid="call-task-due"
-        className="h-7 w-48 rounded bg-gray-800 px-2 text-sm text-gray-50 [color-scheme:dark]"
-        value={toLocalInput(task.due_date)}
-        onChange={(event) =>
-          onChange({ due_date: event.target.value ? new Date(event.target.value).toISOString() : '' })
-        }
+      <DateTimePicker
+        ariaLabel="Due date"
+        testId="call-task-due"
+        wrapperClassName="w-48"
+        className="h-7 border-0 bg-gray-800 text-sm text-gray-50 placeholder:text-gray-400"
+        value={task.due_date}
+        onCommit={(value) => onChange({ due_date: value ?? '' })}
       />
     </div>
   )

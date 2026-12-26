@@ -21,6 +21,7 @@
  * socket address is printed: it carries the access token.
  */
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
+import { bootDates, instantIn } from '../dates-data.mjs'
 import { backendShell, backendShellAsync } from '../backend-shell.mjs'
 import { CALL_PREFIX } from '../pages-data.mjs'
 import { apiSession } from '../leads-data.mjs'
@@ -378,10 +379,9 @@ export async function run(ctx) {
     await page.waitForSelector('[role="menuitem"]', { timeout: 3000 })
     await clickText('[role="menuitem"]', 'Medium')
     await page.waitForFunction(() => document.querySelector('[data-testid="call-task-priority"]')?.innerText.trim() === 'Medium', { timeout: 3000 })
-    await page.$eval('[data-testid="call-task-due"]', (el) => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '2027-01-15T10:30')
-      el.dispatchEvent(new Event('input', { bubbles: true }))
-    })
+    await page.click('[data-testid="call-task-due"]')
+    await page.keyboard.type('2027-01-15 10:30')
+    await page.keyboard.press('Enter')
     if ((await saveButton()) !== 'Save') throw new Error(`the footer offers "${await saveButton()}"`)
     await shot(page, 'call-panel-note-task')
     const since = Date.now()
@@ -403,6 +403,7 @@ export async function run(ctx) {
     if (linked._tasks?.length !== 1 || linked._tasks[0].title !== taskTitle) throw new Error(`the call's tasks: ${JSON.stringify(linked._tasks?.map((t) => t.title))}`)
     const saved = linked._tasks[0]
     if (saved.status !== 'Backlog' || saved.priority !== 'Medium' || !saved.due_date) throw new Error(`the task saved as ${saved.status}, ${saved.priority}, due ${saved.due_date}`)
+    if (Date.parse(saved.due_date) !== instantIn((await bootDates(mine)).user, '2027-01-15 10:30')) throw new Error(`due stored as ${saved.due_date}`)
     console.log(`        note ${linked._notes[0].name}, task ${saved.name}, due ${saved.due_date}`)
   })
 
