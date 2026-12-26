@@ -1,6 +1,6 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { call, callGet, client } from './client'
+import { call, callGet, callLogout, client } from './client'
 
 /**
  * The client against a fake axios adapter: what goes on the wire for a table entry, and the
@@ -206,6 +206,30 @@ describe('the 401 path', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it('does not refresh on a 401 that answers the request itself (WrongPassword)', async () => {
+    const fetchMock = stubRefresh(refreshed(token('ada@example.com', 'new'), 'refresh-2'))
+    replies.push(() => ({
+      status: 401,
+      data: { exc_type: 'WrongPassword', message: 'Invalid password' },
+    }))
+    await expect(
+      call('frappe.core.doctype.user.user.update_password', { old_password: 'x', new_password: 'y' }),
+    ).rejects.toThrow()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(sent).toHaveLength(1)
+    expect(store.get('crm:refresh_token')).toBe('refresh-1')
+    expect(location.href).toBe('http://127.0.0.1:5174/deals/view')
+  })
+
+  it('still refreshes on a 401 with no exc_type', async () => {
+    const fetchMock = stubRefresh(refreshed(token('ada@example.com', 'new'), 'refresh-2'))
+    replies.push(() => ({ status: 401, data: '<html>Unauthorized</html>' }))
+    replies.push(() => ({ status: 200, data: { message: ['row'] } }))
+    await expect(callGet('crm.api.session.get_users')).resolves.toEqual(['row'])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(sent).toHaveLength(2)
+  })
+
   it('clears the tokens and goes to the login page when the refresh fails', async () => {
     stubRefresh(() => Promise.resolve(new Response('{}', { status: 401 })))
     replies.push(() => AUTH_ERROR)
@@ -214,5 +238,29 @@ describe('the 401 path', () => {
     expect(store.has('crm:refresh_token')).toBe(false)
     expect(location.href).toBe('/login')
     expect(sent).toHaveLength(1)
+  })
+})
+
+describe('callLogout', () => {
+  it('sends the stored refresh token', async () => {
+    await callLogout()
+    expect(sent).toEqual([
+      expect.objectContaining({ method: 'POST', url: '/api/v1/auth/logout/', data: { refresh: 'refresh-1' } }),
+    ])
+  })
+
+  it('with an expired access token, the logout that succeeds carries the newest refresh token', async () => {
+    const expired = `h.${btoa(JSON.stringify({ user_id: 'ada@example.com', exp: Date.now() / 1000 - 60 }))}.s`
+    store.set('crm:access_token', expired)
+    stubRefresh(refreshed(token('ada@example.com', 'new'), 'refresh-2'))
+    replies.push(() => AUTH_ERROR)
+    replies.push(() => ({ status: 200, data: { message: 'Logged Out' } }))
+
+    await callLogout()
+
+    expect(sent).toHaveLength(2)
+    expect(sent[0].data).toEqual({ refresh: 'refresh-1' })
+    expect(sent[1].data).toEqual({ refresh: 'refresh-2' })
+    expect(store.get('crm:refresh_token')).toBe('refresh-2')
   })
 })

@@ -1,0 +1,150 @@
+/**
+ * What a run leaves behind if it stops early, and how it is removed.
+ *
+ * The `auth` and `passwords` groups make throwaway things: a disabled account
+ * (`verify-disabled-…`), an invited account and its invitation (`verify-invitee-…`), a
+ * temporary default outgoing Email Account (`Verify mail catcher …`) and a mail log in the temp
+ * directory (`verify-mail-….log`). Each group removes its own in a `finally`; that does not run
+ * when the run is interrupted, and a leftover default outgoing account goes on taking the
+ * instance's system mail. So:
+ *
+ * - each group registers its clean-up here while the thing exists (`addCleanup`), and
+ *   unregisters it once removed;
+ * - SIGINT and SIGTERM run every registered clean-up before the process ends
+ *   (`runCleanups`); on `exit`, whatever is still registered is removed synchronously through
+ *   backend_v2's shell (`sweepLeftoversSync`), since nothing asynchronous runs then;
+ * - every run starts by removing leftovers of all these kinds, through the API as
+ *   Administrator (`sweepLeftovers`).
+ */
+import { readdirSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { backendShell } from './backend-shell.mjs'
+
+export const PREFIX = {
+  disabledUser: 'verify-disabled-',
+  invitee: 'verify-invitee-',
+  catcherAccount: 'Verify mail catcher',
+  mailLog: 'verify-mail-',
+}
+
+// ---------------------------------------------------------------------------------------------
+// The registry
+
+const tasks = new Map()
+let stopping = false
+
+/** Whether the run is stopping on a signal: no new step starts (`harness.mjs`, `step`). */
+export const isStopping = () => stopping
+export function markStopping() {
+  stopping = true
+}
+
+/** Register a clean-up; answers the function that unregisters it. */
+export function addCleanup(label, run) {
+  const id = Symbol(label)
+  tasks.set(id, { label, run })
+  return () => tasks.delete(id)
+}
+
+export const pendingCleanups = () => [...tasks.values()].map((task) => task.label)
+
+/** Run every registered clean-up, newest first, each once. Answers the failures. */
+export async function runCleanups(log = console.log) {
+  const failures = []
+  for (const [id, task] of [...tasks].reverse()) {
+    tasks.delete(id)
+    try {
+      await task.run()
+      log(`  cleaned up: ${task.label}`)
+    } catch (error) {
+      failures.push(`${task.label}: ${error.message}`)
+      log(`  clean-up failed: ${task.label} — ${error.message}`)
+    }
+  }
+  return failures
+}
+
+// ---------------------------------------------------------------------------------------------
+// The sweeps
+
+/** The mail logs a catcher wrote in the temp directory. */
+export function removeMailLogs() {
+  const dir = os.tmpdir()
+  const removed = []
+  for (const file of readdirSync(dir)) {
+    if (file.startsWith(PREFIX.mailLog) && file.endsWith('.log')) {
+      rmSync(path.join(dir, file), { force: true })
+      removed.push(file)
+    }
+  }
+  return removed
+}
+
+async function api(base, token, method, route) {
+  const response = await fetch(`${base}${route}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  })
+  const json = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(`${method} ${route} answered ${response.status}: ${json?.message ?? ''}`)
+  return json?.message
+}
+
+const like = (field, prefix) =>
+  `filters=${encodeURIComponent(JSON.stringify({ [field]: ['like', `${prefix}%`] }))}` +
+  `&fields=${encodeURIComponent('["name"]')}&limit_page_length=0`
+
+/**
+ * Every leftover of the kinds above, through the API as Administrator: the catcher accounts
+ * first (they take the instance's mail), then the invitations, then the accounts. Answers what
+ * it removed.
+ */
+export async function sweepLeftovers(base, admin) {
+  const removed = []
+  const login = await fetch(`${base}/api/v1/auth/login/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usr: admin.username, pwd: admin.password }),
+  })
+  if (!login.ok) throw new Error(`signing in as Administrator answered ${login.status}`)
+  const { access, refresh } = (await login.json()).message
+  try {
+    for (const row of (await api(base, access, 'GET', `/api/v1/email-accounts/?${like('name', PREFIX.catcherAccount)}`)) ?? []) {
+      await api(base, access, 'DELETE', `/api/v1/email-accounts/${encodeURIComponent(row.name)}/`)
+      removed.push(`Email Account ${row.name}`)
+    }
+    for (const row of (await api(base, access, 'GET', `/api/v1/invitations/?${like('email', PREFIX.invitee)}`)) ?? []) {
+      await api(base, access, 'DELETE', `/api/v1/invitations/${encodeURIComponent(row.name)}/`)
+      removed.push(`invitation ${row.name}`)
+    }
+    for (const prefix of [PREFIX.invitee, PREFIX.disabledUser]) {
+      for (const row of (await api(base, access, 'GET', `/api/v1/users/?${like('name', prefix)}`)) ?? []) {
+        await api(base, access, 'DELETE', `/api/v1/users/${encodeURIComponent(row.name)}/`)
+        removed.push(`user ${row.name}`)
+      }
+    }
+  } finally {
+    await fetch(`${base}/api/v1/auth/logout/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
+      body: JSON.stringify({ refresh }),
+    }).catch(() => {})
+  }
+  return [...removed, ...removeMailLogs().map((file) => `mail log ${file}`)]
+}
+
+const SWEEP_SHELL = `
+from accounts.models import CRMInvitation, User
+from configuration.models import EmailAccount
+EmailAccount.objects.filter(name__startswith="${PREFIX.catcherAccount}").delete()
+CRMInvitation.objects.filter(email__startswith="${PREFIX.invitee}").delete()
+User.objects.filter(name__startswith="${PREFIX.invitee}").delete()
+User.objects.filter(name__startswith="${PREFIX.disabledUser}").delete()
+`
+
+/** The same sweep, synchronously through backend_v2's shell, for the `exit` path. */
+export function sweepLeftoversSync() {
+  backendShell(SWEEP_SHELL)
+  removeMailLogs()
+}

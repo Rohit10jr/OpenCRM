@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { callGet } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { getList } from '@/api/resource'
+import { useUserInfo } from './userInfo'
 
 /**
  * The reference data a list row needs to render: who a user id belongs to, what colour a
@@ -17,8 +18,12 @@ import { getList } from '@/api/resource'
 
 export type CrmUser = {
   name: string
+  email?: string
   full_name?: string
   user_image?: string
+  /** The user's CRM role, as `users/directory/` gives it: `System Manager`, `Sales Manager`, ... */
+  role?: string | null
+  roles?: string[]
 }
 
 export type CrmStatus = {
@@ -48,15 +53,77 @@ export function useUsers() {
     staleTime: Infinity,
   })
 
-  const [, crmUsers = []] = query.data ?? []
-  const byName = new Map(crmUsers.map((user) => [user.name, user]))
-  // Falls back to the id itself, which is an email address and is what the Vue app shows
-  // before the users resource resolves.
-  const getUser = (name?: string | null): CrmUser =>
-    (name && byName.get(name)) || { name: name ?? '', full_name: name ?? '' }
+  // `stores/users.js`, `usersFull`: once the first list is in, the whole list again with
+  // `include_all`, when the browser is idle. Only a System Manager gets more users from it;
+  // the users it adds are the ones a comment, an owner or an email names.
+  const full = useQuery({
+    queryKey: [...keys.users, 'full'],
+    queryFn: async () => {
+      await whenIdle()
+      return callGet<UsersPayload>('crm.api.session.get_users', { include_all: 1 })
+    },
+    enabled: query.isSuccess,
+    staleTime: Infinity,
+  })
+
+  // `get_user_info` for a name neither list has (`queueResolve`): every name, for a role the
+  // full list does not cover. Vue stops asking once the full list is in, which leaves a name
+  // first shown after that a stub for anyone but a System Manager (VUE_DIVERGENCES.md 22).
+  const info = useUserInfo()
+
+  const [allUsers = [], crmUsers = []] = query.data ?? []
+  const byName = new Map<string, CrmUser>()
+  for (const user of [...allUsers, ...(full.data?.[0] ?? [])]) {
+    const named = normalizeUser(user)
+    byName.set(named.name, { ...byName.get(named.name), ...named })
+    // `usersByName[user.email]` for Administrator, whose name is not an address.
+    if (named.name === 'Administrator' && named.email) byName.set(named.email, byName.get(named.name)!)
+  }
+  // What `getUser` returns before the user is known: the address's local part as the name,
+  // as `stores/users.js` does.
+  const getUser = (name?: string | null): CrmUser => {
+    if (!name) return stub('')
+    const listed = byName.get(name)
+    if (listed) return listed
+    const looked = info.get(name)
+    if (looked) return { ...stub(name), ...normalizeUser(looked) }
+    // Once the directory has answered: before that, most names are in it.
+    if (query.isSuccess) info.request(name)
+    return stub(name)
+  }
 
   // The list itself, for anything that offers a choice of user rather than resolving one.
-  return { users: crmUsers, getUser, isPending: query.isPending }
+  return {
+    users: crmUsers,
+    getUser,
+    isPending: query.isPending,
+    isSuccess: query.isSuccess,
+    /** The directory read's state: `pending`, `error` or `success`. */
+    status: query.status,
+    /** `isCrmUser`: whether the directory's CRM users include this one. */
+    isCrmUser: (name: string) => crmUsers.some((user) => user.name === name),
+  }
+}
+
+function normalizeUser(user: CrmUser): CrmUser {
+  const name = user.name || user.email || ''
+  const email = user.email || name
+  return { ...user, name, email, full_name: user.full_name?.trim() || name || email }
+}
+
+function stub(name: string): CrmUser {
+  const local = name.split('@')[0]
+  return { name, email: name, full_name: local, user_image: undefined, role: null }
+}
+
+function whenIdle(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => resolve(), { timeout: 5000 })
+    } else {
+      setTimeout(resolve, 2000)
+    }
+  })
 }
 
 /**

@@ -1,10 +1,10 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 13 Dec 2026, after `react/transport-2`.
+Rewritten after every milestone. Last update: 13 Dec 2026, after `react/transport-3` (Unit 1 complete and reviewed).
 
-**In short:** Unit 0 and two of Unit 1's three milestones are built, checked in a browser as the
-three users, and open as stacked pull requests. Sign-in, token refresh, sign-out, the password
-flows and invitations work on `backend_v2`. The other screens are not moved yet. Nothing is merged.
+**In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
+and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
+invitations and the shell work on `backend_v2`. Lists (Unit 2) are next. Nothing is merged.
 
 ## Needs your decision
 
@@ -22,6 +22,11 @@ Two choices made that you may want differently (both recorded, neither blocks an
 - **The browser script receives the test emails itself** (a local catcher and a temporary
   mail account made through the API, removed afterwards), because this environment has no
   outgoing mail account (DEVIATIONS 9). The other way is `EMAIL_HOST` in `backend_v2/.env`.
+- **Four places where React is deliberately stricter than Vue**, each found by the unit
+  review and recorded: sign-out revokes the newest refresh token even when the access token
+  had expired (VUE_DIVERGENCES 23); a wrong current password is not resubmitted after a
+  token refresh, so it counts once toward the lockout (24); user-menu links open only web or
+  in-app addresses (25); guest calls carry no stored token (14).
 
 ## Pull requests, in merge order
 
@@ -29,7 +34,8 @@ Two choices made that you may want differently (both recorded, neither blocks an
 |---|---|---|---|---|
 | 1 | #177 `react/setup-1` | `react-on-v2` | Unit 0: dev proxy to `backend_v2`, CI for `frontend-react/`, the browser script on `backend_v2` | open, CI green |
 | 2 | #178 `react/transport-1` | `react/setup-1` | Unit 1: the route table, the client and record calls on `/api/v1/`, the address check, sign-in, refresh, sign-out, the private-file cookie | open, CI green |
-| 3 | `react/transport-2` | `react/transport-1` | Unit 1: forgot, reset, set and change password; accepting an invitation; `/crm/…` links | open |
+| 3 | #179 `react/transport-2` | `react/transport-1` | Unit 1: forgot, reset, set and change password; accepting an invitation; `/crm/…` links | open, CI green |
+| 4 | `react/transport-3` | `react/transport-2` | Unit 1: the shell (sidebar, user menu, landing page, users directory), and the unit review's fixes | open |
 
 ## What is verified, and as which user
 
@@ -46,27 +52,55 @@ Two choices made that you may want differently (both recorded, neither blocks an
 | `transport-1` | A wrong password shows `Invalid login credentials`; a disabled account shows `User disabled or missing` | verified (throwaway account) | same form | same form |
 | `transport-2` | Change-password dialog: opens from Profile; the backend's refusal of new = current is shown; nothing changes | verified | verified | verified |
 | `transport-2` | Invitation link → choose a password → signed in; forgot password → emailed link → new password → signed in; change password; a wrong current password and a used link show the backend's sentence | verified once, with a throwaway invited user (a Sales User) | | |
+| `transport-3` | The shell after sign-in: lands on the leads list; every request answered 200; sidebar entries in Vue's order; user menu (Apps, Settings, About, Log out); collapse kept across reload; drawer on a narrow screen | verified | verified | verified |
+| `transport-3` | A private file loads with the file cookie and is refused without it | verified | verified | verified |
+| `transport-3` | An expired access token in an open tab: navigation stays in the app, one refresh, requests replayed; on a reload the login page shows, as in Vue | verified | verified | verified |
+| `transport-3` | A `redirect` value pointing off the app is ignored after sign-in; an in-app one is followed | verified | verified | verified |
+| `transport-3` | All of Unit 1 again in one run at the last commit (42 / 26 / 26 steps) | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
 ## What is not verified
 
-- A successful password change for the three seed users themselves (it would change the
-  passwords every run signs in with); it was done as a throwaway invited user.
-- Accepting an invitation for an address that already has an account, an expired link, and
-  the rate-limit sentences on the password pages: written, not exercised.
+- In the shell, with unit tests only because the seed gives nothing to show: Public and
+  Pinned views in the sidebar, the unread badge, a brand logo or name, Clear Demo Data, Help
+  (after onboarding), a saved default view as the landing page (Unit 2 exercises it), the
+  per-name user lookup for an owner who is not a CRM user. The "Access Denied" page for a
+  signed-in user without a CRM role was seen once by the builder, not by the tester.
+- When the welcome steps count as done (Getting started versus Help) follows the builder's
+  reading; the rule lives in frappe-ui, which is not in this repository (VUE_DIVERGENCES 20).
+- A successful password change for the three seed users themselves; it was done as a
+  throwaway invited user.
+- Accepting an invitation for an address that already has an account, an expired link, the
+  rate-limit sentences on the password pages, the lockout (403) sentence: written, not
+  exercised.
 - The browser script's `--mail-log` way of reading emails: unit-tested only.
 - The password steps spend the backend's hourly request limits (20 set-password calls and 10
   invitation acceptances an hour from one address, 5 password changes in 5 minutes): a few
   runs in an hour fail with the backend's rate-limit answer. In this session the local
-  counters were cleared before the recorded run.
-- The shell's own content (sidebar entries by role, user menu): `react/transport-3`.
-- Every list, record, activity, page and settings screen: their calls now reach
-  `backend_v2`'s routes through the table, but no screen has been checked. The dashboard
-  draws its tiles wrongly (Unit 5).
-- A private file actually loading with the cookie: no file exists to load until Unit 4.
-- The lockout message (403): not triggered, because it locks the test address for 60 seconds.
+  counters were cleared before each recorded run.
+- Every list, record, activity, page and settings screen: their calls reach `backend_v2`'s
+  routes through the table, and the lists load without a failed request, but no screen has
+  been checked. The dashboard draws its tiles wrongly (Unit 5).
+- Two screenshots (`invitation-accepted`, `update-password-signed-in`) catch the page between
+  sign-in and the landing list, so their main pane is blank; the steps themselves passed.
 - Seven browser-script groups are still pending and skipped.
+
+## The Unit 1 review
+
+A fresh reviewer read the unit's whole diff against the Vue source and the backend. It ran
+the four checks, checked all 77 route-table entries against the backend's routes and about
+35 in depth for where each input goes, and found nothing wrong there. Its findings, all
+fixed and re-tested: the `redirect` check after sign-in was not in effect (it could not
+leave the app, but it landed on "Page not found"); the password steps of the browser script
+had broken when sign-out moved into the user menu; sign-out with an expired access token;
+a wrong current password counted twice; an unknown user's name for non-admin roles; menu
+links; the shell showing before the users list arrived; clean-up after an interrupted
+browser run. The supervisor added one: an expired access token sent an in-tab navigation to
+the login page, which Vue does not do.
+
+It did not check: visual likeness to Vue, the input names of the Units 2 to 7 routes in
+depth, the WebSocket client, or the pull request texts.
 
 ## Found for later units
 
@@ -75,9 +109,12 @@ For `setup-1` the three runs are the same signed-out page: nobody signs in until
   type), removing a linked document, a deal's primary contact, attachment upload and delete,
   duplicating an assignment rule, the WhatsApp tab naming leads on a deal, creating a deal
   with a contact (Units 3, 4 and 6).
+- `check:api` proves each address in the table is served, not that each call site sends the
+  inputs the route needs; a call that does not is refused in the browser (the list above).
 - For Unit 8: the dashboard's Reset button and the Settings link show for every user, and
   Settings lists every section (Users, Email accounts, Telephony…) to a Sales User.
-- For Unit 5: a password change does not tick the welcome checklist's password step.
+- For Unit 5: notifications open as a page (Vue: a side panel on wide screens); Getting
+  started links to the welcome page (Vue: frappe-ui's panel); a password change does not tick the welcome checklist's password step.
 - For Unit 6: Profile shows empty first and last names; the photo upload is still marked
   unserved; the ERPNext entry is still listed.
 

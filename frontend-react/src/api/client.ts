@@ -3,7 +3,7 @@ import axios, {
   type AxiosInstance,
   type InternalAxiosRequestConfig,
 } from 'axios'
-import { clearTokens, getAccessToken, refreshAccessToken } from '@/auth/tokens'
+import { clearTokens, getAccessToken, getRefreshToken, refreshAccessToken } from '@/auth/tokens'
 import { resolveRoute, type Inputs, type RoutePath } from './routes'
 
 /**
@@ -37,13 +37,7 @@ client.interceptors.response.use(
   async (error: AxiosError<FrappeErrorBody>) => {
     const config = error.config as RetriableConfig | undefined
 
-    // backend_v2 emits Frappe's own error envelope (`backend_v2/core/exceptions.py`), so an
-    // expired token arrives as exc_type AuthenticationError with HTTP 401.
-    const isAuthError =
-      error.response?.status === 401 ||
-      error.response?.data?.exc_type === 'AuthenticationError'
-
-    if (!isAuthError || !config || config._retried || config._anonymous) throw error
+    if (!isAuthError(error) || !config || config._retried || config._anonymous) throw error
 
     config._retried = true
     const refreshed = await refreshAccessToken()
@@ -59,6 +53,23 @@ client.interceptors.response.use(
     return client(config)
   },
 )
+
+/**
+ * Whether a refused request means the token is no longer good, so a refresh may help.
+ *
+ * backend_v2 emits Frappe's own error envelope (`backend_v2/core/exceptions.py`), so an
+ * expired or refused token arrives as exc_type `AuthenticationError` with HTTP 401. Another
+ * exc_type on a 401 is the answer to the request itself: `update_password` with a wrong
+ * current password is `WrongPassword` (`accounts/front_door.py`), and refreshing and sending it
+ * again would count one wrong attempt twice toward the lockout. A 401 with no exc_type (a body
+ * that is not the envelope) still refreshes.
+ */
+export function isAuthError(error: AxiosError<FrappeErrorBody>): boolean {
+  const body = error.response?.data
+  const excType = body && typeof body === 'object' ? body.exc_type : undefined
+  if (excType === 'AuthenticationError') return true
+  return error.response?.status === 401 && excType === undefined
+}
 
 export type FrappeErrorBody = {
   exc_type?: string
@@ -147,4 +158,25 @@ export async function call<T = unknown>(path: RoutePath, args: Inputs = {}): Pro
  */
 export function callGet<T = unknown>(path: RoutePath, params: Inputs = {}): Promise<T> {
   return call<T>(path, params)
+}
+
+/**
+ * Sign-out's call: `logout` with the refresh token, so the backend blacklists it
+ * (`stores/session.js`; `docs/FINDINGS.md` 35).
+ *
+ * The body is written each time the request goes out, not once when it is made. With an
+ * expired or refused access token the call answers 401, the interceptor refreshes (which
+ * blacklists the old refresh token and stores a new one) and replays it; a body built
+ * beforehand would replay the old token and leave the new one valid after sign-out. axios
+ * runs `transformRequest` again on the replay, so it reads the token stored by then. Vue
+ * sends the body built beforehand (VUE_DIVERGENCES.md 23).
+ */
+export async function callLogout(): Promise<void> {
+  const { method, url } = resolveRoute('logout')
+  await client.request({
+    method,
+    url,
+    headers: { 'Content-Type': 'application/json' },
+    transformRequest: [() => JSON.stringify({ refresh: getRefreshToken() || '' })],
+  })
 }

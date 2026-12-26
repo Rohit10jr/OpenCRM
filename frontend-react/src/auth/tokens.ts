@@ -60,13 +60,17 @@ export function getRefreshToken(): string | null {
 export function setTokens({ access, refresh }: TokenPair) {
   if (access) localStorage.setItem(ACCESS_KEY, access)
   if (refresh) localStorage.setItem(REFRESH_KEY, refresh)
-  if (access) writeFileCookie(access)
+  if (access) {
+    writeFileCookie(access)
+    sessionUser = userFromToken()
+  }
 }
 
 export function clearTokens() {
   localStorage.removeItem(ACCESS_KEY)
   localStorage.removeItem(REFRESH_KEY)
   writeFileCookie(null)
+  sessionUser = null
 }
 
 let refreshInFlight: Promise<boolean> | null = null
@@ -123,8 +127,31 @@ export function getTokenUser(): string | null {
   }
 }
 
+/** The token's user, with `Guest` read as nobody, as `stores/session.js` `sessionUser()` does. */
+function userFromToken(): string | null {
+  const user = getTokenUser()
+  return user === 'Guest' ? null : user
+}
+
 /**
- * Whether there is a usable session, read straight from storage.
+ * Who this tab is signed in as. `undefined` until first asked.
+ *
+ * Decided as Vue's session store decides `user` (`frontend/src/stores/session.js:10-19`):
+ * from the access token once, when first asked (the store is created by the first
+ * navigation's guard), so a token already expired at page load means nobody; then only when
+ * tokens arrive (`acceptTokens`, here `setTokens`) or are dropped (sign-out, a failed
+ * refresh, here `clearTokens`). An access token that expires while the tab is open does not
+ * sign the user out: the next request answers 401 and the interceptor refreshes it.
+ */
+let sessionUser: string | null | undefined
+
+export function getSessionUser(): string | null {
+  if (sessionUser === undefined) sessionUser = userFromToken()
+  return sessionUser
+}
+
+/**
+ * Whether this tab has a session.
  *
  * **The route guard uses this rather than React state, and that is the point of it.**
  * `setTokens` is synchronous; a `useState` update is not. A guard reading React state
@@ -132,9 +159,10 @@ export function getTokenUser(): string | null {
  * bounces the user back to the login screen, and looks exactly like a failed login.
  *
  * That is the bug phase 8 shipped in the Vue app (`stores/session.js:20-38`), and it
- * reappeared here in a React shape until the guard was pointed at storage instead.
+ * reappeared here in a React shape until the guard was pointed at this module instead.
+ * `setTokens` and `clearTokens` update the answer in the same call, so the guard sees a
+ * sign-in or a sign-out at once.
  */
 export function isAuthenticated(): boolean {
-  const user = getTokenUser()
-  return Boolean(user) && user !== 'Guest'
+  return Boolean(getSessionUser())
 }

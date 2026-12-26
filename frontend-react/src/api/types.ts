@@ -72,6 +72,8 @@ export type SavedView = {
   load_default_columns?: boolean
   pinned?: boolean
   public?: boolean
+  is_default?: boolean
+  is_standard?: boolean
   dt?: string
 }
 
