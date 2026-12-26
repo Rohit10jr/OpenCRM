@@ -3,6 +3,7 @@ import { Phone } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { anyCallIntegration } from './recordState'
 
 /**
  * Click to call the number on a record.
@@ -38,7 +39,7 @@ export function CallButton({ phone }: { phone?: unknown }) {
     onError: (error) => toast.error(errorMessage(error, 'Could not place the call')),
   })
 
-  if (!number || !enabled.data) return null
+  if (!number || !anyCallIntegration(enabled.data)) return null
 
   return (
     <Button

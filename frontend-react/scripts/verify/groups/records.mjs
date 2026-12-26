@@ -1,4 +1,7 @@
-/** The record screens: deal, lead, contact and organization. */
+/**
+ * The record screens still pending: deal, contact and organization. The lead's steps are in
+ * `records-lead` (`react/records-1`).
+ */
 export const name = 'records'
 export const pending = 'unit-3'
 export const signedIn = true
@@ -141,137 +144,6 @@ export async function run(ctx) {
     console.log(`        ${before.trim()} -> ${after.trim()}`)
   })
 
-  await step('a lead record opens with its status and activity', async () => {
-    await page.goto(`${BASE}/leads/view`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    await page.click('table tbody tr td:nth-child(2)')
-    await page.waitForFunction(() => /^\/leads\/CRM-LEAD/.test(location.pathname), {
-      timeout: 15000,
-    })
-    await page.waitForSelector('aside label', { timeout: 15000 })
-    const tabs = await page.$$eval('[role="tab"]', (ts) => ts.map((t) => t.innerText))
-    const status = await page.$eval('header button[title="Status"]', (b) => b.innerText.trim())
-    console.log(`        status ${JSON.stringify(status)}, tabs: ${tabs.join(', ')}`)
-    if (!tabs.some((t) => t.startsWith('Activity'))) {
-      throw new Error('a lead should have an activity feed')
-    }
-    await shot(page, 'lead-record')
-  })
-
-  await step('assigning a user persists, and unassigning removes them', async () => {
-    // On a **lead**, not a deal. Other steps create and bulk-delete deals, so "the first
-    // deal" is a different record on every run and this step was intermittently asserting
-    // against one that had just moved. Leads are read-only to the rest of the harness.
-    await page.goto(`${BASE}/leads/view`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('table tbody tr', { timeout: 15000 })
-    await page.click('table tbody tr td:nth-child(2)')
-    await page.waitForFunction(() => /^\/leads\/CRM-LEAD/.test(location.pathname), {
-      timeout: 15000,
-    })
-    await page.waitForSelector('aside label', { timeout: 15000 })
-
-    const openPicker = async () => {
-      const [button] = await page.$$('header button[title="Assigned to"]')
-      if (!button) throw new Error('no "Assigned to" button in the header')
-      await button.click()
-      // 15s, not 5s. The menu opens immediately and its *entries* wait on the user list, and
-      // run 5 added several queries to a record open — enough that a five-second bound
-      // started failing here intermittently and nowhere else.
-      await page.waitForSelector('[role="menu"] button', { timeout: 15000 })
-    }
-
-    /**
-     * Toggle one *named* person, never "the first button".
-     *
-     * With nine people in the list, position means nothing: after a reload the first entry is
-     * somebody else, so clicking it assigned a second user instead of unassigning the first.
-     * The search box exists precisely so a name can be addressed directly.
-     */
-    const WHO = 'Grace'
-    const togglePerson = async () => {
-      await openPicker()
-      const search = await page.$('[role="menu"] input')
-      if (search) {
-        await search.type(WHO)
-        await page.waitForFunction(
-          (name) => {
-            const buttons = [...document.querySelectorAll('[role="menu"] button')]
-            // `every` alone is true for an empty list, which let this proceed to click
-            // nothing. At least one match, and all of them matching.
-            return buttons.length > 0 && buttons.every((b) => b.innerText.includes(name))
-          },
-          { timeout: 5000 },
-          WHO,
-        )
-      }
-      const [match] = await page.$$('[role="menu"] button')
-      await match.click()
-    }
-
-    // Wait for the *effect*, never a fixed sleep: the trigger reads "Assign" with nobody on
-    // it and shows avatars otherwise, so that text is the signal the write landed. Sleeping
-    // instead made this step flaky, and a flaky assertion is worse than no assertion.
-    const triggerText = () =>
-      page.$eval('header button[title="Assigned to"]', (b) => b.innerText.trim())
-
-    /**
-     * Start unassigned, whatever the last run left behind.
-     *
-     * The picker toggles, so a record that arrives already assigned turns the first click
-     * into an *un*assign — and the step then correctly reported "not assigned" while the
-     * server log showed no `assign_to.add` at all. A step that only works from one starting
-     * state is a step that reports on its own history.
-     */
-    if (!(await triggerText()).includes('Assign')) {
-      await togglePerson()
-      await page.waitForFunction(
-        () =>
-          document
-            .querySelector('header button[title="Assigned to"]')
-            ?.innerText.includes('Assign'),
-        { timeout: 15000 },
-      )
-      await page.keyboard.press('Escape')
-    }
-
-    const who = WHO
-    await togglePerson()
-    await page.waitForFunction(
-      () =>
-        !document
-          .querySelector('header button[title="Assigned to"]')
-          ?.innerText.includes('Assign'),
-      { timeout: 15000 },
-    )
-    await page.keyboard.press('Escape')
-
-    const where = await page.evaluate(() => location.pathname)
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('header button[title="Assigned to"]', { timeout: 15000 })
-    if ((await triggerText()).includes('Assign')) {
-      throw new Error(`assigning ${who} to ${where} did not survive a reload`)
-    }
-    console.log(`        assigned ${who}, still assigned after a reload`)
-
-    // Unassign, so the run is repeatable and the cancel path is exercised too.
-    await togglePerson()
-    await page.waitForFunction(
-      () =>
-        document
-          .querySelector('header button[title="Assigned to"]')
-          ?.innerText.includes('Assign'),
-      { timeout: 15000 },
-    )
-    await page.keyboard.press('Escape')
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('header button[title="Assigned to"]', { timeout: 15000 })
-    if (!(await triggerText()).includes('Assign')) {
-      throw new Error('unassigning did not survive a reload')
-    }
-    console.log('        unassigned, back to "Assign"')
-    await shot(page, 'lead-assign')
-  })
-
   await step('a comment posts and appears in the timeline', async () => {
     await page.goto(`${BASE}/deals/view`, { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('table tbody tr', { timeout: 15000 })
@@ -325,7 +197,8 @@ export async function run(ctx) {
       await page.waitForSelector('table tbody tr', { timeout: 15000 })
       await page.click('table tbody tr td:nth-child(2)')
       await page.waitForFunction(
-        (p) => location.pathname.startsWith(p) && !location.pathname.endsWith('/view'),
+        // A record's address, not the list's: `/contacts/view` and `/contacts/view/list` are lists.
+        (p) => location.pathname.startsWith(p) && !/^\/[a-z]+\/view(\/|$)/.test(location.pathname),
         { timeout: 15000 },
         prefix,
       )

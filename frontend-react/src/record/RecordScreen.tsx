@@ -1,43 +1,107 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
-import { AlertCircle, Loader2 } from 'lucide-react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import {
+  Activity,
+  Camera,
+  FileText,
+  Link as LinkIcon,
+  Loader2,
+  Mail,
+  MessageCircle,
+  MessageSquare,
+  Paperclip,
+  Phone,
+  Plus,
+  SquareCheck,
+  StickyNote,
+  Trash2,
+  ChevronDown,
+} from 'lucide-react'
 import { toast } from 'sonner'
-import { callGet, errorMessage } from '@/api/client'
+import { call, callGet, errorMessage } from '@/api/client'
+import { useSession } from '@/auth/session'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Avatar, Tooltip } from '@/components/ui/primitives'
+import { DeleteLinkedDocDialog } from '@/list/DeleteDialogs'
 import { useStatuses } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
 import { useDocSubscription } from '@/realtime/useSocket'
-import { useSession } from '@/auth/session'
-import { ActivityTimeline } from './ActivityTimeline'
-import { CallsTab } from './CallsTab'
-import { LinkedRecords, NoteRow, TaskRow } from './LinkedRecords'
+import { ActivityTimeline, useTimelineReload } from './ActivityTimeline'
 import { AssignTo } from './AssignTo'
 import { Attachments } from './Attachments'
 import { CallButton } from './CallButton'
+import { CallsTab } from './CallsTab'
 import { CommentBox } from './CommentBox'
 import { ContactsSection } from './ContactsSection'
+import { ConvertToDealModal } from './ConvertToDealModal'
+import { DataTab } from './DataTab'
 import { EmailComposer } from './EmailComposer'
+import { ErrorPage } from './ErrorPage'
 import { LikeButton, LinkedDocs } from './LinkedDocs'
+import { LinkedRecords, NoteRow, TaskRow } from './LinkedRecords'
+import { anyCallIntegration, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
 import { SidePanel } from './SidePanel'
 import { SlaSection } from './SlaSection'
-import { ConvertToDealButton, StatusChange } from './StatusChange'
+import { StatusChange } from './StatusChange'
 import { useRecord } from './useRecord'
 import { WhatsAppTab } from './WhatsAppTab'
 
 /**
- * A whole record screen: header, tabs, side panel.
- *
- * **The record equivalent of `ListView`, and shared for the same reason.** `Deal.vue` is
- * 832 lines and `Contact.vue`/`Organization.vue` repeat most of its structure with a
- * different doctype; here they pass a doctype and a title field.
- *
- * The email composer, WhatsApp tab, telephony, attachments and the contacts sub-panel were
- * all absent through run 4 and are here now. Two of them call endpoints this backend does
- * not serve and will fail visibly rather than quietly: that is the run-5 policy, and each
- * one names the missing dotted path on screen. `BACKEND_GAPS.md` is the register.
+ * A record screen: header, tabs, side panel. `pages/Lead.vue` is the reference for the lead
+ * (`profile`, `convertToDeal`); Deal, Contact and Organization still pass what they had before
+ * Unit 3 and are brought to their Vue pages by the next milestones.
  */
 
-type Tab = { id: string; label: string }
+type TabId =
+  | 'activity'
+  | 'emails'
+  | 'comments'
+  | 'data'
+  | 'calls'
+  | 'tasks'
+  | 'notes'
+  | 'attachments'
+  | 'whatsapp'
+type Tab = { id: TabId; label: string; icon: typeof Activity }
+
+const RECORD_TABS: Tab[] = [
+  { id: 'activity', label: 'Activity', icon: Activity },
+  { id: 'emails', label: 'Emails', icon: Mail },
+  { id: 'comments', label: 'Comments', icon: MessageSquare },
+  { id: 'data', label: 'Data', icon: FileText },
+  { id: 'calls', label: 'Calls', icon: Phone },
+  { id: 'tasks', label: 'Tasks', icon: SquareCheck },
+  { id: 'notes', label: 'Notes', icon: StickyNote },
+  { id: 'attachments', label: 'Attachments', icon: Paperclip },
+  { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+]
+
+/** `useActiveTabManager`: the tab in the address's hash, else the last one used on this record type. */
+function useActiveTab(tabs: Tab[], storageKey: string) {
+  const has = (id: string) => tabs.some((tab) => tab.id === id)
+  const initial = () => {
+    const fromHash = window.location.hash.replace('#', '')
+    if (fromHash) return has(fromHash) ? fromHash : tabs[0]?.id
+    const last = localStorage.getItem(storageKey)
+    return last && has(last) ? last : tabs[0]?.id
+  }
+  const [active, setActive] = useState<string | undefined>(initial)
+  const current = active && has(active) ? active : tabs[0]?.id
+  const change = (id: string) => {
+    if (!has(id)) return
+    setActive(id)
+    localStorage.setItem(storageKey, id)
+    window.history.replaceState(window.history.state, '', `#${id}`)
+  }
+  return [current as TabId | undefined, change] as const
+}
 
 export function RecordScreen({
   doctype,
@@ -48,37 +112,39 @@ export function RecordScreen({
   backLabel,
   asideTop,
   body,
+  profile,
+  ownerField,
+  convertToDeal,
 }: {
   doctype: string
   name: string
   /** e.g. `CRM Deal Status`; omitted when the doctype has no status doctype. */
   statusDoctype?: string
-  /** Which field to show as the heading. Falls back to the record's name. */
+  /** Which field to show as the heading when the doctype's meta names none. */
   titleField?: string
   backTo: string
   backLabel: string
-  /**
-   * Rendered at the top of the side panel. For the one thing a doctype has that no other
-   * does and that no layout describes — a contact's deals, say. Passed in rather than
-   * branched on here, so this file stays doctype-agnostic.
-   */
+  /** Rendered at the top of the side panel (a contact's deals, say). */
   asideTop?: React.ReactNode
-  /**
-   * What to show instead of the tabs on a doctype with no activity feed. An organization's
-   * deals and contacts, say — the record has plenty to show, just not a timeline.
-   */
+  /** What to show instead of the tabs on a doctype with no timeline. */
   body?: React.ReactNode
+  /** The side panel's head as `Lead.vue` draws it: the name bar, the image, the title, the actions. */
+  profile?: boolean
+  /** `lead_owner` or `deal_owner`: the owner field the assignment follows. */
+  ownerField?: string
+  /** The header's Convert to Deal (`Lead.vue`). */
+  convertToDeal?: boolean
 }) {
   const record = useRecord(doctype, name)
-  // An open record is the one place realtime earns its keep: two people editing the same
-  // deal is the normal case this exists for.
   useDocSubscription(doctype, name)
   const { statuses, getStatus } = useStatuses(statusDoctype)
   const { user: sessionUser } = useSession()
-  const [tab, setTab] = useState('activity')
+  const navigate = useNavigate()
+  const reloadTimeline = useTimelineReload(doctype, name)
+  const [showConvert, setShowConvert] = useState(false)
+  const [showDelete, setShowDelete] = useState(false)
+  const [box, setBox] = useState<'email' | 'comment' | null>(null)
 
-  // The WhatsApp tab only exists where the workspace has WhatsApp; the server is the only
-  // thing that knows.
   const whatsappEnabled = useQuery({
     queryKey: ['whatsapp-enabled'],
     queryFn: () => callGet<boolean>('crm.api.whatsapp.is_whatsapp_enabled'),
@@ -86,59 +152,236 @@ export function RecordScreen({
     retry: false,
   })
 
-  const doc = record.doc as Record<string, unknown> | undefined
-
-  // Comments arrive inside the activity feed rather than from their own endpoint
-  // (`activities.py:259`), so the Comments tab is a filter over what is already fetched.
-  const comments = record.activities.filter((entry) => entry.activity_type === 'comment')
-  const emails = record.activities.filter(
-    (entry) => entry.activity_type === 'communication',
-  )
-
-  // Only deals and leads have an activity feed. A contact showing six empty tabs would
-  // read as a record with no history rather than a doctype the endpoint does not serve.
-  const tabs: Tab[] = record.hasActivities
-    ? [
-        { id: 'activity', label: 'Activity' },
-        { id: 'emails', label: `Emails (${emails.length})` },
-        { id: 'comments', label: `Comments (${comments.length})` },
-        { id: 'calls', label: `Calls (${record.calls.length})` },
-        { id: 'tasks', label: `Tasks (${record.tasks.length})` },
-        { id: 'notes', label: `Notes (${record.notes.length})` },
-        { id: 'attachments', label: `Attachments (${record.attachments.length})` },
-        // Only when the server says the integration is live — the Vue app does the same,
-        // and a WhatsApp tab on a workspace without WhatsApp is a dead end.
-        ...(whatsappEnabled.data ? [{ id: 'whatsapp', label: 'WhatsApp' }] : []),
-      ]
+  const tabs = record.hasActivities
+    ? RECORD_TABS.filter((tab) => tab.id !== 'whatsapp' || whatsappEnabled.data)
     : []
+  const typeKey = doctype.replace(/^CRM /, '')
+  const [tab, setTab] = useActiveTab(tabs, `last${typeKey}Tab`)
 
-  function saveField(fieldname: string, value: unknown) {
-    record.updateField.mutate(
-      { fieldname, value },
-      {
-        // A silent failure here is the worst outcome: the input keeps showing the value
-        // the user typed while the server still holds the old one.
-        onError: (error) => toast.error(errorMessage(error, `Could not save ${fieldname}`)),
+  const doc = record.doc
+
+  /** `updateField` / `beforeStatusChange`: the change saved, then the panel reloaded after a status change. */
+  function saveFields(changes: Record<string, unknown>) {
+    record.save.mutate(changes, {
+      onSuccess: () => {
+        if (Object.hasOwn(changes, 'status')) void record.reloadSections()
       },
-    )
+    })
   }
 
-  const tabBodies: Record<string, React.ReactNode> = {
-    activity: (
-      <ActivityTimeline
-        activities={record.activities}
-        isPending={record.activitiesPending}
-      />
-    ),
-    comments: (
-      <ActivityTimeline
-        activities={comments}
-        isPending={record.activitiesPending}
-        emptyText="No comments yet."
-      />
-    ),
-    calls: <CallsTab rows={record.calls} />,
-    tasks: (
+  const errorPage = record.error ? loadErrorPage(record.error) : null
+  const title = doc
+    ? String(doc[record.titleField || titleField || 'name'] || name)
+    : name
+  const status = doc?.status ? String(doc.status) : ''
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex min-h-[52px] flex-wrap items-center gap-2 border-b border-outline-gray-1 px-4 py-2">
+        <nav className="flex min-w-0 items-center gap-1.5 text-base" data-testid="breadcrumbs">
+          <Link to={backTo} className="text-ink-gray-5 hover:text-ink-gray-7">
+            {backLabel}
+          </Link>
+          <span className="text-ink-gray-4">/</span>
+          <span className="truncate font-semibold text-ink-gray-8">{title}</span>
+        </nav>
+
+        {doc && !errorPage ? (
+          <div className="ml-auto flex items-center gap-2">
+            <LikeButton doctype={doctype} name={name} likedBy={doc._liked_by} currentUser={sessionUser} />
+            {!profile ? <CallButton phone={doc.mobile_no ?? doc.phone} /> : null}
+            <AssignTo
+              doctype={doctype}
+              name={name}
+              assignees={record.assignees}
+              ownerField={ownerField}
+              owner={ownerField ? (doc[ownerField] as string | null) : undefined}
+              onOwnerChange={(owner) => ownerField && saveFields({ [ownerField]: owner })}
+            />
+            {statusDoctype && status ? (
+              <StatusChange
+                doctype={doctype}
+                statuses={statuses}
+                current={status}
+                colour={getStatus(status)?.color}
+                lostReason={doc.lost_reason as string | null}
+                lostNotes={doc.lost_notes as string | null}
+                onChange={saveFields}
+              />
+            ) : null}
+            {convertToDeal ? (
+              <Button variant="solid" onClick={() => setShowConvert(true)} data-testid="convert-to-deal">
+                Convert to Deal
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </header>
+
+      {errorPage ? (
+        <ErrorPage title={errorPage.title} message={errorPage.message} />
+      ) : record.isPending || !doc ? (
+        <div className="flex h-full items-center justify-center gap-2 text-ink-gray-4">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Loading…
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
+          <div className="flex min-w-0 flex-1 flex-col">
+            {tabs.length ? (
+              <div
+                role="tablist"
+                className="flex min-h-[45px] shrink-0 gap-[22px] overflow-x-auto border-b border-outline-gray-1 px-5"
+              >
+                {tabs.map((option) => (
+                  <button
+                    key={option.id}
+                    role="tab"
+                    aria-selected={tab === option.id}
+                    data-tab={option.id}
+                    onClick={() => setTab(option.id)}
+                    className={cn(
+                      'flex shrink-0 items-center gap-1.5 border-b-2 px-1 py-2.5 text-base text-ink-gray-5 hover:text-ink-gray-8',
+                      tab === option.id ? 'border-ink-gray-8 text-ink-gray-9' : 'border-transparent',
+                    )}
+                  >
+                    <option.icon className="h-4 w-4" />
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="flex min-h-0 flex-1 flex-col xl:overflow-auto">
+              {record.hasActivities && tab ? (
+                <TabBody
+                  tab={tab}
+                  doctype={doctype}
+                  name={name}
+                  doc={doc}
+                  record={record}
+                  onNewEmail={() => setBox('email')}
+                  onNewComment={() => setBox('comment')}
+                  onSaveData={saveFields}
+                  reloadTimeline={reloadTimeline}
+                />
+              ) : (
+                (body ?? (
+                  <div className="flex h-full items-center justify-center p-10 text-base text-ink-gray-4">
+                    This doctype has no activity feed. Edit its fields in the panel.
+                  </div>
+                ))
+              )}
+            </div>
+
+            {record.hasActivities && (tab === 'activity' || tab === 'emails' || tab === 'comments') ? (
+              <CommunicationArea
+                doctype={doctype}
+                name={name}
+                box={box}
+                onBox={setBox}
+                onSent={reloadTimeline}
+              />
+            ) : null}
+          </div>
+
+          <aside
+            className="flex shrink-0 flex-col border-t border-outline-gray-1 xl:w-[352px] xl:overflow-y-auto xl:border-l xl:border-t-0"
+            data-testid="record-aside"
+          >
+            {profile ? (
+              <RecordProfile
+                name={name}
+                doc={doc}
+                title={title}
+                canDelete={Boolean(record.permissions.delete)}
+                onEmail={() => {
+                  if (tab !== 'emails' && tab !== 'comments' && tab !== 'activity') setTab('emails')
+                  setBox('email')
+                }}
+                onAttach={() => setTab('attachments')}
+                onDelete={() => setShowDelete(true)}
+                onImage={(image) => saveFields({ image })}
+              />
+            ) : null}
+            {doc.sla_status || !profile ? <SlaSection doc={doc} onUpdateField={(field, value) => saveFields({ [field]: value })} /> : null}
+            {asideTop}
+            <SidePanel
+              sections={record.sections}
+              doc={doc}
+              onFieldChange={(fieldname, value) => saveFields({ [fieldname]: value })}
+              customSections={
+                doctype === 'CRM Deal' ? { contacts_section: <ContactsSection dealId={name} /> } : undefined
+              }
+            />
+            {profile ? null : <LinkedDocs doctype={doctype} name={name} />}
+          </aside>
+        </div>
+      )}
+
+      {convertToDeal && doc ? (
+        <ConvertToDealModal lead={doc} open={showConvert} onOpenChange={setShowConvert} />
+      ) : null}
+      {profile ? (
+        <DeleteLinkedDocDialog
+          doctype={doctype}
+          docname={name}
+          open={showDelete}
+          onOpenChange={setShowDelete}
+          onDeleted={() => {
+            setShowDelete(false)
+            void navigate({ to: backTo })
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+
+function TabBody({
+  tab,
+  doctype,
+  name,
+  doc,
+  record,
+  onNewEmail,
+  onNewComment,
+  onSaveData,
+  reloadTimeline,
+}: {
+  tab: TabId
+  doctype: string
+  name: string
+  doc: Record<string, unknown>
+  record: ReturnType<typeof useRecord>
+  onNewEmail: () => void
+  onNewComment: () => void
+  onSaveData: (changes: Record<string, unknown>) => void
+  reloadTimeline: () => void
+}) {
+  if (tab === 'activity' || tab === 'emails' || tab === 'comments') {
+    const entries = tabEntries(tab, record.activities, record.calls as never[], record.newestFirst)
+    return (
+      <>
+        <ActivityHeader tab={tab} onNewEmail={onNewEmail} onNewComment={onNewComment} />
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <ActivityTimeline
+            tab={tab}
+            entries={entries}
+            isPending={record.activitiesPending}
+            onChanged={reloadTimeline}
+          />
+        </div>
+      </>
+    )
+  }
+  if (tab === 'data') {
+    return <DataTab doctype={doctype} doc={doc} saving={record.save.isPending} onSave={onSaveData} />
+  }
+  if (tab === 'calls') return <CallsTab rows={record.calls} />
+  if (tab === 'tasks') {
+    return (
       <LinkedRecords
         doctype="CRM Task"
         label="Task"
@@ -148,8 +391,10 @@ export function RecordScreen({
         emptyText="No tasks yet."
         render={(row) => <TaskRow row={row} />}
       />
-    ),
-    notes: (
+    )
+  }
+  if (tab === 'notes') {
+    return (
       <LinkedRecords
         doctype="FCRM Note"
         label="Note"
@@ -159,159 +404,314 @@ export function RecordScreen({
         emptyText="No notes yet."
         render={(row) => <NoteRow row={row} />}
       />
-    ),
-    attachments: <Attachments name={name} rows={record.attachments} />,
-    emails: (
-      <div className="flex h-full flex-col">
-        {/* The thread, then the composer. Emails come down inside `get_activities` as
-            `communication` entries, so this is a filter over what is already fetched —
-            the same trick the Comments tab uses. */}
-        <div className="min-h-0 flex-1 overflow-auto">
-          <ActivityTimeline
-            activities={emails}
-            isPending={record.activitiesPending}
-            emptyText="No emails on this record yet."
-          />
+    )
+  }
+  if (tab === 'attachments') return <Attachments name={name} rows={record.attachments} />
+  return <WhatsAppTab name={name} />
+}
+
+/**
+ * `ActivityHeader.vue` for the three timeline tabs: the tab's title, and its button — New Email,
+ * New Comment, or on Activity a New menu. The menu offers what this milestone wires (Email and
+ * Comment); Vue's Log a Call, Make a Call, Note, Task, Upload Attachment and WhatsApp Message
+ * are the activity tabs' own (Unit 4).
+ */
+function ActivityHeader({
+  tab,
+  onNewEmail,
+  onNewComment,
+}: {
+  tab: 'activity' | 'emails' | 'comments'
+  onNewEmail: () => void
+  onNewComment: () => void
+}) {
+  const title = tab === 'activity' ? 'Activity' : tab === 'emails' ? 'Emails' : 'Comments'
+  return (
+    <div className="mx-3 my-3 flex items-center justify-between sm:mx-10 sm:mb-4 sm:mt-8">
+      <div className="flex h-8 items-center text-2xl font-semibold text-ink-gray-8">{title}</div>
+      {tab === 'emails' ? (
+        <Button variant="solid" onClick={onNewEmail}>
+          <Plus className="h-4 w-4" />
+          New Email
+        </Button>
+      ) : tab === 'comments' ? (
+        <Button variant="solid" onClick={onNewComment}>
+          <Plus className="h-4 w-4" />
+          New Comment
+        </Button>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="solid" data-testid="new-activity">
+              <Plus className="h-4 w-4" />
+              New
+              <ChevronDown className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onNewEmail}>
+              <Mail className="h-4 w-4" />
+              Email
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onNewComment}>
+              <MessageSquare className="h-4 w-4" />
+              Comment
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  )
+}
+
+/**
+ * `CommunicationArea.vue`: Reply and Comment under the timeline, each opening its box (one at a
+ * time); a box that sends closes and the timeline reloads.
+ */
+function CommunicationArea({
+  doctype,
+  name,
+  box,
+  onBox,
+  onSent,
+}: {
+  doctype: string
+  name: string
+  box: 'email' | 'comment' | null
+  onBox: (box: 'email' | 'comment' | null) => void
+  onSent: () => void
+}) {
+  return (
+    <div className="shrink-0 border-t border-outline-gray-1">
+      <div className="flex justify-between gap-3 px-4 py-2.5">
+        <div className="flex gap-1.5">
+          <Button
+            variant="ghost"
+            className={cn(box === 'email' && 'bg-surface-gray-4')}
+            onClick={() => onBox(box === 'email' ? null : 'email')}
+          >
+            <Mail className="h-4 w-4" />
+            Reply
+          </Button>
+          <Button
+            variant="ghost"
+            data-testid="open-comment-box"
+            className={cn(box === 'comment' && 'bg-surface-gray-4')}
+            onClick={() => onBox(box === 'comment' ? null : 'comment')}
+          >
+            <MessageSquare className="h-4 w-4" />
+            Comment
+          </Button>
         </div>
-        <EmailComposer doctype={doctype} name={name} />
       </div>
-    ),
-    whatsapp: <WhatsAppTab name={name} />,
+      {box === 'email' ? (
+        <EmailComposer
+          doctype={doctype}
+          name={name}
+          onSent={() => {
+            onBox(null)
+            onSent()
+          }}
+        />
+      ) : null}
+      {box === 'comment' ? (
+        <CommentBox
+          doctype={doctype}
+          name={name}
+          onSent={() => {
+            onBox(null)
+            onSent()
+          }}
+          onDiscard={() => onBox(null)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The head of `Lead.vue`'s side panel: the record's name (a click copies it), the image (upload,
+ * change or remove), the title, and the actions: Make a Call (when a call integration is on),
+ * Send an Email, Go to Website, Attach a File, and Delete for a user the record's permissions
+ * allow to delete it.
+ */
+function RecordProfile({
+  name,
+  doc,
+  title,
+  canDelete,
+  onEmail,
+  onAttach,
+  onDelete,
+  onImage,
+}: {
+  name: string
+  doc: Record<string, unknown>
+  title: string
+  canDelete: boolean
+  onEmail: () => void
+  onAttach: () => void
+  onDelete: () => void
+  onImage: (image: string) => void
+}) {
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [uploading, setUploading] = useState(false)
+  const callEnabled = useQuery({
+    queryKey: ['call-integration-enabled'],
+    queryFn: () => callGet<unknown>('crm.integrations.api.is_call_integration_enabled'),
+    staleTime: Infinity,
+    retry: false,
+  })
+  const image = typeof doc.image === 'string' ? doc.image : ''
+
+  async function copyName() {
+    try {
+      await navigator.clipboard.writeText(name)
+    } catch {
+      const input = document.createElement('textarea')
+      input.value = name
+      document.body.appendChild(input)
+      input.select()
+      document.execCommand('copy')
+      document.body.removeChild(input)
+    }
+    toast.success('Copied to Clipboard')
   }
 
-  if (record.error) {
-    return (
-      <div className="flex h-full items-center justify-center gap-2 text-ink-gray-4">
-        <AlertCircle className="h-4 w-4" />
-        {errorMessage(record.error, 'Could not load this record')}
-      </div>
-    )
+  async function uploadImage(file: File) {
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+    if (!['png', 'jpg', 'jpeg', 'gif', 'svg', 'bmp', 'webp', 'ico'].includes(extension)) {
+      toast.error('Only image files are allowed')
+      return
+    }
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('is_private', '0')
+    setUploading(true)
+    try {
+      const uploaded = await call<{ file_url?: string }>('upload_file/unattached', form)
+      if (uploaded?.file_url) onImage(uploaded.file_url)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    } finally {
+      setUploading(false)
+    }
   }
-
-  if (record.isPending || !doc) {
-    return (
-      <div className="flex h-full items-center justify-center gap-2 text-ink-gray-4">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        Loading…
-      </div>
-    )
-  }
-
-  const title = String((titleField && doc[titleField]) || doc.name || name)
-  const status = doc.status ? String(doc.status) : ''
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex flex-wrap items-center gap-2 border-b border-outline-gray-1 px-4 py-3">
-        <nav className="flex min-w-0 items-center gap-1.5 text-base">
-          <Link to={backTo} className="text-ink-gray-5 hover:text-ink-gray-7">
-            {backLabel}
-          </Link>
-          <span className="text-ink-gray-4">/</span>
-          <span className="truncate font-semibold text-ink-gray-8">{title}</span>
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2">
-          <LikeButton
-            doctype={doctype}
-            name={name}
-            likedBy={doc._liked_by}
-            currentUser={sessionUser}
-          />
-          <CallButton phone={doc.mobile_no ?? doc.phone} />
-          <AssignTo doctype={doctype} name={name} assignees={record.assignees} />
-
-          {doctype === 'CRM Lead' ? <ConvertToDealButton leadId={name} /> : null}
-
-          {statusDoctype && status ? (
-            <StatusChange
-              statuses={statuses}
-              current={status}
-              colour={getStatus(status)?.color}
-              isSaving={record.updateField.isPending}
-              // A patch, not one field: moving to a Lost status carries the reason and
-              // notes with it, and the model refuses the status without them.
-              onChange={(patch) =>
-                Object.entries(patch).forEach(([fieldname, value]) =>
-                  saveField(fieldname, value),
-                )
-              }
-            />
-          ) : null}
-        </div>
-      </header>
-
-      {/* Stacked below `xl`, side by side above it. A 384px panel beside the timeline
-          leaves nothing for the timeline on a laptop, let alone a phone. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div
-            role="tablist"
-            className={cn(
-              'flex shrink-0 gap-5 overflow-x-auto px-5',
-              tabs.length && 'border-b border-outline-gray-1',
-            )}
-          >
-            {tabs.map((option) => (
-              <button
-                key={option.id}
-                role="tab"
-                aria-selected={tab === option.id}
-                onClick={() => setTab(option.id)}
-                className={cn(
-                  'border-b-2 py-2.5 text-base text-ink-gray-5 hover:text-ink-gray-8',
-                  tab === option.id
-                    ? 'border-ink-gray-8 font-medium text-ink-gray-8'
-                    : 'border-transparent',
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Stacked, the outer column is what scrolls; side by side, this pane does.
-              A pane with `min-h-0 flex-1` inside a scrolling column collapses to nothing. */}
-          <div className="flex-1 xl:min-h-0 xl:overflow-auto">
-            {record.hasActivities ? (
-              // A lookup rather than a ternary chain: this was five branches when it was
-              // written, six once comments arrived, and a chain that long stops being
-              // readable well before it stops working.
-              (tabBodies[tab] ?? tabBodies.activity)
-            ) : (
-              (body ?? (
-                <div className="flex h-full items-center justify-center p-10 text-base text-ink-gray-4">
-                  This doctype has no activity feed. Edit its fields in the panel.
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Only where a comment can actually be written. */}
-          {record.hasActivities && (tab === 'activity' || tab === 'comments') ? (
-            <CommentBox doctype={doctype} name={name} onAdded={() => setTab('comments')} />
-          ) : null}
-        </div>
-
-        <aside className="shrink-0 border-t border-outline-gray-1 xl:w-96 xl:overflow-y-auto xl:border-l xl:border-t-0">
-          {/* Above the layout, not inside it: the SLA fields are not on the side-panel
-              layout the server returns, so no metadata would have placed them. */}
-          <SlaSection doc={doc} onUpdateField={saveField} />
-          {asideTop}
-          <SidePanel
-            sections={record.sections}
-            doc={record.doc as never}
-            onFieldChange={saveField}
-            isSaving={record.updateField.isPending}
-            customSections={
-              doctype === 'CRM Deal'
-                ? { contacts_section: <ContactsSection dealId={name} /> }
-                : undefined
-            }
-          />
-          <LinkedDocs doctype={doctype} name={name} />
-        </aside>
+    <>
+      <div
+        className="flex h-[45px] cursor-copy items-center border-b border-outline-gray-1 px-5 py-2.5 text-lg font-medium text-ink-gray-9"
+        onClick={() => void copyName()}
+        data-testid="record-name"
+      >
+        {name}
       </div>
-    </div>
+      <div className="flex items-center justify-start gap-5 border-b border-outline-gray-1 p-5">
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          data-testid="image-file"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void uploadImage(file)
+          }}
+        />
+        <div className="group relative size-12 shrink-0">
+          <Avatar image={image} label={title} className="size-12 text-xl" />
+          {image ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Change image"
+                  className="absolute inset-x-0 bottom-0 flex h-6 items-center justify-center rounded-b-full bg-black/40 text-xs text-white opacity-0 group-hover:opacity-100"
+                >
+                  {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={() => fileInput.current?.click()}>Change Image</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onImage('')}>Remove Image</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <button
+              type="button"
+              aria-label="Upload Image"
+              onClick={() => fileInput.current?.click()}
+              className="absolute inset-x-0 bottom-0 flex h-6 items-center justify-center rounded-b-full bg-black/40 text-xs text-white opacity-0 group-hover:opacity-100"
+            >
+              {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+            </button>
+          )}
+        </div>
+        <div className="flex flex-col gap-2.5 truncate">
+          <Tooltip text={(doc.lead_name as string) || 'Set First Name'}>
+            <div className="truncate text-3xl font-medium text-ink-gray-9" data-testid="record-title">
+              {title}
+            </div>
+          </Tooltip>
+          <div className="flex gap-1.5">
+            {anyCallIntegration(callEnabled.data) ? (
+              <ProfileButton
+                label="Make a Call"
+                icon={Phone}
+                onClick={() =>
+                  doc.mobile_no
+                    ? void call('crm.integrations.exotel.handler.make_a_call', { to_number: doc.mobile_no }).catch(
+                        (error) => toast.error(errorMessage(error)),
+                      )
+                    : toast.error('Please set a mobile number to make calls')
+                }
+              />
+            ) : null}
+            <ProfileButton
+              label="Send an Email"
+              icon={Mail}
+              onClick={() => (doc.email ? onEmail() : toast.error('Please set an email address to send emails'))}
+            />
+            <ProfileButton
+              label="Go to Website"
+              icon={LinkIcon}
+              onClick={() => {
+                if (!doc.website) return toast.error('Please set a website to visit')
+                const url = safeWebsiteUrl(doc.website)
+                if (!url) return toast.error('Invalid Website URL')
+                window.open(url, '_blank', 'noopener')
+              }}
+            />
+            <ProfileButton label="Attach a File" icon={Paperclip} onClick={onAttach} />
+            {canDelete ? (
+              <Tooltip text="Delete">
+                <Button
+                  variant="subtle"
+                  size="icon"
+                  aria-label="Delete"
+                  data-testid="delete-record"
+                  className="bg-red-50 text-red-600 hover:bg-red-100"
+                  onClick={onDelete}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </Tooltip>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function ProfileButton({ label, icon: Icon, onClick }: { label: string; icon: typeof Phone; onClick: () => void }) {
+  return (
+    <Tooltip text={label}>
+      <Button variant="subtle" size="icon" aria-label={label} onClick={onClick}>
+        <Icon className="h-4 w-4" />
+      </Button>
+    </Tooltip>
   )
 }

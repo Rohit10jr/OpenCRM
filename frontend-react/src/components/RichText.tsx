@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import DOMPurify from 'dompurify'
 import { cn } from '@/lib/utils'
+import type { MentionItem } from './mentions'
 
 /**
  * The rich text editor, and the safe way to render what it produces.
@@ -32,6 +33,10 @@ export function RichTextEditor(props: {
   disabled?: boolean
   onChange: (html: string) => void
   className?: string
+  /** Who `@` offers in this editor (`CommentBox.vue`); none, no mentions. */
+  mentions?: MentionItem[]
+  /** Controls drawn at the end of the toolbar. */
+  toolbarEnd?: React.ReactNode
 }) {
   return (
     <Suspense

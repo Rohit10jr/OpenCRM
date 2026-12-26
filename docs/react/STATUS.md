@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/lists-5` (Unit 2 complete and reviewed).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/records-1` (Unit 3, first of four).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is next. One backend question is open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) has its first milestone, the Lead record (10); the Deal record is next. One backend question is open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -66,7 +66,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 6 | #182 `react/lists-2` | `react/lists-1` | Unit 2: Deals, Contacts, Organizations, Tasks, Notes (cards) and Call Logs, and creating from each; columns sized as frappe-ui's | open |
 | 7 | #183 `react/lists-3` | `react/lists-2` | Unit 2: saved views in Vue's breadcrumb dropdown (create, edit, duplicate, pin, public, default, delete), Group By, a list's settings kept per user | open |
 | 8 | #184 `react/lists-4` | `react/lists-3` | Unit 2: kanban on Leads, Deals and Tasks (board, drag between columns, reorder, column colour, delete and add back, settings) | open |
-| 9 | `react/lists-5` | `react/lists-4` | Unit 2: row selection and bulk actions (edit, delete with linked documents, assign, clear assignment, convert), export, and the unit review's fixes | open |
+| 9 | #185 `react/lists-5` | `react/lists-4` | Unit 2: row selection and bulk actions (edit, delete with linked documents, assign, clear assignment, convert), export, and the unit review's fixes | open |
+| 10 | `react/records-1` | `react/lists-5` | Unit 3: the Lead record (loading, not found, not permitted; side panel saving; Assign To, status, Convert to Deal; timeline; comments with mentions; delete through linked documents) | open |
 
 ## What is verified, and as which user
 
@@ -104,6 +105,9 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `lists-5` | Delete: one lead through its linked notification; three together; twelve queued to the worker with the outcome arriving and the list refreshed; three deals | verified | verified | verified |
 | `lists-5` | Refusals shown item by item: a task its assignment notification names; a contact someone else created | verified (task) | verified | verified |
 | `lists-5` | All of Unit 2 in one run at the last commit (120 / 118 / 118 steps), served by itself | verified | verified | verified |
+| `records-1` | Lead record: opens from the list with the API's values; a text field, a Select and a Link save and survive a reload; an empty mandatory field and a bad email show their messages and change nothing; status change, and a lost status asks for a reason | verified | verified | verified |
+| `records-1` | Assign and unassign another user; like and unlike; a comment with an @ mention (the other user is notified); stored hostile HTML in a comment renders inert; Convert to Deal lands on the new deal; Delete through the linked documents; a missing lead shows "Document not found" | verified | verified | verified |
+| `records-1` | Another user's lead | opens | opens | refused: "Error occurred", the backend's sentence, no lead data (verified) |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -207,6 +211,27 @@ steps beyond their pattern, or upstream's own source.
 - The deals filter starts Status as a typed "like", as Vue's `Filter.vue` does for any link
   field; the leads filter does the same (the tester had set an equality through the quick
   filter first).
+
+## Found in `records-1`, none of it a React fault
+
+The tester raised these; each was checked against the Vue source or the backend's answer.
+
+- **A new lead's timeline shows "changed Status from New to" with nothing after "to".**
+  `GET /api/v1/leads/<name>/activities/` answers a `changed` entry for `status` with
+  `old_value: "New"` and `value: ""` on a lead nobody has edited. React draws what Vue's
+  `Activities.vue` draws for that answer. Whether `backend/` answers the same was **not
+  checked** (it is not running here); if it does not, this is a backend fix for
+  `django-rebuild`. The same row shows on a new deal.
+- A Sales Manager or Sales User cannot delete a lead on which they mentioned or assigned
+  someone else: that person's notification is not theirs to list or delete, and the backend
+  refuses the delete (417, its sentence shown). Recorded and decided: `docs/UPSTREAM_BUGS.md`
+  62 and 65. Administrator can delete it.
+- After "Mandatory fields required: First Name" the box stays empty until a reload, as with
+  Vue's `useDocument` (it returns before saving and does not reload).
+- Convert to Deal with Status left at "—" goes through and the deal gets the backend's
+  default; "Convert to Deal" still shows on a converted lead. Both as `Lead.vue`.
+- Assigning someone moves Lead Owner to them, and a Sales User who removes their own
+  assignment can no longer open the lead: the backend's behaviour (`docs/FINDINGS.md`).
 
 ## Found for later units
 

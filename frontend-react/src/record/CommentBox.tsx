@@ -1,96 +1,158 @@
-import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Send } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Paperclip, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { isRichTextEmpty, RichTextEditor } from '@/components/RichText'
+import { mentionableUsers } from '@/components/mentions'
+import { useUsers } from '@/list/useLookups'
+
+type Uploaded = { name: string; file_name: string; file_url: string }
 
 /**
- * Add a comment to a record.
- *
- * This is half of the Vue `CommunicationArea.vue` — the half that works. The other half,
- * the email composer, posts to `frappe.core.doctype.communication.email.make`, which this
- * backend does not whitelist (`VUE_DIVERGENCES.md` entry 7). Building a Send button that
- * 404s would be worse than not having one, so this ships the comment path alone.
- *
- * **Rich text since run 5.** `add_comment` takes `content` as HTML and stores it verbatim,
- * which is what the Vue client sends; until now React sent plain text and the two clients
- * disagreed about the field's contents. `RichTextEditor` closes that.
- *
- * Rendering those comments back is the half that matters for safety — see
- * `RichTextView`.
+ * Writing a comment: the comment half of `CommunicationArea.vue` with `CommentBox.vue`. The
+ * editor offers `@` for the CRM users (the mention the backend reads to notify them), a file
+ * can be attached (uploaded at once as a private file of the record, as frappe-ui's
+ * `FileUploader` does, and named in the comment), Discard drops the text and deletes the files
+ * attached, and "Comment (Ctrl+Enter)" sends `add_comment` with a toast for each stage.
+ * Not here: Vue's emoji picker and the extra formatting of its toolbar (tables, headings).
  */
 export function CommentBox({
   doctype,
   name,
-  onAdded,
+  onSent,
+  onDiscard,
 }: {
   doctype: string
   name: string
-  onAdded?: () => void
+  onSent: () => void
+  onDiscard: () => void
 }) {
   const [content, setContent] = useState('')
-  const queryClient = useQueryClient()
+  const [attachments, setAttachments] = useState<Uploaded[]>([])
+  const [uploading, setUploading] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const { users } = useUsers()
+  const empty = isRichTextEmpty(content) && !content.includes('data-type="mention"')
 
-  const add = useMutation({
-    mutationFn: (text: string) =>
-      call('crm.api.comment.add_comment', {
-        reference_doctype: doctype,
-        reference_name: name,
-        content: text,
-      }),
-    onSuccess: () => {
-      setContent('')
-      // The comment becomes a timeline entry server-side (`activities.py:259`), so the
-      // feed is what has to refetch — not the document.
-      queryClient.invalidateQueries({ queryKey: ['activities', name] })
-      onAdded?.()
-    },
-    onError: (error) => toast.error(errorMessage(error, 'Could not add the comment')),
-  })
+  async function upload(file: File) {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    form.append('doctype', doctype)
+    form.append('docname', name)
+    form.append('is_private', '1')
+    setUploading(true)
+    try {
+      const uploaded = await call<Uploaded>('upload_file', form)
+      if (uploaded) setAttachments((current) => [...current, uploaded])
+    } catch (error) {
+      toast.error(errorMessage(error))
+    } finally {
+      setUploading(false)
+    }
+  }
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault()
-    // `<p></p>` is what an untouched TipTap document serialises to, so a plain
-    // truthiness check would post an empty comment.
-    if (isRichTextEmpty(content)) return
-    add.mutate(content)
+  async function discard() {
+    await Promise.all(
+      attachments.map((file) => call('frappe.client.delete', { doctype: 'File', name: file.name }).catch(() => {})),
+    )
+    setAttachments([])
+    setContent('')
+    onDiscard()
+  }
+
+  async function submit() {
+    if (empty) return
+    const sending = call('crm.api.comment.add_comment', {
+      reference_doctype: doctype,
+      reference_name: name,
+      content,
+      attachments: attachments.map((file) => file.name),
+    })
+    toast.promise(sending, {
+      loading: 'Sending comment...',
+      success: 'Comment sent',
+      error: (error: unknown) => errorMessage(error, 'Failed to send comment!'),
+    })
+    try {
+      await sending
+    } catch {
+      return
+    }
+    setContent('')
+    setAttachments([])
+    onSent()
   }
 
   return (
-    <form
-      onSubmit={submit}
-      className="flex items-end gap-2 border-t border-outline-gray-1 bg-surface-white p-3"
+    <div
+      data-testid="comment-box"
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault()
+          event.stopPropagation()
+          void submit()
+        }
+      }}
     >
-      <div
-        className="min-w-0 flex-1"
-        onKeyDown={(event) => {
-          // Ctrl/Cmd+Enter sends; plain Enter makes a new line — and inside a rich editor
-          // Enter also makes paragraphs, so binding it to send would fight the editor.
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault()
-            submit(event)
-          }
-        }}
-      >
+      <div className="mx-4 border-t py-3">
         <RichTextEditor
           value={content}
-          placeholder="Add a comment…"
-          disabled={add.isPending}
+          placeholder="@John, can you please check this?"
           onChange={setContent}
+          mentions={mentionableUsers(users)}
         />
       </div>
-      <Button
-        type="submit"
-        variant="solid"
-        loading={add.isPending}
-        disabled={isRichTextEmpty(content)}
-        title="Comment (Ctrl+Enter)"
-      >
-        <Send className="h-4 w-4" />
-        Comment
-      </Button>
-    </form>
+      {attachments.length ? (
+        <div className="flex flex-wrap gap-2 px-4">
+          {attachments.map((file) => (
+            <span
+              key={file.file_url}
+              className="flex items-center gap-1 rounded border border-outline-gray-2 px-2 py-1 text-sm text-ink-gray-7"
+            >
+              {file.file_name}
+              <X
+                className="h-3.5 w-3.5 cursor-pointer"
+                aria-label={`Remove ${file.file_name}`}
+                onClick={() => setAttachments((current) => current.filter((item) => item !== file))}
+              />
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <div className="flex justify-between gap-2 overflow-hidden border-t px-4 py-2.5">
+        <div className="flex items-center gap-1">
+          <input
+            ref={fileInput}
+            type="file"
+            className="hidden"
+            data-testid="comment-file"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void upload(file)
+            }}
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Attach a File"
+            aria-label="Attach a File"
+            loading={uploading}
+            onClick={() => fileInput.current?.click()}
+          >
+            <Paperclip className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="subtle" onClick={() => void discard()}>
+            Discard
+          </Button>
+          <Button variant="solid" disabled={empty} onClick={() => void submit()} data-testid="comment-submit">
+            Comment (Ctrl+Enter)
+          </Button>
+        </div>
+      </div>
+    </div>
   )
 }
