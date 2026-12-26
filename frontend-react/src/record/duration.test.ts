@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DURATION_ERROR, durationCommit, formatDuration, parseDuration } from './duration'
+import { DURATION_ERROR, DURATION_ERROR_LONG, durationCommit, formatDuration, parseDuration } from './duration'
 
 describe('formatDuration', () => {
   it('shows the non-zero units', () => {
@@ -47,5 +47,21 @@ describe('durationCommit', () => {
   })
   it('sends the seconds of a duration', () => {
     expect(durationCommit('1m 5s')).toEqual({ problem: '', seconds: 65 })
+  })
+})
+
+describe('the long form (the SLA screens)', () => {
+  it('spells the units out', () => {
+    expect(formatDuration(3600, true)).toBe('1 hour')
+    expect(formatDuration(5461, true)).toBe('1 hour 31 minutes 1 second')
+    expect(formatDuration(7320, true)).toBe('2 hours 2 minutes')
+    expect(formatDuration(0, true)).toBe('0 seconds')
+    expect(formatDuration(null, true)).toBe('')
+  })
+  it('reads its own text back and says the long sentence when it cannot', () => {
+    expect(parseDuration('1 hour 31 minutes 1 second')).toBe(5461)
+    expect(durationCommit('2 hours', true)).toEqual({ problem: '', seconds: 7200 })
+    expect(durationCommit('soon', true).problem).toBe(DURATION_ERROR_LONG)
+    expect(durationCommit('soon').problem).toBe(DURATION_ERROR)
   })
 })

@@ -713,3 +713,28 @@ the owner).
   are steps of one page, as Vue draws them, not addresses of their own.
 - **Why:** the code wins over the brief; no request may reach a provider.
 - **Status:** Done; the Edit password difference is for the owner to confirm.
+
+## 33. Rules and SLA: set-up through the API, sentences no user can reach, and the browser steps
+
+- **Date, milestone:** 15 Dec 2026, `react/settings-5`.
+- **Plan said:** the brief: the group's rule and policy are "created through the backend's shell
+  in set-up, since React offers no New"; "a priority row through the modal (each validation
+  sentence once)"; the SLA list's enable switch "with 'An SLA set as default cannot be disabled'";
+  "pick a holiday list if one exists"; "delete the file and its runner entry in one commit".
+- **Done:** the rule, the policies and a holiday list are made through the API as Administrator
+  (`POST assignment-rules/`, `service-level-agreements/`, `holiday-lists/`): the backend's own
+  create routes, served and checked by the same serializers the screens read through, with no
+  model internals in the script; the shell is used only by the exit-time sweep. The group makes
+  its own holiday list (`ZZ verify holidays …`), since the dev database has none, so the picker is
+  exercised, and ten filler policies, since Vue shows the list's search only from ten policies on.
+  Of the priority modal's sentences only "Response time is required" can be reached: its priority
+  select has no empty choice ("Please select a priority"), and Add Row is hidden once every
+  priority is in the table ("All available priorities have already been added"), in Vue as here;
+  both are covered by unit tests. "An SLA set as default cannot be disabled" needs a default
+  policy, and the group never makes one (a default policy times every lead no other policy
+  matches): unit-level only. The old `settings` group's file was removed by mistake in the
+  assignment rules commit, put back in the next, and retired with its runner entry in a commit of
+  its own.
+- **Why:** set-up through the routes the app itself uses; no step may change how real leads are
+  assigned or timed; a sentence no user can reach cannot be shown in a browser.
+- **Status:** Done.

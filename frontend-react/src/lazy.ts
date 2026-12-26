@@ -97,7 +97,7 @@ export const LazyEmailTemplates = lazyRouteComponent(
   'EmailTemplatesSettingsPage',
 )
 export const LazySla = lazyRouteComponent(
-  () => import('@/pages/settings/Lists'),
+  () => import('@/pages/settings/SlaPolicies'),
   'SlaSettingsPage',
 )
 export const LazyHierarchy = lazyRouteComponent(
