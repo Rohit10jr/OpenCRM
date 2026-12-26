@@ -311,6 +311,11 @@ export const ROUTES = {
   'crm.www.crm.get_context_for_dev': { method: 'POST', route: '/api/v1/boot/' },
   'frappe.apps.get_apps': { method: 'GET', route: '/api/v1/desk/apps/' },
   'frappe.onboarding.get_onboarding_status': { method: 'GET', route: '/api/v1/onboarding/status/' },
+  /** `steps` is the whole list as a JSON string, `appName` the checklist's app. */
+  'frappe.onboarding.update_user_onboarding_status': {
+    method: 'POST',
+    route: '/api/v1/onboarding/status/',
+  },
   'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout': {
     method: 'GET',
     route: '/api/v1/fields-layouts/layout/',

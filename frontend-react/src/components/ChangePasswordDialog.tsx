@@ -11,16 +11,15 @@ import {
 import { Button } from '@/components/ui/button'
 import { PasswordInput } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { useOnboardingStep } from '@/onboarding/useOnboarding'
 
 /**
  * Change your own password, as `frontend/src/components/Modals/ChangePasswordModal.vue`:
  * `POST /api/v1/auth/change-password/`. backend_v2 answers every refusal in its own words
  * (`accounts/services.py`, `change_password`): the same password again, a wrong current
  * password (which counts toward the account's lockout), a weak new one, and the route's limit
- * of five calls in five minutes. They show as an error toast, as in Vue.
- *
- * Not ported: Vue also ticks the `setup_your_password` onboarding step on success; React has
- * no onboarding checklist yet (Unit 5).
+ * of five calls in five minutes. They show as an error toast, as in Vue. A change ticks the
+ * checklist's password step; the checklist's step opens this dialog too.
  */
 export function ChangePasswordDialog({
   open,
@@ -34,11 +33,13 @@ export function ChangePasswordDialog({
   const [confirm, setConfirm] = useState('')
 
   const hint = changePasswordHint(current, next, confirm)
+  const tick = useOnboardingStep()
 
   const update = useMutation({
     mutationFn: () =>
       call('crm.api.user.change_password', { old_password: current, new_password: next }),
     onSuccess: () => {
+      tick('setup_your_password')
       toast.success('Password updated successfully')
       setCurrent('')
       setNext('')

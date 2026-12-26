@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal, UserPlus, Users as UsersIcon } from 'lucide-react'
 import { toast } from 'sonner'
@@ -14,6 +14,8 @@ import {
 import { ErrorMessage, FormControl } from '@/components/ui/input'
 import { Avatar, Badge, Dialog, DialogContent } from '@/components/ui/primitives'
 import { useSession } from '@/auth/session'
+import { onboardingUi, useOnboardingUi } from '@/onboarding/store'
+import { useOnboardingStep } from '@/onboarding/useOnboarding'
 import { AddExistingUsersDialog, PendingInvitations } from './UserActions'
 
 /**
@@ -49,6 +51,12 @@ export function UsersSettingsPage() {
   const { user: sessionUser } = useSession()
   const [inviting, setInviting] = useState(false)
   const [addingExisting, setAddingExisting] = useState(false)
+
+  // The checklist's "Invite your team" opens the invitation here (Vue: Settings, Invite User).
+  const { pending } = useOnboardingUi()
+  useEffect(() => {
+    if (pending === 'invite' && onboardingUi.take('invite')) setInviting(true)
+  }, [pending])
 
   const users = useQuery({
     queryKey: keys.users,
@@ -191,6 +199,7 @@ function InviteDialog({
   const [emails, setEmails] = useState('')
   const [role, setRole] = useState<string>('Sales User')
   const [error, setError] = useState('')
+  const tick = useOnboardingStep()
 
   const invite = useMutation({
     mutationFn: (args: { emails: string; role: string }) =>
@@ -210,6 +219,7 @@ function InviteDialog({
           toast.success(parts.length ? parts.join(', ') : 'Invitations sent')
           setEmails('')
           onOpenChange(false)
+          tick('invite_your_team')
         },
         onError: (e) => setError(errorMessage(e, 'Could not send the invitations')),
       },

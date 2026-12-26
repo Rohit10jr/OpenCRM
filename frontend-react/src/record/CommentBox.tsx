@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { RichTextEditor } from '@/components/RichText'
 import { mentionableUsers } from '@/components/mentions'
 import { useUsers } from '@/list/useLookups'
+import { useOnboardingStep } from '@/onboarding/useOnboarding'
 import { isContentEmpty } from './emailReply'
 
 
@@ -64,6 +65,7 @@ export function CommentBox({
     onClose()
   }
 
+  const tick = useOnboardingStep()
   async function submit() {
     if (empty) return
     onClose()
@@ -86,6 +88,7 @@ export function CommentBox({
     setContent('')
     setAttachments([])
     onSent()
+    tick('add_first_comment')
   }
 
   return (

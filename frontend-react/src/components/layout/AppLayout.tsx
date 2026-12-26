@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { Bell, CircleHelp, Eraser, ListChecks, Loader2, Menu, PanelLeftClose } from 'lucide-react'
+import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
+import { Bell, CircleHelp, Eraser, Loader2, Menu, PanelLeftClose } from 'lucide-react'
 import { NOTIFICATIONS_BUTTON_ID, NotificationsPanel } from '@/components/notifications/NotificationsPanel'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { GettingStartedBanner, useOnboardingSetUp } from '@/onboarding/GettingStarted'
+import { OnboardingDialogs, OnboardingPanel } from '@/onboarding/OnboardingPanel'
+import { isFinished, onboardingUi, useOnboardingUi } from '@/onboarding/store'
 import { NotPermittedPage } from '@/pages/ErrorPages'
 import { CallPanel } from '@/telephony/CallPanel'
 import { ClearDemoDataDialog } from './ClearDemoDataDialog'
 import {
-  onboardingCompleted as isOnboardingCompleted,
   shellGate,
   sidebarFooter,
   sidebarLinks,
@@ -21,7 +23,6 @@ import { UserMenu } from './UserMenu'
 import {
   useBootValues,
   useMediaQuery,
-  useOnboardingStatus,
   useSessionUser,
   useSidebarCollapsed,
 } from './useShellData'
@@ -38,10 +39,12 @@ import {
  * the same tree becomes that drawer below Tailwind's `sm` (640px) (VUE_DIVERGENCES.md 17).
  */
 export function AppLayout() {
-  const { directory, isCrmUser } = useSessionUser()
-  // `router.js`: the guard waits for the users directory, then a signed-in user it does not
-  // list as a CRM user sees Not Permitted, outside the layout, whatever the address. Nothing
-  // of the shell (nor its reads) before that.
+  const { name, directory, isCrmUser } = useSessionUser()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // `router.js`: the guard waits for the users directory, then sends a signed-in user it does
+  // not list as a CRM user to Not Permitted, whatever the address. `App.vue` draws that page
+  // outside the layout, for everyone who reaches it. Nothing of the shell (nor its reads)
+  // before that.
   const gate = shellGate(directory, isCrmUser)
   if (gate === 'loading') {
     return (
@@ -54,12 +57,17 @@ export function AppLayout() {
       </div>
     )
   }
-  if (gate === 'denied') return <NotPermittedPage />
+  // Only a signed-in user is sent on: while signing out there is nobody, and the page is
+  // already on its way to the login screen.
+  if (gate === 'denied' && name && pathname !== NOT_PERMITTED) return <Navigate to={NOT_PERMITTED} replace />
+  if (gate === 'denied' || pathname === NOT_PERMITTED) return <NotPermittedPage />
   return <Shell />
 }
 
+const NOT_PERMITTED = '/not-permitted'
+
 function Shell() {
-  const { user } = useSessionUser()
+  const { name: sessionName, user } = useSessionUser()
   const mobile = useMediaQuery('(max-width: 639px)')
   const [storedCollapsed, setCollapsed] = useSidebarCollapsed()
   const collapsed = storedCollapsed && !mobile
@@ -69,8 +77,9 @@ function Shell() {
   const closeNotifications = useCallback(() => setNotificationsOpen(false), [])
 
   const boot = useBootValues()
-  const onboarding = useOnboardingStatus()
   const unread = useUnreadCount()
+  const onboardingUiState = useOnboardingUi()
+  useOnboardingSetUp(mobile)
 
   // Navigating is what closes the drawer — a tap on a link should not also need a tap on
   // the backdrop. The desktop sidebar is unaffected because it is never in drawer state.
@@ -82,7 +91,7 @@ function Shell() {
     mobile,
     role: user.role,
     demoDataCreated: Boolean(boot.data?.demo_data_created),
-    onboardingCompleted: isOnboardingCompleted(onboarding.data, user.role),
+    onboardingCompleted: isFinished(sessionName, onboardingUiState),
   })
 
   const notificationsRow = (
@@ -210,6 +219,9 @@ function Shell() {
         <Outlet />
       </main>
 
+      {mobile ? null : <OnboardingPanel />}
+      <OnboardingDialogs />
+
       {/* A call arrives without anyone clicking, so its panel cannot live on a route. */}
       <CallPanel />
       <ClearDemoDataDialog open={clearDemoOpen} onOpenChange={setClearDemoOpen} />
@@ -228,19 +240,16 @@ function FooterRow({
   onClearDemoData: () => void
   onToggleCollapse: () => void
 }) {
-  // The getting-started banner and Help open Vue's onboarding and help panel; here they open
-  // the welcome checklist, Unit 5's screen (VUE_DIVERGENCES.md 20).
-  if (entry === 'getting-started' || entry === 'help') {
-    const label = entry === 'help' ? 'Help' : 'Getting started'
-    const Icon = entry === 'help' ? CircleHelp : ListChecks
+  if (entry === 'getting-started') return <GettingStartedBanner collapsed={collapsed} />
+  if (entry === 'help') {
     return (
-      <Link to="/welcome" className="block">
+      <button type="button" className="block w-full text-left" onClick={onboardingUi.toggleHelp}>
         <SidebarRow
-          label={label}
+          label="Help"
           collapsed={collapsed}
-          icon={<Icon className="size-4 text-ink-gray-7" />}
+          icon={<CircleHelp className="size-4 text-ink-gray-7" />}
         />
-      </Link>
+      </button>
     )
   }
   if (entry === 'clear-demo-data') {

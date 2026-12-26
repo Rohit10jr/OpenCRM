@@ -6,7 +6,6 @@ import {
   isEmoji,
   isOpenableRoute,
   isManager,
-  onboardingCompleted,
   shellGate,
   sidebarFooter,
   sidebarLinks,
@@ -79,43 +78,6 @@ describe('sidebar entries by role (AppSidebar.vue)', () => {
     ['', false],
   ])('isManager(%s) is %s', (role, expected) => {
     expect(isManager(role)).toBe(expected)
-  })
-})
-
-describe('onboardingCompleted', () => {
-  const ALL = [
-    'setup_your_password',
-    'create_first_lead',
-    'invite_your_team',
-    'convert_lead_to_deal',
-    'create_first_task',
-    'create_first_note',
-    'add_first_comment',
-    'send_first_email',
-    'change_deal_status',
-  ]
-  const stored = (names: string[], flag: 'completed' | 'skipped' = 'completed') => ({
-    frappecrm_onboarding_status: names.map((name) => ({ name, [flag]: true })),
-  })
-
-  it('is not done with no status', () => {
-    expect(onboardingCompleted({}, ADMIN)).toBe(false)
-    expect(onboardingCompleted(undefined, SALES)).toBe(false)
-  })
-
-  it('is done when every step is completed or skipped', () => {
-    expect(onboardingCompleted(stored(ALL), ADMIN)).toBe(true)
-    expect(onboardingCompleted(stored(ALL, 'skipped'), SALES)).toBe(true)
-  })
-
-  it('does not wait on inviting the team for a Sales User, but does for a manager', () => {
-    const withoutInvite = stored(ALL.filter((name) => name !== 'invite_your_team'))
-    expect(onboardingCompleted(withoutInvite, SALES)).toBe(true)
-    expect(onboardingCompleted(withoutInvite, MANAGER)).toBe(false)
-  })
-
-  it('is not done while a step is open', () => {
-    expect(onboardingCompleted(stored(ALL.slice(1)), SALES)).toBe(false)
   })
 })
 

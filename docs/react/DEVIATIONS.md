@@ -590,3 +590,28 @@ the owner).
   `axis_chart` with `swapXY` (horizontal bars, one colour per bar); `FunnelChart` is not used.
 - **Why:** Vue is the reference; the brief described a confirmation Vue does not have.
 - **Status:** Done.
+
+## 28. The checklist's browser steps: the stored value through the shell, the flag for the other groups, and the old `pages` group
+
+- **Date, milestone:** 14 Dec 2026, `react/pages-4`.
+- **Plan said:** the brief: snapshot each user's checklist "through the API" and restore it; the
+  user without a CRM role "created through the API as Administrator"; the old pending `pages`
+  group's steps each replaced or listed as dropped, and the file deleted.
+- **Done:** the seed users' stored value is the column's default (`''`), which the API reads as
+  `{}` but cannot write back (`POST onboarding/status/` always sets the `frappecrm` key). So the
+  group reads and restores the raw value with backend_v2's shell (as entry 6 allows for set-up no
+  route can do) and checks that the API then answers what it answered before. No route sets a
+  password, so the account without a CRM role is made with the shell, as `auth`'s disabled account
+  is, and removed through the API (`DELETE /api/v1/users/<name>/`). Vue opens the getting-started
+  panel on every load until the user has finished, and each record a group makes would tick the
+  seed user's stored checklist; so the harness sets Vue's own "finished" flag
+  (`isOnboardingStepsCompletedfrappecrm<user>`) in every page it opens, and `pages-welcome-errors`
+  switches that off for its own steps (`LIVE_ONBOARDING`). The `shell` group expects Help when that
+  flag is set. Of the old `pages` group, "the welcome screen renders its checklist" is replaced by
+  `pages-welcome-errors`; "the data import screen renders" is dropped: data import is a large
+  missing feature waiting for the owner (PLAN §5), and the screen is still the spike's placeholder,
+  so a "renders" step proves nothing about it.
+- **Why:** the API cannot restore an unset value, and the panel would otherwise cover the right of
+  every screen in the other groups and leave their seed users' checklists changed.
+- **Status:** Done.
+

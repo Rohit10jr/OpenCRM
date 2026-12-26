@@ -7,7 +7,9 @@ import { keys } from '@/api/queryKeys'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/input'
 import { Dialog, DialogContent, Switch } from '@/components/ui/primitives'
+import { useSessionUser } from '@/components/layout/useShellData'
 import { useStatuses } from '@/list/useLookups'
+import { useOnboardingStep } from '@/onboarding/useOnboarding'
 import { convertErrorText, prefillDeal } from './convertToDeal'
 import { FieldLayoutForm } from './FieldLayoutForm'
 import { LinkCombobox } from './LinkCombobox'
@@ -19,8 +21,8 @@ type LayoutTab = { name: string; sections: PanelSection[] }
  * `ConvertToDealModal.vue`: an existing organization and contact, or new ones made from the
  * lead; the deal's mandatory fields (the `Required Fields` layout of CRM Deal, its status drawn
  * as the deal statuses, the rest prefilled from the lead); Convert sends
- * `leads/<name>/convert-to-deal/` and opens the new deal. Not here: the Edit button a manager
- * sees in the title, which opens the layout editor (PLAN.md section 5).
+ * `leads/<name>/convert-to-deal/`, ticks the checklist's convert step and opens the new deal.
+ * Not here: the Edit button a manager sees in the title, which opens the layout editor (PLAN.md section 5).
  */
 export function ConvertToDealModal({
   lead,
@@ -79,6 +81,8 @@ export function ConvertToDealModal({
       })),
     }))
 
+  const tick = useOnboardingStep()
+  const { name: sessionUser } = useSessionUser()
   const convert = useMutation({
     mutationFn: () =>
       call<string>('crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal', {
@@ -92,7 +96,10 @@ export function ConvertToDealModal({
       queryClient.invalidateQueries({ queryKey: keys.list.doctype('CRM Deal') })
       queryClient.invalidateQueries({ queryKey: keys.doc.one('CRM Lead', String(lead.name)) })
       onOpenChange(false)
-      if (dealId) navigate({ to: '/deals/$dealId', params: { dealId: String(dealId) } })
+      if (!dealId) return
+      // The deal is remembered for the checklist's steps that open "your first deal".
+      tick('convert_lead_to_deal', () => localStorage.setItem(`firstDeal${sessionUser}`, String(dealId)))
+      navigate({ to: '/deals/$dealId', params: { dealId: String(dealId) } })
     },
     onError: (failure) => setError(convertErrorText(failure)),
   })

@@ -295,6 +295,40 @@ const dashboardRoute = createRoute({
   component: LazyDashboard,
 })
 
+/**
+ * `router.js`'s aliases: `/leads`, `/deals` and the rest are each list's own route with no view
+ * type, which the guard sends on to the list's default view.
+ */
+const listAliasRoutes = (
+  [
+    ['/leads', '/leads/view'],
+    ['/deals', '/deals/view'],
+    ['/contacts', '/contacts/view'],
+    ['/organizations', '/organizations/view'],
+    ['/notes', '/notes/view'],
+    ['/tasks', '/tasks/view'],
+    ['/call-logs', '/call-logs/view'],
+  ] as const
+).map(([path, to]) =>
+  createRoute({
+    getParentRoute: () => authedRoute,
+    path,
+    beforeLoad: ({ location }) => {
+      throw redirect({ to, search: location.search, replace: true })
+    },
+  }),
+)
+
+/**
+ * `router.js`'s catch-all (`/:invalidpath(.*)*`, `Invalid Page`): an address no route matches
+ * draws `InvalidPage` inside the layout, after the sign-in check, as Vue does.
+ */
+const invalidPageRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '$',
+  component: InvalidPage,
+})
+
 const listScreenRoutes = [
   ...listRoutes('/deals/view', DealsPage),
   ...listRoutes('/leads/view', LeadsPage),
@@ -327,6 +361,8 @@ const routeTree = rootRoute.addChildren([
     dataImportDetailRoute,
     settingsRoute.addChildren(settingsChildren),
     ...listScreenRoutes,
+    ...listAliasRoutes,
+    invalidPageRoute,
   ]),
 ])
 
