@@ -344,7 +344,7 @@ export async function run(ctx) {
       await shot(page, 'deal-record')
     })
 
-    await step('text, Select, Link (searched), Currency, Percent and Date fields save and survive a reload', async () => {
+    await step('text, Select, Link (searched), Currency (shown formatted), Percent and Date fields save and survive a reload', async () => {
       await openDeal(deals.work)
       const path = `/api/v1/deals/${deals.work}/`
       const website = `zz-verify-deal-${user.key}.example.org`
@@ -377,8 +377,8 @@ export async function run(ctx) {
         website: await inputValue('website'),
         no_of_employees: await page.$eval('[data-field="no_of_employees"] select', (el) => el.value),
         territory: await page.$eval('[data-field="territory"] button', (el) => el.innerText.trim()),
-        annual_revenue: Number(await inputValue('annual_revenue')),
-        probability: Number(await inputValue('probability')),
+        annual_revenue: await inputValue('annual_revenue'),
+        probability: await inputValue('probability'),
         closed_date: await inputValue('closed_date'),
       }
       const expected = {
@@ -389,9 +389,12 @@ export async function run(ctx) {
         probability: 35,
         closed_date: '2027-01-15',
       }
+      // Shown as `SidePanelLayout.vue`'s `FormattedInput` shows them (seed: USD, `#,###.##`,
+      // float precision 3).
+      const formatted = { annual_revenue: '$ 125,000.00', probability: '35.000%' }
       for (const [field, value] of Object.entries(expected)) {
         const fromApi = typeof value === 'number' ? Number(deal[field]) : deal[field]
-        if (fromApi !== value || shown[field] !== value) {
+        if (fromApi !== value || shown[field] !== (formatted[field] ?? value)) {
           throw new Error(`${field}: API ${JSON.stringify(deal[field])}, shown ${JSON.stringify(shown[field])}`)
         }
       }

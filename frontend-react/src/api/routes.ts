@@ -222,6 +222,16 @@ export const ROUTES = {
     nameFrom: 'name',
     on: DOCUMENTS,
   },
+  /**
+   * `frappe.client.get_value`: one record's fields by filters. Called for the probability of a
+   * deal status, which the deal follows (`record/forecasting.ts`).
+   */
+  'frappe.client.get_value': {
+    method: 'GET',
+    route: '/api/v1/<resource>/value/',
+    resourceFrom: 'doctype',
+    on: ['CRM Deal Status'],
+  },
   'frappe.client.insert': {
     method: 'POST',
     route: '/api/v1/<resource>/',

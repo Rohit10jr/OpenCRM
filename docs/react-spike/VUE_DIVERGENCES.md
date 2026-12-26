@@ -724,7 +724,8 @@ Vue: `pages/Deal.vue`, `components/SLASection.vue`.
   the New menu's other entries, the emoji picker, the rarer side-panel controls, the
   unsaved-changes warning.
 * The side panel's width cannot be dragged (`Resizer`).
-* The products table and the probability that follows the status (`react/records-4`).
+* The products table and the probability that follows the status: built in `react/records-4`
+  (46, 47).
 * The "Customer Created" toast Vue shows on an ERPNext event: ERPNext is not built (PE-83).
 * The contact and organization screens' Delete through the linked-documents dialog: built in
   `react/records-3` (44, 45).
@@ -770,3 +771,55 @@ Vue: `pages/Deal.vue`, `components/SLASection.vue`.
   `FileUploader` reports a percentage.
 
 **Us:** *Gap.* Sizes are in the `react/records-3` report.
+
+## 46. The products table and the probability: built in, and where they differ
+
+**Where:** `frontend-react/src/record/products.ts`, `forecasting.ts`, `Grid.tsx`, `DataTab.tsx`,
+`RecordScreen.tsx`; Vue: `components/Controls/Grid.vue`, `GridRowModal.vue`,
+`Activities/DataFields.vue`, `data/document.js` (the form-script hooks), and the two shipped
+scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_script_body`,
+`forecasting_script`).
+
+* **No stored form script runs in React** (PLAN.md section 6). What the two shipped ones do is
+  built in: the products arithmetic on a lead and a deal (a row's amount, discount amount and net
+  amount; the record's total and net total) and, on a deal, the probability set from the new
+  status. Any other script stored in CRM Form Script, and any change an administrator makes to
+  these two, does nothing in React; disabling the Forecasting Script stops Vue's probability from
+  following the status, not React's.
+* **A row with a discount and a zero amount** (quantity or rate 0) shows a net amount of 0 at once.
+  The script leaves the row's old net amount there until the save; backend_v2 then stores 0,
+  which React shows from the start.
+* **The totals after a saved record is opened again** are numbers. Vue's script adds the rows'
+  amounts as backend_v2 sends them, strings, so its total after a change on a reloaded record is
+  the strings run together; React reads them as numbers.
+* **The totals are sent to six decimals.** Vue sends the script's floats (52.47375000000001),
+  which backend_v2 refuses ("Ensure that there are no more than 6 decimal places"); React sends
+  what the server would store.
+* **A row is dragged by its number** (a grip shows there on hover), not by any part of the row:
+  the row's cells are inputs.
+* **Choosing a product** fills neither Product Name nor Rate. The script asks for them
+  (`get_product_rate_details`), which backend_v2 does not serve, so in Vue the call fails and
+  nothing is filled either; React does not make the call. Both are typed (Rate in its cell,
+  Product Name in Editing Row).
+* **A contact's or organization's subtitle** (company, website) ends in an ellipsis when it is
+  too long; Vue's is cut at the pane's edge.
+
+**Us:** *Diverge, small* (`react/records-4`).
+
+## 47. What the products table does not have yet
+
+**Where:** `frontend-react/src/record/Grid.tsx`; Vue: `components/Controls/Grid.vue`,
+`GridFieldsEditorModal.vue`, `GridRowFieldsModal.vue`, `GridRowModal.vue`, `stores/meta.js`.
+
+* Edit Grid Fields (the column editor) and Editing Row's Edit Fields Layout: layout editors
+  (PLAN.md section 5). With them, the columns a user chose (`user_settings` `GridView`), which
+  nobody can set without the editor.
+* A form script's field overrides on a grid (`fieldPropertyOverrides`): React runs no scripts.
+* In Editing Row a Currency shows the system's currency, not the deal's (`parentDoc`); the stock
+  deal and the seed have none set, so both read USD.
+* The rarer cell types (Time, Date, Datetime, Text, Select, Password, Duration, Rating, Button,
+  Attach, HTML, Geolocation, Text Editor, Autocomplete): neither products nor any other stock
+  child table has them as a column.
+
+**Us:** *Gap.* Sizes are in the `react/records-4` report.
+

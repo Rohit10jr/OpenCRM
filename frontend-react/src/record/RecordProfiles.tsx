@@ -26,7 +26,7 @@ import { anyCallIntegration, imageFileError, safeWebsiteUrl } from './recordStat
  * (`files/upload/`), and private, its default (`private: true`, folder Home). Answers the file's
  * address.
  */
-async function uploadImage(file: File): Promise<string> {
+export async function uploadImage(file: File): Promise<string> {
   const form = new FormData()
   form.append('file', file, file.name)
   form.append('is_private', '1')
@@ -141,7 +141,7 @@ export function ContactProfile({
 
   return (
     <div className="flex flex-col items-start justify-start gap-4 border-b border-outline-gray-1 p-5" data-testid="record-profile">
-      <div className="flex min-w-0 items-center gap-4">
+      <div className="flex w-full min-w-0 items-center gap-4">
         <ProfileImage image={String(doc.image ?? '')} label={fullName} onImage={onImage} onError={setError} />
         <div className="flex min-w-0 flex-col gap-2 truncate text-ink-gray-9">
           <div className="truncate text-3xl font-medium" data-testid="record-title">
@@ -150,7 +150,7 @@ export function ContactProfile({
           </div>
           {doc.company_name ? (
             <div className="flex items-center gap-1.5 text-base text-ink-gray-8" data-testid="record-subtitle">
-              {String(doc.company_name)}
+              <span className="truncate">{String(doc.company_name)}</span>
             </div>
           ) : null}
           <ErrorMessage message={error} />
@@ -195,7 +195,7 @@ export function OrganizationProfile({
 
   return (
     <div className="flex flex-col items-start justify-start gap-4 border-b border-outline-gray-1 p-5" data-testid="record-profile">
-      <div className="flex min-w-0 items-center gap-4">
+      <div className="flex w-full min-w-0 items-center gap-4">
         <ProfileImage
           image={String(doc.organization_logo ?? '')}
           label={String(doc.organization_name ?? name)}
@@ -208,8 +208,8 @@ export function OrganizationProfile({
           </div>
           {site ? (
             <div className="flex items-center gap-1.5 text-base text-ink-gray-8" data-testid="record-subtitle">
-              <Globe className="size-4" />
-              <span>{website(site)}</span>
+              <Globe className="size-4 shrink-0" />
+              <span className="truncate">{website(site)}</span>
             </div>
           ) : null}
           <ErrorMessage message={error} />
