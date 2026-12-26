@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 26 Dec 2026, after `react/dates-1`. **Every unit written out in the plan, 0 to 9, is built and open as 40 stacked pull requests; a 41st, `react/dates-1`, answers the one finding of the outside review (Codex, 25 Dec) that was still present. Nothing is merged.**
+Rewritten after every milestone. Last update: 26 Dec 2026, after `react/dates-1`. **Every unit written out in the plan, 0 to 9, is built and open as 40 stacked pull requests; a 41st, `react/dates-1`, answers the one finding of the outside review (Codex, 25 Dec) that was still present. Merged on your word, 26 Dec 2026: the first 23 (#177 to #200) into `react-on-v2`, each with a merge commit. #201 to #220 are open, #201 now based on `react-on-v2`.**
 
 **The outside review (Codex, 25 Dec 2026)** read all 40 pull requests: 17 passed, 23 had
 findings, none rated high. Each finding is a real fault of the pull request it names; all but
@@ -268,12 +268,12 @@ whether to hide them.
 | 1 | #177 `react/setup-1` | `react-on-v2` | Unit 0: dev proxy to `backend_v2`, CI for `frontend-react/`, the browser script on `backend_v2` | open, CI green |
 | 2 | #178 `react/transport-1` | `react/setup-1` | Unit 1: the route table, the client and record calls on `/api/v1/`, the address check, sign-in, refresh, sign-out, the private-file cookie | open, CI green |
 | 3 | #179 `react/transport-2` | `react/transport-1` | Unit 1: forgot, reset, set and change password; accepting an invitation; `/crm/…` links | open, CI green |
-| 4 | #180 `react/transport-3` | `react/transport-2` | Unit 1: the shell (sidebar, user menu, landing page, users directory), and the unit review's fixes | open |
-| 5 | #181 `react/lists-1` | `react/transport-3` | Unit 2: the Leads list (rows, cells, filter, sort, quick filters, columns, paging, Create Lead) | open |
-| 6 | #182 `react/lists-2` | `react/lists-1` | Unit 2: Deals, Contacts, Organizations, Tasks, Notes (cards) and Call Logs, and creating from each; columns sized as frappe-ui's | open |
-| 7 | #183 `react/lists-3` | `react/lists-2` | Unit 2: saved views in Vue's breadcrumb dropdown (create, edit, duplicate, pin, public, default, delete), Group By, a list's settings kept per user | open |
-| 8 | #184 `react/lists-4` | `react/lists-3` | Unit 2: kanban on Leads, Deals and Tasks (board, drag between columns, reorder, column colour, delete and add back, settings) | open |
-| 9 | #185 `react/lists-5` | `react/lists-4` | Unit 2: row selection and bulk actions (edit, delete with linked documents, assign, clear assignment, convert), export, and the unit review's fixes | open |
+| 4 | #180 `react/transport-3` | `react/transport-2` | Unit 1: the shell (sidebar, user menu, landing page, users directory), and the unit review's fixes | merged 26 Dec 2026 |
+| 5 | #181 `react/lists-1` | `react/transport-3` | Unit 2: the Leads list (rows, cells, filter, sort, quick filters, columns, paging, Create Lead) | merged 26 Dec 2026 |
+| 6 | #182 `react/lists-2` | `react/lists-1` | Unit 2: Deals, Contacts, Organizations, Tasks, Notes (cards) and Call Logs, and creating from each; columns sized as frappe-ui's | merged 26 Dec 2026 |
+| 7 | #183 `react/lists-3` | `react/lists-2` | Unit 2: saved views in Vue's breadcrumb dropdown (create, edit, duplicate, pin, public, default, delete), Group By, a list's settings kept per user | merged 26 Dec 2026 |
+| 8 | #184 `react/lists-4` | `react/lists-3` | Unit 2: kanban on Leads, Deals and Tasks (board, drag between columns, reorder, column colour, delete and add back, settings) | merged 26 Dec 2026 |
+| 9 | #185 `react/lists-5` | `react/lists-4` | Unit 2: row selection and bulk actions (edit, delete with linked documents, assign, clear assignment, convert), export, and the unit review's fixes | merged 26 Dec 2026 |
 | 10 | #186 `react/records-1` | `react/lists-5` | Unit 3: the Lead record (loading, not found, not permitted; side panel saving; Assign To, status, Convert to Deal; timeline; comments with mentions; delete through linked documents) | open, CI green |
 | 11 | #187 `react/records-2` | `react/records-1` | Unit 3: the Deal record (side panel, status with the lost reason, the deal's contacts, organization, the SLA section on deals and leads, delete with unlinking linked documents) | open, CI green |
 | 12 | #188 `react/records-3` | `react/records-2` | Unit 3: the Contact and Organization records (profile head with image or logo, a contact's emails and phone numbers, the Deals and Contacts tabs, the Address form, renaming an organization, delete) | open, CI green |
@@ -286,8 +286,8 @@ whether to hide them.
 | 19 | #196 `react/activities-5` | `react/activities-4` | Unit 4: the unit review's fixes | open, CI green |
 | 20 | #197 `react/pages-1` | `react/activities-5` | Unit 5: the Tasks, Notes and Call Logs pages (a row or card opens its dialog, `?open=` links, Call Details with Create Lead), and a fix for switching a list to kanban through the view picker | open, CI green |
 | 21 | #198 `react/pages-2` | `react/pages-1` | Unit 5: notifications (Vue's panel beside the sidebar, the page on a narrow screen, the unread count, opening one on its tab and entry, mark all as read) | open, CI green |
-| 22 | #199 `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | open |
-| 23 | #200 `react/pages-4` | `react/pages-3` | Unit 5: the getting-started checklist and Help (Vue's panel, banner and help centre), Vue's Invalid Page inside the shell, `/not-permitted`, the `/leads`-style addresses, `/welcome` as Vue's page | open |
+| 22 | #199 `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | merged 26 Dec 2026 |
+| 23 | #200 `react/pages-4` | `react/pages-3` | Unit 5: the getting-started checklist and Help (Vue's panel, banner and help centre), Vue's Invalid Page inside the shell, `/not-permitted`, the `/leads`-style addresses, `/welcome` as Vue's page | merged 26 Dec 2026 |
 | 24 | #201 `react/pages-5` | `react/pages-4` | Unit 5's review fixes: Mark all as read shows at once and reads the list once; a record name in an address is always its own record type's route; the dashboard's Refresh follows the filters shown | open |
 | 25 | #202 `react/settings-1` | `react/pages-5` | Unit 6: the settings menu by role as Vue's, `/settings`, a hidden page's address goes to the user's first page, ERPNext removed; General, Dashboard (new), Brand with uploads, Home Actions as the user menu's rows | open |
 | 26 | #203 `react/settings-2` | `react/settings-1` | Unit 6: Profile as Vue's (the name on one line, Emails & Signature, the password row), Preferences (language and time zone), Defaults (System Settings); the signature no longer copies the composer's wrapped signature into the user's own | open |
