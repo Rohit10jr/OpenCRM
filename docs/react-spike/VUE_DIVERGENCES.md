@@ -1714,3 +1714,15 @@ CRM" link stays: it names the project this one is ported from and leads to it. `
 onboarding code is the key `backend_v2` stores the checklist under, not a name a user sees.
 
 **Us:** *Diverge, small* (`react/rename-1`).
+
+## 79. Two tabs that refresh their sign-in at the same time both stay signed in
+
+**Where:** `frontend-react/src/auth/tokens.ts` (`refreshAccessToken`); Vue: `frontend/src/auth/tokens.js`.
+
+The tabs of one browser share the stored tokens, and `backend_v2` accepts a refresh token once. In
+Vue, when the access tokens of two open tabs expire together, the tab that asks second is refused
+and both tabs end at the sign-in page. React refreshes in one tab at a time (a Web Lock, where the
+browser has them: https and localhost) and a tab that finds another has already refreshed carries on
+with the stored tokens. A refresh refused for any other reason still goes to the sign-in page.
+
+**Us:** *Diverge, small* (`react/review-fixes-1`; docs/react/REVIEW_2.md, 1.1).
