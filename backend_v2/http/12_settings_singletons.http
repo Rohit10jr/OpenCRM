@@ -1,0 +1,429 @@
+# 12 - the settings singletons and the lock checks on them. Not integration behaviour:
+# whether a Sales User can read or rewrite the rows that hold credentials, whether a
+# secret ever appears in any response, and whether frappe.client.get_single_value - a
+# second door to the same rows - applies the same rule.
+#
+#   FCRM Settings         everyone reads, managers write; access_key managers-only (bug #20)
+#   CRM Twilio Settings   managers only; api_secret / auth_token never on the wire, encrypted
+#   CRM Exotel Settings   managers only; api_token never on the wire; webhook_verify_token
+#                         restricted (plaintext at rest, a recorded gap)
+#   ERPNext CRM Settings  managers only; api_secret never on the wire
+#
+# Expectations from specs/SECURITY_MODEL.md and the doctype JSON permission tables
+# upstream. The three telephony/ERPNext rows do not exist in the demo database; the file
+# creates them as Administrator and deletes them at the end.
+
+@host = http://localhost:8001
+@admin = Administrator
+@admin_pwd = {{$dotenv ADMIN_PWD}}
+@sales = ada@example.com
+@sales_pwd = {{$dotenv SALES_PWD}}
+@manager = grace@example.com
+@manager_pwd = {{$dotenv MANAGER_PWD}}
+@fcrm = {{host}}/api/resource/FCRM%20Settings
+@twilio = {{host}}/api/resource/CRM%20Twilio%20Settings
+@exotel = {{host}}/api/resource/CRM%20Exotel%20Settings
+@erp = {{host}}/api/resource/ERPNext%20CRM%20Settings
+@gsv = {{host}}/api/method/frappe.client.get_single_value
+
+### 0.1 login as Administrator -> 200
+# @name login
+POST {{host}}/api/v1/auth/login/
+Content-Type: application/json
+
+{"usr": "{{admin}}", "pwd": "{{admin_pwd}}"}
+
+###
+@token = {{login.response.body.$.message.access}}
+
+### 0.2 login as the Sales Manager -> 200
+# @name mlogin
+POST {{host}}/api/v1/auth/login/
+Content-Type: application/json
+
+{"usr": "{{manager}}", "pwd": "{{manager_pwd}}"}
+
+###
+@mtoken = {{mlogin.response.body.$.message.access}}
+
+### 0.3 login as the Sales User -> 200
+# @name slogin
+POST {{host}}/api/v1/auth/login/
+Content-Type: application/json
+
+{"usr": "{{sales}}", "pwd": "{{sales_pwd}}"}
+
+###
+@stoken = {{slogin.response.body.$.message.access}}
+
+# ---- cleanup first: rows an earlier run may have left -------------------------------------------
+
+### 0.4 -> 200
+# @cleanup
+# @name old_tw
+# @retired PE-11: a settings record has no list route; no other block covers it
+
+### 0.5 -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+# @cleanup
+DELETE {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{token}}
+
+### 0.6 -> 200
+# @cleanup
+# @name old_ex
+# @retired PE-11: a settings record has no list route; no other block covers it
+
+### 0.7 -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+# @cleanup
+DELETE {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{token}}
+
+### 0.8 -> 200
+# @cleanup
+# @name old_erp
+# @not-served PE-83: ERPNext CRM Settings is not built
+
+### 0.9 -> 200|404
+# @cleanup
+# @not-served PE-83: ERPNext CRM Settings is not built
+
+### 0.10 FCRM access_key cleared -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @cleanup
+PATCH {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"access_key": ""}
+
+# ---- FCRM Settings: read for all, write for managers, one restricted field --------------------------
+
+### 1.1 a Sales User reads the settings (the timeline needs them on every screen) -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# expectation from the old code, not the old file's database: the settings row is named after its doctype, FCRM Settings (backend/crm_app/models/telephony.py:58-63)
+# @expect $.message.name == FCRM Settings
+# @expect $.message.enable_forecasting exists
+# @expect $.message.currency exists
+GET {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{stoken}}
+
+### 1.2 ...but access_key is not in her response (RESTRICTED_FIELDS, stricter than upstream: bug #20)
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.access_key absent
+GET {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{stoken}}
+
+### 1.3 nor in a list with fields=["*"]
+# @expect $.data[0].access_key absent
+# @expect $.data[0].brand_name exists
+# @retired PE-11: a settings record has no list route; covered by 1.2
+
+### 1.4 naming it explicitly -> 417 "not readable"
+# @expect $.message contains not readable
+# @retired PE-11: a settings record has no list route; covered by 1.11
+
+### 1.5 filtering on it -> 400 (a filter would turn the row count into an oracle)
+# @expect $.message contains Cannot filter
+# @retired PE-11: a settings record has no list route; no other block covers it
+
+### 1.6 she may not write it -> 403
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.exc_type == PermissionError
+PATCH {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{stoken}}
+Content-Type: application/json
+
+{"brand_name": "ZZ hijacked"}
+
+### 1.7 a Sales Manager may -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.brand_name == ZZ Brand
+PATCH {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{mtoken}}
+Content-Type: application/json
+
+{"brand_name": "ZZ Brand"}
+
+### 1.8 and sees access_key -> present
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.access_key exists
+GET {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{mtoken}}
+
+### 1.9 Administrator sets the FX key -> 200, and reads it back
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.access_key == ZZ-fx-key
+PATCH {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"access_key": "ZZ-fx-key"}
+
+### 1.10 get_single_value, the second door: a public field for a Sales User -> 200
+# @expect $.message == ZZ Brand
+GET {{host}}/api/v1/crm-settings/value/?field=brand_name
+Authorization: Bearer {{stoken}}
+
+### 1.11 the restricted field through the same door -> 403 (this was open before the phase-7 review)
+# @expect $.exc_type == PermissionError
+# @expect $.message contains not readable
+GET {{host}}/api/v1/crm-settings/value/?field=access_key
+Authorization: Bearer {{stoken}}
+
+### 1.12 ...and for a manager -> the value
+# @expect $.message == ZZ-fx-key
+GET {{host}}/api/v1/crm-settings/value/?field=access_key
+Authorization: Bearer {{mtoken}}
+
+### 1.13 get_single_value on a doctype that is not a singleton -> 417
+# @expect $.message contains not a single DocType
+# @not-served PE-54: get_single_value of a doctype that is not a settings record has no REST route
+
+### 1.14 a Sales User may not create a second settings row -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+POST {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{stoken}}
+Content-Type: application/json
+
+{"brand_name": "ZZ second"}
+
+### 1.15 nor delete the row -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+DELETE {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{stoken}}
+
+### 1.16 restore brand and key -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
+PATCH {{host}}/api/v1/crm-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"brand_name": "", "access_key": ""}
+
+# ---- CRM Twilio Settings: managers only, secrets never on the wire ---------------------------------
+
+### 2.1 a Sales User may not create it -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+POST {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{stoken}}
+Content-Type: application/json
+
+{"enabled": 0, "account_sid": "ZZ-sid"}
+
+### 2.2 Administrator creates it -> 405; the two secrets are absent from the response
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+# @name tw_req
+POST {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"enabled": 0, "account_sid": "ZZ-sid", "api_key": "ZZ-key", "api_secret": "ZZ-secret", "auth_token": "ZZ-token", "twiml_sid": "ZZ-twiml", "app_name": "ZZ app"}
+
+### 2.2a its one row exists already: a PATCH writes the values -> 200
+# @expect $.message.account_sid == ZZ-sid
+# @expect $.message.api_key == ZZ-key
+# @expect $.message.api_secret absent
+# @expect $.message.auth_token absent
+PATCH {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"enabled": 0, "account_sid": "ZZ-sid", "api_key": "ZZ-key", "twiml_sid": "ZZ-twiml", "app_name": "ZZ app"}
+
+###
+@tw = {{tw_req.response.body.$.data.name}}
+
+### 2.3 a Sales User's list is empty, not merely filtered -> 0 rows
+# @expect $.data count 0
+# @retired PE-11: a settings record has no list route; no other block covers it
+
+### 2.4 reading it directly -> 403
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.exc_type == PermissionError
+GET {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{stoken}}
+
+### 2.5 a Sales Manager reads it, restricted fields included, secrets excluded
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.api_key == ZZ-key
+# @expect $.message.twiml_sid == ZZ-twiml
+# @expect $.message.api_secret absent
+# @expect $.message.auth_token absent
+GET {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{mtoken}}
+
+### 2.6 even Administrator never gets a secret back -> absent
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.api_secret absent
+# @expect $.message.auth_token absent
+GET {{host}}/api/v1/twilio-settings/?fields=["*"]
+Authorization: Bearer {{token}}
+
+### 2.7 naming a secret in fields= -> 417, for anyone
+# @expect $.message contains not readable
+# @retired PE-11: a settings record has no list route; no other block covers it
+
+### 2.8 filtering on a secret -> 400, for anyone (this is how a real SMTP password was once recovered)
+# @expect $.message contains Cannot filter
+# @retired PE-11: a settings record has no list route; no other block covers it
+
+### 2.9 ordering by a secret -> 417
+# @expect $.message contains Cannot order by
+# @retired PE-11: a settings record has no list route; no other block covers it
+
+### 2.10 get_single_value for a Sales User -> 403 before it even looks at the field
+# @expect $.exc_type == PermissionError
+GET {{host}}/api/v1/twilio-settings/value/?field=account_sid
+Authorization: Bearer {{stoken}}
+
+### 2.11 get_single_value on a secret, as Administrator -> 403 "not readable"
+# @expect $.message contains not readable
+GET {{host}}/api/v1/twilio-settings/value/?field=api_secret
+Authorization: Bearer {{token}}
+
+### 2.12 get_single_value on a restricted field, as a manager -> the value
+# @expect $.message == ZZ-key
+GET {{host}}/api/v1/twilio-settings/value/?field=api_key
+Authorization: Bearer {{mtoken}}
+
+### 2.13 a Sales User may not rewrite it -> 403 (set_value shares _get_checked)
+# @expect $.exc_type == PermissionError
+PATCH {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{stoken}}
+Content-Type: application/json
+
+{"account_sid": "stolen"}
+
+### 2.14 nor delete it -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+DELETE {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{stoken}}
+
+### 2.15 a manager may edit it -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.app_name == ZZ app 2
+PATCH {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{mtoken}}
+Content-Type: application/json
+
+{"app_name": "ZZ app 2"}
+
+# ---- CRM Exotel Settings and ERPNext CRM Settings: the same shape -------------------------------------
+
+### 3.1 Exotel: Administrator creates it -> 405, api_token absent
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+# @name ex_req
+POST {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"enabled": 0, "account_sid": "ZZ-ex-sid", "api_key": "ZZ-ex-key", "api_token": "ZZ-ex-token", "subdomain": "zz", "webhook_verify_token": "ZZ-verify"}
+
+### 3.1a its one row exists already: a PATCH writes the values -> 200
+# @expect $.message.api_token absent
+# @expect $.message.webhook_verify_token == ZZ-verify
+PATCH {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"enabled": 0, "account_sid": "ZZ-ex-sid", "api_key": "ZZ-ex-key", "subdomain": "zz", "webhook_verify_token": "ZZ-verify"}
+
+###
+@ex = {{ex_req.response.body.$.data.name}}
+
+### 3.2 a Sales User cannot read the webhook secret through get_single_value -> 403
+# (open before the phase-7 review: this token is the entire authentication on a public webhook)
+# @expect $.exc_type == PermissionError
+GET {{host}}/api/v1/exotel-settings/value/?field=webhook_verify_token
+Authorization: Bearer {{stoken}}
+
+### 3.3 nor read the row -> 403
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.exc_type == PermissionError
+GET {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{stoken}}
+
+### 3.4 the api_token is never served, even to Administrator
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.api_token absent
+GET {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{token}}
+
+### 3.5 ERPNext: Administrator creates it -> 201, api_secret absent
+# @name erp_req
+# @expect $.data.api_secret absent
+# @expect $.data.api_key == ZZ-erp-key
+# @not-served PE-83: ERPNext CRM Settings is not built
+
+###
+@erp_name = {{erp_req.response.body.$.data.name}}
+
+### 3.6 a Sales User's list of ERPNext settings is empty -> 0
+# @expect $.data count 0
+# @not-served PE-83: ERPNext CRM Settings is not built
+
+### 3.7 nor may she read the site URL through get_single_value -> 403
+# @expect $.exc_type == PermissionError
+# @not-served PE-83: ERPNext CRM Settings is not built
+
+### 3.8 Lead Sync Source (Meta page tokens) is manager-only too: a Sales User may not create one -> 403
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.exc_type == PermissionError
+POST {{host}}/api/v1/lead-sync-sources/
+Authorization: Bearer {{stoken}}
+Content-Type: application/json
+
+{"source_name": "ZZ fb", "access_token": "ZZ-page-token"}
+
+### 3.9 ...and lists nothing -> 0
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message count 0
+GET {{host}}/api/v1/lead-sync-sources/?fields=["name"]
+Authorization: Bearer {{stoken}}
+
+# ---- teardown ------------------------------------------------------------------------------------------
+
+### 4.1 delete the Twilio row -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+DELETE {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{token}}
+
+### 4.1a the Twilio values are blanked instead -> 200
+# @expect $.message.account_sid excludes ZZ
+PATCH {{host}}/api/v1/twilio-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"account_sid": "", "api_key": "", "twiml_sid": "", "app_name": ""}
+
+### 4.2 delete the Exotel row -> 405
+# @negative
+# @expect $.exc_type == MethodNotAllowed
+DELETE {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{token}}
+
+### 4.2a the Exotel values are blanked instead -> 200
+# @expect $.message.webhook_verify_token excludes ZZ
+PATCH {{host}}/api/v1/exotel-settings/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"account_sid": "", "api_key": "", "subdomain": "", "webhook_verify_token": ""}
+
+### 4.3 delete the ERPNext row -> 200
+# @not-served PE-83: ERPNext CRM Settings is not built
+
+### 4.4 nothing left behind -> 200, empty
+# @expect $.data count 0
+# @retired PE-11: a settings record has no list route; no other block covers it

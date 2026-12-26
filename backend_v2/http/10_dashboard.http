@@ -1,0 +1,259 @@
+# 10 - the dashboard: reset_to_default (System Manager only), get_dashboard (the layout
+# with a data payload per tile, current month by default, a Sales User scoped to
+# themselves), get_chart by name, and the CRM Dashboard row the layout lives in.
+#
+# Expectations from crm/api/dashboard.py (main): reset_to_default 19-23, get_dashboard
+# 25-61, get_chart 64-88 ({"error": "Invalid chart name"} for an unknown name, a dict
+# rather than a raise so one tile fails instead of the page), and the chart builders'
+# shapes. The port declares which charts it did not build (UNPORTED_CHARTS).
+#
+# The file resets the Manager Dashboard to the default layout first and last, so a
+# layout you have customised by hand will be lost by running it.
+
+@host = http://localhost:8001
+@admin = Administrator
+@admin_pwd = {{$dotenv ADMIN_PWD}}
+@sales = ada@example.com
+@sales_pwd = {{$dotenv SALES_PWD}}
+@manager = grace@example.com
+@manager_pwd = {{$dotenv MANAGER_PWD}}
+@dash = crm.api.dashboard
+
+### 0.1 login as Administrator -> 200
+# @name login
+POST {{host}}/api/v1/auth/login/
+Content-Type: application/json
+
+{"usr": "{{admin}}", "pwd": "{{admin_pwd}}"}
+
+###
+@token = {{login.response.body.$.message.access}}
+
+### 0.2 login as the Sales Manager -> 200
+# @name mlogin
+POST {{host}}/api/v1/auth/login/
+Content-Type: application/json
+
+{"usr": "{{manager}}", "pwd": "{{manager_pwd}}"}
+
+###
+@mtoken = {{mlogin.response.body.$.message.access}}
+
+### 0.3 login as the Sales User -> 200
+# @name slogin
+POST {{host}}/api/v1/auth/login/
+Content-Type: application/json
+
+{"usr": "{{sales}}", "pwd": "{{sales_pwd}}"}
+
+###
+@stoken = {{slogin.response.body.$.message.access}}
+
+# ---- the layout -------------------------------------------------------------------------
+
+### 1.1 reset_to_default as a System Manager -> 200, the default layout as a JSON string
+# @expect $.message contains total_leads
+# @expect $.message contains deals_by_stage_donut
+POST {{host}}/api/v1/dashboard/reset-to-default/
+Authorization: Bearer {{token}}
+
+### 1.2 a Sales Manager may not reset it -> 403 "Not permitted" (frappe.only_for("System Manager"))
+# expectation under an approved parity exception: PE-66: upstream only_for's sentence for System Manager (version-15 frappe/__init__.py:947-969, called from crm/api/dashboard.py:21); backend/ answered Not permitted
+# @expect $.exc_type == PermissionError
+# @expect $.message == This action is only allowed for <strong>System Manager</strong>
+POST {{host}}/api/v1/dashboard/reset-to-default/
+Authorization: Bearer {{mtoken}}
+
+### 1.3 nor a Sales User -> 403
+# @expect $.exc_type == PermissionError
+POST {{host}}/api/v1/dashboard/reset-to-default/
+Authorization: Bearer {{stoken}}
+
+### 1.4 get_dashboard -> upstream's seventeen default tiles, each placed on the grid and filled in
+# (FINDINGS.md 41: the grid needs `layout`, and DashboardItem.vue draws number_chart,
+# axis_chart, donut_chart and spacer only; the spacer is the one tile with no data)
+# @expect $.message count 17
+# @expect $.message[0].name == total_leads
+# @expect $.message[0].type == number_chart
+# @expect $.message[0].layout.i == total_leads
+# @expect $.message[0].data.title == Total leads
+# @expect $.message[0].data.value exists
+# @expect $.message[0].data.delta exists
+# @expect $.message[7].type == spacer
+# @expect $.message[7].data == null
+# @expect $.message[11].name == deals_by_stage_donut
+# @expect $.message[11].data.categoryColumn == stage
+# @expect $.message[16].type == axis_chart
+GET {{host}}/api/v1/dashboard/
+Authorization: Bearer {{token}}
+
+### 1.5 an explicit range covering the demo data -> a non-zero lead count
+# @expect $.message[0].data.value != 0
+GET {{host}}/api/v1/dashboard/?from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 1.6 a Sales User gets the dashboard scoped to herself (dashboard.py:36-40) -> 200
+# @expect $.message count 17
+# @expect $.message[0].data.value exists
+GET {{host}}/api/v1/dashboard/?from_date=2026-01-01&to_date=2026-12-31&user={{manager}}
+Authorization: Bearer {{stoken}}
+
+### 1.7 a manager may scope it to anyone -> 200
+# @expect $.message count 17
+GET {{host}}/api/v1/dashboard/?from_date=2026-01-01&to_date=2026-12-31&user={{sales}}
+Authorization: Bearer {{mtoken}}
+
+### 1.8 the row behind it: CRM Dashboard "Manager Dashboard", named by its title
+# @resource-envelope {"data"}/201 -> {"message"}/200
+# @expect $.message.name == Manager Dashboard
+# @expect $.message.layout contains total_leads
+GET {{host}}/api/v1/dashboards/Manager%20Dashboard/
+Authorization: Bearer {{token}}
+
+### 1.9 the layout is editable through the resource route (reviewed-open: chart definitions, not data) -> 200
+# @resource-envelope {"data"}/201 -> {"message"}/200
+PATCH {{host}}/api/v1/dashboards/Manager%20Dashboard/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"layout": "[{\"name\": \"total_leads\", \"type\": \"number_chart\", \"layout\": {\"x\": 0, \"y\": 0, \"w\": 4, \"h\": 3, \"i\": \"total_leads\"}}, {\"name\": \"won_deals\", \"type\": \"number_chart\", \"layout\": {\"x\": 4, \"y\": 0, \"w\": 4, \"h\": 3, \"i\": \"won_deals\"}}, {\"name\": \"lost_deal_reasons\", \"type\": \"axis_chart\", \"layout\": {\"x\": 0, \"y\": 3, \"w\": 20, \"h\": 9, \"i\": \"lost_deal_reasons\"}}]"}
+
+### 1.10 -> get_dashboard follows the saved layout
+# @expect $.message count 3
+# @expect $.message[1].name == won_deals
+# @expect $.message[2].data.series[0].name == count
+GET {{host}}/api/v1/dashboard/
+Authorization: Bearer {{token}}
+
+### 1.11 a tile naming a chart nobody knows gets data null, the page still renders
+# @resource-envelope {"data"}/201 -> {"message"}/200
+PATCH {{host}}/api/v1/dashboards/Manager%20Dashboard/
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"layout": "[{\"name\": \"total_leads\", \"type\": \"number_chart\", \"layout\": {\"x\": 0, \"y\": 0, \"w\": 4, \"h\": 3, \"i\": \"total_leads\"}}, {\"name\": \"no_such_chart\", \"type\": \"number_chart\", \"layout\": {\"x\": 4, \"y\": 0, \"w\": 4, \"h\": 3, \"i\": \"no_such_chart\"}}]"}
+
+### 1.12 -> null data for the unknown tile
+# @expect $.message count 2
+# @expect $.message[1].data == null
+GET {{host}}/api/v1/dashboard/
+Authorization: Bearer {{token}}
+
+# ---- get_chart by name --------------------------------------------------------------------
+
+### 2.1 total_leads -> a number tile: title, value, delta, deltaSuffix
+# @expect $.message.title == Total leads
+# @expect $.message.value exists
+# @expect $.message.deltaSuffix == %
+GET {{host}}/api/v1/dashboard/charts/total_leads/?type=number&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.2 ongoing_deals -> 200
+# @expect $.message.title exists
+# @expect $.message.value exists
+GET {{host}}/api/v1/dashboard/charts/ongoing_deals/?type=number&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.3 won_deals -> 200
+# @expect $.message.value exists
+GET {{host}}/api/v1/dashboard/charts/won_deals/?type=number&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.4 average_deal_value -> 200
+# @expect $.message.title exists
+# @expect $.message.value exists
+GET {{host}}/api/v1/dashboard/charts/average_deal_value/?type=number&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.5 average_won_deal_value -> 200
+# @expect $.message.value exists
+GET {{host}}/api/v1/dashboard/charts/average_won_deal_value/?type=number&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.6 average_ongoing_deal_value -> 200
+# @expect $.message.value exists
+GET {{host}}/api/v1/dashboard/charts/average_ongoing_deal_value/?type=number&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.7 deals_by_stage_donut -> data rows with stage, count, status_type
+# @expect $.message.categoryColumn == stage
+# @expect $.message.valueColumn == count
+# @expect $.message.data[0].stage exists
+# @expect $.message.data[0].status_type exists
+GET {{host}}/api/v1/dashboard/charts/deals_by_stage_donut/?type=donut&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.8 deals_by_stage_axis -> a bar series
+# @expect $.message.series[0].name == count
+# @expect $.message.series[0].type == bar
+GET {{host}}/api/v1/dashboard/charts/deals_by_stage_axis/?type=axis&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.9 leads_by_source -> a donut; leads with no source are grouped as "Empty"
+# @expect $.message.data exists
+# @expect $.message.categoryColumn exists
+GET {{host}}/api/v1/dashboard/charts/leads_by_source/?type=donut&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.10 deals_by_source -> 200
+# @expect $.message.data exists
+GET {{host}}/api/v1/dashboard/charts/deals_by_source/?type=donut&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.11 deals_by_territory -> 200
+# expectation from the old code, not the old file's database: the territory chart's first series is the deal count, named deals (backend/crm_app/api/dashboard.py:get_deals_by_territory; FINDINGS 88)
+# @expect $.message.series[0].name == deals
+GET {{host}}/api/v1/dashboard/charts/deals_by_territory/?type=axis&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.12 deals_by_salesperson -> 200
+# expectation from the old code, not the old file's database: the salesperson chart's first series is the deal count, named deals (backend/crm_app/api/dashboard.py:get_deals_by_salesperson; FINDINGS 88)
+# @expect $.message.series[0].name == deals
+GET {{host}}/api/v1/dashboard/charts/deals_by_salesperson/?type=axis&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.13 lost_deal_reasons -> 200
+# @expect $.message.series[0].name == count
+GET {{host}}/api/v1/dashboard/charts/lost_deal_reasons/?type=axis&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.14 an unknown name -> 200 with {"error": "Invalid chart name"}, not a raise (dashboard.py:88)
+# @expect $.message.error == Invalid chart name
+GET {{host}}/api/v1/dashboard/charts/no_such_chart/?type=number
+Authorization: Bearer {{token}}
+
+### 2.15 sales_trend (dashboard.py:555) -> a line chart: leads, deals and wins per day
+# @expect $.message.error absent
+# @expect $.message.series count 3
+# @expect $.message.xAxis.timeGrain == day
+GET {{host}}/api/v1/dashboard/charts/sales_trend/?type=axis&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.16 funnel_conversion (dashboard.py:736) -> the leads count first, then each status reached
+# @expect $.message.error absent
+# @expect $.message.data[0].stage == Leads
+# @expect $.message.swapXY == true
+GET {{host}}/api/v1/dashboard/charts/funnel_conversion/?type=funnel&from_date=2026-01-01&to_date=2026-12-31
+Authorization: Bearer {{token}}
+
+### 2.17 without a token -> 401
+# @expect $.exc_type == AuthenticationError
+GET {{host}}/api/v1/dashboard/charts/total_leads/?type=number
+
+### 2.18 dates that do not parse -> 417, frappe.utils.getdate's sentence, frappe.bold included
+# @expect $.exc_type == ValidationError
+# @expect $.message == <strong>yesterday</strong> is not a valid date string.
+GET {{host}}/api/v1/dashboard/charts/total_leads/?type=number&from_date=yesterday&to_date=soon
+Authorization: Bearer {{token}}
+
+# ---- teardown ------------------------------------------------------------------------------
+
+### 3.1 put the default layout back -> 200
+# @expect $.message contains deals_by_salesperson
+POST {{host}}/api/v1/dashboard/reset-to-default/
+Authorization: Bearer {{token}}
+
+### 3.2 -> seventeen tiles again
+# @expect $.message count 17
+GET {{host}}/api/v1/dashboard/
+Authorization: Bearer {{token}}

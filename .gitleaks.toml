@@ -9,5 +9,5 @@ useDefault = true
 [[allowlists]]
 description = "A made-up Twilio API secret the voice-token tests sign and verify with"
 condition = "AND"
-paths = ['''^backend/tests/test_twilio\.py$''']
+paths = ['''^backend(_v2)?/tests/test_twilio\.py$''']
 regexes = ['''^api-secret-0123456789abcdef0123456789ab$''']

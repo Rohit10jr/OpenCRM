@@ -74,3 +74,9 @@ frontend/playwright-report/
 # one-line summaries, so the findings survived being ignored; the reasoning did not.
 # Codex build briefs and commit messages (CLAUDE.md, "Codex builds")
 /tasks/
+
+# The React app (frontend-react/): build output and agent scratch
+/scratch/
+/frontend-react/dist/
+/frontend-react/scratch/
+*.tsbuildinfo
