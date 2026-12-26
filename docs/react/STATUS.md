@@ -1,6 +1,12 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 20 Dec 2026, after `react/permissions-6` (Unit 8, sixth and last). **The run has stopped here, on your word: Unit 8 is built, reviewed and open as six pull requests (34 to 39). Unit 9 (the gap list) is not started and waits for you. Nothing is merged.** New for you: decision 11 and the two readings in decision 10.
+Rewritten after every milestone. Last update: 21 Dec 2026, after `react/gaps-1` (Unit 9, the gap list). **Every unit written out in the plan, 0 to 9, is now built and open as 40 stacked pull requests; the plan says the session stops here, and you put the gap list in order. Nothing is merged.**
+
+**What to read first:** `docs/react/GAPS.md` (what React still lacks, with a size for each: 34
+gaps besides the known large features, 24 small, 8 medium, 2 large), then the decisions below
+(1 to 8, 10 and 11 are open; 9 is decided and built), then `docs/react/OWNER_TASKS.md` (seven
+things only you can try). After that the next step is yours: the order of the pull requests'
+review and merge, and which gaps or large features come first (PLAN, "Unit 10 and after").
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -288,6 +294,7 @@ whether to hide them.
 | 37 | #216 `react/permissions-4` | `react/permissions-3` | Unit 8: the activities. A record's controls enabled while its permissions load (your decision); the template picker's Create for a System Manager only; the call panel's Deal / Lead button only for a record the user can open; refusals on activities through the shared helper; the `permissions-activities` browser group | open |
 | 38 | #217 `react/permissions-5` | `react/permissions-4` | Unit 8: settings and the shell. Remove on Users only where the backend allows it; Add Account for a System Manager; email templates read-only for everyone else; assignment rules a read-only list for a Sales Manager; refusals on the settings pages through the shared helper; the `permissions-settings` browser group | open |
 | 39 | #218 `react/permissions-6` | `react/permissions-5` | Unit 8: the unit review's fixes. Only a refusal locks a record; uploads from the composer and comment box follow write; backend sentences as plain text keep what is not a tag; a template opened read-only is read-only throughout; empty states invite an add only where it is offered; VUE_DIVERGENCES 76 | open |
+| 40 | #219 `react/gaps-1` | `react/permissions-6` | Unit 9: the gap list, `docs/react/GAPS.md` (what React still lacks against the Vue app as it is now, with sizes; the backend addresses only Vue calls; what Vue changed since 24 Aug 2026); stale entries of VUE_DIVERGENCES corrected. No screen changed | open |
 
 ## What is verified, and as which user
 
@@ -759,6 +766,16 @@ hierarchy; a few inventory cells (the saved-view write rules, the file rule's br
 user delete rule, WhatsApp).
 
 One matter about two tabs signed in as different users is put to you in conversation.
+
+
+## The Unit 9 review
+
+A fresh reviewer checked `docs/react/GAPS.md` both ways, reading the code on both sides.
+**No false entry** among the 24 it checked; **one missed gap** (the sort popover's empty
+message, now L6), found by reading about 28 Vue files it chose itself and searching every
+translatable Vue string in React. Seven corrections of wording, counts and line numbers, all
+applied. Not checked by it: anything in a browser; the layout editors, the condition builder,
+Twilio and the mobile pages beyond the list's own claims; most rows of "Already recorded".
 
 
 ## Notes on this run
@@ -1419,6 +1436,24 @@ milestones call: reading a record's permissions, the role checks, and showing a 
   enable only after leaving the field (not compared with Vue); React offers no Create New on
   link fields in the create forms, Convert to Deal and the Data tab, where Vue does (a gap
   for Unit 9's list); nobody inside a sales hierarchy was tried in any Unit 8 milestone.
+
+## Found in `gaps-1`
+
+- **Nothing was tried in a browser**: the list comes from reading both codebases. No screen
+  changed, so there is no browser evidence for this milestone.
+- **How it was made:** four read-only surveys, one builder who re-checked each of their 41
+  entries (30 confirmed, 4 corrected, 7 merged, 3 not differences), then the review above.
+- **Checked by me:** the list read in full; the four checks (918 unit tests); the diff
+  touches documents and two comments only.
+- **React already has every user-visible fix Vue made since 24 Aug 2026** (192 files read).
+- **New for your decisions when you order the list:** a dark theme (large, not in the plan);
+  the Geolocation field needs a map library (a new dependency); translations need catalogues
+  that `backend_v2` does not have (backend work first); what the date controls should look
+  like.
+- **Records that had gone stale** (VUE_DIVERGENCES 29, 34, 41, 55, 61) are corrected, each
+  with its evidence in the commit.
+- The data import page still tells the user the upload is not served, which is no longer
+  true; it is gap P3, not changed here.
 
 ## Found for later units
 

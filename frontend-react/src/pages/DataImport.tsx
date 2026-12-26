@@ -7,17 +7,14 @@ import { useDocList } from '@/api/hooks'
 import { timeAgo } from '@/lib/format'
 
 /**
- * Data import — the list of past imports, and starting a new one.
+ * Data import — the list of past imports, and a disabled start of a new one.
  *
- * **Starting one cannot work here.** An import is a CSV upload followed by a column-mapping
- * step, and `upload_file` is not served (`BACKEND_GAPS.md` §2), so there is nowhere to put
- * the file. The Vue app's `DataImport.vue` is mostly the mapping UI that comes *after* the
- * upload, which is unreachable until then.
- *
- * What is built: the history list, which reads `Data Import` rows through the ordinary
- * resource API, and the upload step with its banner. The mapping step is not built —
- * building a column mapper against an upload that cannot happen would be guessing at a
- * payload nobody has seen.
+ * Only the history list is built: it reads `Data Import` rows through the ordinary resource
+ * API. Uploading, mapping, running and retrying an import are not built: data import is a large
+ * missing feature (PLAN.md section 5, `docs/react/GAPS.md`). `backend_v2` serves what it needs
+ * (`data-imports/` with `upload/`, `template/`, `<name>/start/`, `<name>/logs/`,
+ * `<name>/preview/`); the banner below, which says the upload is not served, is out of date
+ * and is one of the gap list's entries.
  */
 export function DataImportPage() {
   const navigate = useNavigate()

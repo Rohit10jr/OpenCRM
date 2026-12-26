@@ -462,10 +462,15 @@ backend_v2 answers unordered until the next load. The router writes a view's nam
 
 * **More Options** holds Export (everyone, not on kanban, not on Notes) and Customize Quick
   Filters (managers), as Vue's (since `react/lists-5`). Vue also offers Import (System Managers);
-  data import is a large missing feature (PLAN.md section 5), so React does not.
-* **Create Lead** has no Edit Fields Layout button (layout editors, PLAN.md section 5), its
-  status Select shows no colour dot, and creating a lead does not mark the onboarding step
-  `create_first_lead` (Unit 5).
+  data import is a large missing feature (PLAN.md section 5), so React does not. Three rules
+  Vue added on 9 Nov 2026 (`0aee64d`) belong to that feature when it is built: the Import entry
+  is offered to a System Manager or Administrator only (`ViewControls.vue`, `isAdmin()`), an
+  import takes a CSV file only (Vue's `DataImport.vue` hides the framework screen's Google
+  Sheets choice), and the import's preview refreshes itself on the backend's
+  `data_import_refresh` event, which `backend_v2` sends (`core/data_import/services.py`).
+* **Create Lead** has no Edit Fields Layout button (layout editors, PLAN.md section 5) and its
+  status Select shows no colour dot. Creating a lead ticks the onboarding step
+  `create_first_lead` since `react/pages-4`, as Vue's does.
 * **Rows** open on a click, not as links: a middle-click does not open the lead in a new tab,
   and the list does not return to its scroll position.
 
@@ -530,11 +535,15 @@ priority's name; nothing reads it.
 
 * A task's row and card, a note's card and a call log's row open their dialogs, and `?open=<name>`
   is read, since `react/pages-1` (entry 56).
-* **The create modals** have no Edit Fields Layout button (PLAN.md section 5); the Deal's status
-  Select shows no colour dot; creating a deal, task or note does not tick its onboarding step
-  (Unit 5). Address on a new contact or organization is a text box, not Vue's picker with
-  create and edit through the Address form; Salutation and Gender are text boxes, not pickers.
-  A call's Duration is a number of seconds, not Vue's duration input.
+* **The create modals** have no Edit Fields Layout button (PLAN.md section 5), and the Deal's
+  status Select shows no colour dot. Since this entry was written these were built as Vue's: a
+  new task or note ticks its onboarding step (`react/pages-4`; Vue has no step for a new deal),
+  Address on a new contact or organization is a picker with Create New and Edit through the
+  Address form (`react/records-3`), Salutation and Gender are searchable pickers, and a call's
+  Duration is Vue's duration input (`react/activities-2`).
+* **Rows and cards are not links**, as 29 says for leads: a deal's, contact's or organization's
+  row and a lead's or deal's kanban card open on a click, so a middle-click does not open a new
+  tab, and no list returns to its scroll position (Vue keeps it per list, `ListRows.vue`).
 * **Cells:** a Rating column shows its number, not Vue's stars; a task's description column is
   its text, not the rendered rich text.
 * **Custom list actions** (`CustomActions`, from a form script's `listActions`) are not shown:
@@ -684,10 +693,11 @@ the user is told, not what is sent; nothing reads Vue's silence.
   refuses, leaves the text for when the box is opened again, as in Vue; a reload or leaving the
   record drops it. Keeping user-written text in the browser past sign-out is for the owner to
   decide (`react/records-5`).
-* Side-panel controls for Dynamic Link, Time, Password, Duration, Rating, Button, Attach,
+* Side-panel controls for Dynamic Link, Time, Password, Rating, Button, Attach,
   HTML, Geolocation and the Dropdown control (none is on the stock lead layouts); the status
   colour in Convert to Deal's Status.
 * The unsaved-changes warning, and scrolling the timeline to its newest entry.
+* The side panel's width cannot be dragged (`Resizer`, `Lead.vue:59`), as on the deal (43).
 
 **Us:** *Gap.* Sizes are in the `react/records-1` report.
 
@@ -1007,8 +1017,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   an emoji list needs a package or data of its own (no new dependency without the owner).
 * **Sending a template from the picker**: written and unit-tested, but with no templates served
   there is nothing to pick (reported to the owner, `react/activities-4`).
-* **A message arriving while the tab is open** (the `whatsapp_message` event): Unit 7. The tab
-  reloads after each send of its own.
+* A message arriving while the tab is open (the `whatsapp_message` event) reloads the
+  conversation since `react/realtime-1` (entry 65).
 * The telemetry Vue records on a send, a reaction, a template and an upload.
 
 **Us:** *Gap.* Sizes are in the `react/activities-4` report.
@@ -1251,8 +1261,10 @@ option lists from the doctype meta, and the toasts are Vue's. What a user notice
   Vue's select shows a grey "3" placeholder.
 * **After a signature save the composer reads the signature again** at once; Vue's composer reads
   it when it is next opened. Same result.
-* **Defaults, as in Vue, reloads nothing**: numbers and dates are formatted from the boot values
-  read when the app loads, so a change shows from the next load.
+* **Defaults, as in Vue, reloads nothing**: numbers are formatted from the boot values read when
+  the app loads, so a change shows from the next load. Dates and times are not: React shows them
+  in the browser's own format and time zone, so the Date Format, the Time Format and
+  Preferences' Time Zone change nothing on screen (a gap, `docs/react/GAPS.md`).
 * **On this backend a name edit does not change the name in the sidebar**: backend_v2 (as
   `backend/`) derives `full_name` only when it is empty, and the sidebar draws `full_name`. Vue on
   this backend does the same; reported to the owner (DEVIATIONS 30).
