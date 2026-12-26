@@ -1,5 +1,5 @@
 /**
- * The realtime socket. It asserts on sockets the `records` group's screens opened earlier in
+ * The realtime socket. It asserts on sockets the record groups’ screens opened earlier in
  * the same session, so on its own (`--only realtime`) it has nothing to see.
  */
 export const name = 'realtime'
