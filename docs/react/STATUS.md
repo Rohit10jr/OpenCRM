@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-2` (Unit 5, second of four).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-3` (Unit 5, third of four).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) and notifications (21); the dashboard is next. Three backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) notifications (21) and the dashboard (22); the welcome checklist and the error pages are next. Three backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -129,7 +129,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 18 | #195 `react/activities-4` | `react/activities-3` | Unit 4: the WhatsApp tab on leads and deals (the conversation, text, reply, reaction, image / document / video, the template picker) | open, CI green |
 | 19 | #196 `react/activities-5` | `react/activities-4` | Unit 4: the unit review's fixes | open, CI green |
 | 20 | #197 `react/pages-1` | `react/activities-5` | Unit 5: the Tasks, Notes and Call Logs pages (a row or card opens its dialog, `?open=` links, Call Details with Create Lead), and a fix for switching a list to kanban through the view picker | open, CI green |
-| 21 | `react/pages-2` | `react/pages-1` | Unit 5: notifications (Vue's panel beside the sidebar, the page on a narrow screen, the unread count, opening one on its tab and entry, mark all as read) | open |
+| 21 | #198 `react/pages-2` | `react/pages-1` | Unit 5: notifications (Vue's panel beside the sidebar, the page on a narrow screen, the unread count, opening one on its tab and entry, mark all as read) | open, CI green |
+| 22 | `react/pages-3` | `react/pages-2` | Unit 5: the dashboard (number cards, line, bar and donut charts drawn as plain SVG, the period and user filters, Refresh, Reset to Default for a System Manager) | open |
 
 ## What is verified, and as which user
 
@@ -205,6 +206,9 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `pages-2` | Notifications: the sidebar count equals the API's; the entry opens the panel with the newest first; a mention opens the lead with the comment in view and is marked read; a task's assignment opens the Tasks tab; the panel closes on Escape, an outside click, its entry and its button; Mark all as read; the page on a narrow screen; a name carrying HTML draws inert | verified | verified | verified |
 | `pages-2` | A notification whose record is gone opens "Document not found" | verified | verified | verified |
 | `pages-2` | A notification for a record the user may not read | | | "Error occurred" with the backend's sentence, no lead data (verified) |
+| `pages-3` | Dashboard: the number cards and nine charts show the backend's figures; a period preset and a custom range ask again and redraw; Refresh; at 1024 and 600 px every chart stays in its card, nothing scrolls sideways, no value is cut, no axis title overlaps another | verified | verified | verified |
+| `pages-3` | Dashboard's user filter | picks any user (verified) | picks a sales user (verified) | no filter; the backend gives their own figures whatever is asked (verified) |
+| `pages-3` | Edit → Reset to Default puts the stored layout back | verified | no Edit; the backend refuses the reset (verified) | no Edit; refused (verified) |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -593,6 +597,34 @@ The tester raised these; each was checked against the Vue source or the backend'
 - Seen a third time by a tester's own set-up: a lead created through the API by a Sales
   User or Sales Manager with no owner named cannot be opened by its creator afterwards. The
   create forms always send an owner, so no screen meets it. For Unit 8.
+
+## Found in `pages-3`
+
+- **The charts are drawn by React as plain SVG, not by a chart library.** Vue uses ECharts
+  through frappe-ui; no chart library is in `frontend-react` and none was added (rule 25).
+  The scales, tick steps, colours and legends follow ECharts' defaults as Vue configures
+  them. What a user can notice is listed in VUE_DIVERGENCES 58: no hover animation, labels
+  thinned differently, and the three below. If you would rather have ECharts itself, that
+  is a dependency for you to agree to.
+- **Edit offers Reset to Default and Cancel only.** Vue's Edit is a layout editor (add a
+  chart, drag, resize, save). It is not built, as PLAN §5 says of layout editors. Recorded
+  in VUE_DIVERGENCES 58 and DEVIATIONS 27. A layout saved from
+  the Vue app or through the API is drawn as saved.
+- On a narrow screen React differs from Vue on purpose in three places, each recorded: a
+  number card's value shrinks to fit where Vue cuts it ("0 da"); a chart takes its card's
+  width where Vue's keeps a minimum and runs past the card; two axis titles on one row are
+  cut with an ellipsis (full text on hover) where Vue prints one over the other.
+- Reset to Default has no confirmation, as in Vue.
+- A Sales User who asks for another user's figures in the address gets their own; the
+  backend ignores `user` for them. Nothing on screen offers it.
+- Forecasted revenue and Funnel conversion draw axes for a period with no records. Not
+  compared with the Vue app running, only with its source.
+- Not exercised: a donut whose single slice is 100% in the browser (unit-tested), the
+  dashboard with hundreds of categories, a layout item naming a chart the backend does not
+  know beyond its unit test, live refresh (Unit 7).
+- In the evidence, the Sales User's 1024 and 600 px pictures were taken with a period that
+  holds no records, so they show the empty charts; the layout checks passed there, and the
+  Administrator's and Sales Manager's pictures at those widths show charts with data.
 
 ## Found for later units
 

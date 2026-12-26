@@ -76,13 +76,14 @@ import * as activitiesAttachments from './verify/groups/activities-attachments.m
 import * as activitiesWhatsapp from './verify/groups/activities-whatsapp.mjs'
 import * as pagesWork from './verify/groups/pages-work.mjs'
 import * as pagesNotifications from './verify/groups/pages-notifications.mjs'
+import * as pagesDashboard from './verify/groups/pages-dashboard.mjs'
 import * as pages from './verify/groups/pages.mjs'
 import * as settings from './verify/groups/settings.mjs'
 import * as shell from './verify/groups/shell.mjs'
 import * as signOut from './verify/groups/sign-out.mjs'
 
 // The order a run follows. `realtime` must come after the record groups, whose screens open the socket.
-const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, realtime, pages, settings, shell, signOut]
+const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, pagesDashboard, realtime, pages, settings, shell, signOut]
 
 let options
 let selection
