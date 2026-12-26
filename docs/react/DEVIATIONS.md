@@ -536,3 +536,20 @@ the owner).
 - **Status:** Done; a successful send needs the owner's check (the milestone report proposes the
   task).
 
+## 25. Tasks, Notes and Call Logs pages: the row's link, the `?open=` form and the `pages-work` group
+
+- **Date, milestone:** 14 Dec 2026, `react/pages-1`.
+- **Plan said:** the brief: "each row's link to its lead or deal"; "Tasks page → click a row → … the
+  row's link opens the lead"; "`/tasks/view/list?open=<name>` (or Vue's form of it)"; screenshots
+  `tasks-edit`, `notes-edit`, `call-log-detail`, `call-log-create-lead`.
+- **Done:** a row of Vue's Tasks list has no link to its lead or deal: the Lead or Deal button is on
+  the task's kanban card (`Tasks.vue`, `#actions`), and a call's lead or deal is the arrow in Call
+  Details. React had both; the group checks the card's button opens the lead. The group opens
+  `/tasks/view?open=`, `/notes/view?open=` and `/call-logs/view?open=`, the addresses
+  `LinkedDocsListView.vue` builds. Besides the four screenshots, `call-log-new-lead` shows the lead
+  Create Lead opened. The old pending `pages` group's call log step moves into `pages-work`; its other
+  steps wait for the later Unit 5 milestones. The lead Create Lead makes is named by the backend, not
+  `ZZ verify …`, so the start-of-run sweep also removes leads whose mobile number starts with the test
+  call prefix. `lists-bulk` now puts the browser's download folder back when it ends.
+- **Why:** Vue is the reference; the brief described a link Vue's list does not have.
+- **Status:** Done.

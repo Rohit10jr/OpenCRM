@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import {
   ArrowUpRight,
@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
+import { call, callGet, errorMessage, errorMessages } from '@/api/client'
 import { RichTextView } from '@/components/RichText'
 import { Button } from '@/components/ui/button'
 import {
@@ -35,7 +35,7 @@ import { useCrmSettings } from '@/components/layout/useShellData'
 import { formatDate, timeAgo } from '@/lib/format'
 import { callStatus } from '@/list/cellValues'
 import { CallLogModal, NoteModal, TaskModal } from './activityModals'
-import { callDetailRows, linkedName, type CallDetailRow } from './activityTabs'
+import { callDetailRows, linkedName, offersCreateLead, type CallDetailRow } from './activityTabs'
 import { TASK_DEFAULTS } from './quickModals'
 
 type Row = Record<string, unknown>
@@ -63,8 +63,11 @@ const STATUS_TEXT: Record<string, string> = {
  * the linked note and task); the "…" menu adds or edits the note and the task, which are then
  * linked to the call through its own routes (`add_note_to_call_log`, `add_task_to_call_log`);
  * the pencil edits the call log. A note's and a task's text is sanitised. The recording loads
- * only when played (the backend fetches it from the provider). Create Lead, for a call that
- * belongs to no lead or deal, is the Call Logs page's (Unit 5).
+ * only when played (the backend fetches it from the provider). A call that belongs to no lead
+ * and no deal offers Create Lead (`createLead`): the backend makes the lead from the call (its
+ * mobile number the call's `from`) and links the call to it, and the new lead opens. Vue first
+ * runs a form script's `onCreateLead`, which may fill `lead_details`; React runs none
+ * (rule 22), so they are sent empty.
  */
 export function CallLogDetailModal({
   name,
@@ -85,6 +88,18 @@ export function CallLogDetailModal({
   const [noteModal, setNoteModal] = useState<{ name: string | null } | null>(null)
   const [taskModal, setTaskModal] = useState<{ name: string | null } | null>(null)
   const [editCall, setEditCall] = useState(false)
+
+  const createLead = useMutation({
+    mutationFn: () =>
+      call<string>('crm.fcrm.doctype.crm_call_log.crm_call_log.create_lead_from_call_log', {
+        call_log: name,
+        lead_details: {},
+      }),
+    onSuccess: (lead) => {
+      if (lead) void navigate({ to: '/leads/$leadId', params: { leadId: String(lead) } })
+    },
+    onError: (error) => toast.error(`Error creating lead: ${errorMessages(error)[0] || errorMessage(error)}`),
+  })
 
   const reload = () => {
     void queryClient.invalidateQueries({ queryKey: ['call-log-details', name] })
@@ -175,6 +190,19 @@ export function CallLogDetailModal({
             </div>
           )}
         </div>
+        {offersCreateLead(data) ? (
+          <div className="px-4 pb-7 pt-4 sm:px-6">
+            <Button
+              variant="solid"
+              className="w-full"
+              loading={createLead.isPending}
+              onClick={() => createLead.mutate()}
+              data-testid="call-create-lead"
+            >
+              Create Lead
+            </Button>
+          </div>
+        ) : null}
 
         <NoteModal
           open={noteModal !== null}

@@ -182,3 +182,17 @@ export async function countTestRecords(api) {
   for (const resource of Object.keys(OURS)) counts[resource] = ((await listTestRecords(api, resource)) ?? []).length
   return counts
 }
+
+/**
+ * Leads made from a test call by Create Lead (`pages-work`): backend_v2 names them "Lead from
+ * call <number>" and gives them the call's number, which starts `CALL_PREFIX`. Removed after
+ * the call logs, which link to them. Answers how many.
+ */
+export async function removeCallLeads(api) {
+  const names = ((await listOf(api, 'leads', { mobile_no: ['like', `${CALL_PREFIX}%`] })) ?? []).map((row) => row.name)
+  for (let start = 0; start < names.length; start += 10) {
+    const result = await api.request('POST', '/api/v1/leads/bulk-delete/', { items: names.slice(start, start + 10), delete_linked: true })
+    if (result?.failed?.length) throw new Error(`leads not deleted: ${result.failed.map((f) => `${f.name} (${f.message})`).join(', ')}`)
+  }
+  return names.length
+}
