@@ -37,6 +37,12 @@ export function RichTextEditor(props: {
   mentions?: MentionItem[]
   /** Controls drawn at the end of the toolbar. */
   toolbarEnd?: React.ReactNode
+  /** Keep a paragraph's `class` (the email composer's reply marker). */
+  keepParagraphClass?: boolean
+  /** Each new value puts the cursor at the start of the text. */
+  focusKey?: number
+  /** Classes on the editable area. */
+  contentClassName?: string
 }) {
   return (
     <Suspense

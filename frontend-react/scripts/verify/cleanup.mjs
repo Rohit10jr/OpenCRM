@@ -7,7 +7,7 @@
  * directory (`verify-mail-….log`); `lists-bulk` a downloads folder there (`verify-downloads-…`). The `lists-leads` group makes leads named `ZZ verify …`
  * (`leads-data.mjs`); the `lists-pages` group makes organizations, contacts, deals, tasks and
  * notes named `ZZ verify …` and call logs numbered `+1555099…` (`pages-data.mjs`); the
- * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so. Each group removes its own in a `finally`; that does not run
+ * `lists-views` and `lists-kanban` groups make saved views named `ZZ verify …` (`views-data.mjs`), and `lists-kanban` leads, an organization and deals named so; `activities-emails` emails and email templates named `ZZ verify Mail …` (`mail-data.mjs`) and its own catcher account. Each group removes its own in a `finally`; that does not run
  * when the run is interrupted, and a leftover default outgoing account goes on taking the
  * instance's system mail. So:
  *
@@ -26,6 +26,7 @@ import { backendShell } from './backend-shell.mjs'
 import { LEAD_PREFIX, removeTestLeads } from './leads-data.mjs'
 import { CALL_PREFIX, removeTestRecords } from './pages-data.mjs'
 import { VIEW_PREFIX, removeTestViews } from './views-data.mjs'
+import { MAIL_PREFIX, MAIL_SWEEP_SHELL, removeTestMail } from './mail-data.mjs'
 
 export const PREFIX = {
   disabledUser: 'verify-disabled-',
@@ -36,6 +37,7 @@ export const PREFIX = {
   lead: LEAD_PREFIX,
   callLog: CALL_PREFIX,
   view: VIEW_PREFIX,
+  mail: MAIL_PREFIX,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -157,6 +159,10 @@ export async function sweepLeftovers(base, admin) {
       removed.push(`invitation ${row.name}`)
     }
     const caller = { request: (method, route, body) => api(base, access, method, route, body) }
+    const mail = await removeTestMail(caller)
+    for (const [kind, count] of Object.entries(mail)) {
+      if (count) removed.push(`${count} ${PREFIX.mail} ${kind}`)
+    }
     const leads = await removeTestLeads(caller)
     if (leads) removed.push(`${leads} ${PREFIX.lead} leads`)
     for (const [resource, count] of Object.entries(await removeTestRecords(caller))) {
@@ -215,6 +221,7 @@ CRMViewSettings.objects.filter(label__startswith="${PREFIX.view}").delete()
 
 /** The same sweep, synchronously through backend_v2's shell, for the `exit` path. */
 export function sweepLeftoversSync() {
+  backendShell(MAIL_SWEEP_SHELL)
   backendShell(SWEEP_SHELL)
   removeMailLogs()
 }

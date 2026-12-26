@@ -35,6 +35,7 @@ import { formatDate, timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useUsers } from '@/list/useLookups'
 import { EmailEntry } from './EmailEntry'
+import type { EmailData } from './emailReply'
 import { startCase, sortByCreation, type TimelineEntry } from './recordState'
 import type { ActivityEntry } from './types'
 
@@ -50,11 +51,14 @@ export function ActivityTimeline({
   entries,
   isPending,
   onChanged,
+  onReply,
 }: {
   tab: 'activity' | 'emails' | 'comments'
   entries: TimelineEntry[]
   isPending?: boolean
   onChanged: () => void
+  /** An email's Reply and Reply All (`EmailArea.vue`'s `reply`): opens the composer filled. */
+  onReply?: (email: EmailData, replyAll: boolean) => void
 }) {
   if (isPending) {
     return (
@@ -89,7 +93,7 @@ export function ActivityTimeline({
               <EntryIcon entry={entry} />
             </div>
           </div>
-          <EntryBody entry={entry} onChanged={onChanged} />
+          <EntryBody entry={entry} onChanged={onChanged} onReply={onReply} />
         </div>
       ))}
     </div>
@@ -126,11 +130,19 @@ function EntryIcon({ entry }: { entry: TimelineEntry }) {
   }
 }
 
-function EntryBody({ entry, onChanged }: { entry: TimelineEntry; onChanged: () => void }) {
+function EntryBody({
+  entry,
+  onChanged,
+  onReply,
+}: {
+  entry: TimelineEntry
+  onChanged: () => void
+  onReply?: (email: EmailData, replyAll: boolean) => void
+}) {
   if (entry.activity_type === 'communication') {
     return (
       <div className="mt-px pb-5">
-        <EmailEntry entry={entry} />
+        <EmailEntry entry={entry} onReply={onReply} />
       </div>
     )
   }

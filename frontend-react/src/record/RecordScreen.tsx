@@ -47,7 +47,8 @@ import { DealContactsAdd, DealContactsList, useDealContacts } from './ContactsSe
 import { CreateModal } from './CreateModal'
 import { ConvertToDealModal } from './ConvertToDealModal'
 import { DataTab } from './DataTab'
-import { EmailComposer } from './EmailComposer'
+import { EmailComposer, type EmailComposerHandle } from './EmailComposer'
+import type { EmailData } from './emailReply'
 import { ErrorPage } from './ErrorPage'
 import { withStatusProbability } from './forecasting'
 import { LikeButton } from './LikeButton'
@@ -152,6 +153,7 @@ export function RecordScreen({
   const [showConvert, setShowConvert] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [box, setBox] = useState<'email' | 'comment' | null>(null)
+  const composer = useRef<EmailComposerHandle>(null)
   const [newOrganization, setNewOrganization] = useState<string | null>(null)
   /** `showAddressModal`: closed (undefined), creating (null) or editing an address. */
   const [address, setAddress] = useState<string | null | undefined>(undefined)
@@ -349,6 +351,7 @@ export function RecordScreen({
                   record={record}
                   onNewEmail={() => setBox('email')}
                   onNewComment={() => setBox('comment')}
+                  onReply={(email, replyAll) => composer.current?.reply(email, replyAll)}
                   onSaveData={applyChanges}
                   reloadTimeline={reloadTimeline}
                 />
@@ -363,6 +366,8 @@ export function RecordScreen({
               <CommunicationArea
                 doctype={doctype}
                 name={name}
+                doc={doc}
+                composerRef={composer}
                 box={box}
                 onBox={setBox}
                 onSent={reloadTimeline}
@@ -505,6 +510,7 @@ function TabBody({
   record,
   onNewEmail,
   onNewComment,
+  onReply,
   onSaveData,
   reloadTimeline,
 }: {
@@ -515,6 +521,7 @@ function TabBody({
   record: ReturnType<typeof useRecord>
   onNewEmail: () => void
   onNewComment: () => void
+  onReply: (email: EmailData, replyAll: boolean) => void
   onSaveData: (changes: Record<string, unknown>, onSaved: () => void) => void
   reloadTimeline: () => void
 }) {
@@ -529,6 +536,7 @@ function TabBody({
             entries={entries}
             isPending={record.activitiesPending}
             onChanged={reloadTimeline}
+            onReply={onReply}
           />
         </div>
       </>
@@ -624,18 +632,22 @@ function ActivityHeader({
 
 /**
  * `CommunicationArea.vue`: Reply and Comment under the timeline, each opening its box (one at a
- * time); a box that sends closes and the timeline reloads. The comment box stays mounted while
- * closed (`v-show`), so its text survives closing it, and a refused send.
+ * time); a box that sends closes and the timeline reloads. Both boxes stay mounted while closed
+ * (`v-show`), so what was written survives closing the box, and a refused send.
  */
 function CommunicationArea({
   doctype,
   name,
+  doc,
+  composerRef,
   box,
   onBox,
   onSent,
 }: {
   doctype: string
   name: string
+  doc: Record<string, unknown>
+  composerRef: React.Ref<EmailComposerHandle>
   box: 'email' | 'comment' | null
   onBox: (box: 'email' | 'comment' | null) => void
   onSent: () => void
@@ -663,16 +675,18 @@ function CommunicationArea({
           </Button>
         </div>
       </div>
-      {box === 'email' ? (
+      <div hidden={box !== 'email'}>
         <EmailComposer
+          key={`${doctype}:${name}`}
+          ref={composerRef}
           doctype={doctype}
           name={name}
-          onSent={() => {
-            onBox(null)
-            onSent()
-          }}
+          doc={doc}
+          open={box === 'email'}
+          onOpenChange={(open) => onBox(open ? 'email' : null)}
+          onSent={onSent}
         />
-      ) : null}
+      </div>
       <div hidden={box !== 'comment'}>
         <CommentBox
           key={`${doctype}:${name}`}

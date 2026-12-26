@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { EditorContent, Node, mergeAttributes, useEditor, type Editor } from '@tiptap/react'
+import { EditorContent, Extension, Node, mergeAttributes, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Bold, Italic, List, ListOrdered, Strikethrough } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -59,6 +59,28 @@ const Mention = Node.create({
   },
 })
 
+/**
+ * A paragraph's `class`, kept (`EmailEditor.vue`'s `CustomParagraph`): a reply's quote follows an
+ * empty `p.reply-to-content`, where the thread folds the quoted text away.
+ */
+const ParagraphClass = Extension.create({
+  name: 'paragraphClass',
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['paragraph'],
+        attributes: {
+          class: {
+            default: null,
+            parseHTML: (element) => element.getAttribute('class'),
+            renderHTML: (attributes) => (attributes.class ? { class: attributes.class } : {}),
+          },
+        },
+      },
+    ]
+  },
+})
+
 type Suggestion = { query: string; from: number; to: number; index: number }
 
 export default function RichTextEditorImpl({
@@ -69,6 +91,9 @@ export default function RichTextEditorImpl({
   className,
   mentions,
   toolbarEnd,
+  keepParagraphClass,
+  focusKey,
+  contentClassName,
 }: {
   value: string
   placeholder?: string
@@ -79,6 +104,12 @@ export default function RichTextEditorImpl({
   mentions?: MentionItem[]
   /** Controls drawn at the end of the toolbar (the comment box's attach button). */
   toolbarEnd?: React.ReactNode
+  /** Keep a paragraph's `class` (the email composer's reply marker). */
+  keepParagraphClass?: boolean
+  /** Each new value puts the cursor at the start of the text. */
+  focusKey?: number
+  /** Classes on the editable area. */
+  contentClassName?: string
 }) {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   // The key handler is registered once with the editor; it reads the current state from here.
@@ -108,7 +139,7 @@ export default function RichTextEditorImpl({
   }
 
   const editor = useEditor({
-    extensions: mentions ? [StarterKit, Mention] : [StarterKit],
+    extensions: [StarterKit, ...(mentions ? [Mention] : []), ...(keepParagraphClass ? [ParagraphClass] : [])],
     content: value,
     editable: !disabled,
     onUpdate: ({ editor: instance }) => {
@@ -118,8 +149,10 @@ export default function RichTextEditorImpl({
     onSelectionUpdate: ({ editor: instance }) => findSuggestion(instance),
     editorProps: {
       attributes: {
-        class:
+        class: cn(
           'prose prose-sm max-w-none min-h-24 px-2 py-1.5 focus:outline-none text-ink-gray-8',
+          contentClassName,
+        ),
       },
       handleKeyDown: (_view, event) => {
         const { suggestion: open, options, pick } = live.current
@@ -145,11 +178,22 @@ export default function RichTextEditorImpl({
   // The caller can reset the field — sending a comment clears it — and TipTap holds its own
   // document, so it has to be told. Guarded on inequality or every keystroke would reset
   // the selection to the end.
+  // `useEditor` can hand back an instance it has already destroyed (seen in the browser script
+  // with the email composer), and any use of one throws; it makes a new one on the next render.
   useEffect(() => {
-    if (editor && value !== editor.getHTML()) {
+    if (editor && !editor.isDestroyed && value !== editor.getHTML()) {
       editor.commands.setContent(value, { emitUpdate: false })
     }
   }, [editor, value])
+
+  // Once per new key, not again when `useEditor` replaces its instance: that would take the
+  // cursor from whatever field the user went on to.
+  const focused = useRef(0)
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !focusKey || focused.current === focusKey) return
+    focused.current = focusKey
+    editor.commands.focus('start')
+  }, [editor, focusKey])
 
   const options = suggestion
     ? (mentions ?? [])
@@ -170,7 +214,7 @@ export default function RichTextEditorImpl({
   }
   live.current = { suggestion, options, pick }
 
-  if (!editor) return null
+  if (!editor || editor.isDestroyed) return null
 
   return (
     <div className={cn('relative rounded border border-outline-gray-2 bg-surface-white', className)}>
