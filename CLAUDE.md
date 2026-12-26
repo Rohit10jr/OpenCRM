@@ -88,6 +88,9 @@ say so instead of working around it.
    or `git add .`.
 8. **Backend changes land on `django-rebuild` first** and reach `react-on-v2` by merging
    `django-rebuild` into it. Nothing flows the other way until the React work is merged.
+8a. **A conflict on one of the owner's upstream pull requests** is resolved by merging
+    `upstream/develop` into the PR's branch in the fork, never by rebasing (a rebase needs a
+    force push), and only when the owner asks. (Owner, 29 Nov 2026.)
 
 ## How work is done
 
@@ -250,6 +253,10 @@ almost right.
     They live in the ignored `.env` files. Never read, print or commit their values. A
     fresh environment gets a new `backend_v2/.env` from `.env.example` with generated local
     values only. Real providers (Twilio, Exotel, Meta, real email) are never called.
+43a. **Upstream security bugs are kept privately** in `security/UPSTREAM_SECURITY_REPORTS.md`,
+    which is excluded from git (`.git/info/exclude`) and reported to Frappe privately, never
+    as a public issue or pull request. Claude writes to it when the owner asks; its content
+    never goes into a tracked file, a commit or a pull request. (Owner, 29 Nov 2026.)
 44. **Pull request descriptions explain**: what was built, how it works, the exact steps
     for the owner to try it, what was verified and as which user with its screenshot
     (rule 20a), and what was not checked.
