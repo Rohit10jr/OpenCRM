@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
-import DOMPurify from 'dompurify'
 import { cn } from '@/lib/utils'
 import type { MentionItem } from './mentions'
+import { sanitizeRichText } from './richTextHtml'
 
 /**
  * The rich text editor, and the safe way to render what it produces.
@@ -21,8 +21,9 @@ import type { MentionItem } from './mentions'
  * **`RichTextView` is the more important half.** Content in these fields is HTML *authored
  * by another user*, anyone on the Vue client included, so rendering it with
  * `dangerouslySetInnerHTML` unsanitised is stored XSS with a Vue-shaped delivery mechanism.
- * Every render goes through DOMPurify. There is no unsanitised path in this file on
- * purpose: if you find yourself wanting one, that is the bug.
+ * Every render goes through DOMPurify, with the narrow allow-list of `richTextHtml.ts`. There
+ * is no unsanitised path in this file on purpose: if you find yourself wanting one, that is
+ * the bug.
  */
 
 const RichTextEditorImpl = lazy(() => import('./RichTextEditorImpl'))
@@ -73,7 +74,7 @@ export function RichTextView({ html, className }: { html: unknown; className?: s
   return (
     <div
       className={cn('prose prose-sm max-w-none text-ink-gray-8', className)}
-      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(source) }}
+      dangerouslySetInnerHTML={{ __html: sanitizeRichText(source) }}
     />
   )
 }

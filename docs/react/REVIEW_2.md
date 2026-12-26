@@ -5,7 +5,8 @@ merge, against `backend_v2`, the Vue app and the recorded differences. None saw 
 session's earlier reasoning or reviews. They read code and ran unit tests; **none used a
 browser**, and the unit tests have no DOM, so findings in component code are from reading.
 
-**Nothing is fixed yet.** This file is the list to go through with the owner.
+**Fixed so far: the two high findings, 1.1 and 3.1.** The rest is the list to go through with the
+owner.
 
 - **Totals:** 64 findings: 2 high, 14 medium (three of them rated medium/low), 48 low. No reviewer found script running from
   user-written HTML, an open redirect, or a role offered something the backend refuses
@@ -53,7 +54,7 @@ owner in conversation.
 
 | # | Sev | Where | What happens | | Fix proposed |
 |---|---|---|---|---|---|
-| 3.1 | high | `components/RichText.tsx:76` | Comments, notes, the call detail's note and task, and the template pickers are sanitised with the sanitiser's default settings, which are wider than the allow-lists the email and WhatsApp views use (they keep style and form elements, inline styles and remote media). Scripts are removed. The browser script's hostile samples cover emails and WhatsApp only | C (code and library source; not run) | Give this view its own narrow allow-list, decide which image addresses may load, add comment and note samples to the browser script |
+| 3.1 | high | `components/RichText.tsx:76` | Comments, notes, the call detail's note and task, and the template pickers are sanitised with the sanitiser's default settings, which are wider than the allow-lists the email and WhatsApp views use (they keep style and form elements, inline styles and remote media). Scripts are removed. The browser script's hostile samples cover emails and WhatsApp only | C (code and library source; not run) | Give this view its own narrow allow-list, decide which image addresses may load, add comment and note samples to the browser script. **Fixed in react/review-fixes-1** |
 | 3.2 | medium | `record/WhatsAppBox.tsx:71` | A WhatsApp image, video or document is uploaded private and attached to nothing, so only its sender and Administrator can open it | C | Upload against the record (it then shows under Attachments), or a backend change (owner) |
 | 3.3 | medium | `components/RichTextEditorImpl.tsx:196`, `ActivityTimeline.tsx:440` | The editor drops whatever its schema lacks: editing a comment removes its pictures and turns mentions into text; a template or quoted email with a table loses the table | C (not run) | Pass `keepImages` and `mentions` to the comment's edit box; tables need a decision (a dependency) or a recorded difference |
 | 3.4 | low/medium | `Attachments.tsx:76`, `TaskArea.tsx:67`, `NoteArea.tsx:42`, `CallsTab.tsx:89` | Keyboard: Enter on a control inside a clickable row also triggers the row (Delete on a note also opens it; Listen also opens Call Details) | C (not run) | Act only when the key is on the row itself |
