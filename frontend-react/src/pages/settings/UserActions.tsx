@@ -156,7 +156,7 @@ type Invitation = { name: string; email: string; role?: string }
 /**
  * Invitations that have been sent and not yet claimed.
  *
- * Read straight off `/api/resource/CRM Invitation` the way the Vue app does
+ * Read straight off the CRM Invitation list (`getList`) the way the Vue app does
  * (`InviteUserPage.vue:196`) rather than through a dedicated endpoint, because there is no
  * dedicated endpoint. Withdrawing one is a document delete; the permission query in
  * `platform_docs.py:368` decides who may see the row at all, so a user who cannot manage

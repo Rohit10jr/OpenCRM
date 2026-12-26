@@ -55,3 +55,46 @@ the owner).
 - **Why:** the check cannot pass before the client's addresses move, which is Unit 1's
   work; making it pass earlier would mean a check that checks nothing.
 - **Status:** Done.
+
+## 4. The route snapshot is in resolution order, not sorted
+
+- **Date, milestone:** 13 Dec 2026, `react/transport-1`.
+- **Plan said:** the brief asked for `frontend-react/scripts/backend-routes.json` to be
+  sorted and stable.
+- **Done:** it lists backend_v2's routes in the order Django tries them, one per line. That
+  order comes from `config/urls.py` and the routers, so it is stable; it changes only when the
+  backend's routes change.
+- **Why:** a document route's name matches any text, slashes included
+  (`backend_v2/core/routers.py`), so which view a URL reaches depends on which pattern comes
+  first. `check:api` matches each address the way Django does, first match wins, and also
+  requires the route to read back the name that was put in; a sorted list would lose the
+  order that decides the answer. Without it a mistyped `GET users/signatur/` passed as a read
+  of a user named `signatur`.
+- **Status:** Done.
+
+## 5. The signed-in user comes from the token; `auth/me/` is in the table but not called
+
+- **Date, milestone:** 13 Dec 2026, `react/transport-1`.
+- **Plan said:** sign-in uses the login, logout, refresh and logged-user routes.
+- **Done:** login, logout and refresh are called; `frappe.auth.get_logged_user`
+  (`GET /api/v1/auth/me/`) is in the route table, so `check:api` keeps it checked, but nothing
+  calls it. The signed-in user is the access token's `user_id` claim, as in the Vue app
+  (`frontend/src/stores/session.js`, `sessionUser`), which does not call it either.
+- **Why:** reading it from the server would add a request before every first render and
+  change nothing a user sees; the route guard must read storage synchronously anyway
+  (`src/auth/tokens.ts`, `isAuthenticated`).
+- **Status:** Done.
+
+## 6. The browser script's refresh step opens the dashboard to make its request
+
+- **Date, milestone:** 13 Dec 2026, `react/transport-1`.
+- **Plan said:** make the access token unusable, trigger an API call, and check the refresh.
+- **Done:** the token keeps its claims and gets a broken signature, so the route guard still
+  lets the app navigate while backend_v2 refuses the token; the step then opens the dashboard
+  from the sidebar, whose first read is the request refused and replayed. The disabled
+  account for the refusal step is made through backend_v2's Django shell (`manage.py shell
+  -c`), since no route can set a password or disable an account, and removed afterwards.
+- **Why:** the app turns refetch-on-focus off (`src/App.tsx`), so a new screen is the only way
+  to make a request on demand, and a token the guard cannot read sends the browser to the
+  login page before any request is made. The dashboard is served to all three users.
+- **Status:** Done.

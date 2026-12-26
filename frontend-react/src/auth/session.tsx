@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { call } from '@/api/client'
-import { clearTokens, getTokenUser, setTokens, type TokenPair } from './tokens'
+import { clearTokens, getRefreshToken, getTokenUser, setTokens, type TokenPair } from './tokens'
 
 /**
  * Who is signed in. The React answer to `stores/session.js`.
@@ -16,6 +16,14 @@ import { clearTokens, getTokenUser, setTokens, type TokenPair } from './tokens'
  * Pages that receive a token pair still call `acceptTokens` rather than `setTokens`, so
  * the chrome updates too.
  */
+
+/** The login answer's `message` (API_CONTRACT §2). */
+type LoginAnswer = TokenPair & {
+  user?: string
+  full_name?: string
+  home_page?: string
+  message?: string
+}
 
 type Session = {
   user: string | null
@@ -44,21 +52,30 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(
     async (usr: string, pwd: string) => {
-      // JWT PATCH: `/api/method/login` returns a token pair instead of setting `sid`.
-      const tokens = await call<TokenPair>('login', { usr, pwd })
-      acceptTokens(tokens)
+      // JWT PATCH: `POST /api/v1/auth/login/` answers a token pair instead of setting `sid`,
+      // under `message` with the user's name and full name (API_CONTRACT §2), which `call`
+      // unwraps.
+      const answer = await call<LoginAnswer>('login', { usr, pwd })
+      acceptTokens(answer)
     },
     [acceptTokens],
   )
 
   const logout = useCallback(async () => {
     try {
-      await call('logout')
+      // JWT PATCH: hand the backend the refresh token so it can blacklist it, as
+      // `stores/session.js` does (`docs/FINDINGS.md` 35); the access token lives until it
+      // expires.
+      await call('logout', { refresh: getRefreshToken() || '' })
     } finally {
-      // JWT PATCH: nothing to expire server-side, so drop the tokens locally — and do it
-      // even if the call failed, or a server hiccup would leave the user stuck signed in.
+      // Drop the tokens locally even if the call failed, or a server hiccup would leave the
+      // user stuck signed in.
       clearTokens()
       setUser(null)
+      // A real page load to the login page, as `stores/session.js` does: it discards the
+      // query cache, so the next person to sign in on this tab does not inherit the
+      // previous user's lists and records (`docs/FINDINGS.md` 34).
+      window.location.assign('/login')
     }
   }, [])
 

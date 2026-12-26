@@ -176,7 +176,11 @@ export async function createSession({ browser, base, user, shotsDir }) {
       await page.type('input[name="password"]', user.password)
       await Promise.all([
         page.click('button[type="submit"]'),
-        page.waitForFunction(() => location.pathname.startsWith('/deals'), { timeout: 30000 }),
+        // Inside the app: off the login page, with the shell's sidebar drawn.
+        page.waitForFunction(
+          () => location.pathname !== '/login' && document.querySelector('aside'),
+          { timeout: 30000 },
+        ),
       ])
       session.signedIn = true
     })

@@ -4,6 +4,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from 'axios'
 import { clearTokens, getAccessToken, refreshAccessToken } from '@/auth/tokens'
+import { resolveRoute, type Inputs, type RoutePath } from './routes'
 
 /**
  * The single HTTP client. This is the React equivalent of `frontend/src/auth/jwtRequest.js`,
@@ -19,27 +20,30 @@ import { clearTokens, getAccessToken, refreshAccessToken } from '@/auth/tokens'
  */
 export const client: AxiosInstance = axios.create({ baseURL: '/' })
 
-client.interceptors.request.use((config) => {
+/**
+ * `_retried` marks a config that has already been replayed, so a second 401 gives up;
+ * `_anonymous` one that carries no token and is never refreshed (the login call).
+ */
+type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean; _anonymous?: boolean }
+
+client.interceptors.request.use((config: RetriableConfig) => {
   const token = getAccessToken()
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  if (token && !config._anonymous) config.headers.Authorization = `Bearer ${token}`
   return config
 })
-
-/** Marks a config that has already been replayed, so a second 401 gives up. */
-type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean }
 
 client.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<FrappeErrorBody>) => {
     const config = error.config as RetriableConfig | undefined
 
-    // The backend emits Frappe's own envelope (frappe_core/exceptions.py), so an expired
-    // token arrives as exc_type AuthenticationError with HTTP 401.
+    // backend_v2 emits Frappe's own error envelope (`backend_v2/core/exceptions.py`), so an
+    // expired token arrives as exc_type AuthenticationError with HTTP 401.
     const isAuthError =
       error.response?.status === 401 ||
       error.response?.data?.exc_type === 'AuthenticationError'
 
-    if (!isAuthError || !config || config._retried) throw error
+    if (!isAuthError || !config || config._retried || config._anonymous) throw error
 
     config._retried = true
     const refreshed = await refreshAccessToken()
@@ -68,8 +72,9 @@ export type FrappeErrorBody = {
  * The human-readable message behind a failed request.
  *
  * `_server_messages` is the load-bearing field — `frappe-ui` derives `error.messages`
- * from it and so does this — and its double-encoding is Frappe's, faithfully reproduced
- * by the backend (`exceptions.py:92`). Hence the nested parse.
+ * from it and so does this — and its double-encoding is Frappe's, reproduced by backend_v2
+ * (`backend_v2/core/exceptions.py`, `build_server_messages`; API_CONTRACT §5). Hence the
+ * nested parse.
  */
 export function errorMessage(error: unknown, fallback = 'Something went wrong'): string {
   if (!axios.isAxiosError(error)) return fallback
@@ -89,44 +94,33 @@ export function errorMessage(error: unknown, fallback = 'Something went wrong'):
 }
 
 /**
- * `POST /api/method/<dotted.path>` — the React answer to `frappe-ui`'s `call`, which the
- * Vue app uses at 32 sites.
+ * Call an old dotted path, the React answer to `frappe-ui`'s `call`, which the Vue app uses
+ * at 32 sites. The route table (`routes.ts`) gives the method and the `backend_v2` route,
+ * and moves the record type and the document name into the address; an address the table
+ * marks unserved, or a call it cannot carry, is refused before anything is sent.
  *
  * The `{ message: ... }` envelope is unwrapped here so that no caller has to know about
  * it (PORT_PLAN.md section 3).
  */
-export async function call<T = unknown>(
-  method: string,
-  args: Record<string, unknown> = {},
-): Promise<T> {
-  const response = await client.post<{ message: T }>(`/api/method/${method}`, args)
+export async function call<T = unknown>(path: RoutePath, args: Inputs = {}): Promise<T> {
+  const { method, url, params, data } = resolveRoute(path, args)
+  const response = await client.request<{ message: T }>({
+    method,
+    url,
+    params,
+    data,
+    // The login call carries no token and is not retried on a 401: a 401 there is the
+    // answer to the credentials, and a stale token on it would be refused before the
+    // credentials were read (API_CONTRACT §5). `interceptor.js` skips it the same way.
+    ...(path === 'login' ? { _anonymous: true } : {}),
+  } as RetriableConfig)
   return response.data?.message as T
 }
 
 /**
- * `GET /api/method/<dotted.path>`.
- *
- * Frappe's whitelisted methods accept either verb, but GET keeps read-only calls
- * cacheable and matches what the Vue app sends for list reads.
+ * The same as `call`. The method comes from the route table either way; the name is kept
+ * so the read-only call sites still say they are reads.
  */
-export async function callGet<T = unknown>(
-  method: string,
-  params: Record<string, unknown> = {},
-): Promise<T> {
-  const response = await client.get<{ message: T }>(`/api/method/${method}`, {
-    // Frappe expects JSON-encoded values in the query string for anything non-scalar.
-    params: encodeParams(params),
-  })
-  return response.data?.message as T
-}
-
-/** Frappe reads structured query params as JSON strings; scalars pass through. */
-export function encodeParams(params: Record<string, unknown>): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === null) continue
-    out[key] =
-      typeof value === 'object' ? JSON.stringify(value) : String(value)
-  }
-  return out
+export function callGet<T = unknown>(path: RoutePath, params: Inputs = {}): Promise<T> {
+  return call<T>(path, params)
 }

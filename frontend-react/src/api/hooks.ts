@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query'
 import { call, callGet } from './client'
 import { keys } from './queryKeys'
+import type { RoutePath } from './routes'
 import {
   createDoc,
   deleteDoc,
@@ -40,8 +41,8 @@ import type { GetDataParams, GetDataResponse } from './types'
 /**
  * `crm.api.doc.get_data` — the list/kanban engine.
  *
- * GET rather than POST: it is a read, the backend whitelists both verbs, and a GET keeps
- * the request visible in devtools, which matters for a screen whose whole job is
+ * `GET <resource>/list-view/` (the route table): a read, served by both verbs, and a GET
+ * keeps the request visible in devtools, which matters for a screen whose whole job is
  * assembling a complicated query.
  */
 export function useGetData(
@@ -72,7 +73,7 @@ export function useDoc<T = Record<string, unknown>>(
   })
 }
 
-/** A filtered list straight off `/api/resource`. The answer to `createListResource`. */
+/** A filtered list from the resource's collection route. The answer to `createListResource`. */
 export function useDocList<T = Record<string, unknown>>(
   doctype: string,
   params: ListParams = {},
@@ -87,7 +88,7 @@ export function useDocList<T = Record<string, unknown>>(
 
 /** Any whitelisted method, read-only. The answer to `call` used inside a `createResource`. */
 export function useMethod<T = unknown>(
-  method: string,
+  method: RoutePath,
   params: Record<string, unknown> = {},
   options?: { enabled?: boolean },
 ) {
@@ -105,7 +106,7 @@ export function useMethod<T = unknown>(
  * Invalidation is the caller's job — this cannot know what a given method wrote.
  */
 export function useCallMethod<TResult = unknown, TArgs extends Record<string, unknown> = Record<string, unknown>>(
-  method: string,
+  method: RoutePath,
 ) {
   return useMutation({
     mutationFn: (args: TArgs) => call<TResult>(method, args),
