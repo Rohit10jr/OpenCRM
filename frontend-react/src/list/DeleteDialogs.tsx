@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Checkbox, Dialog, DialogContent } from '@/components/ui/primitives'
-import { failedDeleteMessage, isQueuedAnswer, linkedDocPath, linkedDoctypeLabel } from './bulkActions'
+import { failedDeleteMessage, isQueuedAnswer, linkedDocPath, linkedDoctypeLabel, unlinkInputs } from './bulkActions'
 
 type LinkedDoc = {
   reference_doctype: string
@@ -56,13 +56,7 @@ export function DeleteLinkedDocDialog({
   const unlink = useMutation({
     mutationFn: (remove: boolean) => {
       const chosen = selected.length ? docs.filter((doc) => selected.includes(doc.reference_docname)) : docs
-      return call('crm.api.doc.remove_linked_doc_reference', {
-        doctype,
-        docname,
-        items: chosen.map((doc) => ({ doctype: doc.reference_doctype, docname: doc.reference_docname })),
-        remove_contact: doctype === 'Contact',
-        delete: remove,
-      })
+      return call('crm.api.doc.remove_linked_doc_reference', unlinkInputs(doctype, docname, chosen, remove))
     },
     onError: (error) => toast.error(errorMessage(error)),
     onSettled: () => {

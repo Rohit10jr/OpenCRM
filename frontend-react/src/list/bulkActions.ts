@@ -170,3 +170,23 @@ export function linkedDocPath(doctype: string, name: string): string | null {
       return null
   }
 }
+
+/**
+ * `DeleteLinkedDocModal.vue`'s `unlinkLinkedDoc`: what `remove_linked_doc_reference` is sent.
+ * The record the documents link to goes in the route (`doctype`, `docname`); the documents to
+ * unlink or delete go in `items`; a contact's links also drop it from its deals.
+ */
+export function unlinkInputs(
+  doctype: string,
+  docname: string,
+  linked: { reference_doctype: string; reference_docname: string }[],
+  remove: boolean,
+) {
+  return {
+    doctype,
+    docname,
+    items: linked.map((doc) => ({ doctype: doc.reference_doctype, docname: doc.reference_docname })),
+    remove_contact: doctype === 'Contact',
+    delete: remove,
+  }
+}

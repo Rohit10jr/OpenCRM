@@ -1,6 +1,6 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { describe, expect, it } from 'vitest'
-import { contactModal, doctypeModalError, prepareContact, validateContact } from './quickModals'
+import { contactModal, createDocumentModal, doctypeModalError, prepareContact, validateContact } from './quickModals'
 import type { PanelField } from './types'
 
 const refusal = (data: Record<string, unknown>) =>
@@ -53,5 +53,24 @@ describe('the contact modal', () => {
       email_ids: [{ email_id: 'a@b.c', is_primary: 1 }],
       phone_nos: [{ phone: '+1 555', is_primary_mobile_no: 1 }],
     })
+  })
+})
+
+describe('createDocumentModal (CreateDocumentModal.vue)', () => {
+  it('is titled New <type> without its prefix and starts from the typed text', () => {
+    const modal = createDocumentModal('CRM Lost Reason', { lost_reason: 'Too slow' })
+    expect(modal.heading).toBe('New Lost Reason')
+    expect(modal.initial!()).toEqual({ lost_reason: 'Too slow' })
+    expect(modal.inlineErrors).toBe(true)
+    expect(createDocumentModal('FCRM Note', {}).heading).toBe('New Note')
+  })
+
+  it('shows the backend’s first message', () => {
+    const modal = createDocumentModal('CRM Lost Reason', {})
+    const error = refusal({
+      exc_type: 'DuplicateEntryError',
+      _server_messages: JSON.stringify([JSON.stringify({ message: 'Lost Reason Too slow already exists' })]),
+    })
+    expect(modal.errorText!(error)).toBe('Lost Reason Too slow already exists')
   })
 })

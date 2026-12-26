@@ -694,3 +694,40 @@ the user is told, not what is sent; nothing reads Vue's silence.
 * The unsaved-changes warning, and scrolling the timeline to its newest entry.
 
 **Us:** *Gap.* Sizes are in the `react/records-1` report.
+
+## 42. The deal record: what React shows that Vue does not
+
+**Where:** `frontend-react/src/record/RecordScreen.tsx`, `ContactsSection.tsx`, `SlaSection.tsx`;
+Vue: `pages/Deal.vue`, `components/SLASection.vue`.
+
+* **A like button in the header**, and the tab written into the address with replace, as on the
+  lead (40).
+* **The logo follows the deal's organization.** Vue loads the first organization's document once
+  and keeps showing its logo and name after the organization changes; React reads the current one.
+* **Make a Call with no primary contact** says "No Primary Contact Set". Vue's `triggerCall` reads
+  the primary contact's mobile before checking there is one, so it fails without a message.
+* **After a contact is added, removed or made primary** the deal itself is read again as well as
+  its contacts: its email and mobile follow the primary contact on the server. Vue reloads only the
+  contacts, so Send an Email can act on the old email until the page is reloaded.
+* **A refused contact change** (a user who may not write the deal) shows the backend's message in
+  a toast.
+* **Make a Call** goes through Exotel's route, as on the lead (40).
+
+**Us:** *Diverge, small* (`react/records-2`).
+
+## 43. What the deal record does not have yet
+
+**Where:** `frontend-react/src/record/`; Vue: `pages/Deal.vue` and what it uses.
+
+* Everything 41 lists for the lead that the deal shares: the view crumb and page title, form-script
+  actions and statuses, the layout editors' Edit buttons, Attach a File opening the upload dialog,
+  the New menu's other entries, the emoji picker, the rarer side-panel controls, the
+  unsaved-changes warning.
+* The side panel's width cannot be dragged (`Resizer`).
+* The products table and the probability that follows the status (`react/records-4`).
+* The "Customer Created" toast Vue shows on an ERPNext event: ERPNext is not built (PE-83).
+* The contact and organization screens' Delete through the linked-documents dialog
+  (`react/records-3`); until then they keep the side panel's own Linked documents list, which Vue
+  does not have.
+
+**Us:** *Gap.* Sizes are in the `react/records-2` report.

@@ -89,3 +89,17 @@ export const organizationModal: CreateBehaviour = {
   inlineErrors: true,
   errorText: (error) => errorMessages(error)[0] ?? errorMessage(error),
 }
+
+/**
+ * `CreateDocumentModal.vue`, which a Link's Create New opens through `createDocument` (the Lost
+ * Reason dialog's): `New <type>` without its CRM prefix, the Quick Entry layout, the typed text
+ * in `initial`, the backend's first message under the form.
+ */
+export function createDocumentModal(doctype: string, initial: Record<string, unknown>): CreateBehaviour {
+  return {
+    heading: `New ${doctype.replace(/^(CRM |FCRM )/, '')}`,
+    initial: () => ({ ...initial }),
+    inlineErrors: true,
+    errorText: (error) => errorMessages(error)[0] ?? errorMessage(error),
+  }
+}
