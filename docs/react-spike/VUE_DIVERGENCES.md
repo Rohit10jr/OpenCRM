@@ -1391,3 +1391,25 @@ has it), so what a user notices:
 **Us:** *Diverge, small* (`react/settings-5`); the first three follow from PLAN §5 and UNIT6
 decision 4, and go when the condition builder is built.
 
+
+## 65. Live updates on a lead or deal: what differs from Vue
+
+**Where:** `frontend-react/src/realtime/socket.ts`, `events.ts`, `useSocket.tsx`; Vue:
+`socket.js`, `components/Activities/Activities.vue`.
+
+The socket, its address, its reconnect and back-off, the token refresh after a refused
+handshake, the bell reloading on `crm_notification` and the WhatsApp conversation reloading on a
+`whatsapp_message` for the open record are Vue's. Where a user notices a difference:
+
+* **Every change another user makes to the open record's activity shows without a reload**, not
+  only a comment. Vue reloads the record on a `docinfo_update` with the key `comments` and ignores
+  the others; React acts on every key backend_v2 publishes for the open record: a new file on the
+  Attachments tab, an email on the Emails tab and timeline, and (when the backend sends it) an
+  assignment in the header's assignees or a like. Each refreshes only what it changes. As in Vue,
+  an event for another record changes nothing. backend_v2 today writes no Assignment or Like
+  comment, so assignments and likes by someone else still show only after a reload, in both apps.
+* **Only leads and deals follow their events**, as in Vue: contact and organization screens no
+  longer subscribe (React subscribed them before, to no visible effect).
+* **A queued bulk delete's progress and outcome** are shown as entry 39 says; unchanged here.
+
+**Us:** *Diverge, small* (`react/realtime-1`; UNIT7 decision 2).
