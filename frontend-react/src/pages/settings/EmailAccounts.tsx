@@ -119,7 +119,12 @@ function EmailAccountList({ onAdd, onEdit }: { onAdd: () => void; onEdit: (accou
             ))}
           </ul>
         ) : accounts.isPending ? null : (
-          <SettingsEmptyState name="Email Accounts" description="Add one to get started." icon={Mail} testId="email-accounts-empty" />
+          <SettingsEmptyState
+            name="Email Accounts"
+            description={canAdd ? 'Add one to get started.' : undefined}
+            icon={Mail}
+            testId="email-accounts-empty"
+          />
         )}
       </div>
     </SettingsPage>

@@ -10,11 +10,14 @@
  * anyone who can open the record.
  *
  * Until the answer arrives nothing is known, and `can` answers false ("known and true"): a
- * control drawn from `can` appears once the answer allows it. A failed read (refused,
- * missing, or the network) also answers false; the record screen shows the record's own
- * refusal. A screen that draws a control as allowed while the answer is awaited (the record's
- * write controls, `recordEditable`) reads `state` for that.
+ * control drawn from `can` appears once the answer allows it. A failed read also answers
+ * false; `refused` says whether the failure was the route's answer (403 or 404) or something
+ * else (the network, a 5xx), which says nothing about the user. A screen that draws a control
+ * as allowed while the answer is awaited (the record's write controls, `recordEditable`)
+ * reads `state` and `refused` for that.
  */
+import { refusalStatus } from './refusal'
+
 
 export const PERMISSION_ACTIONS = ['read', 'write', 'delete', 'create', 'share', 'print', 'email'] as const
 
@@ -30,6 +33,8 @@ export type PermissionsState = 'unknown' | 'known' | 'failed'
 
 export type RecordPermissions = {
   state: PermissionsState
+  /** A failed read that was the route's refusal (403 or 404), not the network or a 5xx. */
+  refused: boolean
   /** The answer's keys, each `true` only where the route said so. Empty until known. */
   permissions: DocPermissions
   can: (action: PermissionAction) => boolean
@@ -37,19 +42,23 @@ export type RecordPermissions = {
 
 /**
  * The query's state as `RecordPermissions`. `status` is TanStack Query's: `pending` (also
- * while a disabled query waits), `error` or `success`.
+ * while a disabled query waits), `error` or `success`; `error` is the query's error.
  */
 export function readPermissions(
   status: 'pending' | 'error' | 'success',
   answer: DocPermissionsAnswer | undefined,
+  error?: unknown,
 ): RecordPermissions {
-  if (status === 'error') return { state: 'failed', permissions: {}, can: () => false }
-  if (status !== 'success') return { state: 'unknown', permissions: {}, can: () => false }
+  if (status === 'error') {
+    const code = refusalStatus(error)
+    return { state: 'failed', refused: code === 403 || code === 404, permissions: {}, can: () => false }
+  }
+  if (status !== 'success') return { state: 'unknown', refused: false, permissions: {}, can: () => false }
   const sent = answer?.permissions ?? {}
   const permissions: DocPermissions = {}
   for (const action of PERMISSION_ACTIONS) {
     // Only a literal `true` grants: a missing key or any other value is a "no".
     if (sent[action] === true) permissions[action] = true
   }
-  return { state: 'known', permissions, can: (action) => permissions[action] === true }
+  return { state: 'known', refused: false, permissions, can: (action) => permissions[action] === true }
 }

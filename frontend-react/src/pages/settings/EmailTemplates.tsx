@@ -170,7 +170,12 @@ function TemplateList({
             <Loader2 className="h-6 w-6 animate-spin text-ink-gray-5" />
           </div>
         ) : !rows.length ? (
-          <SettingsEmptyState name="Email Templates" description="Add one to get started." icon={FileText} testId="email-templates-empty" />
+          <SettingsEmptyState
+            name="Email Templates"
+            description={canManage ? 'Add one to get started.' : undefined}
+            icon={FileText}
+            testId="email-templates-empty"
+          />
         ) : (
           <div className="flex flex-col">
             {rows.length > SEARCH_THRESHOLD ? (
@@ -359,7 +364,7 @@ function TemplateFields({
             id={`${id}-name`}
             name="name"
             placeholder="Payment Reminder"
-            readOnly={readOnly}
+            disabled={readOnly}
             value={form.name}
             onChange={(e) => onChange({ name: e.target.value })}
           />
@@ -389,7 +394,7 @@ function TemplateFields({
           id={`${id}-subject`}
           name="subject"
           placeholder={subjectPlaceholder}
-          readOnly={readOnly}
+          disabled={readOnly}
           value={form.subject}
           onChange={(e) => onChange({ subject: e.target.value })}
         />
@@ -422,7 +427,7 @@ function TemplateFields({
             placeholder={
               '<p>Dear {{ lead_name }},</p>\n\n<p>This is a reminder for the payment of {{ grand_total }}.</p>\n\n<p>Thanks,</p>\n<p>Frappé</p>'
             }
-            readOnly={readOnly}
+            disabled={readOnly}
             value={form.response_html}
             onChange={(e) => onChange({ response_html: e.target.value })}
           />

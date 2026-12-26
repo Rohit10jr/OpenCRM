@@ -379,6 +379,7 @@ describe('the Deal / Lead button', () => {
     const lead = callRecord({ lead: 'L1' })
     expect(callRecordLink(lead, readPermissions('pending', undefined))).toBeNull()
     expect(callRecordLink(lead, readPermissions('error', undefined))).toBeNull()
+    expect(callRecordLink(lead, readPermissions('error', undefined, new Error('Network Error')))).toBeNull()
     expect(callRecordLink(null, readPermissions('success', ALL))).toBeNull()
   })
 })

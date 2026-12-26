@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { readPermissions } from '@/permissions/recordPermissions'
 import { assignToView, openOnly, recordEditable } from './recordAccess'
+
+function failure(status: number | null) {
+  const config = {} as InternalAxiosRequestConfig
+  const response = status === null ? undefined : { status, statusText: '', headers: {}, config, data: {} }
+  return new AxiosError('Request failed', 'ERR_NETWORK', config, null, response)
+}
 
 const ALL = { read: true, write: true, delete: true, create: true, share: true, print: true, email: true }
 
@@ -17,8 +24,18 @@ describe('recordEditable', () => {
     expect(recordEditable(readPermissions('pending', undefined))).toBe(true)
   })
 
-  it('is read-only when the read failed (refused, missing or the network)', () => {
-    expect(recordEditable(readPermissions('error', undefined))).toBe(false)
+  it('is read-only when the route refused the read (403) or the record is missing (404)', () => {
+    expect(recordEditable(readPermissions('error', undefined, failure(403)))).toBe(false)
+    expect(recordEditable(readPermissions('error', undefined, failure(404)))).toBe(false)
+  })
+
+  it('stays editable when the read failed for another reason (the network, a 5xx)', () => {
+    expect(recordEditable(readPermissions('error', undefined, failure(null)))).toBe(true)
+    expect(recordEditable(readPermissions('error', undefined, failure(500)))).toBe(true)
+  })
+
+  it('still offers Delete only once known, whatever the failure', () => {
+    expect(readPermissions('error', undefined, failure(null)).can('delete')).toBe(false)
   })
 
   it('still offers Delete only once the answer allows it', () => {

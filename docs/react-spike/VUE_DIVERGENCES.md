@@ -1501,18 +1501,22 @@ docs/react/PERMISSIONS.md L9).
 
 **Where:** `frontend-react/src/record/recordAccess.ts`, `RecordScreen.tsx`, `DataTab.tsx`,
 `Grid.tsx`, `SidePanel.tsx`, `SlaSection.tsx`, `StatusChange.tsx`, `AssignTo.tsx`,
-`ContactsSection.tsx`; Vue: `pages/Lead.vue`, `pages/Deal.vue`, `Activities/DataFields.vue`,
+`ContactsSection.tsx`, `EmailComposer.tsx`, `CommentBox.tsx`; Vue: `pages/Lead.vue`, `pages/Deal.vue`, `Activities/DataFields.vue`,
 `Controls/Grid.vue`, `SidePanelLayout.vue`, `SLASection.vue`, `AssignTo.vue`,
-`Activities/ActivityHeader.vue`.
+`Activities/ActivityHeader.vue`, `EmailEditor.vue`, `CommentBox.vue`.
 
 Vue reads a record's permissions for its Delete button only. React also reads `write`: a user
 the route does not let change the record sees the Data tab, the products grid, the side panel's
 fields, the SLA status and the header status read-only (Save and Add Row disabled), and is not
 offered the deal contacts' +, Remove and Set as Primary Contact, Convert to Deal, Upload
-Attachment, Attach a File, a lead's image change, or Assign To (the assignees are still shown).
+Attachment, Attach a File, a lead's image change, the email composer's and the comment box's
+paperclips (a picture pasted or dropped into either is not taken; the text is written and sent
+as before), or Assign To (the assignees are still shown).
 While the route's answer is awaited these controls are drawn as allowed, and become read-only
-or are taken away only if it says no (the owner's decision, 20 Dec 2026); a failed read leaves
-them read-only. Delete is offered only once the answer allows it.
+or are taken away only if it says no (the owner's decision, 20 Dec 2026). A read the route
+refuses (403) or a record it does not find (404) leaves them read-only; a read that fails for
+another reason (the network, a server error) leaves them as allowed, and the backend still
+decides each write. Delete is offered only once the answer allows it.
 
 `backend_v2` answers `write` true for whoever can open a lead or deal (and for every CRM role on
 contacts and organizations), so today every user who opens a record sees the same controls as in
@@ -1558,7 +1562,8 @@ or Administrator remove a user's CRM roles, but never their own ("You cannot rem
 and lets only a System Manager or Administrator remove a System Manager ("Only System Managers
 can modify other System Managers"). React draws no "..." menu on the signed-in user's own row,
 nor, for a Sales Manager, on a System Manager's row (where the role control is already the
-read-only Admin button). A System Manager or Administrator keeps it on every other row. A Remove
+read-only Admin button). A System Manager or Administrator keeps it on every other row.
+Administrator's own account is not listed at all, as in Vue, so it is never offered Remove. A Remove
 the backend still refuses (an account changed after the page was drawn) shows its sentence.
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
@@ -1573,7 +1578,8 @@ Vue shows the Email Accounts page, with Add Account, to every manager. `backend_
 System Manager or Administrator add, read and change an email account, and lists none to a Sales
 Manager (PE-27). React keeps the page for a Sales Manager as Vue draws it (its list is empty, so
 it shows Vue's empty state) but offers Add Account, and so the add form, to a System Manager or
-Administrator only.
+Administrator only. Her empty state reads "No Email Accounts Found" without Vue's second line,
+"Add one to get started.", since she is not offered the add.
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md S4).
@@ -1588,7 +1594,9 @@ Vue offers every user New, the row menu's Duplicate and Delete, the Enabled swit
 editable template with Save. `backend_v2` lets every CRM role read a template and a System
 Manager or Administrator create, change or delete one. For a Sales Manager or Sales User React
 shows the list with no New and no row menu and the Enabled switches disabled; a template still
-opens, read-only: its fields locked, the editor not editable, the switch disabled and no Save.
+opens, read-only: Name, Subject, For, Content Type and an HTML content disabled, the editor not
+editable and drawn without its toolbar, the switch disabled and no Save. An empty list reads "No
+Email Templates Found" without Vue's "Add one to get started." for them.
 A System Manager or Administrator sees the page as in Vue. The composer's Create that opens New
 Template is already offered to them only (70).
 
@@ -1605,7 +1613,41 @@ Vue offers every manager the priority select, the Enabled switch, the row menu (
 Delete) and the rule's own page. `backend_v2` lists the rules to every CRM role and lets only a
 System Manager or Administrator read, change, duplicate or delete one (UPSTREAM_BUGS 53). For a
 Sales Manager React shows the list read-only: the priority as text, the switch disabled, no row
-menu, and a rule's name does not open it. A System Manager or Administrator sees it as before.
+menu, and a rule's name does not open it; an empty list reads "No Assignment Rules Found" without
+Vue's "Add one to get started.". A System Manager or Administrator sees it as before.
 
 **Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
 docs/react/PERMISSIONS.md S6).
+
+## 76. A refused or failed action shows the backend's sentence, as plain text
+
+**Where:** `frontend-react/src/permissions/refusal.ts` (`refusalMessage`, `plainText`),
+`permissions/showRefusal.ts`, and every screen that calls them; Vue: `Activities/CommentArea.vue`,
+`Activities/NoteArea.vue`, `pages/Dashboard.vue`, `composables/demoData.js`, among others.
+
+When the backend refuses an action or it fails, React shows the backend's own sentence first, as
+plain text, and a fixed sentence only when the backend sent none. Vue does the same on most
+screens (`error.messages?.[0] || __('…')`), and React keeps Vue's fixed sentence there as the
+fallback. Where Vue differs, a user notices:
+
+- **A comment's Edit and Delete on the timeline:** Vue always shows "Failed to update comment" or
+  "Failed to delete comment"; React shows the backend's sentence (for example "No permission for
+  CRM Lead …"), and Vue's words only when there is none.
+- **A note's Delete on a record's Notes tab:** Vue always shows "Failed to delete note"; React
+  shows the backend's sentence first, then Vue's words.
+- **The dashboard's Reset to Default and the sidebar's Clear Demo Data:** Vue prints the server's
+  sentence with its markup ("This action is only allowed for <strong>System Manager</strong>");
+  React shows the same sentence with the markup dropped.
+- **Any sentence holding markup or entities**, on every screen above: shown as text, tags dropped
+  and entities read; an address or comparison in angle brackets is kept.
+- **Where Vue has no message of its own** (a kanban card's move, a record's Like, an export, a
+  list's Delete and others), React's fallback, when the backend sends no sentence, is its own
+  short one ("Could not move the card", "Could not update", "Could not reset the dashboard",
+  "Export failed"), or "Not permitted" for a refusal and "Something went wrong" otherwise.
+
+Why: Unit 8's policy keeps a control the client cannot judge in advance and lets the backend
+decide; its sentence says what the user may not do, where Vue's fixed words do not, and markup
+printed as written is not readable.
+
+**Us:** *Diverge, small* (`react/permissions-2` to `react/permissions-5`, recorded in
+`react/permissions-6`; docs/react/PERMISSIONS.md, "The shared pieces").

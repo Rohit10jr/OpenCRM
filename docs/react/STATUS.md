@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 20 Dec 2026, after `react/permissions-5` (Unit 8, fifth of six) and the Unit 8 review. **Unit 8 continues on your word of 20 Dec and stops when it is complete; Unit 9 is not started and waits for you.** Unit 8 so far: the inventory (34), the lists (35), the records (36), the activities (37) and the settings (38). Left: the review's fixes (`permissions-6`). Nothing is merged.
+Rewritten after every milestone. Last update: 20 Dec 2026, after `react/permissions-6` (Unit 8, sixth and last). **The run has stopped here, on your word: Unit 8 is built, reviewed and open as six pull requests (34 to 39). Unit 9 (the gap list) is not started and waits for you. Nothing is merged.** New for you: decision 11 and the two readings in decision 10.
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -234,6 +234,17 @@ whether to hide them.
 - **Who may save a list's quick filters:** a backend question, put to you in conversation.
   React offers Customize Quick Filters to managers only, as Vue. Nothing is built around it.
 
+### 11. Two tabs of one browser share one sign-in (confirmed by the Unit 8 review; the same in Vue)
+
+- **Found:** React, like Vue, keeps the sign-in where every tab of the browser reads it, and
+  each tab works out who the user is once, when it loads. If another tab signs out and signs
+  in as a different person, the first tab goes on showing the first person's name and
+  controls until it is reloaded. The detail is in the conversation, not here.
+- **Options:** (a) leave it as Vue; (b) a tab that notices the signed-in person has changed
+  reloads itself (a small change in the sign-in code, and a difference from Vue).
+- **Recommendation:** (b). Not built: it touches sign-in and differs from Vue.
+
+
 ## Pull requests, in merge order
 
 | # | Branch | Into | What | State |
@@ -276,6 +287,7 @@ whether to hide them.
 | 36 | #215 `react/permissions-3` | `react/permissions-2` | Unit 8: the records. A record's write controls follow its permissions route (read-only or not offered without write); refusals on the record screens shown through the shared helper; bulk Assign To closes on a refusal; the permissions route asked together with the record; the `permissions-records` browser group | open |
 | 37 | #216 `react/permissions-4` | `react/permissions-3` | Unit 8: the activities. A record's controls enabled while its permissions load (your decision); the template picker's Create for a System Manager only; the call panel's Deal / Lead button only for a record the user can open; refusals on activities through the shared helper; the `permissions-activities` browser group | open |
 | 38 | #217 `react/permissions-5` | `react/permissions-4` | Unit 8: settings and the shell. Remove on Users only where the backend allows it; Add Account for a System Manager; email templates read-only for everyone else; assignment rules a read-only list for a Sales Manager; refusals on the settings pages through the shared helper; the `permissions-settings` browser group | open |
+| 39 | #218 `react/permissions-6` | `react/permissions-5` | Unit 8: the unit review's fixes. Only a refusal locks a record; uploads from the composer and comment box follow write; backend sentences as plain text keep what is not a tag; a template opened read-only is read-only throughout; empty states invite an add only where it is offered; VUE_DIVERGENCES 76 | open |
 
 ## What is verified, and as which user
 
@@ -430,6 +442,11 @@ whether to hide them.
 | `permissions-5` | Assignment rules: the full list; a read-only list for the Sales Manager | verified | verified | does not see the page |
 | `permissions-5` | A refusal on Users still shows the backend's sentence (the account changed behind the open page) | verified | verified | none can be met |
 | `permissions-5` | The full browser script at the last code commit, run by the supervisor: 497 / 455 / 422 steps, none failed | verified | verified | verified |
+| `permissions-6` | By hand, the permissions request aborted: the lead's status stays enabled and a change saves; no Delete | not tried | not tried | verified |
+| `permissions-6` | By hand, the permissions request answered 403 in the browser: status disabled, no paperclip in the comment box, no Convert, no Delete; with nothing intercepted all are back | not tried | not tried | verified |
+| `permissions-6` | A template opened read-only: fields disabled, no editor toolbar, nothing can be typed (browser script) | not applicable | verified | verified |
+| `permissions-6` | Email Accounts' empty state reads "No Email Accounts Found" only where Add Account is not offered | not applicable | verified | does not see the page |
+| `permissions-6` | The full browser script at the last commit, run by the supervisor: 497 / 455 / 422 steps, none failed | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -1386,6 +1403,22 @@ milestones call: reading a record's permissions, the role checks, and showing a 
   shell as a Sales Manager and a Sales User for other controls a role can never use. None
   was found.
 - A Sales Manager's own row on Users still shows the role dropdown, as Vue.
+
+## Found in `permissions-6`
+
+- **Built:** the five findings of the Unit 8 review and the two of the `permissions-5`
+  tester, each with a test that fails without it where there is something to test.
+- **Not reviewed by a fresh reviewer:** these fixes themselves.
+- **Not tried in a browser:** a pasted or dropped picture being ignored without write.
+- The script's picture `deal-write-false-comment` is taken on the Data tab, not with the
+  comment box open; it is left out of the evidence. The step's assertion reads the comment
+  box; only the picture's timing is off. Not corrected.
+- **Still open from Unit 8, for you or for Unit 9:** a refused save shows the sentence as a
+  toast and again on the "Error occurred" page; a contact's email and phone rows do not
+  follow write (every CRM role may write a contact today); the Data tab's Save was seen to
+  enable only after leaving the field (not compared with Vue); React offers no Create New on
+  link fields in the create forms, Convert to Deal and the Data tab, where Vue does (a gap
+  for Unit 9's list); nobody inside a sales hierarchy was tried in any Unit 8 milestone.
 
 ## Found for later units
 

@@ -57,8 +57,10 @@ export const EmailComposer = forwardRef<
     open: boolean
     onOpenChange: (open: boolean) => void
     onSent: () => void
+    /** Write on the record: an upload needs it, so without it no paperclip and no pasted picture. */
+    editable: boolean
   }
->(function EmailComposer({ doctype, name, doc, open, onOpenChange, onSent }, ref) {
+>(function EmailComposer({ doctype, name, doc, open, onOpenChange, onSent, editable }, ref) {
   const { user: sessionUser } = useSession()
   const { getUser } = useUsers()
   const userDoc = useDoc<{ user_emails?: { email_account?: string; email_id?: string }[] }>('User', sessionUser ?? undefined)
@@ -288,8 +290,14 @@ export const EmailComposer = forwardRef<
           keepParagraphClass
           focusKey={focusKey}
           contentClassName="max-h-[35vh] overflow-y-auto [&_blockquote]:border-l-2 [&_blockquote]:border-outline-gray-2 [&_blockquote]:pl-3 [&_p.reply-to-content]:hidden"
-          // `uploadFile(file, doctype, docname)`: private, on the record.
-          uploadImage={(file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)}
+          keepImages
+          // `uploadFile(file, doctype, docname)`: private, on the record. An upload needs write on
+          // the record, so without it a pasted or dropped picture is not taken.
+          uploadImage={
+            editable
+              ? (file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)
+              : undefined
+          }
         />
       </div>
       {attachments.length ? (
@@ -319,28 +327,32 @@ export const EmailComposer = forwardRef<
               <LayoutTemplate className="h-4 w-4" />
             </Button>
           </Tooltip>
-          <input
-            ref={fileInput}
-            type="file"
-            className="hidden"
-            data-testid="email-file"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file) void upload(file)
-            }}
-          />
-          <Tooltip text="Attach a File">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Attach a File"
-              loading={uploading}
-              onClick={() => fileInput.current?.click()}
-            >
-              {uploading ? null : <Paperclip className="h-4 w-4" />}
-            </Button>
-          </Tooltip>
+          {editable ? (
+            <>
+              <input
+                ref={fileInput}
+                type="file"
+                className="hidden"
+                data-testid="email-file"
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file) void upload(file)
+                }}
+              />
+              <Tooltip text="Attach a File">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Attach a File"
+                  loading={uploading}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  {uploading ? null : <Paperclip className="h-4 w-4" />}
+                </Button>
+              </Tooltip>
+            </>
+          ) : null}
         </div>
         <div className="flex items-center justify-end gap-2">
           <Button variant="subtle" onClick={() => void discard()}>

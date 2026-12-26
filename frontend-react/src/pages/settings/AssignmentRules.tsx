@@ -100,7 +100,7 @@ function RuleList({ canManage, onOpen }: { canManage: boolean; onOpen: (name: st
         ) : !rows.length ? (
           <SettingsEmptyState
             name="Assignment Rules"
-            description="Add one to get started."
+            description={canManage ? 'Add one to get started.' : undefined}
             icon={Settings2}
             testId="assignment-rules-empty"
           />
