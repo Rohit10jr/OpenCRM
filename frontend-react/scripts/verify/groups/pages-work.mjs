@@ -6,7 +6,8 @@
  * Per user, on `ZZ verify Pages …` records made through the API as Administrator (a lead owned
  * by the user, a task and a note, a call log on the lead and one from a number nothing knows):
  * a task's row opens Edit Task, whose title and status change with Update; `/tasks/view?open=`
- * opens the task as Vue's linked-document link does; on the board a card opens the same dialog,
+ * opens the task as Vue's linked-document link does, and an `open` that cannot be a record name
+ * (`../leads/<lead>`) opens nothing and reads nothing outside the task's own route; on the board a card opens the same dialog,
  * its Lead button opens the lead, and a column's "+" creates a task with that status; a note's
  * card opens Edit Note, `/notes/view?open=` opens it, and its menu deletes it with no word, as
  * `Notes.vue`; a call log's row opens Call Details with its lines, a note and a task are added
@@ -268,6 +269,29 @@ export async function run(ctx) {
       if (update !== true) throw new Error(`Update is ${update === 'none' ? 'missing' : 'pressable'}`)
       await closeDialog('Edit Task')
     }, { expect: [{ status: 404, path: '/api/v1/tasks/999999999/' }] })
+
+    await step('Tasks: ?open=../leads/<the lead> (as typed, and as %2e%2e) opens no dialog and reads nothing for it outside /api/v1/tasks/; the address drops it', async () => {
+      const seen = []
+      const onRequest = (request) => {
+        const path = new URL(request.url()).pathname
+        if (path.startsWith('/api/v1/')) seen.push(`${request.method()} ${path}`)
+      }
+      page.on('request', onRequest)
+      try {
+        for (const open of [`../leads/${records.lead}`, `%2e%2e/leads/${records.lead}`]) {
+          await page.goto(`${BASE}/tasks/view/list?${filterParam('title', tag)}&open=${open}`, { waitUntil: 'domcontentloaded' })
+          await page.waitForFunction(() => document.querySelector('[data-testid="list-body"], [data-testid="list-empty"]'), { timeout: 20000 })
+          await page.waitForFunction(() => !location.search.includes('open='), { timeout: 5000 })
+          await sleep(1500)
+          const dialogs = await page.$$eval('[role="dialog"]', (items) => items.map((d) => d.innerText.replace(/\s+/g, ' ').slice(0, 80)))
+          const strays = seen.filter((line) => line.includes(records.lead))
+          if (dialogs.length || strays.length) throw new Error(`?open=${open} opened ${JSON.stringify(dialogs)}; requests naming the lead: ${strays.join(', ') || 'none'}`)
+        }
+      } finally {
+        page.off('request', onRequest)
+      }
+      console.log(`        ${seen.length} API requests, none naming ${records.lead}`)
+    })
 
     await step('Tasks: the view picker switches the list to Kanban and back with no page error', async () => {
       const errors = []

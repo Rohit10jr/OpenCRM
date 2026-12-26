@@ -1011,6 +1011,11 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   `DoctypeModal` says the sentence in a toast and, having no document, turns into Create Task with
   an empty form, whose Create would make a new task. Every edit dialog (`CreateModal`) now offers
   Update only once its document has been read.
+* **An `open` that cannot be a record name opens nothing and is dropped from the address**: one
+  with an empty, `.` or `..` part between its slashes (`../leads/CRM-LEAD-1`). A record name is
+  always carried as route segments of its own record type, and the browser would resolve such parts
+  before the request left (`isRouteName`, `src/api/routes.ts`; `react/pages-5`). Vue sends the
+  name in the request's body, so its dialog opens on the old backend's "not found".
 
 **Us:** *Diverge, small* (`react/pages-1`). The telemetry Vue records on a task or note made or
 changed on these pages is not built (entry 34); the onboarding steps are ticked since `react/pages-4`.
@@ -1038,6 +1043,10 @@ changed on these pages is not built (entry 34); the onboarding steps are ticked 
   React does not (a gap of the record screen, not of this milestone).
 * **The panel shows nothing while the first read is under way**; Vue shows "No New Notifications"
   until its empty initial data is replaced.
+* **Marking as read shows at once when the backend answers**, and a burst of `crm_notification`
+  events reads the list once, a quarter of a second after the burst (at most every 2 s while it
+  lasts). Vue reloads the list for every event, and Mark all as read sends one per unread
+  notification, so its count and dots clear only after the last of those reads.
 
 **Us:** *Diverge, small* (`react/pages-2`).
 

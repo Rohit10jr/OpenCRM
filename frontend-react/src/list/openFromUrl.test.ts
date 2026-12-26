@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { noteToOpen, taskToOpen } from './openFromUrl'
+import { noteToOpen, openableName, taskToOpen } from './openFromUrl'
 
 const rows = [{ name: '7' }, { name: '9' }]
 
@@ -22,5 +22,23 @@ describe('noteToOpen', () => {
     expect(noteToOpen('12', rows)).toEqual({ open: null, drop: true })
     expect(noteToOpen('12', [])).toEqual({ open: null, drop: true })
     expect(noteToOpen(undefined, rows)).toEqual({ open: null, drop: false })
+  })
+})
+
+describe('a ?open= value that cannot be a record name (openableName)', () => {
+  const refused = ['../leads/CRM-LEAD-1', './7', '..', '.', '7/..', '/leads/CRM-LEAD-1', '7//8', '']
+  const kept = ['7', 'a1b2c3d4e5', 'Call one', 'x#y?z', '%2e%2e', 'R/GA']
+
+  it('keeps a name and refuses a value with an empty, `.` or `..` part', () => {
+    for (const value of kept) expect(openableName(value)).toBe(value)
+    for (const value of refused) expect(openableName(value)).toBeUndefined()
+    expect(openableName(undefined)).toBeUndefined()
+  })
+
+  it('opens no task and no note for such a value', () => {
+    for (const value of refused) {
+      expect(taskToOpen(value, rows, 'list')).toEqual({ open: null, drop: false })
+      expect(noteToOpen(value, [{ name: value }])).toEqual({ open: null, drop: false })
+    }
   })
 })

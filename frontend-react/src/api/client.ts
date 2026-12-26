@@ -149,6 +149,9 @@ export function isGuestCall(path: RoutePath, args: Inputs = {}): boolean {
   )
 }
 
+/** `signal`: a query's, so a read the cache no longer wants is aborted, not left to finish. */
+export type CallOptions = { signal?: AbortSignal }
+
 /**
  * Call an old dotted path, the React answer to `frappe-ui`'s `call`, which the Vue app uses
  * at 32 sites. The route table (`routes.ts`) gives the method and the `backend_v2` route,
@@ -158,13 +161,18 @@ export function isGuestCall(path: RoutePath, args: Inputs = {}): boolean {
  * The `{ message: ... }` envelope is unwrapped here so that no caller has to know about
  * it (PORT_PLAN.md section 3).
  */
-export async function call<T = unknown>(path: RoutePath, args: Inputs = {}): Promise<T> {
+export async function call<T = unknown>(
+  path: RoutePath,
+  args: Inputs = {},
+  { signal }: CallOptions = {},
+): Promise<T> {
   const { method, url, params, data } = resolveRoute(path, args)
   const response = await client.request<{ message: T }>({
     method,
     url,
     params,
     data,
+    signal,
     // The login call carries no token and is not retried on a 401: a 401 there is the
     // answer to the credentials, and a stale token on it would be refused before the
     // credentials were read (API_CONTRACT §5). `interceptor.js` skips it the same way.
@@ -243,8 +251,12 @@ export function filenameFrom(disposition: string): string | null {
  * The same as `call`. The method comes from the route table either way; the name is kept
  * so the read-only call sites still say they are reads.
  */
-export function callGet<T = unknown>(path: RoutePath, params: Inputs = {}): Promise<T> {
-  return call<T>(path, params)
+export function callGet<T = unknown>(
+  path: RoutePath,
+  params: Inputs = {},
+  options: CallOptions = {},
+): Promise<T> {
+  return call<T>(path, params, options)
 }
 
 /**
