@@ -8,7 +8,7 @@ browser**, and the unit tests have no DOM, so findings in component code are fro
 **Fixed so far: the two high findings, 1.1 and 3.1.** The rest is the list to go through with the
 owner.
 
-- **Totals:** 64 findings: 2 high, 14 medium (three of them rated medium/low), 48 low. No reviewer found script running from
+- **Totals:** 65 findings: 2 high (both fixed in `react/review-fixes-1`), 15 medium (three of them rated medium/low; 3.14 was added by that milestone's browser tester), 48 low. No reviewer found script running from
   user-written HTML, an open redirect, or a role offered something the backend refuses
   (other than the low items below).
 - **Checked by the supervisor so far** (the code read, the finding holds): 1.1, 1.2, 1.3,
@@ -67,6 +67,7 @@ owner in conversation.
 | 3.11 | low | `EmailComposer.tsx:156`, `CommentBox.tsx:73` | Reopening the box and sending again while the first send is in flight sends twice. As Vue | C | Clear or disable on send |
 | 3.12 | low | `EmailComposer.tsx:298` | A picture pasted into an email is a private file; an outside recipient gets a broken image. As Vue; backend side | C | Owner / backend |
 | 3.13 | low | `WhatsAppArea.tsx:200` | A WhatsApp attachment at any web address is drawn at once; the Attachments tab previews only the app's own files | C | Decide one rule |
+| 3.14 | medium | `record/EmailComposer.tsx` (template and signature into the editor) | Found by the browser tester of `react/review-fixes-1`, 27 Dec: content put into an editor (a picked email template, and by the same path a signature) is sanitised with the sanitiser's default settings, so an image at another address in a template is loaded when the template is picked. The read-only views use the narrow allow-list since `react/review-fixes-1`; the editors do not. Other default-settings uses to look at: `ui/input.tsx`, `notifications.ts`, `ErrorPage.tsx`. Not tried: a hostile note, task or comment opened in its editor | C (browser) | Run what enters an editor through the same allow-list |
 
 ## 4. Lists
 
