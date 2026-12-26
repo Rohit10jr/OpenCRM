@@ -75,8 +75,3 @@ export function RichTextView({ html, className }: { html: unknown; className?: s
     />
   )
 }
-
-/** True when the editor holds nothing but empty markup, which is what TipTap returns. */
-export function isRichTextEmpty(html: string) {
-  return !html || html.replace(/<[^>]*>/g, '').trim() === ''
-}

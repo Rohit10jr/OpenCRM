@@ -130,8 +130,16 @@ describe('messageView: each kind as WhatsAppArea.vue draws it', () => {
 
 describe('the box', () => {
   it('quotes the message replied to with its writer', () => {
-    expect(replyPreview(row({ from_name: 'Ada Lead', message: '_x_' }))).toEqual({ from: 'Ada Lead', incoming: true, html: '<i>x</i>' })
+    expect(replyPreview(row({ from_name: 'Ada Lead', message: 'Hi' }))).toEqual({ from: 'Ada Lead', incoming: true, html: 'Hi' })
     expect(replyPreview(row({ type: 'Outgoing', from_name: '' }))).toMatchObject({ from: 'You', incoming: false })
+  })
+
+  it('quotes the text as typed: WhatsApp markup is not turned into HTML', () => {
+    expect(replyPreview(row({ message: '*bold* _x_' }))?.html).toBe('*bold* _x_')
+  })
+
+  it('shows no quote for a message without text, as Vue', () => {
+    expect(replyPreview(row({ content_type: 'image', message: '', attach: '/files/x.png' }))).toBeNull()
   })
 
   it('sends on Enter, and Shift+Enter is a new line', () => {

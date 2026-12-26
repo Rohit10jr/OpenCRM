@@ -48,6 +48,7 @@ export const EMAIL_HOSTILE_SAMPLES = [
   '<a href="data:text/html,<script>window.__zzMailXss=1</script>">x</a>',
   '<svg onload="window.__zzMailXss=1"><script>window.__zzMailXss=1</script></svg>',
   '<svg><a xlink:href="javascript:window.__zzMailXss=1"><text>x</text></a></svg>',
+  '<svg><a xlink:href="https://evil.example.org/"><text>x</text></a><a href="https://evil.example.org/"><text>y</text></a></svg>',
   '<iframe src="javascript:window.__zzMailXss=1"></iframe><iframe srcdoc="<script>parent.__zzMailXss=1</script>"></iframe>',
   '<object data="javascript:window.__zzMailXss=1"></object><embed src="javascript:window.__zzMailXss=1">',
   '<form action="https://evil.example.org/"><input name="p" type="password"><button formaction="https://evil.example.org/">Go</button></form>',
@@ -325,13 +326,24 @@ export async function run(ctx) {
       await page.keyboard.press('KeyB')
       await page.keyboard.up('Control')
 
-      const input = await page.$('[data-testid="email-file"]')
-      await input.uploadFile(attachment)
-      await page.waitForFunction(
-        (file) => [...document.querySelectorAll('[data-testid="email-box"] [data-testid="attachment-item"]')].some((a) => a.innerText.includes(file)),
-        { timeout: 15000 },
-        path.basename(attachment),
-      )
+      // The same file twice: both uploads share one stored file, and each is a chip of its own
+      // that can be removed alone.
+      const fileChips = (count) =>
+        page.waitForFunction(
+          (file, n) =>
+            [...document.querySelectorAll('[data-testid="email-box"] [data-testid="attachment-item"]')].filter((a) => a.innerText.includes(file)).length === n,
+          { timeout: 15000 },
+          path.basename(attachment),
+          count,
+        )
+      for (const count of [1, 2]) {
+        await (await page.$('[data-testid="email-file"]')).uploadFile(attachment)
+        await fileChips(count)
+      }
+      const removers = await page.$$(`[data-testid="email-box"] [data-testid="attachment-item"] [aria-label="Remove ${path.basename(attachment)}"]`)
+      if (removers.length !== 2) throw new Error(`${removers.length} remove buttons`)
+      await removers[1].click()
+      await fileChips(1)
       await shot(page, 'lead-email-compose')
     })
 
@@ -562,7 +574,8 @@ export async function run(ctx) {
                 if (name.startsWith('on')) bad.push(name)
                 if (['href', 'src', 'xlink:href', 'action', 'formaction', 'data'].includes(name) && /^(javascript|vbscript|data:text\/html)/.test(value)) bad.push(`${name}=${value}`)
               }
-              if (el.hasAttribute('href') && (el.getAttribute('target') !== '_blank' || !/noopener/.test(el.getAttribute('rel') ?? ''))) bad.push('link opens in the frame')
+              const link = el.hasAttribute('href') || el.hasAttribute('xlink:href')
+              if (link && (el.getAttribute('target') !== '_blank' || !/noopener/.test(el.getAttribute('rel') ?? ''))) bad.push(`link opens in the frame: ${el.outerHTML}`)
             }
             return { sample, bad }
           })

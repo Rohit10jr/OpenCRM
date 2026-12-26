@@ -3,6 +3,7 @@ import {
   addAddresses,
   defaultSubject,
   deliveryStatus,
+  fromOptions,
   isContentEmpty,
   recipientOptions,
   replyDraft,
@@ -145,5 +146,30 @@ describe('isContentEmpty', () => {
     expect(isContentEmpty('<p>&nbsp; </p>')).toBe(true)
     expect(isContentEmpty('<p>Hi</p>')).toBe(false)
     expect(isContentEmpty('<p><img src="/files/a.png"></p>')).toBe(false)
+  })
+})
+
+describe('fromOptions', () => {
+  const account = (email_account: string, email_id: string) => ({ email_account, email_id })
+
+  it('offers no FROM row when the only account is the user\'s own address', () => {
+    expect(fromOptions([account('Ada', 'ada@example.com')], 'ada@example.com')).toEqual([])
+  })
+
+  it('offers the one account when it is another address', () => {
+    expect(fromOptions([account('Sales', 'sales@example.com')], 'ada@example.com')).toEqual([
+      { label: 'Sales <sales@example.com>', value: 'sales@example.com' },
+    ])
+  })
+
+  it('offers every account, the user\'s own address included, when there are several', () => {
+    expect(
+      fromOptions([account('Ada', 'ada@example.com'), account('Sales', 'sales@example.com')], 'ada@example.com').map((o) => o.value),
+    ).toEqual(['ada@example.com', 'sales@example.com'])
+  })
+
+  it('offers none when the user has no accounts', () => {
+    expect(fromOptions(undefined, 'ada@example.com')).toEqual([])
+    expect(fromOptions([], 'ada@example.com')).toEqual([])
   })
 })
