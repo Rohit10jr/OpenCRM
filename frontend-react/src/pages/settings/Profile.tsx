@@ -1,99 +1,145 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
-import { Loader2, X } from 'lucide-react'
+import { Check, Loader2, Pencil, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { callGet, errorMessage } from '@/api/client'
-import { useDoc } from '@/api/hooks'
+import { errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
-import { updateDoc } from '@/api/resource'
 import { uploadErrorMessage, uploadFile } from '@/api/upload'
 import { useSession } from '@/auth/session'
 import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 import { Button } from '@/components/ui/button'
-import { ErrorMessage } from '@/components/ui/input'
+import { ErrorMessage, Input } from '@/components/ui/input'
 import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { imageFileError } from '@/record/recordState'
-import { SettingsField } from './SettingsField'
+import { fullNameOf, splitFullName, type UserDoc } from './account'
 import { SettingsPage } from './SettingsLayout'
+import { useDocForm } from './useDocForm'
+import { useSaveShortcut } from './useSaveShortcut'
 
 /**
- * Your own profile — photo, name, signature, password.
- *
- * The signature comes from `crm.api.get_user_signature`, which is served; writing it back is
- * an ordinary `User` field. The photo is `ProfileSettings.vue`'s (`ProfilePhoto` below).
+ * `ProfileSettings.vue`: the user's own `User` document. The photo, the full name edited as
+ * one line (split into first and last name on the first space), the email read-only, and
+ * "Account Info & Security": Emails & Signature (its own page, `/settings/profile/email`) and
+ * Password (the change-password dialog). A save sends the changed fields; Cmd/Ctrl+S saves
+ * when something changed.
  */
 export function ProfileSettingsPage() {
   const { user } = useSession()
   const queryClient = useQueryClient()
+  const form = useDocForm<UserDoc>('User', user ?? undefined)
+  const doc = form.draft
+  const [editName, setEditName] = useState(false)
+  // The line as typed: the name rebuilt from its two parts loses a space typed after a word,
+  // which the text box must keep (Vue's input keeps it, its computed value being unchanged).
+  const [nameText, setNameText] = useState('')
   const [changingPassword, setChangingPassword] = useState(false)
+  const fullName = fullNameOf(doc)
 
-  // `createDocumentResource({ doctype: 'User', name: sessionUser })`. `get_user_info` with no
-  // names answers an empty list, so it cannot stand for the user's own record.
-  const profile = useDoc<Record<string, unknown>>('User', user ?? undefined)
+  function save(extra: Partial<UserDoc> = {}) {
+    const fields = { ...form.changes, ...extra }
+    if (!Object.keys(fields).length) {
+      setEditName(false)
+      return
+    }
+    form.save.mutate(fields, {
+      onSuccess: () => {
+        setEditName(false)
+        toast.success('Profile updated successfully')
+        // The sidebar, the settings list and the user menu draw the user from the directory.
+        queryClient.invalidateQueries({ queryKey: keys.users })
+      },
+      onError: (error) => toast.error(errorMessage(error, 'Could not save')),
+    })
+  }
 
-  const signature = useQuery({
-    queryKey: ['user-signature'],
-    queryFn: () => callGet<string>('crm.api.get_user_signature'),
-  })
-
-  const saveField = useMutation({
-    mutationFn: ({ fieldname, value }: { fieldname: string; value: unknown }) =>
-      updateDoc('User', user as string, { [fieldname]: value }),
-    onSuccess: (_answer, { fieldname }) => {
-      queryClient.invalidateQueries({ queryKey: keys.doc.one('User', user ?? '') })
-      queryClient.invalidateQueries({ queryKey: ['user-signature'] })
-      queryClient.invalidateQueries({ queryKey: keys.users })
-      if (fieldname === 'user_image') toast.success('Profile updated successfully')
-    },
-    onError: (error) => toast.error(errorMessage(error, 'Could not save')),
-  })
-
-  const me = (profile.data ?? {}) as Record<string, unknown>
-  const set = (fieldname: string, value: unknown) => saveField.mutate({ fieldname, value })
+  useSaveShortcut(form.isDirty, () => save())
 
   return (
-    <SettingsPage
-      title="Profile"
-      description="How you appear to everyone else in this workspace."
-      actions={
-        <Button variant="outline" onClick={() => setChangingPassword(true)}>
-          Change Password
-        </Button>
-      }
-    >
-      <ProfilePhoto
-        image={(me.user_image as string) || ''}
-        label={(me.full_name as string) ?? user ?? ''}
-        onImage={(url) => set('user_image', url)}
-      />
+    <SettingsPage title="Profile" description="Manage your profile & login information.">
+      {!doc ? (
+        <p className="text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
+      ) : (
+        <>
+          <ProfilePhoto image={doc.user_image || ''} label={fullName} onImage={(url) => save({ user_image: url })}>
+            {editName ? (
+              <div className="flex items-center gap-1">
+                <Input
+                  autoFocus
+                  aria-label="Full name"
+                  data-testid="profile-name-input"
+                  className="w-56 max-w-full"
+                  value={nameText}
+                  onChange={(event) => {
+                    setNameText(event.target.value)
+                    form.change(splitFullName(event.target.value))
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') save()
+                    if (event.key === 'Escape') {
+                      event.stopPropagation()
+                      form.reset()
+                      setEditName(false)
+                    }
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Save name"
+                  loading={form.save.isPending}
+                  onClick={() => save()}
+                >
+                  <Check className="size-4" />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex min-w-0 items-center gap-1">
+                <span className="truncate text-lg font-semibold text-ink-gray-8 sm:text-2xl" data-testid="profile-name">
+                  {fullName}
+                </span>
+                <Button
+                  variant="ghost"
+                  className="h-5 px-1"
+                  aria-label="Edit full name"
+                  data-testid="profile-name-edit"
+                  onClick={() => {
+                    setNameText(fullName)
+                    setEditName(true)
+                  }}
+                >
+                  <Pencil className="size-3.5" />
+                </Button>
+              </div>
+            )}
+            <span className="text-sm text-ink-gray-6" data-testid="profile-email">
+              {doc.email}
+            </span>
+          </ProfilePhoto>
 
-      <div>
-        <SettingsField
-          label="First name"
-          value={me.first_name}
-          onCommit={(value) => set('first_name', value)}
-        />
-        <SettingsField
-          label="Last name"
-          value={me.last_name}
-          onCommit={(value) => set('last_name', value)}
-        />
-        <SettingsField
-          label="Email"
-          type="email"
-          value={me.email ?? user}
-          disabled
-          hint="Your email is your login and cannot be changed here."
-          onCommit={() => {}}
-        />
-        <SettingsField
-          label="Signature"
-          type="textarea"
-          hint="Appended to emails you send."
-          value={signature.data ?? ''}
-          onCommit={(value) => set('email_signature', value)}
-        />
-      </div>
+          <div data-testid="profile-account">
+            <div className="text-base font-semibold text-ink-gray-9">Account Info & Security</div>
+            <div className="mt-6 flex items-center justify-between gap-4">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-base font-medium text-ink-gray-8">Emails & Signature</span>
+                <span className="text-sm text-ink-gray-6">
+                  Manage your account emails and email signature for communication.
+                </span>
+              </div>
+              <Button asChild>
+                <Link to="/settings/profile/email">Configure</Link>
+              </Button>
+            </div>
+            <div className="mt-6 flex items-center justify-between gap-4">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="text-base font-medium text-ink-gray-8">Password</span>
+                <span className="text-sm text-ink-gray-6">Change your account password for security.</span>
+              </div>
+              <Button onClick={() => setChangingPassword(true)}>Change Password</Button>
+            </div>
+          </div>
+        </>
+      )}
 
       <ChangePasswordDialog open={changingPassword} onOpenChange={setChangingPassword} />
     </SettingsPage>
@@ -104,9 +150,19 @@ export function ProfileSettingsPage() {
  * `ProfileSettings.vue`'s photo under frappe-ui's `FileUploader`: a click on the photo uploads one
  * (an image only, `validateIsImageFile`; private and attached to nothing, the uploader's
  * defaults), the cross removes it; the tooltip says Upload, Change or Remove Photo; a refusal
- * shows under it. The photo is the User's `user_image`.
+ * shows under the name beside it. The photo is the User's `user_image`.
  */
-function ProfilePhoto({ image, label, onImage }: { image: string; label: string; onImage: (url: string) => void }) {
+function ProfilePhoto({
+  image,
+  label,
+  onImage,
+  children,
+}: {
+  image: string
+  label: string
+  onImage: (url: string) => void
+  children: React.ReactNode
+}) {
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
@@ -129,7 +185,7 @@ function ProfilePhoto({ image, label, onImage }: { image: string; label: string;
   }
 
   return (
-    <div className="mb-5 flex items-center gap-4" data-testid="profile-photo">
+    <div className="flex items-center gap-2 pb-8 pt-1.5" data-testid="profile-photo">
       <input
         ref={input}
         type="file"
@@ -174,7 +230,10 @@ function ProfilePhoto({ image, label, onImage }: { image: string; label: string;
           ) : null}
         </div>
       </Tooltip>
-      <ErrorMessage message={error} />
+      <div className="flex min-w-0 flex-col gap-1">
+        {children}
+        <ErrorMessage message={error} />
+      </div>
     </div>
   )
 }

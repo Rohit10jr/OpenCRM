@@ -274,6 +274,7 @@ export const ROUTES = {
     route: '/api/v1/users/<name>/update-role/',
     nameFrom: 'user',
   },
+  'frappe.core.doctype.user.user.get_timezones': { method: 'GET', route: '/api/v1/users/timezones/' },
   'frappe.core.doctype.user.user.reset_password': {
     method: 'POST',
     route: '/api/v1/auth/reset-password/',

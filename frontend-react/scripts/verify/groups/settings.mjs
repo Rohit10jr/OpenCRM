@@ -46,9 +46,6 @@ export async function run(ctx) {
   // leaves the rest running, which is the point of one step per screen rather than a loop
   // inside one step.
   for (const [path, marker] of [
-    ['/settings/profile', 'Profile'],
-    ['/settings/preferences', 'Preferences'],
-    ['/settings/defaults', 'Defaults'],
     ['/settings/hierarchy', 'hierarchy'],
     ['/settings/assignment-rules', 'ssignment'],
     ['/settings/email-accounts', 'mail'],

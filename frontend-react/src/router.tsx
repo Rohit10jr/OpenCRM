@@ -46,6 +46,7 @@ import {
   LazyNotifications,
   LazyPreferences,
   LazyProfile,
+  LazyUserEmailSettings,
   LazySettingsLayout,
   LazySla,
   LazyTelephony,
@@ -239,6 +240,7 @@ const settingsChildren = (
     // Drawn by nothing: the layout sends it on to the first page of the user's list.
     ['/settings', () => null],
     ['/settings/profile', LazyProfile],
+    ['/settings/profile/email', LazyUserEmailSettings],
     ['/settings/preferences', LazyPreferences],
     ['/settings/general', LazyGeneral],
     ['/settings/dashboard', LazyDashboardSettings],
