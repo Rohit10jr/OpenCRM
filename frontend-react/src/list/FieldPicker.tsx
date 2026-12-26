@@ -15,6 +15,8 @@ export function FieldPicker<T extends PickerOption>({
   trigger,
   align = 'start',
   placeholder = 'Search',
+  renderOption,
+  footer,
 }: {
   options: T[]
   onSelect: (option: T) => void
@@ -22,6 +24,10 @@ export function FieldPicker<T extends PickerOption>({
   trigger: React.ReactNode
   align?: 'start' | 'end'
   placeholder?: string
+  /** An option's content, when it is more than its label (the combobox's `item-label` slot). */
+  renderOption?: (option: T) => React.ReactNode
+  /** Below the list (the combobox's `footer` slot); it gets a way to close the list. */
+  footer?: (close: () => void) => React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -70,11 +76,19 @@ export function FieldPicker<T extends PickerOption>({
                   onSelect(option)
                 }}
               >
-                <span className="truncate">{option.label}</span>
+                {renderOption ? renderOption(option) : <span className="truncate">{option.label}</span>}
               </button>
             ))
           )}
         </div>
+        {footer ? (
+          <div className="mt-1 border-t border-outline-gray-1 pt-1">
+            {footer(() => {
+              setOpen(false)
+              setSearch('')
+            })}
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   )

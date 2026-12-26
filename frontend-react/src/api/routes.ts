@@ -314,6 +314,11 @@ export const ROUTES = {
     method: 'POST',
     route: '/api/v1/view-settings/standard-view/',
   },
+  'crm.fcrm.doctype.crm_view_settings.crm_view_settings.fetch_and_update_kanban_columns': {
+    method: 'POST',
+    route: '/api/v1/view-settings/<name>/kanban-columns/',
+    nameFrom: 'name',
+  },
   'crm.fcrm.doctype.crm_view_settings.crm_view_settings.pin': {
     method: 'POST',
     route: '/api/v1/view-settings/<name>/pin/',

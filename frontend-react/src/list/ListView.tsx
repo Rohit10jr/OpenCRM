@@ -6,20 +6,26 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
-import type { DocRow, Filters, ViewType } from '@/api/types'
+import type { DocRow, Filters, KanbanColumn, ViewType } from '@/api/types'
 import { isManager } from '@/components/layout/shell'
 import { useAllViews, useSessionUser } from '@/components/layout/useShellData'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { BulkActions } from './BulkActions'
-import type { CellOverride } from './Cell'
-import { KanbanBoard } from './KanbanBoard'
+import { Cell, type CellOverride } from './Cell'
+import { KanbanBoard, type KanbanCardSlots } from './KanbanBoard'
+import { loadMoreColumns, parseList } from './kanban'
 import { ListTable, ListTableHeader } from './ListTable'
 import { STANDARD_FIELDS, useDoctypeFields } from './useFieldOptions'
 import { DEFAULT_ORDER_BY, toFilterDict, useListView, type ListFilter, type RowGroup } from './useListView'
 import { statusDotClass } from './statusColor'
 import { useStatuses } from './useLookups'
-import { useViewSettings, type ColumnChange, type ViewChange } from './useViewSettings'
+import {
+  useViewSettings,
+  type ColumnChange,
+  type KanbanChange,
+  type ViewChange,
+} from './useViewSettings'
 import { ViewBreadcrumbs } from './ViewBreadcrumbs'
 import { ViewControls } from './ViewControls'
 import { listLanding } from './viewMenu'
@@ -57,6 +63,9 @@ export function ListView({
   renderRows,
   hideColumnsButton = false,
   defaultViewName,
+  kanbanActions,
+  onKanbanNew,
+  kanbanNeedsCards = false,
 }: {
   doctype: string
   title: string
@@ -83,6 +92,12 @@ export function ListView({
   hideColumnsButton?: boolean
   /** `ViewControls.vue`'s `defaultViewName`: the standard view's name ("Notes View"). */
   defaultViewName?: string
+  /** A kanban card's footer (the page's `#actions` slot); `reload` reloads the board. */
+  kanbanActions?: (row: DocRow, reload: () => void) => React.ReactNode
+  /** A kanban column's "+" (`onNewClick`): the column's value of the column field. */
+  onKanbanNew?: (column: string, columnField: string) => void
+  /** `Tasks.vue` draws the board only when it has a card, and the empty state otherwise. */
+  kanbanNeedsCards?: boolean
 }) {
   const navigate = useNavigate()
   const search = useSearch({ strict: false }) as ListSearch
@@ -91,6 +106,18 @@ export function ListView({
   const allViews = useAllViews()
   /** Columns changed on a public saved view, kept until Save Changes (`updateColumns`). */
   const [pendingColumns, setPendingColumns] = useState<ColumnChange>()
+  /**
+   * A board's state for this list type and view: its settings changed on a saved view and
+   * kept until Save Changes (`updateKanbanSettings`), and its columns for this visit (Load
+   * More, Reload Columns). Another view or list type starts without them.
+   */
+  const kanbanScope = `${viewType ?? ''}|${savedViewName ?? ''}`
+  const [kanbanState, setKanbanState] = useState<{
+    scope: string
+    change?: KanbanChange
+    local?: KanbanColumn[]
+  }>({ scope: kanbanScope })
+  const kanban = kanbanState.scope === kanbanScope ? kanbanState : { scope: kanbanScope }
 
   /**
    * Filters, sort and the group-by field are in the URL as well as on the view, so changing
@@ -118,6 +145,8 @@ export function ListView({
     orderBy: search.order_by,
     groupBy: search.group_by,
     pendingColumns,
+    kanbanChange: kanban.change,
+    localColumns: kanban.local,
   })
   const filters = list.filters
   const savedView = list.savedView
@@ -169,6 +198,7 @@ export function ListView({
   /** The URL's changes to a saved view, dropped: Cancel, or after Save Changes. */
   const dropChanges = () => {
     setPendingColumns(undefined)
+    setKanbanState({ scope: kanbanScope })
     setSearch({ filters: undefined, order_by: undefined, group_by: undefined })
   }
   const viewChanged =
@@ -176,7 +206,8 @@ export function ListView({
     (search.filters !== undefined ||
       search.order_by !== undefined ||
       search.group_by !== undefined ||
-      pendingColumns !== undefined)
+      pendingColumns !== undefined ||
+      kanban.change !== undefined)
   const canSaveView = Boolean(savedView && (!savedView.public || manager))
   const [savingView, setSavingView] = useState(false)
   const { getStatus } = useStatuses(statusDoctype)
@@ -184,23 +215,78 @@ export function ListView({
   const [selection, setSelection] = useState<RowSelectionState>({})
 
   /**
-   * Moving a kanban card writes the board's `column_field` on that record — one
-   * `set_value`, the same call the record screen's status dropdown makes. The board's
-   * grouping *is* that field, so there is nothing else to persist for a cross-column move.
+   * Moving a kanban card to another column writes the board's column field on that record:
+   * one `set_value` (`updateKanbanSettings` with `item` and `to`). The board then reloads, so
+   * the card is where the server puts it. A refusal (a deal moved to a lost status without a
+   * lost reason, say) is shown and the card goes back (VUE_DIVERGENCES 38).
    */
+  const columnField = list.payload?.column_field || 'status'
   const moveCard = useMutation({
     mutationFn: ({ name, toColumn }: { name: string; toColumn: string }) =>
-      call('frappe.client.set_value', {
-        doctype,
-        name,
-        fieldname: list.payload?.column_field ?? 'status',
-        value: toColumn,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
-      queryClient.invalidateQueries({ queryKey: keys.doc.all })
+      call('frappe.client.set_value', { doctype, name, fieldname: columnField, value: toColumn }),
+    onError: (error) => toast.error(errorMessage(error, 'Could not move the card')),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
+      void queryClient.invalidateQueries({ queryKey: keys.doc.all })
     },
   })
+
+  /**
+   * A change to the board (`updateKanbanSettings`): written to the user's standard kanban view,
+   * or, on a saved view, kept in the request until Save Changes or Cancel. Either way the
+   * columns of this visit (Load More's page lengths) go, as Vue's `updateColumn` drops them.
+   */
+  const changeKanban = (change: KanbanChange): Promise<unknown> | void => {
+    if (!savedViewName) {
+      setKanbanState({ scope: kanbanScope })
+      return settings.saveStandard.mutateAsync({ ...onScreen, ...change })
+    }
+    setKanbanState({ scope: kanbanScope, change: { ...kanban.change, ...change } })
+  }
+
+  /** Kanban Settings' Apply: a new column field starts its columns afresh. */
+  const applyKanbanSettings = (next: Required<Pick<KanbanChange, 'column_field' | 'title_field' | 'kanban_fields'>>) => {
+    const change: KanbanChange = { kanban_fields: next.kanban_fields }
+    if (next.column_field && next.column_field !== columnField) {
+      change.column_field = next.column_field
+      change.kanban_columns = ''
+    }
+    if (next.title_field && next.title_field !== list.payload?.title_field) change.title_field = next.title_field
+    // A refused write is shown by the write itself (`useViewSettings`).
+    changeKanban(change)?.catch(() => {})
+  }
+
+  /** `loadMoreKanban`: that column's page grows, for this visit. */
+  const loadMoreKanban = (column: string) => {
+    const columns = kanban.local ?? list.payload?.kanban_columns ?? []
+    setKanbanState({ ...kanban, local: loadMoreColumns(columns, column) })
+  }
+
+  /**
+   * Reload Columns (`fetchAndUpdateKanbanColumns`): the view's columns with any value of the
+   * column field that has appeared since marked deleted, which Add Column then offers. The
+   * server stores them on the view when the user may change it. With no stored view there is
+   * nothing to refresh, and the board is asked again.
+   */
+  const reloadKanbanColumns = async () => {
+    const name = savedView?.name ?? list.standard?.name
+    if (!name) {
+      setKanbanState({ ...kanban, local: undefined })
+      void list.refetch()
+      return
+    }
+    try {
+      const text = await call<string | null>(
+        'crm.fcrm.doctype.crm_view_settings.crm_view_settings.fetch_and_update_kanban_columns',
+        { name: String(name) },
+      )
+      const columns = parseList<KanbanColumn>(text)
+      setKanbanState({ ...kanban, local: columns.length ? columns : undefined })
+      void queryClient.invalidateQueries({ queryKey: ['views'] })
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }
 
   /**
    * `updateColumns`: on the user's standard view, or on the saved view with what is on screen
@@ -250,6 +336,37 @@ export function ListView({
 
   const selectedCount = Object.keys(selection).length
 
+  /**
+   * A card's title and fields, drawn as the list draws the same values (the pages' `#title` and
+   * `#fields` slots reuse their list cells): "No Title" for an empty title, nothing for an
+   * empty field.
+   */
+  const cardCell = (row: DocRow, fieldname: string) => {
+    const meta = list.fields.find((field) => field.fieldname === fieldname)
+    return (
+      <Cell
+        row={row}
+        column={{ key: fieldname, label: meta?.label ?? fieldname, type: meta?.fieldtype ?? 'Data', options: meta?.options }}
+        getStatusColor={getStatusColor}
+        overrides={cellOverrides}
+        sessionUser={sessionUser}
+      />
+    )
+  }
+  const kanbanCard: KanbanCardSlots = {
+    title: (row, field) =>
+      isEmptyValue(row[field], field) ? (
+        <div className="text-ink-gray-4">No Title</div>
+      ) : (
+        <div className="flex min-w-0 items-center gap-2 truncate text-base">{cardCell(row, field)}</div>
+      ),
+    field: (row, field) =>
+      isEmptyValue(row[field], field) ? null : (
+        <div className="flex min-w-0 items-center gap-2 truncate text-base">{cardCell(row, field)}</div>
+      ),
+    actions: kanbanActions ? (row) => kanbanActions(row, () => void list.refetch()) : undefined,
+  }
+
   // `router.js`: a list opened without a view type goes to the user's default for it.
   if (!savedViewName && !list.viewsPending && !allViews.isPending) {
     const landing = listLanding({
@@ -288,6 +405,10 @@ export function ListView({
             ...viewFields(list.savedView ?? list.standard),
             ...onScreen,
             type: list.viewType,
+            // A board's column field goes with it, as `view.value` carries it (`status` by
+            // default): a kanban view stored without one has no columns.
+            ...(list.viewType === 'kanban' ? { column_field: columnField } : {}),
+            ...(kanban.change ?? {}),
             ...(pendingColumns
               ? {
                   columns: pendingColumns.isDefault ? '' : pendingColumns.columns,
@@ -319,13 +440,10 @@ export function ListView({
         viewChanged={viewChanged && canSaveView}
         onSaveChanges={() => setSavingView(true)}
         onCancelChanges={dropChanges}
-        views={list.views}
-        savedViewName={savedViewName}
-        fields={list.fields}
         columnField={list.payload?.column_field ?? undefined}
-        // In kanban mode every group repeats the same `fields` list (`doc.py:526`), so the
-        // first group is as good as any and the board is empty when there is no group.
-        cardFields={list.kanbanGroups[0]?.fields ?? []}
+        titleField={list.payload?.title_field ?? undefined}
+        cardFields={list.payload?.kanban_fields ?? []}
+        onKanbanApply={applyKanbanSettings}
         columns={list.columns}
         rows={rows}
         isDefault={list.isDefault}
@@ -360,22 +478,19 @@ export function ListView({
           <Message icon={AlertCircle} text={errorMessage(list.error)} />
         ) : list.isPending ? (
           <Message icon={Loader2} text="Loading…" spin />
-        ) : list.viewType === 'kanban' ? (
+        ) : list.viewType === 'kanban' && !(kanbanNeedsCards && list.kanbanGroups.every((group) => !group.data.length)) ? (
           <KanbanBoard
             groups={list.kanbanGroups}
-            fields={list.fields}
             titleField={list.payload?.title_field || kanbanTitleField}
-            columnField={list.payload?.column_field ?? undefined}
+            card={kanbanCard}
             onCardClick={onRowClick}
-            onCardMove={(name, toColumn) =>
-              moveCard.mutate({ name, toColumn }, {
-                onError: (error) =>
-                  toast.error(errorMessage(error, 'Could not move the card')),
-              })
-            }
-            getStatusColor={getStatusColor}
+            onCardMove={(name, toColumn) => moveCard.mutateAsync({ name, toColumn })}
+            onColumnsChange={(columns) => changeKanban({ kanban_columns: columns })}
+            onLoadMore={loadMoreKanban}
+            onReloadColumns={() => void reloadKanbanColumns()}
+            onNewClick={onKanbanNew ? (column) => onKanbanNew(column, columnField) : undefined}
           />
-        ) : list.rows.length === 0 ? (
+        ) : list.rows.length === 0 || list.viewType === 'kanban' ? (
           <EmptyState name={title} icon={EmptyIcon} />
         ) : renderRows && list.viewType === 'list' ? (
           renderRows(list.rows, () => void list.refetch())
@@ -530,6 +645,20 @@ function Message({
       <span className="text-base">{text}</span>
     </div>
   )
+}
+
+/** No value to show on a card: `getRow(...).label` is empty. */
+function isEmptyValue(value: unknown, fieldname: string): boolean {
+  if (value == null || value === '') return true
+  if (fieldname === '_assign' || fieldname === '_liked_by') {
+    try {
+      const parsed = typeof value === 'string' ? JSON.parse(value) : value
+      return Array.isArray(parsed) && parsed.length === 0
+    } catch {
+      return false
+    }
+  }
+  return false
 }
 
 /** A stored view's own settings, carried into a new view or a save (`view.value`). */

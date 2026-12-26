@@ -1,8 +1,8 @@
 /**
  * The list engine's old steps, written for the old backend and pending until each Unit 2
  * milestone moves its area into a live group: the leads list is `lists-leads`, the other six
- * lists and creating from them `lists-pages`, group by and saved views `lists-views`; kanban
- * and bulk actions are still here.
+ * lists and creating from them `lists-pages`, group by and saved views `lists-views`, kanban
+ * `lists-kanban`; bulk actions are still here.
  */
 export const name = 'lists'
 export const pending = 'unit-2'
@@ -10,72 +10,6 @@ export const signedIn = true
 
 export async function run(ctx) {
   const { page, BASE, step, shot, totalRows } = ctx
-
-  await step('kanban board renders columns', async () => {
-    await page.goto(`${BASE}/deals/view/kanban`, { waitUntil: 'domcontentloaded' })
-    // Wait for a real status column rather than a fixed sleep — the board fetches one
-    // query per column and is slower than the list.
-    await page.waitForFunction(() => /Qualification/.test(document.body.innerText), {
-      timeout: 20000,
-    })
-    await shot(page, 'deals-kanban')
-  })
-
-  await step('dragging a kanban card changes its status', async () => {
-    await page.goto(`${BASE}/deals/view/kanban`, { waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => /Qualification/.test(document.body.innerText), {
-      timeout: 20000,
-    })
-
-    // Find a column that has a card, and a different column to drop it into.
-    const plan = await page.evaluate(() => {
-      const columns = [...document.querySelectorAll('[data-kanban-column]')]
-      const from = columns.find((c) => c.querySelectorAll('button[draggable="true"]').length)
-      if (!from) return null
-      const to = columns.find((c) => c !== from)
-      if (!to) return null
-      const card = from.querySelector('button[draggable="true"]')
-      return {
-        fromColumn: from.getAttribute('data-kanban-column'),
-        toColumn: to.getAttribute('data-kanban-column'),
-        cardText: card.innerText.split('\n')[0],
-      }
-    })
-    if (!plan) throw new Error('no draggable card on the board')
-
-    // HTML5 drag-and-drop is not synthesisable with mouse events, so the DataTransfer is
-    // built and the three events dispatched directly. This exercises the app's handlers —
-    // dragstart writes the id, drop reads it — which is the part worth asserting.
-    await page.evaluate(({ toColumn, cardText }) => {
-      const card = [...document.querySelectorAll('button[draggable="true"]')].find((b) =>
-        b.innerText.startsWith(cardText),
-      )
-      const target = document.querySelector(`[data-kanban-column="${toColumn}"]`)
-      const dataTransfer = new DataTransfer()
-      card.dispatchEvent(new DragEvent('dragstart', { dataTransfer, bubbles: true }))
-      target.dispatchEvent(new DragEvent('dragover', { dataTransfer, bubbles: true }))
-      target.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true }))
-    }, plan)
-
-    await new Promise((r) => setTimeout(r, 3000))
-    await page.reload({ waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => /Qualification/.test(document.body.innerText), {
-      timeout: 20000,
-    })
-
-    const landed = await page.evaluate(
-      ({ toColumn, cardText }) => {
-        const target = document.querySelector(`[data-kanban-column="${toColumn}"]`)
-        return [...target.querySelectorAll('button')].some((b) =>
-          b.innerText.startsWith(cardText),
-        )
-      },
-      plan,
-    )
-    console.log(`        ${plan.cardText}: ${plan.fromColumn} -> ${plan.toColumn}`)
-    if (!landed) throw new Error(`the card is not in ${plan.toColumn} after a reload`)
-    await shot(page, 'deals-kanban-drag')
-  })
 
   await step('bulk delete removes the selected rows', async () => {
     /**
@@ -306,17 +240,5 @@ export async function run(ctx) {
       await page.mouse.up()
       await new Promise((r) => setTimeout(r, 1000))
     }
-  })
-
-  await step('the kanban board settings dialog opens', async () => {
-    await page.goto(`${BASE}/deals/view/kanban`, { waitUntil: 'domcontentloaded' })
-    await page.waitForFunction(() => !/Loading/.test(document.body.innerText), {
-      timeout: 20000,
-    })
-    const [board] = await page.$$('xpath/.//button[contains(., "Board")]')
-    if (!board) throw new Error('no Board settings button')
-    await board.click()
-    await page.waitForSelector('[role="dialog"]', { timeout: 10000 })
-    await page.keyboard.press('Escape')
   })
 }
