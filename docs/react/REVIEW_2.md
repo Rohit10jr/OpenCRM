@@ -7,7 +7,7 @@ browser**, and the unit tests have no DOM, so findings in component code are fro
 
 **Nothing is fixed yet.** This file is the list to go through with the owner.
 
-- **Totals:** 61 findings: 2 high, 12 medium, 47 low. No reviewer found script running from
+- **Totals:** 64 findings: 2 high, 14 medium (three of them rated medium/low), 48 low. No reviewer found script running from
   user-written HTML, an open redirect, or a role offered something the backend refuses
   (other than the low items below).
 - **Checked by the supervisor so far** (the code read, the finding holds): 1.1, 1.2, 1.3,
