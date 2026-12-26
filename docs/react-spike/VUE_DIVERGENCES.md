@@ -324,6 +324,9 @@ from pages, and has no counterpart in a dialog:
   Syncing) keep their old React pages at their addresses, unlisted, until the owner decides
   whether they are built. ERPNext has no page (PE-83).
 * **The icons are this app's set** (entry 21).
+* **The getting-started panel is not drawn on the settings pages**, where Vue's dialog overlay
+  covers it; it comes back as it was, open or minimised, on leaving Settings
+  (`showsOnboardingPanel` in `src/components/layout/shell.ts`).
 
 **Us:** *Diverge, deliberately* for the pages (a settings screen can be linked and reloaded).
 The sections by role, once a gap, are closed in `react/settings-1`.

@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 15 Dec 2026, after `react/settings-5` (Unit 6, fifth of five; the unit's review comes next).
+Rewritten after every milestone. Last update: 15 Dec 2026, after `react/settings-6` (Unit 6 is built and reviewed; Unit 7, realtime, is next).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -182,6 +182,20 @@ whether to hide them.
   **Recommendation:** (a). Not built: it changes sign-in behaviour away from Vue's, which is
   your decision.
 
+### 7. Add Existing User accepts a typed address (found in `react/settings-3`, raised by the Unit 6 review)
+
+- **Found:** Vue's Add Existing User dialog offers only users from a list that, on this
+  backend, holds CRM users only, so in Vue the dialog can add no one. React's dialog also
+  accepts the typed address of an existing account that has no CRM role (DEVIATIONS 31,
+  VUE_DIVERGENCES 62). The backend's route allows a manager to do this and refuses
+  Administrator and Guest.
+- **Why it is here:** the review judged this closer to a change in what a user may do than
+  to a detail, so it is yours to confirm. It is built and in pull request #204.
+- **Options:** (a) keep it; (b) take the typed address out, leaving the dialog as Vue's
+  (which then adds no one until the backend lists non-CRM users); (c) ask for a backend
+  route that lists the accounts that may be added, and offer those.
+  **Recommendation:** (a) now, (c) later if you want a picker.
+
 ## Pull requests, in merge order
 
 | # | Branch | Into | What | State |
@@ -214,7 +228,8 @@ whether to hide them.
 | 26 | #203 `react/settings-2` | `react/settings-1` | Unit 6: Profile as Vue's (the name on one line, Emails & Signature, the password row), Preferences (language and time zone), Defaults (System Settings); the signature no longer copies the composer's wrapped signature into the user's own | open |
 | 27 | #204 `react/settings-3` | `react/settings-2` | Unit 6: Users as Vue's (roles, remove, the New menu), Add Existing User, the Invite User page with its pending list, the Sales Hierarchy tree (enable, add, drag to move, three ways to remove); a fix to the browser script's password steps | open |
 | 28 | #205 `react/settings-4` | `react/settings-3` | Unit 6: Email Accounts as Vue's (the cards, Add with the six services, Edit), Email Templates (list, New, Edit, Duplicate, Delete, the Enabled switch, the composer's Create), Telephony (the user's default medium, the Twilio and Exotel pages for managers); two fixes to the browser script (a call card's click, a page's session before a full load) | open |
-| 29 | #PENDING `react/settings-5` | `react/settings-4` | Unit 6: Assignment Rules (list, priority, enable, Duplicate, Delete, the rule view with schedule and assignees) and SLA Policies (list, switch, Duplicate, Delete, the policy view with priorities, working hours and the holiday list picker) as Vue's, without New and with conditions shown read-only (decision 4); the old pending `settings` script group retired; one fix to the browser script (the composed email's bold words) | open |
+| 29 | #206 `react/settings-5` | `react/settings-4` | Unit 6: Assignment Rules (list, priority, enable, Duplicate, Delete, the rule view with schedule and assignees) and SLA Policies (list, switch, Duplicate, Delete, the policy view with priorities, working hours and the holiday list picker) as Vue's, without New and with conditions shown read-only (decision 4); the old pending `settings` script group retired; one fix to the browser script (the composed email's bold words) | open |
+| 30 | #PENDING `react/settings-6` | `react/settings-5` | Unit 6, the review's fix: the getting-started panel is not drawn on settings pages and comes back as it was on leaving them; the review's results in this file | open |
 
 ## What is verified, and as which user
 
@@ -322,6 +337,7 @@ whether to hide them.
 | `settings-5` | SLA Policies list: the row, no New, the switch both ways, the search from ten policies on (browser script), Duplicate (never default, the copy opens), Delete | verified | list verified; switch, Duplicate and Delete by the browser script | no item; the address goes to Profile (verified) |
 | `settings-5` | The SLA policy view: the fields, conditions read-only, Valid From, the priorities table and its modal ("Response time is required"; `2 hours` saved and shown after a reload), the working-hours table and Edit Workday ("End time must be after start time"), the holiday list picker | verified | verified (the priority change was made as this user) | not offered |
 | `settings-5` | Both lists and both views at 600 px: no sideways scroll | verified | lists and the SLA view by the browser script's screenshots | |
+| `settings-6` | The getting-started panel: shown on Leads, absent on every settings page tried, back and still minimised on leaving; Add Account's Create button uncovered at 1440 by 900; "Setup your password" still opens its dialog and "Invite your team" still goes to Invite User | verified | verified | verified (no Invite step for this user) |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -511,6 +527,56 @@ opened no browser.
 For Unit 8, found while arranging a test: **any CRM user may read any task**, including a
 task on a lead they may not read (`GET /api/v1/tasks/<name>/` answered 200 for the Sales
 User where the lead answered 403). Not compared with `backend/`.
+
+## The Unit 6 review
+
+A fresh reviewer read the whole unit (`react/pages-5..react/settings-5`, 61 commits) against
+the Vue source and `backend_v2`, without the briefs, and probed the running app as
+Administrator. **No must-fix.** Two should-fix:
+
+1. **The getting-started panel covered settings controls.** The panel is fixed to the
+   bottom right of every page; minimised, at 1440 by 900 it lay over Add Account's Create
+   button and the rules lists' switches. In Vue the Settings dialog's overlay covers the
+   panel while Settings is open. Built in `react/settings-6`: the panel is not drawn on
+   settings pages and comes back as it was on leaving them.
+2. **Two refusals on the Users page were not in the Unit 8 notes** (now under "Found in
+   `settings-3`"): Remove is offered on every row, as Vue; the backend refuses a user's
+   removal of themselves and a Sales Manager's removal of a System Manager.
+
+Its answers to two questions put to it:
+
+- **Ctrl+B in the email editor is not intercepted by the app.** The only page-wide key
+  handlers are Ctrl+S and Escape; bold is the editor's own shortcut. In its probe, keys sent
+  with no pause between them put the mark on the wrong letters, and with 30 ms between keys
+  the result was right every time: a matter of the script's speed, not of a person's typing.
+- **Who is offered each settings page** matches Vue's menu, page by page, and what the
+  backend allows on each is recorded, but for the two refusals above.
+
+Its notes: Add Existing User by typed address belongs with your decisions (now decision 7);
+since the browser script renews the session before each page load (decision 6), no browser
+step can catch a fault in signing in after a reload, so if you choose option (a) there the
+renewal should come out and a step should check that path; three commits of the unit do not
+stand alone (`b1b39de`, `e2b8b02`, `c6cb247`, each already named here).
+
+It found right: every route, method and input against the served routes; answers read in
+their shape; no edit under `frontend/`, `backend/` or `backend_v2/`, no old address, no new
+dependency, no attribution in 61 commits; template and signature HTML sanitised; provider
+secrets sent only when typed; the browser groups' expected refusals exact and their
+clean-ups complete.
+
+After the fix the full browser run passed for the three users: Administrator 427 steps,
+Sales Manager 389, Sales User 352.
+
+One more answer, asked of the builder: tables inside a record always edit in their cells in
+React, where Vue asks the table's stored `editable_grid` setting. The products table's
+setting is on, so the two agree there; the one table type whose setting is off (`CRM
+Dropdown Item`) was not checked for whether a record screen ever draws it. For Unit 9's
+list.
+
+It did not check: the SLA view's priority and working-hours editing, the hierarchy's drag
+and drop, the Dashboard settings' currency flow and the template form line by line; any
+browser group; the screenshots; 600 px; the Sales Manager or Sales User in a browser; the
+Vue app side by side.
 
 ## Notes on this run
 
@@ -861,13 +927,16 @@ The tester raised these; each was checked against the Vue source or the backend'
   including Profile's Change Password button, until it is minimised or closed. In Vue,
   Settings is a dialog over the whole app, so this follows from React's settings being
   pages (VUE_DIVERGENCES 18). The checklist's own "Setup your password" step opens the
-  dialog directly. Options: leave it; open the panel minimised on settings pages; give
-  settings pages a right margin while the panel is open. Not changed. Your word, or Unit
-  9's list.
+  dialog directly. **Settled by the Unit 6 review** (`react/settings-6`): in Vue the
+  dialog's overlay covers the panel while Settings is open, so React now does not draw the
+  panel on settings pages, and it comes back as it was on leaving them.
 - **Add Existing User takes typed addresses.** Vue's dialog offers only users from the
   directory, which on this backend holds CRM users only, who are then filtered out: in Vue
   the dialog can add no one. React's accepts a typed address of an existing non-CRM user
-  (VUE_DIVERGENCES 62, DEVIATIONS 31). Say so if you want Vue's behaviour instead.
+  (VUE_DIVERGENCES 62, DEVIATIONS 31). Now decision 7 above.
+- **For Unit 8.** Remove is offered on every row of Users, as Vue. The backend refuses a
+  user's removal of themselves ("You cannot remove yourself.") and a Sales Manager's
+  removal of a System Manager ("Only System Managers can modify other System Managers").
 - **An invitation is recorded and the page says "Invitations sent successfully" even when
   no email can go out**: with no default outgoing email account the backend's mail task
   fails afterwards ("Please setup default outgoing Email Account…"). As Vue would show.
@@ -958,8 +1027,8 @@ The tester raised these; each was checked against the Vue source or the backend'
   every group passed: Administrator 426 steps, Sales Manager 388, Sales User 351.
 - **Not checked:** while fixing that, Ctrl+B on a selection made with Shift+Arrow keys did
   not turn bold on in the script's browser. Whether that is the script's synthetic keys or
-  the editor was not looked into, and it was not tried by hand. It goes to the Unit 6
-  review's list as a question about the email editor.
+  the editor was not looked into then. The Unit 6 review answered it: the script's speed,
+  not the editor (see "The Unit 6 review").
 - Two of this milestone's commits do not start the browser script on their own (`e2b8b02`,
   `c6cb247`: a script file was removed one commit before the runner stopped importing it;
   `bcdf1f9` put it back). The other checks pass at each. Not amended, by rule 4.

@@ -14,8 +14,9 @@
  * its step; the task step's click goes where Vue sends it and a task made on the Tasks page
  * ticks it; Skip ticks a step; the password, convert and (for a manager) invite steps open what
  * Vue opens; Reset all unticks everything; Skip all and the banner's X turn the footer to Help,
- * which opens the help centre, whose Reset onboarding steps starts over. Each tick is checked on
- * the screen and in the API.
+ * which opens the help centre, whose Reset onboarding steps starts over; the minimised panel is
+ * not drawn on a settings page and is back, still minimised, on leaving it. Each tick is checked
+ * on the screen and in the API.
  *
  * Error pages: `/zzz` draws Invalid Page inside the layout, `/leads/view/zzz` and `/leads` land
  * on the leads list; a Sales User opening a lead they may not read sees the record's error. Once
@@ -28,6 +29,7 @@ import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { backendShell } from '../backend-shell.mjs'
 import { LIVE_ONBOARDING } from '../harness.mjs'
 import { apiSession } from '../leads-data.mjs'
+import { openUserMenu } from '../shell-ui.mjs'
 
 export const name = 'pages-welcome-errors'
 export const signedIn = true
@@ -391,6 +393,35 @@ export async function run(ctx) {
       if ((await panelHeading()) !== 'Getting started') throw new Error(`the panel's heading reads "${await panelHeading()}"`)
       await page.waitForSelector('[data-testid="getting-started-banner"]', { timeout: 10000 })
       if ((await sidebarEntries()).includes('Help')) throw new Error('Help still shows')
+    })
+
+    // Settings are pages here, where Vue's are a dialog over the panel: the panel is not drawn
+    // on them, and comes back as it was on leaving (VUE_DIVERGENCES 18).
+    const settingsPage = isSalesUser ? '/settings/profile' : '/settings/email-accounts'
+    await step(`the minimised panel is not drawn on ${settingsPage}, and is back, still minimised, on leaving Settings`, async () => {
+      await waitPanel()
+      if (!(await minimized())) await page.click(`${panel} button[aria-label="Minimize"]`)
+      await page.waitForFunction((p) => document.querySelector(p)?.dataset.minimized === 'true', { timeout: 5000 }, panel)
+
+      // In-app navigation throughout: a page load would start the panel's state afresh.
+      await openUserMenu(page)
+      await page.evaluate(() =>
+        [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((i) => i.innerText.trim() === 'Settings').click(),
+      )
+      await page.waitForFunction(() => location.pathname === '/settings/profile', { timeout: 15000 })
+      if (!isSalesUser) {
+        await page.click('[data-testid="settings-nav"] [data-settings-item="Accounts"]')
+        await page.waitForFunction((t) => location.pathname === t, { timeout: 15000 }, settingsPage)
+      }
+      await page.waitForSelector('[data-testid="settings-nav"]', { timeout: 15000 })
+      await sleep(800)
+      if (await page.$(panel)) throw new Error(`the panel is drawn on ${await path()}`)
+      await shot(page, 'welcome-panel-off-settings')
+
+      await page.click('aside [data-sidebar-entry="Leads"]')
+      await page.waitForFunction(() => location.pathname.startsWith('/leads/view'), { timeout: 15000 })
+      await waitPanel()
+      if (!(await minimized())) throw new Error('the panel came back maximised')
     })
 
     // ---------------------------------------------------------------- error pages

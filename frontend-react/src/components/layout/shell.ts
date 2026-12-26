@@ -111,6 +111,16 @@ export function sidebarFooter({
   return entries
 }
 
+/**
+ * Whether the getting-started panel (`HelpModal.vue`) is drawn: wide screens only, as in Vue,
+ * and not on the settings pages. Vue's Settings is a dialog whose overlay covers the panel;
+ * here settings are pages, where the panel would sit over their controls (VUE_DIVERGENCES 18).
+ */
+export function showsOnboardingPanel(pathname: string, mobile: boolean): boolean {
+  if (mobile) return false
+  return pathname !== '/settings' && !pathname.startsWith('/settings/')
+}
+
 // ---------------------------------------------------------------- saved views
 
 export type ViewLink = {
