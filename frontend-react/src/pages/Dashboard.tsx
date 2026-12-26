@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Calendar, ChevronDown, PenLine, RefreshCcw, Undo2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { call, callGet, errorMessage } from '@/api/client'
 import { isAdmin, isManager } from '@/components/layout/shell'
 import { useSessionUser } from '@/components/layout/useShellData'
@@ -28,6 +27,7 @@ import {
 } from '@/dashboard/dateRange'
 import { useUsers } from '@/list/useLookups'
 import { LinkCombobox } from '@/record/LinkCombobox'
+import { showRefusal } from '@/permissions/showRefusal'
 
 /**
  * `pages/Dashboard.vue`: the stored layout from `GET /api/v1/dashboard/`, each item with its
@@ -104,7 +104,7 @@ export function DashboardPage() {
       void dashboard.refetch()
       setEditing(false)
     },
-    onError: (error) => toast.error(errorMessage(error, 'Could not reset the dashboard')),
+    onError: (error) => showRefusal(error, 'Could not reset the dashboard'),
   })
 
   const items = dashboard.data ?? []

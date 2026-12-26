@@ -2,13 +2,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronLeft, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { errorMessage } from '@/api/client'
 import { useDocList } from '@/api/hooks'
 import { useSession } from '@/auth/session'
 import { RichTextEditor } from '@/components/RichText'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/primitives'
 import { FieldPicker } from '@/list/FieldPicker'
+import { showRefusal } from '@/permissions/showRefusal'
 import {
   addableAccounts,
   emailSettingsChanges,
@@ -52,7 +52,7 @@ export function UserEmailSettingsPage() {
         queryClient.invalidateQueries({ queryKey: ['user-signature'] })
       },
       // Vue's Update has no error handler; the backend's own sentence is shown.
-      onError: (error) => toast.error(errorMessage(error, 'Could not save')),
+      onError: (error) => showRefusal(error, 'Could not save'),
     })
   }
 

@@ -15,6 +15,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { ErrorMessage, Input, Label } from '@/components/ui/input'
 import { Switch } from '@/components/ui/primitives'
+import { canManageEmailTemplates } from '@/permissions/roles'
+import { showRefusal } from '@/permissions/showRefusal'
+import { useRoles } from '@/permissions/useRoles'
 import { SettingSelect } from './SettingRow'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
@@ -51,13 +54,15 @@ type Step =
  * (`NewEmailTemplate.vue`) and Edit (`EditEmailTemplate.vue`) as steps of one page. The
  * composer's template picker opens it on New for the record's type (`templateStep.ts`).
  *
- * Every user sees it, as in Vue; only a System Manager may write, and anyone else is shown the
- * backend's sentence when a write is refused.
+ * Every user sees it, as in Vue; only a System Manager or Administrator may write
+ * (`canManageEmailTemplates`), so anyone else is shown the list and each template read-only,
+ * with no New, Duplicate, Delete or Save and the Enabled switches disabled (Unit 8, S5).
  */
 export function EmailTemplatesSettingsPage() {
+  const canManage = canManageEmailTemplates(useRoles())
   const [step, setStep] = useState<Step>(() => {
     const requested = peekNewTemplate()
-    return requested
+    return requested && canManage
       ? { page: 'new', form: newTemplateForm({ reference_doctype: requested }), duplicate: false }
       : { page: 'list' }
   })
@@ -65,9 +70,10 @@ export function EmailTemplatesSettingsPage() {
   const toList = () => setStep({ page: 'list' })
 
   if (step.page === 'new') return <NewTemplate initial={step.form} duplicate={step.duplicate} onDone={toList} />
-  if (step.page === 'edit') return <EditTemplate template={step.template} onDone={toList} />
+  if (step.page === 'edit') return <EditTemplate template={step.template} readOnly={!canManage} onDone={toList} />
   return (
     <TemplateList
+      canManage={canManage}
       onNew={() => setStep({ page: 'new', form: newTemplateForm(), duplicate: false })}
       onDuplicate={(template) => setStep({ page: 'new', form: duplicateForm(template), duplicate: true })}
       onEdit={(template) => setStep({ page: 'edit', template })}
@@ -81,10 +87,12 @@ function useInvalidateTemplates() {
 }
 
 function TemplateList({
+  canManage,
   onNew,
   onDuplicate,
   onEdit,
 }: {
+  canManage: boolean
   onNew: () => void
   onDuplicate: (template: EmailTemplate) => void
   onEdit: (template: EmailTemplate) => void
@@ -125,7 +133,7 @@ function TemplateList({
       void invalidate()
     },
     onError: (error, { name }) => {
-      toast.error(firstMessage(error, 'Failed to update template'))
+      showRefusal(error, 'Failed to update template')
       setEnabledOverride((current) => {
         const next = { ...current }
         delete next[name]
@@ -140,7 +148,7 @@ function TemplateList({
       toast.success('Template deleted successfully')
       void invalidate()
     },
-    onError: (error) => toast.error(firstMessage(error, 'Failed to delete template')),
+    onError: (error) => showRefusal(error, 'Failed to delete template'),
   })
 
   return (
@@ -148,10 +156,12 @@ function TemplateList({
       title="Email Templates"
       description="Add, edit, and manage email templates for various CRM communications"
       actions={
-        <Button variant="solid" onClick={onNew}>
-          <Plus className="h-4 w-4" />
-          New
-        </Button>
+        canManage ? (
+          <Button variant="solid" onClick={onNew}>
+            <Plus className="h-4 w-4" />
+            New
+          </Button>
+        ) : null
       }
     >
       <div data-testid="email-templates">
@@ -215,13 +225,16 @@ function TemplateList({
                       <Switch
                         aria-label={`Enabled: ${template.name}`}
                         checked={enabled}
+                        disabled={!canManage}
                         onCheckedChange={(next) => toggle.mutate({ name: template.name, enabled: next })}
                       />
-                      <TemplateMenu
-                        name={template.name}
-                        onDuplicate={() => onDuplicate(template)}
-                        onDelete={() => remove.mutate(template.name)}
-                      />
+                      {canManage ? (
+                        <TemplateMenu
+                          name={template.name}
+                          onDuplicate={() => onDuplicate(template)}
+                          onDelete={() => remove.mutate(template.name)}
+                        />
+                      ) : null}
                     </div>
                   </li>
                 )
@@ -282,12 +295,14 @@ function TemplateMenu({ name, onDuplicate, onDelete }: { name: string; onDuplica
 /** The form's header: Vue's back button with the page's name, the Enabled switch, the save button. */
 function FormHeader({
   title,
+  readOnly = false,
   enabled,
   onEnabled,
   onBack,
   action,
 }: {
   title: string
+  readOnly?: boolean
   enabled: boolean
   onEnabled: (enabled: boolean) => void
   onBack: () => void
@@ -306,7 +321,7 @@ function FormHeader({
       </button>
       <div className="flex shrink-0 items-center gap-4">
         <label className="flex items-center gap-2">
-          <Switch aria-label="Enabled" checked={enabled} onCheckedChange={onEnabled} />
+          <Switch aria-label="Enabled" checked={enabled} disabled={readOnly} onCheckedChange={onEnabled} />
           <span className="text-sm text-ink-gray-7">Enabled</span>
         </label>
         {action}
@@ -323,10 +338,12 @@ function Required() {
 function TemplateFields({
   form,
   subjectPlaceholder,
+  readOnly = false,
   onChange,
 }: {
   form: TemplateForm
   subjectPlaceholder: string
+  readOnly?: boolean
   onChange: (changes: Partial<TemplateForm>) => void
 }) {
   const id = useId()
@@ -338,7 +355,14 @@ function TemplateFields({
             Name
             <Required />
           </Label>
-          <Input id={`${id}-name`} name="name" placeholder="Payment Reminder" value={form.name} onChange={(e) => onChange({ name: e.target.value })} />
+          <Input
+            id={`${id}-name`}
+            name="name"
+            placeholder="Payment Reminder"
+            readOnly={readOnly}
+            value={form.name}
+            onChange={(e) => onChange({ name: e.target.value })}
+          />
         </div>
         <div className="flex flex-1 flex-col gap-1.5">
           <Label>For</Label>
@@ -346,6 +370,7 @@ function TemplateFields({
             label="For"
             className="w-full"
             placeholder="Deal"
+            disabled={readOnly}
             value={form.reference_doctype}
             options={[
               { label: 'Deal', value: 'CRM Deal' },
@@ -364,6 +389,7 @@ function TemplateFields({
           id={`${id}-subject`}
           name="subject"
           placeholder={subjectPlaceholder}
+          readOnly={readOnly}
           value={form.subject}
           onChange={(e) => onChange({ subject: e.target.value })}
         />
@@ -373,6 +399,7 @@ function TemplateFields({
         <SettingSelect
           label="Content Type"
           className="w-full"
+          disabled={readOnly}
           value={form.content_type}
           options={[
             { label: 'Rich Text', value: 'Rich Text' },
@@ -395,6 +422,7 @@ function TemplateFields({
             placeholder={
               '<p>Dear {{ lead_name }},</p>\n\n<p>This is a reminder for the payment of {{ grand_total }}.</p>\n\n<p>Thanks,</p>\n<p>Frappé</p>'
             }
+            readOnly={readOnly}
             value={form.response_html}
             onChange={(e) => onChange({ response_html: e.target.value })}
           />
@@ -407,6 +435,7 @@ function TemplateFields({
           </div>
           <RichTextEditor
             value={form.response}
+            disabled={readOnly}
             placeholder={'Dear {{ lead_name }}, \n\nThis is a reminder for the payment of {{ grand_total }}. \n\nThanks, \nFrappé'}
             contentClassName="min-h-[180px] max-h-80 overflow-auto"
             onChange={(html) => onChange({ response: html })}
@@ -459,7 +488,7 @@ function NewTemplate({ initial, duplicate, onDone }: { initial: TemplateForm; du
   )
 }
 
-function EditTemplate({ template, onDone }: { template: EmailTemplate; onDone: () => void }) {
+function EditTemplate({ template, readOnly, onDone }: { template: EmailTemplate; readOnly: boolean; onDone: () => void }) {
   const invalidate = useInvalidateTemplates()
   const [form, setForm] = useState(() => templateFormFrom(template))
   const [error, setError] = useState('')
@@ -507,16 +536,24 @@ function EditTemplate({ template, onDone }: { template: EmailTemplate; onDone: (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6" data-testid="email-template-edit">
       <FormHeader
         title={form.name}
+        readOnly={readOnly}
         enabled={form.enabled}
         onEnabled={(enabled) => change({ enabled })}
         onBack={onDone}
         action={
-          <Button variant="solid" disabled={!dirty} loading={saving} onClick={() => void save()}>
-            Save
-          </Button>
+          readOnly ? null : (
+            <Button variant="solid" disabled={!dirty} loading={saving} onClick={() => void save()}>
+              Save
+            </Button>
+          )
         }
       />
-      <TemplateFields form={form} subjectPlaceholder="Payment reminder from Frappé - (#{{ name }})" onChange={change} />
+      <TemplateFields
+        form={form}
+        readOnly={readOnly}
+        subjectPlaceholder="Payment reminder from Frappé - (#{{ name }})"
+        onChange={change}
+      />
       <ErrorMessage message={error} />
     </div>
   )

@@ -5,6 +5,7 @@ import {
   alreadyMemberMessage,
   existingEmails,
   listedUsers,
+  offersRemove,
   offersTyped,
   parseInvitees,
   roleLabel,
@@ -128,5 +129,31 @@ describe('the Add Existing User box (MultiSelectUserInput.vue addValue)', () => 
       info: 'email already exists',
     })
     expect(addTyped([], 'ada@example.com', existing)).toMatchObject({ values: [], info: 'email already exists' })
+  })
+})
+
+describe('offersRemove (Unit 8, S3)', () => {
+  const sm = { name: 'root@example.com', role: 'System Manager' }
+  const manager = { name: 'grace@example.com', role: 'Sales Manager' }
+  const salesUser = { name: 'ada@example.com', role: 'Sales User' }
+
+  it('is never offered on one\'s own row or on Administrator', () => {
+    expect(offersRemove({ name: 'grace@example.com', admin: false }, manager)).toBe(false)
+    expect(offersRemove({ name: 'root@example.com', admin: true }, sm)).toBe(false)
+    expect(offersRemove({ name: 'root@example.com', admin: true }, { name: 'Administrator', role: 'System Manager' })).toBe(false)
+  })
+
+  it('is offered to a Sales Manager on a manager or sales user, not on a System Manager', () => {
+    const me = { name: 'grace@example.com', admin: false }
+    expect(offersRemove(me, salesUser)).toBe(true)
+    expect(offersRemove(me, { name: 'bob@example.com', role: 'Sales Manager' })).toBe(true)
+    expect(offersRemove(me, sm)).toBe(false)
+  })
+
+  it('is offered to an admin on every other row, a System Manager\'s included', () => {
+    const me = { name: 'Administrator', admin: true }
+    expect(offersRemove(me, sm)).toBe(true)
+    expect(offersRemove(me, manager)).toBe(true)
+    expect(offersRemove(me, salesUser)).toBe(true)
   })
 })

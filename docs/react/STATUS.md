@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 20 Dec 2026, after `react/permissions-4` (Unit 8, fourth of six). **Unit 8 continues on your word of 20 Dec and stops when it is complete; Unit 9 is not started and waits for you.** Unit 8 so far: the inventory (34), the lists (35), the records (36) and the activities (37). Left: settings and the shell (`permissions-5`), and the unit review with its fixes (`permissions-6`). Nothing is merged.
+Rewritten after every milestone. Last update: 20 Dec 2026, after `react/permissions-5` (Unit 8, fifth of six) and the Unit 8 review. **Unit 8 continues on your word of 20 Dec and stops when it is complete; Unit 9 is not started and waits for you.** Unit 8 so far: the inventory (34), the lists (35), the records (36), the activities (37) and the settings (38). Left: the review's fixes (`permissions-6`). Nothing is merged.
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -275,6 +275,7 @@ whether to hide them.
 | 35 | #214 `react/permissions-2` | `react/permissions-1` | Unit 8: the lists. Make Public offered to Administrator and holders of Sales Manager; every refusal on the list screens shown through one helper in the backend's words; the `permissions-lists` browser group; the Preferences time-zone step of the script made steady | open |
 | 36 | #215 `react/permissions-3` | `react/permissions-2` | Unit 8: the records. A record's write controls follow its permissions route (read-only or not offered without write); refusals on the record screens shown through the shared helper; bulk Assign To closes on a refusal; the permissions route asked together with the record; the `permissions-records` browser group | open |
 | 37 | #216 `react/permissions-4` | `react/permissions-3` | Unit 8: the activities. A record's controls enabled while its permissions load (your decision); the template picker's Create for a System Manager only; the call panel's Deal / Lead button only for a record the user can open; refusals on activities through the shared helper; the `permissions-activities` browser group | open |
+| 38 | #217 `react/permissions-5` | `react/permissions-4` | Unit 8: settings and the shell. Remove on Users only where the backend allows it; Add Account for a System Manager; email templates read-only for everyone else; assignment rules a read-only list for a Sales Manager; refusals on the settings pages through the shared helper; the `permissions-settings` browser group | open |
 
 ## What is verified, and as which user
 
@@ -423,6 +424,12 @@ whether to hide them.
 | `permissions-4` | A record's status dropdown is never drawn disabled on a load (script: 600 ms from first draw; by hand: five reloads) | verified (script) | verified (script) | verified (script and by hand) |
 | `permissions-4` | By hand: a status change saves; a comment posts; the lead offers Delete to the manager | not tried | verified (Delete, status enabled) | verified (status, comment) |
 | `permissions-4` | The full browser script at the last code commit, run by the supervisor: 490 / 449 / 415 steps, none failed | verified | verified | verified |
+| `permissions-5` | Users: Remove offered on every row to Administrator; to the Sales Manager not on her own row nor a System Manager's (script and by hand) | verified | verified | does not see the page (verified) |
+| `permissions-5` | Email accounts: Add Account | verified: offered | verified: not offered | does not see the page |
+| `permissions-5` | Email templates: New, menu and Save for Administrator; a read-only list and no Save for the others | verified | verified | verified |
+| `permissions-5` | Assignment rules: the full list; a read-only list for the Sales Manager | verified | verified | does not see the page |
+| `permissions-5` | A refusal on Users still shows the backend's sentence (the account changed behind the open page) | verified | verified | none can be met |
+| `permissions-5` | The full browser script at the last code commit, run by the supervisor: 497 / 455 / 422 steps, none failed | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -707,6 +714,35 @@ a real Exotel status callback carries; the mobile layout; the browser groups ste
 every tab of the browser, so if another tab signs in as a different user, this tab's
 socket may reconnect as that user while the page still shows the first. Not reproduced.
 Listed for Unit 8, which looks at who may see what.
+
+## The Unit 8 review
+
+A fresh reviewer read the whole of Unit 8 (`react/realtime-3..react/permissions-5`) against
+the Vue source, `backend_v2`'s code and your four decisions, not against the briefs. **No
+must-fix.** It checked each of VUE_DIVERGENCES 68 to 75 against the backend's rule,
+including users whose main role and held roles differ, and found nothing hidden from a user
+the backend would allow; it checked 21 cells of the inventory against the code, all true.
+Its findings, all built in `react/permissions-6`:
+
+1. A permissions read that fails for a reason other than a refusal (the network, the
+   server) showed a record read-only to a user who may write it. Only a refusal should.
+2. Unrecorded difference: where Vue shows its own fixed sentence on a failure, React shows
+   the backend's sentence first.
+3. The paperclips of the email composer and the comment box did not follow write.
+4. The helper that shows a backend sentence as plain text dropped any text between `<` and
+   `>`, not only tags.
+5. One record entry incomplete.
+
+From the tester of `permissions-5`, also in `permissions-6`: a template opened read-only
+still looked editable in three places; two empty states said "Add one to get started." to a
+user with no Add button.
+
+Not checked by the reviewer: the browser (it read code only); anyone inside a sales
+hierarchy; a few inventory cells (the saved-view write rules, the file rule's branches, the
+user delete rule, WhatsApp).
+
+One matter about two tabs signed in as different users is put to you in conversation.
+
 
 ## Notes on this run
 
@@ -1340,6 +1376,16 @@ milestones call: reading a record's permissions, the role checks, and showing a 
 - For your information, already recorded decisions of the backend: any CRM user may create a
   task on any lead (PE-55); a comment may be edited or deleted by anyone who may write the
   record, while Vue and React offer that to its author only.
+
+## Found in `permissions-5`
+
+- **Built:** rows S1 to S14 of `docs/react/PERMISSIONS.md` (VUE_DIVERGENCES 72 to 75).
+- **Checked by me:** the diff; the four checks (912 unit tests); the full browser script at
+  the last code commit (exit 0); every screenshot. The tester did the hand steps.
+- **By reading the code, not by clicking:** the walk through every settings page and the
+  shell as a Sales Manager and a Sales User for other controls a role can never use. None
+  was found.
+- A Sales Manager's own row on Users still shows the role dropdown, as Vue.
 
 ## Found for later units
 

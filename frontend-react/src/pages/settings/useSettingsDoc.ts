@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { getDoc } from '@/api/resource'
+import { showRefusal } from '@/permissions/showRefusal'
 
 /**
  * Read and write a Frappe "Single" doctype — the ones with exactly one row, which is how
@@ -29,7 +29,7 @@ export function useSettingsDoc<T extends Record<string, unknown>>(doctype: strin
     mutationFn: ({ fieldname, value }: { fieldname: string; value: unknown }) =>
       call('frappe.client.set_value', { doctype, name: doctype, fieldname, value }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey }),
-    onError: (error) => toast.error(errorMessage(error, 'Could not save')),
+    onError: (error) => showRefusal(error, 'Could not save'),
   })
 
   return {

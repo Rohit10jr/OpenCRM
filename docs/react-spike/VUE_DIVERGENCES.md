@@ -1547,3 +1547,65 @@ asked and shown as before: the caller's name and picture do not change.
 
 **Us:** *Diverge, small* (`react/permissions-4`; Unit 8: on a single record, follow its
 permissions route, docs/react/PERMISSIONS.md T8).
+
+## 72. Users: Remove on one's own row and on a System Manager's row
+
+**Where:** `frontend-react/src/pages/settings/Users.tsx`, `people.ts` (`offersRemove`); Vue:
+`components/Settings/Users.vue`.
+
+Vue draws every row's "..." menu with Remove. `backend_v2` lets a Sales Manager, System Manager
+or Administrator remove a user's CRM roles, but never their own ("You cannot remove yourself."),
+and lets only a System Manager or Administrator remove a System Manager ("Only System Managers
+can modify other System Managers"). React draws no "..." menu on the signed-in user's own row,
+nor, for a Sales Manager, on a System Manager's row (where the role control is already the
+read-only Admin button). A System Manager or Administrator keeps it on every other row. A Remove
+the backend still refuses (an account changed after the page was drawn) shows its sentence.
+
+**Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md S3).
+
+## 73. Email accounts: Add Account for a System Manager only
+
+**Where:** `frontend-react/src/pages/settings/EmailAccounts.tsx`, `permissions/roles.ts`
+(`canManageEmailAccounts`); Vue: `components/Settings/EmailAccountList.vue`.
+
+Vue shows the Email Accounts page, with Add Account, to every manager. `backend_v2` lets a
+System Manager or Administrator add, read and change an email account, and lists none to a Sales
+Manager (PE-27). React keeps the page for a Sales Manager as Vue draws it (its list is empty, so
+it shows Vue's empty state) but offers Add Account, and so the add form, to a System Manager or
+Administrator only.
+
+**Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md S4).
+
+## 74. Email templates: read-only for anyone but a System Manager
+
+**Where:** `frontend-react/src/pages/settings/EmailTemplates.tsx`, `permissions/roles.ts`
+(`canManageEmailTemplates`), `components/ui/primitives.tsx` (a disabled switch is drawn faded);
+Vue: `components/Settings/EmailTemplate/*.vue`.
+
+Vue offers every user New, the row menu's Duplicate and Delete, the Enabled switch, and an
+editable template with Save. `backend_v2` lets every CRM role read a template and a System
+Manager or Administrator create, change or delete one. For a Sales Manager or Sales User React
+shows the list with no New and no row menu and the Enabled switches disabled; a template still
+opens, read-only: its fields locked, the editor not editable, the switch disabled and no Save.
+A System Manager or Administrator sees the page as in Vue. The composer's Create that opens New
+Template is already offered to them only (70).
+
+**Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md S5).
+
+## 75. Assignment rules: read-only for a Sales Manager
+
+**Where:** `frontend-react/src/pages/settings/AssignmentRules.tsx`, `assignmentRules.ts`
+(`priorityLabel`), `permissions/roles.ts` (`canManageAssignmentRules`); Vue:
+`components/Settings/AssignmentRules/AssignmentRuleListItem.vue`, `AssignmentRuleView.vue`.
+
+Vue offers every manager the priority select, the Enabled switch, the row menu (Duplicate,
+Delete) and the rule's own page. `backend_v2` lists the rules to every CRM role and lets only a
+System Manager or Administrator read, change, duplicate or delete one (UPSTREAM_BUGS 53). For a
+Sales Manager React shows the list read-only: the priority as text, the switch disabled, no row
+menu, and a rule's name does not open it. A System Manager or Administrator sees it as before.
+
+**Us:** *Diverge, small* (`react/permissions-5`; Unit 8: hide what the role can never do,
+docs/react/PERMISSIONS.md S6).

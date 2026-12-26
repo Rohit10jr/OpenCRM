@@ -41,6 +41,7 @@ import { isAdmin } from '@/components/layout/shell'
 import { useSessionUser } from '@/components/layout/useShellData'
 import { useUsers } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
+import { showRefusal } from '@/permissions/showRefusal'
 import type { CrmSettingsDoc } from './crmSettings'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
@@ -100,7 +101,7 @@ export function HierarchySettingsPage() {
       queryClient.setQueryData(settingsKey, saved)
       toast.success(value ? 'Sales hierarchy enabled' : 'Sales hierarchy disabled')
     },
-    onError: (error) => toast.error(errorMessage(error, 'Failed to update setting')),
+    onError: (error) => showRefusal(error, 'Failed to update setting'),
   })
 
   const rows = useQuery({
@@ -126,7 +127,7 @@ export function HierarchySettingsPage() {
       toast.success('Updated reports to')
       void reloadNodes()
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not update report to'))
+      showRefusal(error, 'Could not update report to')
     }
   }
 
@@ -146,7 +147,7 @@ export function HierarchySettingsPage() {
         }
       }
       if (added) toast.success(added === 1 ? 'User added to hierarchy' : `${added} users added to hierarchy`)
-      if (lastError) toast.error(errorMessage(lastError, 'Some users could not be added'))
+      if (lastError) showRefusal(lastError, 'Some users could not be added')
       await reloadNodes()
       return added > 0 && !lastError
     } finally {
@@ -166,7 +167,7 @@ export function HierarchySettingsPage() {
       toast.success('Removed from hierarchy.')
       void reloadNodes()
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not remove.'))
+      showRefusal(error, 'Could not remove.')
     } finally {
       setRemoving(null)
       setRemoveTarget(null)

@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
 import { toast } from 'sonner'
-import { callGet, errorMessage } from '@/api/client'
+import { callGet } from '@/api/client'
 import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/primitives'
 import { FieldPicker } from '@/list/FieldPicker'
 import { LinkCombobox } from '@/record/LinkCombobox'
+import { showRefusal } from '@/permissions/showRefusal'
 import { preferencesNeedReload, type UserDoc } from './account'
 import { SettingsPage } from './SettingsLayout'
 import { useDocForm } from './useDocForm'
@@ -37,7 +38,7 @@ export function PreferencesSettingsPage() {
         toast.success('Preferences updated successfully')
         if (reload) window.location.reload()
       },
-      onError: (error) => toast.error(errorMessage(error, 'Could not save')),
+      onError: (error) => showRefusal(error, 'Could not save'),
     })
   }
 

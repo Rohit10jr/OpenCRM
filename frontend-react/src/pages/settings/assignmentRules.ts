@@ -18,6 +18,10 @@ export const PRIORITY_OPTIONS = [
   { label: 'High', value: '4' },
 ] as const
 
+/** A rule's priority as the list's select names it, for the read-only row. */
+export const priorityLabel = (priority: number | string | null | undefined): string =>
+  PRIORITY_OPTIONS.find((option) => option.value === String(priority ?? ''))?.label ?? String(priority ?? '')
+
 export const APPLY_ON_OPTIONS = [
   { label: 'Lead', value: 'CRM Lead' },
   { label: 'Deal', value: 'CRM Deal' },

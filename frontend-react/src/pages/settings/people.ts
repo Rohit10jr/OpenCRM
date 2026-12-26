@@ -85,6 +85,17 @@ export function listedUsers(crmUsers: DirectoryUser[], search: string, role: str
     .filter((user) => role === 'All' || user.role === role)
 }
 
+/**
+ * Whether a row's "..." menu offers Remove (`remove_crm_roles_from_user`, Unit 8 S3): a
+ * manager may remove any CRM user but themselves and Administrator; only a System Manager may
+ * remove a System Manager. The backend answers the others 403 ("You cannot remove yourself.",
+ * "Only System Managers can modify other System Managers"), so the control is not offered.
+ */
+export function offersRemove(me: { name: string; admin: boolean }, user: DirectoryUser): boolean {
+  if (user.name === me.name || user.name === 'Administrator') return false
+  return me.admin || user.role !== 'System Manager'
+}
+
 /** The search box and the role filter show only above ten CRM users. */
 export const showsUserFilters = (crmUsers: DirectoryUser[]) => crmUsers.length > 10
 

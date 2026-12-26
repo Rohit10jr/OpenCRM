@@ -21,6 +21,9 @@ import {
 } from '@/components/ui/primitives'
 import { useUsers } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
+import { canManageAssignmentRules } from '@/permissions/roles'
+import { showRefusal } from '@/permissions/showRefusal'
+import { useRoles } from '@/permissions/useRoles'
 import { SettingSelect } from './SettingRow'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
@@ -34,6 +37,7 @@ import {
   assigneeChoices,
   documentWord,
   planRuleUpdate,
+  priorityLabel,
   ruleDirty,
   ruleErrorToast,
   ruleFormFrom,
@@ -58,13 +62,15 @@ const CONDITIONS_DOCS = 'https://docs.frappe.io/crm/assignment-rule'
  * There is no New: a rule needs an assign condition and the condition builder is not built
  * (PLAN §5), so React edits the ordinary fields of existing rules and shows their conditions
  * read-only (VUE_DIVERGENCES). The list is read through `summary/`, which every CRM role may;
- * a rule's record is Administrator's and a System Manager's alone, and anyone else is shown
- * the backend's sentence when they open or change one.
+ * a rule's record is Administrator's and a System Manager's alone (`canManageAssignmentRules`),
+ * so anyone else sees the list read-only: the priority as text, the switch disabled, no row
+ * menu, and a rule does not open (Unit 8, S6).
  */
 export function AssignmentRulesSettingsPage() {
+  const canManage = canManageAssignmentRules(useRoles())
   const [open, setOpen] = useState<string | null>(null)
-  if (open) return <RuleView key={open} name={open} onBack={() => setOpen(null)} onRenamed={setOpen} />
-  return <RuleList onOpen={setOpen} />
+  if (open && canManage) return <RuleView key={open} name={open} onBack={() => setOpen(null)} onRenamed={setOpen} />
+  return <RuleList canManage={canManage} onOpen={setOpen} />
 }
 
 function useInvalidateRules() {
@@ -72,7 +78,7 @@ function useInvalidateRules() {
   return () => queryClient.invalidateQueries({ queryKey: SUMMARY_KEY })
 }
 
-function RuleList({ onOpen }: { onOpen: (name: string) => void }) {
+function RuleList({ canManage, onOpen }: { canManage: boolean; onOpen: (name: string) => void }) {
   const rules = useQuery({
     queryKey: SUMMARY_KEY,
     queryFn: () => callGet<RuleSummary[]>('crm.api.assignment_rule.get_assignment_rules_list'),
@@ -108,7 +114,7 @@ function RuleList({ onOpen }: { onOpen: (name: string) => void }) {
             <div className="mx-2 h-px border-t border-outline-gray-2" />
             <ul className="divide-y divide-outline-gray-1">
               {rows.map((row) => (
-                <RuleRow key={row.name} row={row} onOpen={onOpen} />
+                <RuleRow key={row.name} row={row} canManage={canManage} onOpen={onOpen} />
               ))}
             </ul>
           </div>
@@ -118,7 +124,7 @@ function RuleList({ onOpen }: { onOpen: (name: string) => void }) {
   )
 }
 
-function RuleRow({ row, onOpen }: { row: RuleSummary; onOpen: (name: string) => void }) {
+function RuleRow({ row, canManage, onOpen }: { row: RuleSummary; canManage: boolean; onOpen: (name: string) => void }) {
   const invalidate = useInvalidateRules()
   // The select and switch move at once and go back if the backend refuses.
   const [priority, setPriority] = useState(String(row.priority))
@@ -134,7 +140,7 @@ function RuleRow({ row, onOpen }: { row: RuleSummary; onOpen: (name: string) => 
       void invalidate()
     },
     onError: (error) => {
-      toast.error(firstMessage(error, 'Could not update the assignment rule'))
+      showRefusal(error, 'Could not update the assignment rule')
       setPriority(String(row.priority))
       setEnabled(!row.disabled)
     },
@@ -149,7 +155,7 @@ function RuleRow({ row, onOpen }: { row: RuleSummary; onOpen: (name: string) => 
       void invalidate()
       onOpen(copy.name)
     },
-    onError: (error) => toast.error(firstMessage(error, 'Could not duplicate the assignment rule')),
+    onError: (error) => showRefusal(error, 'Could not duplicate the assignment rule'),
   })
 
   const remove = useMutation({
@@ -158,36 +164,48 @@ function RuleRow({ row, onOpen }: { row: RuleSummary; onOpen: (name: string) => 
       toast.success('Assignment rule deleted')
       void invalidate()
     },
-    onError: (error) => toast.error(firstMessage(error, 'Could not delete the assignment rule')),
+    onError: (error) => showRefusal(error, 'Could not delete the assignment rule'),
   })
 
   return (
     <li data-rule={row.name} className="flex items-center justify-between rounded p-3 hover:bg-surface-gray-1">
-      <button type="button" className="w-7/12 min-w-0 pr-3 text-left" onClick={() => onOpen(row.name)}>
-        <div className="truncate text-base font-medium text-ink-gray-7">{row.name}</div>
-        {row.description ? <div className="mt-0.5 truncate text-base text-ink-gray-5">{row.description}</div> : null}
-      </button>
+      {canManage ? (
+        <button type="button" className="w-7/12 min-w-0 pr-3 text-left" onClick={() => onOpen(row.name)}>
+          <RuleTitle row={row} />
+        </button>
+      ) : (
+        <div className="w-7/12 min-w-0 pr-3">
+          <RuleTitle row={row} />
+        </div>
+      )}
       <div className="w-3/12 pr-2">
-        <select
-          aria-label={`Priority: ${row.name}`}
-          className="h-7 w-full max-w-36 truncate rounded border-0 bg-transparent pl-2 pr-5 text-base text-ink-gray-8 hover:bg-surface-gray-3 focus:outline-none"
-          value={priority}
-          onChange={(event) => {
-            setPriority(event.target.value)
-            setValue.mutate({ values: { priority: Number(event.target.value) }, label: 'priority' })
-          }}
-        >
-          {PRIORITY_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        {canManage ? (
+          <select
+            aria-label={`Priority: ${row.name}`}
+            className="h-7 w-full max-w-36 truncate rounded border-0 bg-transparent pl-2 pr-5 text-base text-ink-gray-8 hover:bg-surface-gray-3 focus:outline-none"
+            value={priority}
+            onChange={(event) => {
+              setPriority(event.target.value)
+              setValue.mutate({ values: { priority: Number(event.target.value) }, label: 'priority' })
+            }}
+          >
+            {PRIORITY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span data-testid="rule-priority" className="pl-2 text-base text-ink-gray-8">
+            {priorityLabel(row.priority)}
+          </span>
+        )}
       </div>
       <div className="flex w-2/12 items-center justify-between">
         <Switch
           aria-label={`Enabled: ${row.name}`}
           checked={enabled}
+          disabled={!canManage}
           onCheckedChange={() => {
             const refusal = ruleToggleRefusal(row)
             if (refusal) {
@@ -198,7 +216,9 @@ function RuleRow({ row, onOpen }: { row: RuleSummary; onOpen: (name: string) => 
             setValue.mutate({ values: { disabled: row.disabled ? 0 : 1 }, label: 'status' })
           }}
         />
-        <RowMenu name={row.name} onDuplicate={() => setDuplicating(`${row.name} (Copy)`)} onDelete={() => remove.mutate()} />
+        {canManage ? (
+          <RowMenu name={row.name} onDuplicate={() => setDuplicating(`${row.name} (Copy)`)} onDelete={() => remove.mutate()} />
+        ) : null}
       </div>
       <NameDialog
         open={duplicating !== null}
@@ -212,6 +232,15 @@ function RuleRow({ row, onOpen }: { row: RuleSummary; onOpen: (name: string) => 
         onSubmit={() => duplicate.mutate(duplicating ?? '')}
       />
     </li>
+  )
+}
+
+function RuleTitle({ row }: { row: RuleSummary }) {
+  return (
+    <>
+      <div className="truncate text-base font-medium text-ink-gray-7">{row.name}</div>
+      {row.description ? <div className="mt-0.5 truncate text-base text-ink-gray-5">{row.description}</div> : null}
+    </>
   )
 }
 
@@ -255,7 +284,7 @@ function RuleView({ name, onBack, onRenamed }: { name: string; onBack: () => voi
         try {
           await updateDoc(RULE_DOCTYPE, name, plan.values)
         } catch (error) {
-          toast.error(firstMessage(error, 'Some error occurred while updating assignment rule'))
+          showRefusal(error, 'Some error occurred while updating assignment rule')
           return
         }
       }
@@ -267,7 +296,7 @@ function RuleView({ name, onBack, onRenamed }: { name: string; onBack: () => voi
           queryClient.removeQueries({ queryKey, exact: true })
           onRenamed(renamed || plan.rename)
         } catch (error) {
-          toast.error(firstMessage(error, 'Some error occurred while renaming assignment rule'))
+          showRefusal(error, 'Some error occurred while renaming assignment rule')
           await queryClient.invalidateQueries({ queryKey })
         }
         return

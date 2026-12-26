@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   assigneeChoices,
   planRuleUpdate,
+  priorityLabel,
   ruleDirty,
   ruleErrorToast,
   ruleFormFrom,
@@ -294,5 +295,14 @@ describe('SLA policy form', () => {
     expect(formatClock('17:30:00')).toBe('05:30 PM')
     expect(formatClock('00:15:00')).toBe('12:15 AM')
     expect(formatClock('')).toBe('00:00')
+  })
+})
+
+describe('priorityLabel', () => {
+  it('names a priority as the select does, for the read-only row', () => {
+    expect(priorityLabel(0)).toBe('Low')
+    expect(priorityLabel(2)).toBe('Medium')
+    expect(priorityLabel('4')).toBe('High')
+    expect(priorityLabel(9)).toBe('9')
   })
 })

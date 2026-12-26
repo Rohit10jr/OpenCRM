@@ -23,6 +23,7 @@ import {
   PopoverTrigger,
   Switch,
 } from '@/components/ui/primitives'
+import { showRefusal } from '@/permissions/showRefusal'
 import { SettingSelect } from './SettingRow'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
@@ -119,7 +120,7 @@ function SlaList({ onOpen }: { onOpen: (name: string) => void }) {
       void invalidate()
     },
     onError: (error, { name }) => {
-      toast.error(firstMessage(error, 'Something went wrong, try again later'))
+      showRefusal(error, 'Something went wrong, try again later')
       setEnabledOverride((current) => {
         const next = { ...current }
         delete next[name]
@@ -139,7 +140,7 @@ function SlaList({ onOpen }: { onOpen: (name: string) => void }) {
       void invalidate()
       onOpen(copy.name)
     },
-    onError: (error) => toast.error(firstMessage(error, 'Some error occurred while creating SLA policy')),
+    onError: (error) => showRefusal(error, 'Some error occurred while creating SLA policy'),
   })
 
   const remove = useMutation({
@@ -148,7 +149,7 @@ function SlaList({ onOpen }: { onOpen: (name: string) => void }) {
       toast.success('SLA policy deleted')
       void invalidate()
     },
-    onError: (error) => toast.error(firstMessage(error, 'Something went wrong, try again later')),
+    onError: (error) => showRefusal(error, 'Something went wrong, try again later'),
   })
 
   return (
@@ -292,7 +293,7 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
         try {
           await updateDoc(SLA_DOCTYPE, name, plan.values)
         } catch (error) {
-          toast.error(firstMessage(error, 'Some error occurred while updating SLA policy'))
+          showRefusal(error, 'Some error occurred while updating SLA policy')
           return
         }
       }
@@ -304,7 +305,7 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
           queryClient.removeQueries({ queryKey, exact: true })
           onRenamed(renamed || plan.rename)
         } catch (error) {
-          toast.error(firstMessage(error, 'Some error occurred while renaming SLA policy'))
+          showRefusal(error, 'Some error occurred while renaming SLA policy')
           await queryClient.invalidateQueries({ queryKey })
         }
         return

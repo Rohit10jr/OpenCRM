@@ -1,15 +1,17 @@
 import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import axios from 'axios'
 import { CircleAlert, Mail, Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, errorMessage } from '@/api/client'
+import { call } from '@/api/client'
 import { useDocList } from '@/api/hooks'
 import { updateDoc } from '@/api/resource'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage, Input, Label } from '@/components/ui/input'
 import { Badge, Checkbox } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
+import { refusalMessage, refusalStatus } from '@/permissions/refusal'
+import { canManageEmailAccounts } from '@/permissions/roles'
+import { useRoles } from '@/permissions/useRoles'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
 import {
@@ -59,7 +61,7 @@ type Step = { page: 'list' } | { page: 'add' } | { page: 'edit'; account: EmailA
  * "invalid credentials" whatever the backend answered.
  */
 function failure(error: unknown, vueSentence: string): string {
-  if (axios.isAxiosError(error) && error.response?.status === 403) return errorMessage(error, vueSentence)
+  if (refusalStatus(error) === 403) return refusalMessage(error, vueSentence)
   return vueSentence
 }
 
@@ -78,16 +80,19 @@ export function EmailAccountsSettingsPage() {
 function EmailAccountList({ onAdd, onEdit }: { onAdd: () => void; onEdit: (account: EmailAccount) => void }) {
   const accounts = useDocList<EmailAccount>(DOCTYPE, LIST_PARAMS)
   const rows = accounts.data ?? []
+  const canAdd = canManageEmailAccounts(useRoles())
 
   return (
     <SettingsPage
       title="Email Accounts"
       description="Manage your email accounts to send and receive emails directly from CRM. You can add multiple accounts and set one as default for incoming and outgoing emails."
       actions={
-        <Button variant="solid" onClick={onAdd}>
-          <Plus className="h-4 w-4" />
-          Add Account
-        </Button>
+        canAdd ? (
+          <Button variant="solid" onClick={onAdd}>
+            <Plus className="h-4 w-4" />
+            Add Account
+          </Button>
+        ) : null
       }
     >
       <div data-testid="email-accounts">

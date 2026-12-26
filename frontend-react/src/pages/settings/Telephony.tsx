@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { ChevronLeft, Loader2, Phone, RefreshCw, X } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage, errorMessages } from '@/api/client'
+import { call, callGet, errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { createDoc, getDoc, updateDoc } from '@/api/resource'
 import { Button } from '@/components/ui/button'
@@ -12,6 +12,8 @@ import { Badge, Popover, PopoverContent, PopoverTrigger, Switch, Tooltip } from 
 import { isManager } from '@/components/layout/shell'
 import { useSessionUser } from '@/components/layout/useShellData'
 import { cn } from '@/lib/utils'
+import { refusalMessages } from '@/permissions/refusal'
+import { showRefusal } from '@/permissions/showRefusal'
 import { SettingRow, SettingSelect } from './SettingRow'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
@@ -34,7 +36,7 @@ type Step = 'telephony-settings' | 'twilio-settings' | 'exotel-settings'
 
 /** Each message of a refused save as its own toast (`data/document.js`, `setValue.onError`). */
 function toastMessages(error: unknown, fallback: string) {
-  const messages = errorMessages(error)
+  const messages = refusalMessages(error)
   if (messages.length) messages.forEach((message) => toast.error(message))
   else toast.error(fallback)
 }
@@ -418,7 +420,7 @@ function TwilioSettings({ onBack }: { onBack: () => void }) {
   const refresh = useMutation({
     mutationFn: () => call('run_doc_method/CRM Twilio Settings/fetch_applications'),
     onSuccess: () => void doc.reload(),
-    onError: (error) => toast.error(errorMessage(error, 'Could not refresh the Twilio apps')),
+    onError: (error) => showRefusal(error, 'Could not refresh the Twilio apps'),
   })
 
   return (
