@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { Bell, CircleHelp, Eraser, ListChecks, Loader2, Menu, PanelLeftClose } from 'lucide-react'
+import { NOTIFICATIONS_BUTTON_ID, NotificationsPanel } from '@/components/notifications/NotificationsPanel'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { NotPermittedPage } from '@/pages/ErrorPages'
@@ -64,6 +65,8 @@ function Shell() {
   const collapsed = storedCollapsed && !mobile
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [clearDemoOpen, setClearDemoOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const closeNotifications = useCallback(() => setNotificationsOpen(false), [])
 
   const boot = useBootValues()
   const onboarding = useOnboardingStatus()
@@ -82,6 +85,23 @@ function Shell() {
     onboardingCompleted: isOnboardingCompleted(onboarding.data, user.role),
   })
 
+  const notificationsRow = (
+    <SidebarRow
+      label="Notifications"
+      collapsed={collapsed}
+      active={mobile && pathname === '/notifications'}
+      icon={
+        <span className="relative grid size-4 place-items-center">
+          <Bell className="size-4 text-ink-gray-7" />
+          {collapsed && unread ? <UnreadDot /> : null}
+        </span>
+      }
+    >
+      <span className="flex-1 truncate text-sm">Notifications</span>
+      <UnreadBadge count={unread} />
+    </SidebarRow>
+  )
+
   return (
     <div className="flex h-screen bg-surface-white">
       {drawerOpen ? (
@@ -93,79 +113,86 @@ function Shell() {
         />
       ) : null}
 
-      <aside
-        data-collapsed={collapsed ? 'true' : 'false'}
-        className={cn(
-          'flex shrink-0 flex-col overflow-x-hidden border-r border-outline-gray-1 bg-surface-gray-1 transition-[width,transform] duration-300 ease-in-out',
-          // Off-canvas below `sm`, in the flow above it. `fixed` rather than a width
-          // transition so the main column never reflows as it slides.
-          'fixed inset-y-0 left-0 z-30 w-[260px] sm:static sm:translate-x-0',
-          collapsed ? 'sm:w-12' : 'sm:w-60',
-          drawerOpen ? 'translate-x-0' : '-translate-x-full',
-        )}
-      >
-        <div className="flex h-full flex-col p-2">
-          <UserMenu collapsed={collapsed} />
+      {/* The panel is placed at the sidebar's right edge, as `AppSidebar.vue` places it. */}
+      <div className="relative flex shrink-0">
+        <aside
+          data-collapsed={collapsed ? 'true' : 'false'}
+          className={cn(
+            'flex shrink-0 flex-col overflow-x-hidden border-r border-outline-gray-1 bg-surface-gray-1 transition-[width,transform] duration-300 ease-in-out',
+            // Off-canvas below `sm`, in the flow above it. `fixed` rather than a width
+            // transition so the main column never reflows as it slides.
+            'fixed inset-y-0 left-0 z-30 w-[260px] sm:static sm:translate-x-0',
+            collapsed ? 'sm:w-12' : 'sm:w-60',
+            drawerOpen ? 'translate-x-0' : '-translate-x-full',
+          )}
+        >
+          <div className="flex h-full flex-col p-2">
+            <UserMenu collapsed={collapsed} />
 
-          <div className="-mx-2 mt-2 flex flex-1 flex-col gap-1 overflow-y-auto px-2">
-            <Link
-              to="/notifications"
-              aria-label="Notifications"
-              className="block"
-              activeProps={{ 'aria-current': 'page' }}
-            >
-              <SidebarRow
-                label="Notifications"
-                collapsed={collapsed}
-                active={pathname === '/notifications'}
-                icon={
-                  <span className="relative grid size-4 place-items-center">
-                    <Bell className="size-4 text-ink-gray-7" />
-                    {collapsed && unread ? <UnreadDot /> : null}
-                  </span>
-                }
-              >
-                <span className="flex-1 truncate text-sm">Notifications</span>
-                <UnreadBadge count={unread} />
-              </SidebarRow>
-            </Link>
+            <div className="-mx-2 mt-2 flex flex-1 flex-col gap-1 overflow-y-auto px-2">
+              {/* `onNotificationsClick`: the narrow sidebar routes to the page, a wide one toggles the panel. */}
+              {mobile ? (
+                <Link
+                  to="/notifications"
+                  aria-label="Notifications"
+                  className="block"
+                  activeProps={{ 'aria-current': 'page' }}
+                >
+                  {notificationsRow}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  id={NOTIFICATIONS_BUTTON_ID}
+                  aria-label="Notifications"
+                  aria-expanded={notificationsOpen}
+                  className="block w-full text-left"
+                  onClick={() => setNotificationsOpen((open) => !open)}
+                >
+                  {notificationsRow}
+                </button>
+              )}
 
-            <nav className="flex flex-col gap-1" aria-label="Main">
-              {links.map(({ key, label, to }) => {
-                const Icon = ROUTE_ICONS[key]
-                return (
-                  <Link key={key} to={to} className="block">
-                    {({ isActive }) => (
-                      <SidebarRow
-                        label={label}
-                        collapsed={collapsed}
-                        active={isActive}
-                        icon={<Icon className="size-4 text-ink-gray-7" />}
-                      />
-                    )}
-                  </Link>
-                )
-              })}
-            </nav>
+              <nav className="flex flex-col gap-1" aria-label="Main">
+                {links.map(({ key, label, to }) => {
+                  const Icon = ROUTE_ICONS[key]
+                  return (
+                    <Link key={key} to={to} className="block">
+                      {({ isActive }) => (
+                        <SidebarRow
+                          label={label}
+                          collapsed={collapsed}
+                          active={isActive}
+                          icon={<Icon className="size-4 text-ink-gray-7" />}
+                        />
+                      )}
+                    </Link>
+                  )
+                })}
+              </nav>
 
-            <SidebarViews collapsed={collapsed} />
-          </div>
-
-          {footer.length ? (
-            <div className="mt-auto flex flex-col gap-1 pt-2" data-testid="sidebar-footer">
-              {footer.map((entry) => (
-                <FooterRow
-                  key={entry}
-                  entry={entry}
-                  collapsed={collapsed}
-                  onClearDemoData={() => setClearDemoOpen(true)}
-                  onToggleCollapse={() => setCollapsed(!collapsed)}
-                />
-              ))}
+              <SidebarViews collapsed={collapsed} />
             </div>
-          ) : null}
-        </div>
-      </aside>
+
+            {footer.length ? (
+              <div className="mt-auto flex flex-col gap-1 pt-2" data-testid="sidebar-footer">
+                {footer.map((entry) => (
+                  <FooterRow
+                    key={entry}
+                    entry={entry}
+                    collapsed={collapsed}
+                    onClearDemoData={() => setClearDemoOpen(true)}
+                    onToggleCollapse={() => setCollapsed(!collapsed)}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </aside>
+        {mobile ? null : (
+          <NotificationsPanel open={notificationsOpen} onClose={closeNotifications} />
+        )}
+      </div>
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* `MobileAppHeader.vue`: the button that opens the drawer, and nothing else. */}

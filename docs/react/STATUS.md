@@ -1,11 +1,11 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-1` (Unit 5, first of four).
+Rewritten after every milestone. Last update: 14 Dec 2026, after `react/pages-2` (Unit 5, second of four).
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
 invitations and the shell work on `backend_v2`. Unit 2 (lists) is built, reviewed and checked in five
-pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has its first milestone, the Tasks, Notes and Call Logs pages (20); notifications are next. Three backend questions are open (below). Nothing is merged.
+pull requests (5 to 9). Unit 3 (records) is built in four pull requests (10 to 13): the Lead, Deal, Contact and Organization records, the products table and the probability that follows a deal's status, and is reviewed, with the review's fixes in a fifth (14). Unit 4 (activities) is built in four pull requests (15 to 18): the Emails tab, tasks, notes and calls on a record, attachments and uploads, and the WhatsApp tab, and is reviewed, with the review's fixes in a fifth (19). Unit 5 (the other pages) has the Tasks, Notes and Call Logs pages (20) and notifications (21); the dashboard is next. Three backend questions are open (below). Nothing is merged.
 
 ## Needs your decision
 
@@ -128,7 +128,8 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | 17 | #193 `react/activities-3` | `react/activities-2` | Unit 4: the Attachments tab and the upload dialog (device, link, camera), private and public files, the profile photo, pictures pasted into a comment or an email, one upload function for every screen | open, CI green |
 | 18 | #195 `react/activities-4` | `react/activities-3` | Unit 4: the WhatsApp tab on leads and deals (the conversation, text, reply, reaction, image / document / video, the template picker) | open, CI green |
 | 19 | #196 `react/activities-5` | `react/activities-4` | Unit 4: the unit review's fixes | open, CI green |
-| 20 | `react/pages-1` | `react/activities-5` | Unit 5: the Tasks, Notes and Call Logs pages (a row or card opens its dialog, `?open=` links, Call Details with Create Lead), and a fix for switching a list to kanban through the view picker | open |
+| 20 | #197 `react/pages-1` | `react/activities-5` | Unit 5: the Tasks, Notes and Call Logs pages (a row or card opens its dialog, `?open=` links, Call Details with Create Lead), and a fix for switching a list to kanban through the view picker | open, CI green |
+| 21 | `react/pages-2` | `react/pages-1` | Unit 5: notifications (Vue's panel beside the sidebar, the page on a narrow screen, the unread count, opening one on its tab and entry, mark all as read) | open |
 
 ## What is verified, and as which user
 
@@ -201,6 +202,9 @@ Four choices made that you may want differently (both recorded, neither blocks a
 | `pages-1` | Tasks page: a row and a kanban card open Edit Task, Update saves; a column's "+" creates with that status; `?open=<name>` opens the task, and a task that does not exist shows the backend's sentence with Update disabled | verified | verified | verified |
 | `pages-1` | Notes page: a card opens Edit Note; Delete from its menu; `?open=`. Call Logs page: a row opens Call Details; Add Note, Add Task, Edit Call Log; Create Lead from a call that belongs to no record opens the new lead with the number, and the call is linked to it | verified | verified | verified |
 | `pages-1` | List ⇄ Kanban ⇄ Group By through the view picker on Leads, Deals and Tasks, also with Back and Forward and with fast clicks: each view draws its own data, no error | verified | verified | verified |
+| `pages-2` | Notifications: the sidebar count equals the API's; the entry opens the panel with the newest first; a mention opens the lead with the comment in view and is marked read; a task's assignment opens the Tasks tab; the panel closes on Escape, an outside click, its entry and its button; Mark all as read; the page on a narrow screen; a name carrying HTML draws inert | verified | verified | verified |
+| `pages-2` | A notification whose record is gone opens "Document not found" | verified | verified | verified |
+| `pages-2` | A notification for a record the user may not read | | | "Error occurred" with the backend's sentence, no lead data (verified) |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -571,6 +575,24 @@ The tester raised these; each was checked against the Vue source or the backend'
   do (DEVIATIONS 25).
 - For Unit 8: Create Lead shows to everyone; the backend checks who may create a lead.
   Edit Call Log shows on narrow screens too (Vue hides it there).
+
+## Found in `pages-2`
+
+- **Clicking an old notification that names no record marks all of that user's
+  notifications read**, as in Vue (its click sends mark-as-read with no record, which the
+  backend reads as "all"; `docs/UPSTREAM_BUGS.md` 60 covers where such a click lands). Many
+  of the seed users' old assignment notifications come back from the inbox with no record
+  on them. React copies Vue here; say so if you would rather it marked only the one.
+- With about 150 unread, Mark all as read took 3 to 7 seconds to clear the badge and dots on
+  screen, though the backend had already answered. Not looked into; for the unit's review.
+- The panel also closes on Escape, which Vue's does not (VUE_DIVERGENCES 57). When opened
+  from the keyboard, focus stays on the sidebar entry.
+- The seed users' unread notifications are as they were (0 / 149 / 154): the browser script
+  and the tester set them unread again after each Mark all.
+- Not exercised: a WhatsApp notification (WhatsApp is off), live arrival (Unit 7).
+- Seen a third time by a tester's own set-up: a lead created through the API by a Sales
+  User or Sales Manager with no owner named cannot be opened by its creator afterwards. The
+  create forms always send an owner, so no screen meets it. For Unit 8.
 
 ## Found for later units
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
@@ -64,6 +64,7 @@ export function ActivityTimeline({
   /** An email's Reply and Reply All (`EmailArea.vue`'s `reply`): opens the composer filled. */
   onReply?: (email: EmailData, replyAll: boolean) => void
 }) {
+  useScrollToHash(!isPending && entries.length > 0)
   if (isPending) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-20 text-2xl font-medium text-ink-gray-4">
@@ -102,6 +103,22 @@ export function ActivityTimeline({
       ))}
     </div>
   )
+}
+
+/**
+ * `Activities.vue`'s `scroll(hash)`: an address whose hash names an entry rather than a tab (a
+ * mention's notification opens `#<comment>`) brings that entry into view, once, when the
+ * timeline has drawn. `#tasks` and `#notes` never scroll.
+ */
+function useScrollToHash(ready: boolean) {
+  const done = useRef(false)
+  useEffect(() => {
+    if (!ready || done.current) return
+    done.current = true
+    const hash = decodeURIComponent(window.location.hash.slice(1))
+    if (!hash || hash === 'tasks' || hash === 'notes') return
+    requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' }))
+  }, [ready])
 }
 
 function EntryIcon({ entry }: { entry: TimelineEntry }) {

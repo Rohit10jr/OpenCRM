@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   Activity,
   Camera,
@@ -112,7 +112,22 @@ function useActiveTab(tabs: Tab[], storageKey: string) {
     return last && has(last) ? last : tabs[0]?.id
   }
   const [active, setActive] = useState<string | undefined>(initial)
-  const current = active && has(active) ? active : tabs[0]?.id
+  // `watch(() => route.hash)`: a navigation to this record with another hash (a notification
+  // opened while the record is open) selects that tab, or the first for a hash naming no tab.
+  const routedHash = useRouterState({ select: (state) => state.location.hash })
+  const seenHash = useRef(routedHash)
+  useEffect(() => {
+    if (routedHash === seenHash.current) return
+    seenHash.current = routedHash
+    if (!routedHash) return
+    const id = has(routedHash) ? routedHash : tabs[0]?.id
+    if (!id) return
+    setActive(id)
+    localStorage.setItem(storageKey, id)
+  }, [routedHash])
+  // `watch(tabs)`: the tabs arrive with the record, so a hash naming one (`#tasks`) is read
+  // again once they have.
+  const current = active && has(active) ? active : initial()
   const change = (id: string) => {
     if (!has(id)) return
     setActive(id)
