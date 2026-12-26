@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -27,7 +27,9 @@ describe('the clean-up registry', () => {
 describe('removeMailLogs', () => {
   const saved = process.env.TMPDIR
   afterEach(() => {
-    process.env.TMPDIR = saved
+    // Assigning undefined would store the text "undefined"; CI has no TMPDIR.
+    if (saved === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = saved
   })
 
   it('removes the catcher’s logs from the temp directory and nothing else', () => {
@@ -38,5 +40,15 @@ describe('removeMailLogs', () => {
     }
     expect(removeMailLogs().sort()).toEqual(['verify-mail-ab12.log', 'verify-mail-cd34.log'])
     expect(readdirSync(dir).sort()).toEqual(['other.log', 'verify-mail-x.txt'])
+  })
+
+  it('removes a lists-bulk downloads folder with what is in it', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'cleanup-test-'))
+    process.env.TMPDIR = dir
+    mkdirSync(path.join(dir, 'verify-downloads-ab12'))
+    writeFileSync(path.join(dir, 'verify-downloads-ab12', 'CRM Lead.csv'), '')
+    mkdirSync(path.join(dir, 'other'))
+    expect(removeMailLogs()).toEqual(['verify-downloads-ab12'])
+    expect(readdirSync(dir)).toEqual(['other'])
   })
 })

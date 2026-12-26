@@ -121,6 +121,8 @@ const LINKED_DOCUMENTS = [
   'CRM Task',
   'CRM Call Log',
 ] as const satisfies readonly DocType[]
+const BULK_UPDATE = [...RECORD_SCREENS, 'CRM Task'] as const satisfies readonly DocType[]
+const EXPORTS = [...LINKED_DOCUMENTS, 'FCRM Note'] as const satisfies readonly DocType[]
 const LIST_VIEWS = [
   ...LINKED_DOCUMENTS,
   'FCRM Note',
@@ -277,6 +279,7 @@ export const ROUTES = {
     resourceFrom: 'doctype',
     on: LIST_VIEWS,
   },
+  'crm.api.doc.get_fields': { method: 'GET', route: '/api/v1/meta/fields/' },
   'crm.api.doc.get_filterable_fields': { method: 'GET', route: '/api/v1/meta/filterable-fields/' },
   'crm.api.doc.get_group_by_fields': { method: 'GET', route: '/api/v1/meta/group-by-fields/' },
   'crm.api.doc.get_quick_filters': { method: 'GET', route: '/api/v1/meta/quick-filters/' },
@@ -344,6 +347,20 @@ export const ROUTES = {
     route: '/api/v1/<resource>/bulk-delete/',
     resourceFrom: 'doctype',
     on: LINKED_DOCUMENTS,
+  },
+  /** `EditValueModal.vue`: `docnames`, `action`, `data`; answers the names not updated, or null when queued. */
+  'frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs': {
+    method: 'POST',
+    route: '/api/v1/<resource>/bulk-update/',
+    resourceFrom: 'doctype',
+    on: BULK_UPDATE,
+  },
+  /** The export dialog (`ViewControls.vue`): answers the file, not JSON (`downloadFile`). */
+  'frappe.desk.reportview.export_query': {
+    method: 'GET',
+    route: '/api/v1/<resource>/export/',
+    resourceFrom: 'doctype',
+    on: EXPORTS,
   },
   'crm.api.doc.get_linked_docs_of_document': {
     method: 'GET',
@@ -421,6 +438,19 @@ export const ROUTES = {
     route: '/api/v1/<resource>/<name>/assign/',
     resourceFrom: 'doctype',
     nameFrom: 'name',
+    on: LEAD_DEAL,
+  },
+  /** `name` is the list of records (its JSON text, as `AssignmentModal.vue` sends it). */
+  'frappe.desk.form.assign_to.add_multiple': {
+    method: 'POST',
+    route: '/api/v1/<resource>/bulk-assign/',
+    resourceFrom: 'doctype',
+    on: LEAD_DEAL,
+  },
+  'frappe.desk.form.assign_to.remove_multiple': {
+    method: 'POST',
+    route: '/api/v1/<resource>/bulk-unassign/',
+    resourceFrom: 'doctype',
     on: LEAD_DEAL,
   },
 
