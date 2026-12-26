@@ -1702,3 +1702,13 @@ the timeline's "changed from … to …" show stored values; the Tasks list writ
 days.
 
 **Us:** *Diverge, small* (`react/dates-1`).
+
+## 78. The browser tab reads "OpenCRM"
+
+**Where:** `frontend-react/index.html`; Vue: `frontend/index.html`, whose title is "Frappe CRM".
+
+The tab's title is the port's own name (owner, 26 Dec 2026). The About dialog's "Based on Frappe
+CRM" link stays: it names the project this one is ported from and leads to it. `frappecrm` in the
+onboarding code is the key `backend_v2` stores the checklist under, not a name a user sees.
+
+**Us:** *Diverge, small* (`react/rename-1`).
