@@ -23,12 +23,9 @@
  *
  * Ends signed in as the run's user.
  */
-import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
-import os from 'node:os'
-import path from 'node:path'
-import { startMailCatcher } from '../mail-catcher.mjs'
-import { newestEmailedLink, onBase } from '../mail.mjs'
+import { emailedLink, openMailSource } from '../mail-source.mjs'
+import { onBase } from '../mail.mjs'
 import { signOutThroughMenu } from '../shell-ui.mjs'
 import { PREFIX, addCleanup } from '../cleanup.mjs'
 
@@ -85,72 +82,7 @@ async function adminSession(ctx) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Where the emails come from
-
-const CATCHER_PREFIX = PREFIX.catcherAccount
-
-/** Leftover catcher accounts from an interrupted run, removed before a new one is added. */
-async function removeCatcherAccounts(base, token) {
-  const filters = encodeURIComponent(JSON.stringify({ name: ['like', `${CATCHER_PREFIX}%`] }))
-  const rows = await api(base, token, 'GET', `/api/v1/email-accounts/?filters=${filters}&fields=["name"]`)
-  for (const row of rows ?? []) {
-    await api(base, token, 'DELETE', `/api/v1/email-accounts/${encodeURIComponent(row.name)}/`)
-  }
-}
-
-/**
- * The mail logs to read. With `--mail-log`, those files: backend_v2 prints its emails there
- * when it sends through Django's console backend (`EMAIL_HOST` set). Without, the script's own
- * catcher (`mail-catcher.mjs`) and a temporary outgoing Email Account pointing at it, made
- * through the API as Administrator: backend_v2 sends system mail through the newest default
- * outgoing account first (`core/mail.py`, `find_outgoing_account`), and with no account at all
- * it sends nothing. Answers `stop()` to undo it.
- */
-async function openMailSource(ctx, admin) {
-  if (ctx.mailLogs.length) return { logs: [...ctx.mailLogs], stop: async () => {} }
-
-  const { BASE } = ctx
-  await removeCatcherAccounts(BASE, admin.access)
-  const logFile = path.join(os.tmpdir(), `${PREFIX.mailLog}${randomBytes(4).toString('hex')}.log`)
-  const catcher = await startMailCatcher(logFile)
-  const account = `${CATCHER_PREFIX} ${randomBytes(4).toString('hex')}`
-  try {
-    await api(BASE, admin.access, 'POST', '/api/v1/email-accounts/', {
-      email_account_name: account,
-      email_id: 'verify-mail-catcher@example.com',
-      enable_outgoing: 1,
-      default_outgoing: 1,
-      smtp_server: '127.0.0.1',
-      smtp_port: catcher.port,
-      use_tls: 0,
-      use_imap: 0,
-      no_smtp_authentication: 1,
-    })
-  } catch (error) {
-    await catcher.close()
-    rmSync(logFile, { force: true })
-    throw error
-  }
-  console.log(`        the emails go to the script's mail catcher (port ${catcher.port})`)
-  const stop = async (token) => {
-    await api(BASE, token, 'DELETE', `/api/v1/email-accounts/${encodeURIComponent(account)}/`)
-    await catcher.close()
-    // It holds the run's (now used) keys; nothing reads it afterwards.
-    rmSync(logFile, { force: true })
-  }
-  // An interrupted run removes it too (`cleanup.mjs`), with a session of its own: the run's may
-  // have expired by then.
-  const forget = addCleanup('the temporary outgoing Email Account and the mail catcher', () =>
-    asAdmin(ctx, (token) => stop(token)),
-  )
-  return {
-    logs: [logFile],
-    stop: async () => {
-      await stop(admin.access)
-      forget()
-    },
-  }
-}
+// The invitee
 
 /** `work` with a fresh Administrator session, signed out afterwards. */
 async function asAdmin(ctx, work) {
@@ -188,22 +120,6 @@ async function removeInvitee(base, token, invitee) {
   return problems
 }
 
-/** The newest emailed link to `page` for `recipient`, waiting for the email to arrive. */
-async function emailedLink(logs, recipient, page, { notBefore = null, timeout = 30000 } = {}) {
-  const deadline = Date.now() + timeout
-  for (;;) {
-    for (const file of logs) {
-      if (!existsSync(file)) continue
-      const link = newestEmailedLink(readFileSync(file, 'utf8'), { recipient, page })
-      if (link && link !== notBefore) return link
-    }
-    if (Date.now() > deadline) {
-      throw new Error(`no ${page} email to ${recipient} in ${logs.join(', ')}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500))
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
 // The browser
 
@@ -222,9 +138,15 @@ async function waitForToast(page, text) {
   await new Promise((resolve) => setTimeout(resolve, 700))
 }
 
+/**
+ * The Change Password dialog itself. A new user (the invitee) has the getting-started panel open
+ * beside the page, so "the dialog" is named, never taken as the first one on the page.
+ */
+const CHANGE_DIALOG = '[data-testid="change-password-dialog"]'
+
 async function closeDialog(page) {
   await page.keyboard.press('Escape')
-  await page.waitForFunction(() => !document.querySelector('[role="dialog"]'), { timeout: 10000 })
+  await page.waitForFunction((sel) => !document.querySelector(sel), { timeout: 10000 }, CHANGE_DIALOG)
 }
 
 /** Clicks the button whose text is `label`, inside `scope` (a selector) when given. */
@@ -273,7 +195,7 @@ const tokenUser = (page) =>
  */
 async function leaveSignedOut(page, base) {
   if (await page.$('button[aria-label="User menu"]')) {
-    if (await page.$('[role="dialog"]')) await closeDialog(page)
+    if (await page.$(CHANGE_DIALOG)) await closeDialog(page)
     await signOut(page)
     return
   }
@@ -311,10 +233,10 @@ async function choosePassword(page, password) {
 async function fillChangePassword(page, base, { current, next }) {
   await page.goto(`${base}/settings/profile`, { waitUntil: 'domcontentloaded' })
   await clickButton(page, 'Change Password')
-  await page.waitForSelector('[role="dialog"] input[name="current-password"]', { timeout: 10000 })
-  await page.type('[role="dialog"] input[name="current-password"]', current)
-  await page.type('[role="dialog"] input[name="new-password"]', next)
-  await page.type('[role="dialog"] input[name="confirm-password"]', next)
+  await page.waitForSelector(`${CHANGE_DIALOG} input[name="current-password"]`, { timeout: 10000 })
+  await page.type(`${CHANGE_DIALOG} input[name="current-password"]`, current)
+  await page.type(`${CHANGE_DIALOG} input[name="new-password"]`, next)
+  await page.type(`${CHANGE_DIALOG} input[name="confirm-password"]`, next)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -412,7 +334,7 @@ async function throwawayFlows(ctx) {
 
     await step('change password succeeds as the invitee', async () => {
       await fillChangePassword(page, BASE, { current: passwords.reset, next: passwords.changed })
-      await clickButton(page, 'Update', '[role="dialog"]')
+      await clickButton(page, 'Update', CHANGE_DIALOG)
       await waitForToast(page, CHANGED)
       await shotAs(page, 'change-password', 'invitee')
     })
@@ -422,7 +344,7 @@ async function throwawayFlows(ctx) {
       'a wrong current password shows the backend’s sentence',
       async () => {
         await fillChangePassword(page, BASE, { current: 'Wr0ng!current', next: newPassword() })
-        await clickButton(page, 'Update', '[role="dialog"]')
+        await clickButton(page, 'Update', CHANGE_DIALOG)
         await waitForToast(page, WRONG_CURRENT)
         await shotAs(page, 'change-password-wrong-old', 'invitee')
         await closeDialog(page)
@@ -491,7 +413,7 @@ export async function run(ctx) {
     async () => {
       await fillChangePassword(page, BASE, { current: user.password, next: user.password })
       await waitForText(page, 'New password cannot be the same as current password')
-      await clickButton(page, 'Update', '[role="dialog"]')
+      await clickButton(page, 'Update', CHANGE_DIALOG)
       await waitForToast(page, SAME_AS_CURRENT)
       await shot(page, 'change-password-same')
     },

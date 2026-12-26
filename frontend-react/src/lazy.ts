@@ -103,7 +103,7 @@ export const LazySla = lazyRouteComponent(
   'SlaSettingsPage',
 )
 export const LazyHierarchy = lazyRouteComponent(
-  () => import('@/pages/settings/Lists'),
+  () => import('@/pages/settings/Hierarchy'),
   'HierarchySettingsPage',
 )
 export const LazyLeadSyncing = lazyRouteComponent(

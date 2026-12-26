@@ -338,10 +338,11 @@ export async function run(ctx) {
       if (!isSalesUser) {
         await page.click(`${panel} button[aria-label="Maximize"]`)
         await clickStep('invite_your_team')
-        await waitDialog('Invite people')
-        if ((await path()) !== '/settings/users') throw new Error(`the step went to ${await path()}`)
-        await page.keyboard.press('Escape')
-        await dialogGone('Invite people')
+        // Vue opens Settings on Invite User; here that page has its own address.
+        await page.waitForFunction(() => location.pathname === '/settings/invite', { timeout: 15000 }).catch(async () => {
+          throw new Error(`the step went to ${await path()}`)
+        })
+        await page.waitForSelector('[data-testid="invite-user"]', { timeout: 15000 })
       }
     })
 

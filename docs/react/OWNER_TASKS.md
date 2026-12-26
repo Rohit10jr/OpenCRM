@@ -12,3 +12,16 @@ editing the body again.
 - **Steps:** on each open pull request from `react/…`, edit the description and delete the
   last two lines (the rule and the footer).
 - **Report back:** nothing, unless you would rather the session removed it itself in future.
+
+## 2. Set a default outgoing email account, then try an invitation (found in `react/settings-3`)
+
+No email account with "default outgoing" exists in a fresh database, and adding one checks
+the real mail server, which this session never calls.
+
+1. In Settings → Email → Accounts, add your account and mark it as the default for sending.
+2. In Settings → Invite User, invite an address you can read.
+3. Report back: did the email arrive, does its link open the React app's accept page, and
+   does accepting sign the new user in.
+
+Until step 1 is done, an invitation is recorded and the page says it was sent, but the
+backend's mail task fails and nothing goes out.

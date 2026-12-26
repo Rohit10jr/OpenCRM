@@ -11,7 +11,7 @@ import { finishedKey } from './steps'
 export type IntermediateStep = { title: string; buttonLabel: string; onClick: () => void }
 
 /** What a step asks a screen to open once it is showing. */
-export type PendingAction = 'lead-create' | 'invite'
+export type PendingAction = 'lead-create'
 
 type State = {
   open: boolean

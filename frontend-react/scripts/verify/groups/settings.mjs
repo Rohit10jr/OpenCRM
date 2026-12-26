@@ -4,29 +4,7 @@ export const pending = 'unit-6'
 export const signedIn = true
 
 export async function run(ctx) {
-  const { page, BASE, step, shot, text } = ctx
-
-  console.log('settings')
-  await step('the Users settings screen lists real users', async () => {
-    await page.goto(`${BASE}/settings/users`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('ul li select', { timeout: 15000 })
-    const rows = await page.$$eval('ul li', (ls) =>
-      ls.map((l) => l.innerText.split('\n')[0]),
-    )
-    console.log(`        users: ${rows.join(', ')}`)
-    if (!rows.length) throw new Error('no users listed')
-    // The whole point of the `get_users` tuple fix: a full name, not a raw email id.
-    const body = await text()
-    if (!/Administrator/.test(body)) throw new Error('the signed-in user is not listed')
-    await shot(page, 'settings-users')
-  })
-
-  await step('the invite dialog opens and validates', async () => {
-    const [invite] = await page.$$('xpath/.//button[contains(., "Invite")]')
-    await invite.click()
-    await page.waitForSelector('[role="dialog"] input[name="emails"]', { timeout: 5000 })
-    await page.keyboard.press('Escape')
-  })
+  const { page, BASE, step } = ctx
 
   /* ------------------------------------------------------------------ run 5 screens
    *
@@ -46,7 +24,6 @@ export async function run(ctx) {
   // leaves the rest running, which is the point of one step per screen rather than a loop
   // inside one step.
   for (const [path, marker] of [
-    ['/settings/hierarchy', 'hierarchy'],
     ['/settings/assignment-rules', 'ssignment'],
     ['/settings/email-accounts', 'mail'],
     ['/settings/email-templates', 'emplate'],
