@@ -6,9 +6,10 @@ import { exotelCallStatus, type CallStatus, type ExotelCallPayload } from './cal
  *
  * `exotel_call` goes to every signed-in socket (`backend_v2/integrations/exotel.py`), so which
  * events the panel takes is decided here: nothing unless Exotel is enabled; with no call
- * showing, an incoming call for the signed-in user opens it; with a call showing, only that
- * call's events change it (Vue lets any call's event overwrite the open popup;
- * VUE_DIVERGENCES 66).
+ * showing, an event for the signed-in user opens it; with a call showing, that call's events
+ * change it and a new incoming call for the signed-in user opens the popup for that call, even
+ * from the pill; any other event is ignored (Vue lets any call's event overwrite the open popup;
+ * VUE_DIVERGENCES 66). A call this user places (`calling`) opens it on `make_a_call`'s answer.
  */
 
 export type CallPane = 'none' | 'note' | 'task'
@@ -52,6 +53,7 @@ export type CallPanelState = {
 
 export type CallPanelAction =
   | { type: 'event'; payload: unknown; user: string | null; exotel: boolean; now: number }
+  | { type: 'calling'; number: string; sid: string }
   | { type: 'toggle' }
   | { type: 'close' }
   | { type: 'pane'; pane: Exclude<CallPane, 'none'> }
@@ -93,16 +95,29 @@ export function initialCallPanel(position: Position): CallPanelState {
   }
 }
 
+type IntegrationsAnswer = { integrations?: Record<string, unknown>; default_calling_medium?: unknown } | null
+
 /** `is_call_integration_enabled`'s answer names Exotel as enabled. */
 export function exotelEnabled(answer: unknown): boolean {
-  const integrations = (answer as { integrations?: Record<string, unknown> } | null)?.integrations
-  return integrations?.exotel === true
+  return (answer as IntegrationsAnswer)?.integrations?.exotel === true
 }
 
 /**
- * What the panel does with one `exotel_call` event: `open` it for an incoming call to the
- * signed-in user when no call is showing, `update` it with an event of its own call, or
- * `ignore` the event.
+ * A call may be offered and placed: Exotel is enabled, and `CallUI.vue` `makeCall` would not
+ * place a Twilio call instead (Twilio enabled and the user's default medium Twilio). Twilio's
+ * in-browser phone is not built, so there nothing is offered.
+ */
+export function callsOffered(answer: unknown): boolean {
+  const twilioDefault =
+    (answer as IntegrationsAnswer)?.integrations?.twilio === true &&
+    (answer as IntegrationsAnswer)?.default_calling_medium === 'Twilio'
+  return exotelEnabled(answer) && !twilioDefault
+}
+
+/**
+ * What the panel does with one `exotel_call` event: `open` it for an event of the signed-in
+ * user's when no call is showing, or for a new incoming call of theirs over a call that shows;
+ * `update` it with an event of its own call; or `ignore` the event.
  */
 export function callEventDecision(
   state: Pick<CallPanelState, 'shown' | 'sid'>,
@@ -112,10 +127,12 @@ export function callEventDecision(
 ): 'open' | 'update' | 'ignore' {
   if (!exotel || !payload || typeof payload !== 'object') return 'ignore'
   const event = payload as ExotelCallPayload
-  if (state.shown === 'none') {
-    return user && event.AgentEmail && event.AgentEmail === user ? 'open' : 'ignore'
-  }
-  return (event.CallSid ?? '') === state.sid ? 'update' : 'ignore'
+  const forMe = Boolean(user && event.AgentEmail && event.AgentEmail === user)
+  if (state.shown === 'none') return forMe ? 'open' : 'ignore'
+  if ((event.CallSid ?? '') === state.sid) return 'update'
+  // Over a call that shows, only the event that rings a new call (Vue's "Incoming call", the one
+  // event that changes its number while shown) opens it: a late event of an earlier call does not.
+  return forMe && exotelCallStatus(event).status === 'Incoming call' ? 'open' : 'ignore'
 }
 
 /** The close X: once the call has ended or was not answered. */
@@ -185,6 +202,17 @@ export function callPanelReducer(state: CallPanelState, action: CallPanelAction)
       }
       return applyStatus(state, event, action.now)
     }
+    case 'calling':
+      // `makeOutgoingCall`'s success: the answer's `CallSid` becomes the panel's call, so its
+      // status events follow it and the note and task go to its log. A call placed while another
+      // shows replaces it, as in Vue; the note and task start empty (Vue keeps the old call's).
+      return {
+        ...initialCallPanel(state.position),
+        sid: action.sid,
+        number: action.number,
+        status: 'Calling...',
+        shown: 'popup',
+      }
     case 'toggle':
       if (state.shown === 'none') return state
       return { ...state, shown: state.shown === 'popup' ? 'pill' : 'popup' }

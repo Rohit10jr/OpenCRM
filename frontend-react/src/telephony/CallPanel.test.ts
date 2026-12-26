@@ -197,6 +197,19 @@ describe('CallPanel, driven by socket events', () => {
     expect(html).toContain('data-task-priority="Low"')
   })
 
+  it('a placed call opens reading Calling... with the dialled number and no X, then follows its own events', () => {
+    const panel = mountPanel()
+    panel.dispatch({ type: 'calling', number: NUMBER, sid: 'ZZOUT1' })
+    const { popup } = panel.draw()
+    expect(text(popup)).toContain('Calling...')
+    expect(text(popup)).toContain(NUMBER)
+    expect(popup).not.toContain('data-testid="call-close"')
+    panel.event(leg('ZZOUT1', ''), 1000)
+    expect(text(panel.draw().popup)).toContain('Ringing...')
+    panel.event(leg('ZZOUT1', 'in-progress'), 1000)
+    expect(text(panel.draw(3).popup)).toContain('00:03')
+  })
+
   it('stops following the socket once unmounted', () => {
     const panel = mountPanel()
     panel.off()

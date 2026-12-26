@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Camera, Globe, Link as LinkIcon, Loader2, Phone, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { call, callGet, errorMessage } from '@/api/client'
+import { errorMessage } from '@/api/client'
 import { uploadFile } from '@/api/upload'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/input'
@@ -14,7 +13,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { website } from '@/list/cellValues'
-import { anyCallIntegration, imageFileError, safeWebsiteUrl } from './recordState'
+import { imageFileError, safeWebsiteUrl } from './recordState'
+import { useMakeCall } from '@/telephony/callContext'
 
 /**
  * The head of `Contact.vue`'s and `Organization.vue`'s side panel: the image under frappe-ui's
@@ -127,12 +127,7 @@ export function ContactProfile({
   onDelete: () => void
 }) {
   const [error, setError] = useState('')
-  const callEnabled = useQuery({
-    queryKey: ['call-integration-enabled'],
-    queryFn: () => callGet<unknown>('crm.integrations.api.is_call_integration_enabled'),
-    staleTime: Infinity,
-    retry: false,
-  })
+  const calls = useMakeCall()
   const fullName = String(doc.full_name ?? '')
   const mobile = typeof doc.mobile_no === 'string' ? doc.mobile_no : ''
 
@@ -154,15 +149,8 @@ export function ContactProfile({
         </div>
       </div>
       <div className="flex gap-1.5">
-        {anyCallIntegration(callEnabled.data) && mobile ? (
-          <Button
-            size="sm"
-            onClick={() =>
-              void call('crm.integrations.exotel.handler.make_a_call', { to_number: mobile }).catch((failure) =>
-                toast.error(errorMessage(failure)),
-              )
-            }
-          >
+        {calls.enabled && mobile ? (
+          <Button size="sm" data-testid="contact-make-call" onClick={() => calls.makeCall(mobile)}>
             <Phone className="h-4 w-4" />
             Make Call
           </Button>

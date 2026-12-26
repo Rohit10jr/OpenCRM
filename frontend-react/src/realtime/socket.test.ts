@@ -152,8 +152,8 @@ describe('event surface', () => {
   })
 
   it('treats refetch_resource as an ordinary event, which nothing listens to', () => {
-    // Vue reloaded a frappe-ui cached resource here; backend_v2 never publishes the event
-    // (UNIT7 decision 3), so it is dispatched like any other and has no handler.
+    // Vue reloaded a frappe-ui cached resource here; backend_v2 never publishes the event, so
+    // it is dispatched like any other and has no handler.
     const socket = initSocket()
     const seen: unknown[] = []
     socket.on('refetch_resource', (payload) => seen.push(payload))

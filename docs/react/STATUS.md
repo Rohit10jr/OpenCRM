@@ -1,6 +1,6 @@
 # React on backend_v2: status
 
-Rewritten after every milestone. Last update: 18 Dec 2026, after `react/realtime-2` (Unit 7, second of three). The run goes to the end of Unit 7 and stops there, on your word; Units 8 and 9 wait for you.
+Rewritten after every milestone. Last update: 18 Dec 2026, after `react/realtime-3` (Unit 7, third and last, with the Unit 7 review's fixes). **The run has stopped here, on your word: Unit 7 is built, reviewed and open as three pull requests (31 to 33); Units 8 and 9 are not started and wait for you.**
 
 **In short:** Unit 0 and Unit 1 are built, reviewed, checked in a browser as the three users,
 and open as four stacked pull requests. Sign-in, token refresh, sign-out, the password flows,
@@ -246,7 +246,8 @@ whether to hide them.
 | 29 | #206 `react/settings-5` | `react/settings-4` | Unit 6: Assignment Rules (list, priority, enable, Duplicate, Delete, the rule view with schedule and assignees) and SLA Policies (list, switch, Duplicate, Delete, the policy view with priorities, working hours and the holiday list picker) as Vue's, without New and with conditions shown read-only (decision 4); the old pending `settings` script group retired; one fix to the browser script (the composed email's bold words) | open |
 | 30 | #207 `react/settings-6` | `react/settings-5` | Unit 6, the review's fix: the getting-started panel is not drawn on settings pages and comes back as it was on leaving them; the review's results in this file | open |
 | 31 | #209 `react/realtime-1` | `react/settings-6` | Unit 7: the socket client's tests ported from Vue with three fixes (a closed client stays closed, no socket address in the console, a new client for each user); an open lead or deal follows its comment, attachment, communication and WhatsApp events; live bell; bulk delete progress; the `realtime-events` browser group | open |
-| 32 | #PENDING `react/realtime-2` | `react/realtime-1` | Unit 7: the Exotel call panel in Vue's states (an incoming call for the signed-in user, ringing, in progress with its timer, ended with its duration, not answered), the popup and the pill, dragging, the contact lookup with its Deal or Lead button, a note and a task saved with one Save and changed with Update; the `realtime-call-panel` browser group | open |
+| 32 | #210 `react/realtime-2` | `react/realtime-1` | Unit 7: the Exotel call panel in Vue's states (an incoming call for the signed-in user, ringing, in progress with its timer, ended with its duration, not answered), the popup and the pill, dragging, the contact lookup with its Deal or Lead button, a note and a task saved with one Save and changed with Update; the `realtime-call-panel` browser group | open |
+| 33 | #211 `react/realtime-3` | `react/realtime-2` | Unit 7: placing a call (one `makeCall` for the whole app through the call panel, which opens reading "Calling..."; the call buttons on the lead, deal and contact, the kanban card's menu, the Activity tab's New menu and the Calls tab's two-way button, offered only while Exotel is enabled and Twilio is not the default medium); the Unit 7 review's fixes (a new incoming call shows over a call already showing; no call offered where Vue would use Twilio; the call groups fail when the provider switches are wrong); the `realtime-calling` browser group; the old pending `realtime` group removed | open |
 
 ## What is verified, and as which user
 
@@ -369,6 +370,16 @@ whether to hide them.
 | `realtime-2` | By hand: a task with every field (title, description, Todo, High, assignee, due date) saved with one request and read back through the API; an edit then Update leaves one task | verified | verified | verified |
 | `realtime-2` | By hand: a save the backend refuses (no call log for that call) toasts its sentence, keeps the note and the Save button | verified | verified | verified |
 | `realtime-2` | By hand: the app loaded at 390 px wide shows the popup inside the window and minimises it | verified | verified | verified |
+| `realtime-3` | With Exotel off (the backend's own answer) no call button is offered on the lead, the deal, the contact, the kanban card's menu, the Activity tab's New menu or the Calls tab (browser script and by hand) | verified | verified | verified |
+| `realtime-3` | With Exotel answered on in the browser: the lead's, the deal's (its primary contact's number) and the contact's call buttons each send one request with the right number and the panel reads "Calling..."; events for that call move it to ringing, in progress (the timer counts) and ended (browser script and by hand; every call request answered in the browser, none in the backend's log) | verified | verified | verified |
+| `realtime-3` | Vue's sentences with no request and no panel: "Please set a mobile number to make calls", "No Primary Contact Set", "No Mobile Number Set"; Make a Call with no number sends no `to_number` (browser script) | verified | verified | verified |
+| `realtime-3` | The kanban card's "+" menu, the Activity tab's New menu and the Calls tab's button (Log a Call, with a menu that turns it into Make a Call) each place the call (browser script and by hand) | verified | verified | verified |
+| `realtime-3` | A refused call shows the backend's sentence as a toast and opens no panel (browser script and by hand) | verified | verified | verified |
+| `realtime-3` | By hand: a note typed on a placed call is saved to that call's log with one request | verified | verified | verified |
+| `realtime-3` | By hand: a second call placed over a showing one replaces it with an empty note; the earlier unsaved note is nowhere on the page | verified | verified | verified |
+| `realtime-3` | Review fix: with an ended call minimised to the pill, a new incoming call for this user opens the popup with the new caller and an empty note; another user's incoming call changes nothing (browser script and by hand) | verified | verified | verified |
+| `realtime-3` | Review fix: with Exotel and Twilio both on and Twilio the default medium, no call is offered anywhere; with Exotel the default the button is back (browser script and by hand) | verified | verified | verified |
+| `realtime-3` | By hand: at 390 px wide a call placed from the lead's header shows the popup inside the window; it minimises, restores and closes | verified | verified | verified |
 
 For `setup-1` the three runs are the same signed-out page: nobody signs in until Unit 1.
 
@@ -608,6 +619,51 @@ It did not check: the SLA view's priority and working-hours editing, the hierarc
 and drop, the Dashboard settings' currency flow and the template form line by line; any
 browser group; the screenshots; 600 px; the Sales Manager or Sales User in a browser; the
 Vue app side by side.
+
+## The Unit 7 review
+
+A fresh reviewer read the unit's whole diff (26 commits, `react/realtime-1` to `-3`) against
+the Vue source and `backend_v2`, not against any brief. Its own typecheck, unit tests and
+route check passed. It found two faults in behaviour and no fault in who may see or do what
+in the React code. All of its findings are fixed in `react/realtime-3`, each with a test
+checked to fail without the fix:
+
+1. **A new incoming call was not shown while any call was showing** (even an ended one, the
+   pill, or a placed call still reading "Calling..."). Vue shows it. Now a new incoming call
+   for the signed-in user opens the popup for that call; other users' events and late events
+   of an earlier call are still ignored (VUE_DIVERGENCES 66).
+2. **With Exotel and Twilio both on and Twilio the user's default medium, React offered an
+   Exotel call.** Vue places a Twilio call there, which React does not build, so React now
+   offers no call (VUE_DIVERGENCES 67).
+3. The records cited decisions by numbers that exist only in this session's notes: each
+   reference now says the decision in words.
+4. The two call groups of the browser script skipped silently when the provider switches
+   were not as they need; that is now a failed step.
+5. Two "nothing happens" steps now wait for proof that the page has the telephony answer
+   before the event is sent.
+6. Wording: the socket's address carries the access token, as the backend requires, and the
+   browser shows that address in its console when a connection fails (as in Vue; changing it
+   needs a backend change, which is yours to decide).
+7. A comment about the timer's format corrected.
+
+**Left as Vue, on the reviewer's reading of both sides:** the opened getting-started panel
+lies over the call popup at first sign-in (same classes and position in Vue); the pill is
+not covered and the panel can be closed.
+
+**Found right:** the socket (token read at each connect, one refresh per attempt, back-off
+with a cap, a closed client stays closed, a new client per user, subscriptions replayed);
+which events each screen takes, with no stale state; the call panel's states against
+`ExotelCallUI.vue` line by line; every Vue call button present under Vue's condition with
+Vue's sentences; routes against `PORT_MAP.md`; rules 22 and 23; no edit under `frontend/`,
+`backend/` or `backend_v2/`; no new dependency; no attribution lines.
+
+**It did not check:** any browser or screenshot; `npm run build` or `npm run verify`; what
+a real Exotel status callback carries; the mobile layout; the browser groups step by step.
+
+**Suspected, not confirmed (older than this unit, as in Vue):** the tokens are shared by
+every tab of the browser, so if another tab signs in as a different user, this tab's
+socket may reconnect as that user while the page still shows the first. Not reproduced.
+Listed for Unit 8, which looks at who may see what.
 
 ## Notes on this run
 
@@ -1119,6 +1175,36 @@ The tester raised these; each was checked against the Vue source or the backend'
   the Lead button was clicked); touch dragging; the blink of an ended call (its class only);
   typing a due date by keyboard; a call arriving while the getting-started panel is open at
   first sign-in (the tester closed that panel first: it overlaps the popup's corner).
+
+## Found in `realtime-3`
+
+- **No provider request.** Exotel and Twilio stayed off in the backend. Every call request
+  from the browser was answered inside the browser; the browser script reads the backend's
+  log at the end and the tester counted 0 lines for the call route.
+- **Checks at the last commit (`4b559c7`):** typecheck, build, 858 unit tests (72 files)
+  and the route check, run by me. The builder's run of every browser group for the three
+  users passed (470, 432 and 395 steps, none failed, none pending). The tester's run of the
+  two call groups passed (48, 44 and 44).
+- **One step failed once, in a group this milestone did not touch:** in the builder's first
+  full run the `settings-account` step that reads the time-zone toast just before the page
+  reloads read an empty toast as Administrator. I ran that group alone three times and it
+  passed each time, and it passed in the full run at the last commit. It is a timing fault
+  of the script's step, left unchanged.
+- **The kanban card's Make a Call was offered with every integration off** (its old test
+  looked at the answer, not at what it said). Fixed, with a unit test.
+- **A looked-up caller's number is shown as the backend's lookup answers it**
+  (`contact-by-number` answered `9990000070` for a call from `+919990000070`). Vue shows
+  the same field. Not a React difference.
+- **As Vue, and worth knowing:** every signed-in user sees the call buttons while Exotel
+  is on; a user whose telephony agent has no Exotel number or mobile learns it from the
+  backend's refusal, shown as a toast. A placed call has no close X until a status event
+  says it ended.
+- **Recorded:** VUE_DIVERGENCES 67 (placing a call), 66 amended; DEVIATIONS 36.
+- **Not checked:** a real outgoing call (`OWNER_TASKS.md` 7); whether Exotel's real status
+  events carry the id that the call request answered (the panel follows a placed call by
+  it); the Calls tab's chosen option after Exotel is switched off with the page open; touch;
+  the full browser run was not repeated by me (the builder's run at the last commit is the
+  one counted; mine at the commit before the fixes was stopped when the review came in).
 
 ## Found for later units
 
