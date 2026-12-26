@@ -1,27 +1,42 @@
 import { useState } from 'react'
 import { useParams, useSearch } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { Phone, Plus } from 'lucide-react'
 import type { DocRow } from '@/api/types'
 import { getDoc } from '@/api/resource'
+import { Button } from '@/components/ui/button'
 import { Badge, Dialog, DialogContent } from '@/components/ui/primitives'
 import { formatDate } from '@/lib/format'
+import { callDurationCell, callPartyCell, callStatusCell, callTypeCell } from '@/list/Cell'
 import { ListView } from '@/list/ListView'
+import { CreateModal } from '@/record/CreateModal'
+import { doctypeModal } from '@/record/quickModals'
 import { formatDuration } from '@/telephony/callStatus'
 
+/** `getCallLogDetail`: who called whom, the direction, the length and the status as Vue draws them. */
+const CELL_OVERRIDES = {
+  caller: callPartyCell,
+  receiver: callPartyCell,
+  type: callTypeCell,
+  duration: callDurationCell,
+  status: callStatusCell,
+}
+
+/** `CallLogs.vue` `createCallLog`: `DoctypeModal` on the call log's Quick Entry layout. */
+const CREATE_CALL_LOG = doctypeModal('Call Log')
+
 /**
- * Call logs.
+ * Call logs (`pages/CallLogs.vue`, `CallLogsListView.vue`).
  *
- * **No Create button, deliberately.** A call log is written by the telephony integration
- * when a call happens (`crm.integrations.*`), not typed in by hand — the Vue page has no
- * create action either. Adding one here would offer to fabricate call history.
- *
- * Clicking a row opens the detail rather than navigating: a call log has no record screen
- * in either app, and one row of a list is not a page.
+ * Create opens the call log's Quick Entry form, as Vue's `DoctypeModal` (a call logged by
+ * hand; `telephony_medium` is then Manual). Clicking a row opens the detail rather than
+ * navigating: a call log has no record screen in either app. The detail dialog is Unit 5's.
  */
 export function CallLogsPage() {
   const { viewType } = useParams({ strict: false })
   const { view } = useSearch({ strict: false })
   const [selected, setSelected] = useState<string>()
+  const [creating, setCreating] = useState(false)
 
   return (
     <>
@@ -32,6 +47,22 @@ export function CallLogsPage() {
         viewType={viewType}
         savedViewName={view}
         onRowClick={(row: DocRow) => setSelected(String(row.name))}
+        cellOverrides={CELL_OVERRIDES}
+        emptyIcon={Phone}
+        headerActions={
+          <Button variant="solid" size="md" onClick={() => setCreating(true)}>
+            <Plus className="h-4 w-4" />
+            Create
+          </Button>
+        }
+      />
+      {/* `afterInsert` reloads the list; creating invalidates it. */}
+      <CreateModal
+        doctype="CRM Call Log"
+        title="Call Log"
+        open={creating}
+        onOpenChange={setCreating}
+        behaviour={CREATE_CALL_LOG}
       />
       <CallLogDetail
         name={selected}

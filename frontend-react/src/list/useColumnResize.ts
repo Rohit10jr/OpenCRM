@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { ListColumn } from '@/api/types'
+import { COLUMN_GAP_REM } from './columnWidths'
 
 /** frappe-ui's `ListHeaderItem` floor. */
 const MIN_WIDTH = 50
@@ -33,9 +34,10 @@ export function useColumnResize(
       event.stopPropagation()
 
       // Measure the header cell rather than reading `column.width`: the stored value may be
-      // absent, and a column with no width is whatever the table gave it.
+      // absent, and a column with no width is whatever the table gave it. The cell is the
+      // width plus the gap between columns (`trackWidth`); the width is what is stored.
       const th = (event.currentTarget as HTMLElement).closest('th')
-      const startWidth = th?.getBoundingClientRect().width ?? MIN_WIDTH
+      const startWidth = th ? th.getBoundingClientRect().width - gapPx() : MIN_WIDTH
       drag.current = { key, startX: event.clientX, startWidth }
 
       const move = (moveEvent: PointerEvent) => {
@@ -84,4 +86,10 @@ export function useColumnResize(
   )
 
   return { start, widthOf }
+}
+
+/** The gap between columns in pixels, at the page's root font size. */
+function gapPx(): number {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  return COLUMN_GAP_REM * rem
 }

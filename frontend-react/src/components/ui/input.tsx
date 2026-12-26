@@ -1,5 +1,6 @@
 import * as React from 'react'
 import * as LabelPrimitive from '@radix-ui/react-label'
+import DOMPurify from 'dompurify'
 import { Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -50,9 +51,20 @@ export const FormControl = React.forwardRef<
 FormControl.displayName = 'FormControl'
 
 /** `frappe-ui`'s `ErrorMessage`, used at 11 sites. */
+/**
+ * frappe-ui's `ErrorMessage`: the message as sanitised HTML, one line per line (`whitespace-
+ * pre-line`). Backend messages carry markup (`CRM Organization <strong>Acme</strong> already
+ * exists`), and a Deal's refusal joins several messages with newlines (`DealModal.vue`).
+ */
 export function ErrorMessage({ message }: { message?: string | null }) {
   if (!message) return null
-  return <p className="text-sm text-red-600">{message}</p>
+  return (
+    <p
+      role="alert"
+      className="whitespace-pre-line text-sm text-red-600"
+      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(message) }}
+    />
+  )
 }
 
 /**

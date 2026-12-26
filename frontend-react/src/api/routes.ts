@@ -248,6 +248,7 @@ export const ROUTES = {
   // POST: the route takes a list of up to 200 names in the body (PORT_MAP); GET takes one.
   'crm.api.session.get_user_info': { method: 'POST', route: '/api/v1/users/info/' },
   'crm.api.session.get_users': { method: 'GET', route: '/api/v1/users/directory/' },
+  'crm.api.session.get_organizations': { method: 'GET', route: '/api/v1/organizations/directory/' },
   'crm.api.user.add_existing_users': { method: 'POST', route: '/api/v1/users/add-existing/' },
   'crm.api.user.change_password': { method: 'POST', route: '/api/v1/auth/change-password/' },
   'crm.api.user.remove_crm_roles_from_user': {
@@ -376,6 +377,11 @@ export const ROUTES = {
     method: 'GET',
     route: '/api/v1/deals/<name>/contacts/',
     nameFrom: 'name',
+  },
+  /** `DealModal.vue`'s create: `doc` in the body; answers the new deal's name. */
+  'crm.fcrm.doctype.crm_deal.crm_deal.create_deal': {
+    method: 'POST',
+    route: '/api/v1/deals/create-with-contact/',
   },
   'crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal': {
     method: 'POST',
