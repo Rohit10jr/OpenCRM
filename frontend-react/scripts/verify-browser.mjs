@@ -14,13 +14,16 @@
  *   both      cd frontend-react && npm run dev
  *
  * Usage: `npm run verify -- [--only <group>] [--user <key> | --all-users] [--shots <dir>]
- * [--include-pending]` (`--help` for the list). Each area's steps are a group under
+ * [--include-pending] [--mail-log <path>]` (`--help` for the list). Each area's steps are a group under
  * `verify/groups/`; a group marked `pending: 'unit-N'` still calls the old backend's
  * addresses, so a run skips it and lists it as skipped until that unit migrates the area.
  *
  * Environment:
  *   BASE                       the dev server (default http://127.0.0.1:5174)
  *   CRM_VERIFY_USER            the user key when no --user is given (default administrator)
+ *   CRM_VERIFY_MAIL_LOG        files backend_v2's emails are printed into, comma-separated
+ *                              (the `passwords` group; `--mail-log` wins over it). Without
+ *                              either, that group catches the emails itself (DEVIATIONS 9)
  *   CRM_ENV_FILE               where the passwords are (default ../backend_v2/.env); the
  *                              process environment wins over the file. Never printed.
  *   PUPPETEER_EXECUTABLE_PATH  the browser to launch, or CHROME_PATH; puppeteer's own
@@ -44,6 +47,7 @@ import {
 import { createSession, launchBrowser, report } from './verify/harness.mjs'
 import * as setup from './verify/groups/setup.mjs'
 import * as auth from './verify/groups/auth.mjs'
+import * as passwords from './verify/groups/passwords.mjs'
 import * as lists from './verify/groups/lists.mjs'
 import * as records from './verify/groups/records.mjs'
 import * as realtime from './verify/groups/realtime.mjs'
@@ -54,7 +58,7 @@ import * as shell from './verify/groups/shell.mjs'
 import * as signOut from './verify/groups/sign-out.mjs'
 
 // The order a run follows. `realtime` must come after `records`, whose screens open the socket.
-const GROUPS = [setup, auth, lists, records, realtime, activities, pages, settings, shell, signOut]
+const GROUPS = [setup, auth, passwords, lists, records, realtime, activities, pages, settings, shell, signOut]
 
 let options
 let selection
@@ -74,7 +78,9 @@ const { run, skipped } = selection
 const BASE = process.env.BASE ?? 'http://127.0.0.1:5174'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const envFile = process.env.CRM_ENV_FILE ?? path.resolve(here, '../../backend_v2/.env')
-const needsPasswords = run.some((group) => group.signedIn || group.name === 'auth')
+const needsPasswords = run.some(
+  (group) => group.signedIn || group.name === 'auth' || group.name === 'passwords',
+)
 
 /** The user's credentials, read only when a selected group signs in. Never printed. */
 function loadUser(key) {
@@ -97,7 +103,14 @@ try {
   for (const key of options.users) {
     const user = loadUser(key)
     console.log(`\n=== ${key} (${user.username})`)
-    const session = await createSession({ browser, base: BASE, user, shotsDir: options.shots })
+    const session = await createSession({
+      browser,
+      base: BASE,
+      user,
+      shotsDir: options.shots,
+      userFor: loadUser,
+      mailLogs: options.mailLogs,
+    })
     sessions.push(session)
     for (const group of run) {
       console.log(`[${group.name}]`)

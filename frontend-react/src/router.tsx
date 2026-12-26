@@ -6,6 +6,7 @@ import {
   redirect,
 } from '@tanstack/react-router'
 import { isAuthenticated } from '@/auth/tokens'
+import { withoutVueBase } from '@/lib/vueBase'
 import type { ListFilter } from '@/list/useListView'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { AcceptInvitationPage } from '@/pages/auth/AcceptInvitation'
@@ -124,6 +125,19 @@ const acceptInvitationRoute = createRoute({
     key: typeof search.key === 'string' ? search.key : '',
   }),
   component: AcceptInvitationPage,
+})
+
+/**
+ * A link built for the Vue app, which lives under `/crm`: the emailed set-password and
+ * invitation links among them (`lib/vueBase.ts`). The same address here, without the prefix,
+ * query and hash kept.
+ */
+const vueBaseRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/crm/$',
+  beforeLoad: ({ location }) => {
+    throw redirect({ href: withoutVueBase(location.href), replace: true })
+  },
 })
 
 /** Everything below here needs a session. */
@@ -352,6 +366,7 @@ const routeTree = rootRoute.addChildren([
     updatePasswordRoute,
     acceptInvitationRoute,
   ]),
+  vueBaseRoute,
   authedRoute.addChildren([
     indexRoute,
     dealRoute,

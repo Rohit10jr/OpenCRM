@@ -1,5 +1,6 @@
 import * as React from 'react'
 import * as LabelPrimitive from '@radix-ui/react-label'
+import { Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export const Input = React.forwardRef<
@@ -53,3 +54,46 @@ export function ErrorMessage({ message }: { message?: string | null }) {
   if (!message) return null
   return <p className="text-sm text-red-600">{message}</p>
 }
+
+/**
+ * `frappe-ui`'s `Password`: a password field with an optional icon before it and a button
+ * after it that shows or hides what was typed (also Ctrl+I or ⌘I, as frappe-ui binds it).
+ */
+export const PasswordInput = React.forwardRef<
+  HTMLInputElement,
+  Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'prefix'> & { icon?: React.ReactNode }
+>(({ icon, className, onKeyDown, ...props }, ref) => {
+  const [shown, setShown] = React.useState(false)
+  const toggleLabel = shown ? 'Hide password' : 'Show password'
+  return (
+    <div className={cn('relative flex items-center', className)}>
+      {icon ? (
+        <span className="pointer-events-none absolute left-2 flex items-center">{icon}</span>
+      ) : null}
+      <Input
+        ref={ref}
+        type={shown ? 'text' : 'password'}
+        className={cn('pr-8', icon ? 'pl-8' : undefined)}
+        onKeyDown={(event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'i') {
+            event.preventDefault()
+            setShown((value) => !value)
+          }
+          onKeyDown?.(event)
+        }}
+        {...props}
+      />
+      <button
+        type="button"
+        aria-label={toggleLabel}
+        title={toggleLabel}
+        className="absolute right-1.5 grid h-5 w-5 place-items-center rounded text-ink-gray-5 hover:bg-surface-gray-3 hover:text-ink-gray-7"
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={() => setShown((value) => !value)}
+      >
+        {shown ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+      </button>
+    </div>
+  )
+})
+PasswordInput.displayName = 'PasswordInput'

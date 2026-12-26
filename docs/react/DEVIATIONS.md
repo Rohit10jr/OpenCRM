@@ -98,3 +98,67 @@ the owner).
   to make a request on demand, and a token the guard cannot read sends the browser to the
   login page before any request is made. The dashboard is served to all three users.
 - **Status:** Done.
+
+## 7. The passwords group: one throwaway account, made by the invitation flow
+
+- **Date, milestone:** 14 Dec 2026, `react/transport-2`.
+- **Plan said:** forgot password, set password, change password and accepting an invitation
+  checked in a browser, with throwaway users made as Administrator through the API, or by the
+  invitation flow itself; screenshots `<screen>--<user-key>.png`.
+- **Done:** one address is invited per run (`invite-by-email`, as Administrator, role Sales
+  User) and carries every flow in turn: accept and choose a password, forgot password and the
+  reset link, sign in, change password, a wrong current password, the used reset link. Its
+  screenshots are `<screen>--invitee.png`. It and its invitation are deleted through the API
+  at the end. The seed users are each checked once with their own password as the new one,
+  which backend_v2 refuses (`New password cannot be the same as current password. Please
+  choose a different password.`) before it checks the current password or counts anything
+  toward the lockout, so their passwords never change.
+- **Why:** `POST /api/v1/users/` cannot set a password or roles, so a user made there could not
+  sign in until a reset gave it one, and without a role it is not a CRM user; the invitation
+  makes a Sales User whose first password comes from the emailed link, which is the flow under
+  test anyway.
+- **Status:** Done.
+
+## 8. The change-password limit is per IP address, not per user
+
+- **Date, milestone:** 14 Dec 2026, `react/transport-2`.
+- **Plan said:** the brief gave the limit as 5 changes in 5 minutes per user.
+- **Done:** budgeted as backend_v2 applies it: `ChangePasswordView` is limited to five calls in
+  five minutes with no key, which `core/security.py`'s `rate_limit` buckets on the client IP,
+  successes included (as upstream's `@rate_limit(limit=5, seconds=60*5)` on
+  `crm.api.user.change_password`). Every browser-script user signs in from 127.0.0.1, so a run
+  with `--all-users` makes exactly five calls (two as the invitee, one per seed user), and a
+  second run within five minutes of the first fails with the 429. The group's header says so.
+- **Why:** the brief's figure was per user; the code is per IP.
+- **Status:** Done.
+
+## 9. The emails come from the script's own mail catcher when backend_v2 sends none
+
+- **Date, milestone:** 14 Dec 2026, `react/transport-2`.
+- **Plan said:** take the reset and invitation links from the emails Django's console mail
+  backend prints into the backend or Celery log (`--mail-log`); if that proves unworkable, say
+  so and propose an alternative rather than read keys out of the database.
+- **Found:** it is unworkable in this environment. backend_v2 sends system mail only through an
+  outgoing account (`core/mail.py`, `find_outgoing_account`): a saved Email Account, or the
+  settings account, which exists only when `EMAIL_HOST` is set. `backend_v2/.env` sets no
+  `EMAIL_HOST` and the database has no Email Account, so no email is composed and none reaches
+  any log: `front_door.reset_password` swallows the missing account (it still answers its one
+  sentence), and the invitation task raises `OutgoingEmailError` (both read from the code).
+  `backend_v2/scripts/walk_auth_flow.py` sets `EMAIL_HOST` for the same reason.
+- **Done:** with `--mail-log` (or `CRM_VERIFY_MAIL_LOG`) the group reads those files, as
+  asked. Without it, the group starts a small SMTP catcher on 127.0.0.1
+  (`scripts/verify/mail-catcher.mjs`) that writes each message in the console backend's
+  format, and creates a temporary Email Account pointing at it through the API as
+  Administrator (`POST /api/v1/email-accounts/`, `Verify mail catcher <hex>`, outgoing and
+  default, no authentication); backend_v2 sends through the newest default outgoing account,
+  so the catcher gets the mail even where another account exists, and no real email leaves.
+  The account and the catcher's file are removed at the end; a leftover account from an
+  interrupted run is removed at the start of the next. The links are read from the emails
+  backend_v2 actually sent, never from the database. The `--mail-log` path is covered by the
+  parser's tests but was not run end to end here, since this environment prints no email.
+- **The alternative:** set `EMAIL_HOST` in `backend_v2/.env` (the console backend is the
+  default) and restart the server and the Celery worker; Django then prints every email into
+  their logs, and the group is run with `--mail-log` naming both.
+- **Why:** the brief asked for the environment not to be reconfigured; this needs no change to
+  it or to backend_v2, and every request it makes is one the API serves to Administrator.
+- **Status:** Done; the owner may prefer the alternative.
