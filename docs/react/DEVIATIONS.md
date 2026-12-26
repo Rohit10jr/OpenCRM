@@ -482,3 +482,30 @@ the owner).
   not have.
 - **Status:** Done; the call's note and task not reaching the record's tabs is in the milestone
   report for the owner.
+
+## 23. Attachments: the refusal the group shows, the preview, the sidebar's photo and the `activities-attachments` group
+
+- **Date, milestone:** 14 Dec 2026, `react/activities-3`.
+- **Plan said:** the brief: "an upload the backend refuses (find a real refusal: oversize or a
+  blocked type) shows its sentence"; "the image previews"; "profile photo upload → the avatar in
+  the sidebar shows it"; "attachments shown in the activity feed … open correctly"; delete through
+  the record's `delete-attachment/` with `file_url`.
+- **Done:** the upload dialog skips a file of an unlisted type or of 25 MB or more before sending,
+  with Vue's warnings (the limits are backend_v2's uploader defaults), and backend_v2 refuses no
+  type to the seed users (all System Users), so no oversize or blocked-type refusal reaches the
+  backend from the screen. The group checks both skips, and a backend refusal the dialog does reach:
+  a link that is not `http(s)://` ("URL must start with http:// or https://", 417). The preview is
+  chosen by the file's extension, as neither backend sends `file_type` (VUE_DIVERGENCES 52). Vue's
+  app sidebar shows the brand, not the user; the user's photo is the Settings list's Profile item
+  (`Settings.vue`), which the group checks. Neither backend sends attachment entries for the feed,
+  so the group checks a comment's attached file and pasted picture instead (the email's are
+  `activities-emails`'). The brief named the record's `delete-attachment/` for the delete; Vue deletes the
+  File itself, which also removes a lead's file listed on its deal, and the supervisor settled on
+  Vue's way, which the group checks on a deal made from a lead. The group's web link is an example.com address stored, never opened:
+  the backend never fetches a link, and every browser request to example.com is failed by the
+  script. Files are named `zz-verify-att-<user>-…`, each picture with bytes of its own (the backend
+  shares a stored file between rows with the same bytes, and a privacy change moves it), and the
+  start-of-run sweep removes them and clears a seed user's photo that is one of them.
+- **Why:** backend_v2 and Vue are the reference; the brief's refusal and sidebar did not exist as
+  described.
+- **Status:** Done; the missing feed entries are in the milestone report.

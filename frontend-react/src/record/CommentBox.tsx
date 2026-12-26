@@ -2,12 +2,13 @@ import { useRef, useState } from 'react'
 import { Paperclip, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
+import { uploadFile, type UploadedFile } from '@/api/upload'
 import { Button } from '@/components/ui/button'
-import { isRichTextEmpty, RichTextEditor } from '@/components/RichText'
+import { RichTextEditor } from '@/components/RichText'
 import { mentionableUsers } from '@/components/mentions'
 import { useUsers } from '@/list/useLookups'
+import { isContentEmpty } from './emailReply'
 
-type Uploaded = { name: string; file_name: string; file_url: string }
 
 /**
  * Writing a comment: the comment half of `CommunicationArea.vue` with `CommentBox.vue`. The
@@ -34,21 +35,18 @@ export function CommentBox({
   onSent: () => void
 }) {
   const [content, setContent] = useState('')
-  const [attachments, setAttachments] = useState<Uploaded[]>([])
+  const [attachments, setAttachments] = useState<UploadedFile[]>([])
   const [uploading, setUploading] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const { users } = useUsers()
-  const empty = isRichTextEmpty(content) && !content.includes('data-type="mention"')
+  // `commentEmpty`: `isContentEmpty`, so a pasted picture alone is a comment.
+  const empty = isContentEmpty(content)
 
   async function upload(file: File) {
-    const form = new FormData()
-    form.append('file', file, file.name)
-    form.append('doctype', doctype)
-    form.append('docname', name)
-    form.append('is_private', '1')
     setUploading(true)
     try {
-      const uploaded = await call<Uploaded>('upload_file', form)
+      // frappe-ui's `FileUploader` with `private`, on the record.
+      const uploaded = await uploadFile(file, { doctype, docname: name, isPrivate: true })
       if (uploaded) setAttachments((current) => [...current, uploaded])
     } catch (error) {
       toast.error(errorMessage(error))
@@ -107,6 +105,8 @@ export function CommentBox({
           placeholder="@John, can you please check this?"
           onChange={setContent}
           mentions={mentionableUsers(users)}
+          // `uploadFile(file, doctype, docname)`: private, on the record.
+          uploadImage={(file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)}
         />
       </div>
       {attachments.length ? (

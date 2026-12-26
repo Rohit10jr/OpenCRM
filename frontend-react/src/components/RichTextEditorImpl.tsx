@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { EditorContent, Extension, Node, mergeAttributes, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Bold, Italic, List, ListOrdered, Strikethrough } from 'lucide-react'
+import { toast } from 'sonner'
+import { uploadErrorMessage } from '@/api/upload'
 import { cn } from '@/lib/utils'
 import { matchMention, type MentionItem } from './mentions'
 
@@ -81,6 +83,32 @@ const ParagraphClass = Extension.create({
   },
 })
 
+/**
+ * An image in the text (frappe-ui's `ImageExtension`, reduced to what is stored: `<img src alt>`),
+ * for the editors that upload a pasted or dropped picture (`CommentBox.vue`, `EmailEditor.vue`).
+ */
+const Image = Node.create({
+  name: 'image',
+  group: 'inline',
+  inline: true,
+  draggable: true,
+  atom: true,
+  addAttributes() {
+    return { src: { default: null }, alt: { default: null } }
+  },
+  parseHTML() {
+    return [{ tag: 'img[src]' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['img', mergeAttributes(HTMLAttributes)]
+  },
+})
+
+/** The image files in a paste or a drop (`collectFiles`, with frappe-ui's image filter). */
+function imageFiles(data: DataTransfer | null | undefined): File[] {
+  return Array.from(data?.files ?? []).filter((file) => file.type.startsWith('image/'))
+}
+
 type Suggestion = { query: string; from: number; to: number; index: number }
 
 export default function RichTextEditorImpl({
@@ -94,6 +122,7 @@ export default function RichTextEditorImpl({
   keepParagraphClass,
   focusKey,
   contentClassName,
+  uploadImage,
 }: {
   value: string
   placeholder?: string
@@ -110,6 +139,8 @@ export default function RichTextEditorImpl({
   focusKey?: number
   /** Classes on the editable area. */
   contentClassName?: string
+  /** Uploads a pasted or dropped picture and answers its address; none, pictures are not taken. */
+  uploadImage?: (file: File) => Promise<string>
 }) {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   // The key handler is registered once with the editor; it reads the current state from here.
@@ -122,6 +153,26 @@ export default function RichTextEditorImpl({
   // Read through a ref: the editor keeps the handlers it was made with, and the users arrive later.
   const mentionsRef = useRef(mentions)
   mentionsRef.current = mentions
+  const uploadRef = useRef(uploadImage)
+  uploadRef.current = uploadImage
+  const editorRef = useRef<Editor | null>(null)
+
+  /** Each picture uploaded, then put in the text where it was pasted or dropped. */
+  const insertImages = (files: File[], at?: number) => {
+    const upload = uploadRef.current
+    if (!upload) return
+    for (const file of files) {
+      upload(file)
+        .then((src) => {
+          const instance = editorRef.current
+          if (!src || !instance || instance.isDestroyed) return
+          const node = { type: 'image', attrs: { src, alt: file.name } }
+          if (at === undefined) instance.chain().focus().insertContent(node).run()
+          else instance.chain().focus().insertContentAt(Math.min(at, instance.state.doc.content.size), node).run()
+        })
+        .catch((error) => toast.error(uploadErrorMessage(error)))
+    }
+  }
 
   const findSuggestion = (instance: Editor) => {
     if (!mentionsRef.current?.length) return setSuggestion(null)
@@ -139,7 +190,12 @@ export default function RichTextEditorImpl({
   }
 
   const editor = useEditor({
-    extensions: [StarterKit, ...(mentions ? [Mention] : []), ...(keepParagraphClass ? [ParagraphClass] : [])],
+    extensions: [
+      StarterKit,
+      ...(mentions ? [Mention] : []),
+      ...(keepParagraphClass ? [ParagraphClass] : []),
+      ...(uploadImage ? [Image] : []),
+    ],
     content: value,
     editable: !disabled,
     onUpdate: ({ editor: instance }) => {
@@ -153,6 +209,22 @@ export default function RichTextEditorImpl({
           'prose prose-sm max-w-none min-h-24 px-2 py-1.5 focus:outline-none text-ink-gray-8',
           contentClassName,
         ),
+      },
+      handlePaste: (_view, event) => {
+        if (!uploadRef.current) return false
+        const files = imageFiles(event.clipboardData)
+        if (!files.length) return false
+        event.preventDefault()
+        insertImages(files)
+        return true
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved || !uploadRef.current) return false
+        const files = imageFiles(event.dataTransfer)
+        if (!files.length) return false
+        event.preventDefault()
+        insertImages(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos)
+        return true
       },
       handleKeyDown: (_view, event) => {
         const { suggestion: open, options, pick } = live.current
@@ -174,6 +246,8 @@ export default function RichTextEditorImpl({
       },
     },
   })
+
+  editorRef.current = editor
 
   // The caller can reset the field — sending a comment clears it — and TipTap holds its own
   // document, so it has to be told. Guarded on inequality or every keystroke would reset

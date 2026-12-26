@@ -584,6 +584,8 @@ export const ROUTES = {
    * `files/upload/` (multipart; `is_private` in the form).
    */
   'upload_file/unattached': { method: 'POST', route: '/api/v1/files/upload/' },
+  /** The upload dialog's limits (`FilesUploaderArea.vue`); `doctype` an accepted, unused input (PE-57). */
+  'crm.api.get_file_uploader_defaults': { method: 'GET', route: '/api/v1/files/uploader-defaults/' },
   /** Multipart: `doctype` from the form goes into the route; `docname` stays in the form. */
   upload_file: {
     method: 'POST',

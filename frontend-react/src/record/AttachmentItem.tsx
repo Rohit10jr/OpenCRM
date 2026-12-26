@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { File, FileImage, FileSpreadsheet, FileText, FileType } from 'lucide-react'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
+import { safeFileUrl } from './attachments'
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i
 const SPREADSHEET = /\.(xlsx?|ods|numbers)$/i
@@ -30,8 +31,7 @@ export function AttachmentItem({
   url?: string
   suffix?: React.ReactNode
 }) {
-  // A stored file's address is the app's own path or a web address; nothing else is opened.
-  const url = rawUrl && /^(https?:\/\/|\/(?!\/))/i.test(rawUrl) ? rawUrl : undefined
+  const url = safeFileUrl(rawUrl)
   const kind = attachmentKind(label)
   const Icon = ICONS[kind]
   const showable = Boolean(url) && (kind === 'text' || kind === 'image')
