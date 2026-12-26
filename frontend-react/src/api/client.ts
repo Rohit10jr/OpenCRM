@@ -153,6 +153,16 @@ export async function call<T = unknown>(path: RoutePath, args: Inputs = {}): Pro
 }
 
 /**
+ * `call` without the unwrapping, for the one answer that keeps its data beside `message`:
+ * `getdoctype`'s `docs` (Frappe's `frappe.response.docs`).
+ */
+export async function callEnvelope<T = unknown>(path: RoutePath, args: Inputs = {}): Promise<T> {
+  const { method, url, params, data } = resolveRoute(path, args)
+  const response = await client.request<T>({ method, url, params, data })
+  return response.data
+}
+
+/**
  * The same as `call`. The method comes from the route table either way; the name is kept
  * so the read-only call sites still say they are reads.
  */

@@ -183,3 +183,36 @@ the owner).
   the sidebar is drawn, before the shell has settled. The landing page (the leads list) made no
   failing request, so no failure is declared.
 - **Status:** Done.
+
+## 11. Create Lead checks the first name itself; the backend's message shown is the email's
+
+- **Date, milestone:** 14 Dec 2026, `react/lists-1`.
+- **Plan said:** the brief: creating a lead from the modal, "a missing mandatory field shows
+  the backend's message".
+- **Done:** the modal does what `LeadModal.vue` does: before sending, it checks the first name,
+  the mobile number, the email (an `@`) and the status, with Vue's messages ("First Name is
+  mandatory", …); a refusal from the backend is shown under the form in the backend's words.
+  The browser script checks both: an empty first name shows Vue's message and sends nothing,
+  and `x@` as the email, which Vue's check lets through, shows backend_v2's "x@ is not a valid
+  Email Address" (an expected 417 on `POST /api/v1/leads/`).
+- **Why:** with Vue's check in place the backend never sees a lead without a first name; its
+  own sentence for that case ("A Lead requires either a person's name or an organization's
+  name") is reachable only by leaving the check out, which would differ from Vue.
+- **Status:** Done.
+
+## 12. The `lists-leads` group: its data, its order, and the list's total
+
+- **Date, milestone:** 14 Dec 2026, `react/lists-1`.
+- **Plan said:** the group creates at least 25 `ZZ verify` leads through the API as
+  Administrator and deletes everything it created.
+- **Done:** 40 leads, 22 owned by the Sales User, so paging runs as every user. Assigning a
+  lead notifies its owner, and the `CRM Notification` blocks a plain `DELETE` of the lead, so
+  they are removed with `POST /api/v1/leads/bulk-delete/` and `delete_linked`, ten at a time
+  (more is queued to the worker). The start-of-run sweep removes leftovers the same way, and
+  the exit sweep through backend_v2's shell removes the leads, their notifications and ToDos.
+  The group runs before the pending `lists` group. The column steps write the user's own
+  standard view; the group puts it back as found (or deletes it when there was none). The
+  list's total moved from the toolbar ("40 rows") to the footer ("20 of 40"), as in Vue, so
+  the harness's `totalRows` reads the footer.
+- **Why:** the brief's data could not page for the Sales User with fewer of their own leads.
+- **Status:** Done.

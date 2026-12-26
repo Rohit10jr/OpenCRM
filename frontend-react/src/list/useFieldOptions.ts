@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { callGet } from '@/api/client'
+import { callEnvelope, callGet } from '@/api/client'
 import type { DocField } from '@/api/types'
 
 /**
@@ -75,4 +75,50 @@ export function useFilterableFields(doctype: string): DocField[] {
     ...STALE,
   })
   return byFieldname(query.data)
+}
+
+/** The field types that hold no value (`utils/model.js`, `noValueFieldTypes`). */
+const NO_VALUE_FIELDTYPES = [
+  'Section Break',
+  'Column Break',
+  'Tab Break',
+  'Table',
+  'Table MultiSelect',
+  'Button',
+  'Image',
+]
+
+/** `utils/model.js`, `standardFieldsMeta`: what `getFields({ withStandardFields })` adds. */
+export const STANDARD_FIELDS: DocField[] = [
+  { fieldname: 'name', label: 'Name', fieldtype: 'Data' },
+  { fieldname: 'creation', label: 'Created On', fieldtype: 'Datetime' },
+  { fieldname: 'modified', label: 'Last Modified', fieldtype: 'Datetime' },
+  { fieldname: 'modified_by', label: 'Modified By', fieldtype: 'Link', options: 'User' },
+  { fieldname: '_assign', label: 'Assigned To', fieldtype: 'Text' },
+  { fieldname: 'owner', label: 'Owner', fieldtype: 'Link', options: 'User' },
+  { fieldname: '_liked_by', label: 'Like', fieldtype: 'Data' },
+]
+
+type DoctypeMeta = { docs?: { name: string; fields?: (DocField & { hidden?: number })[] }[] }
+
+/**
+ * The doctype's own fields, as `stores/meta.js` `getFields()` gives them: from
+ * `frappe.desk.form.load.getdoctype`, without hidden fields and the types that hold no value.
+ * The Columns menu's Add Column and the quick-filter editor offer these (Vue reads the same).
+ */
+export function useDoctypeFields(doctype: string, { enabled = true } = {}): DocField[] {
+  const query = useQuery({
+    queryKey: ['doctype_meta', doctype],
+    queryFn: () =>
+      callEnvelope<DoctypeMeta>('frappe.desk.form.load.getdoctype', {
+        doctype,
+        with_parent: 1,
+      }),
+    enabled: enabled && Boolean(doctype),
+    ...STALE,
+  })
+  const meta = query.data?.docs?.find((doc) => doc.name === doctype)
+  return (meta?.fields ?? []).filter(
+    (field) => field.fieldname && !field.hidden && !NO_VALUE_FIELDTYPES.includes(field.fieldtype),
+  )
 }

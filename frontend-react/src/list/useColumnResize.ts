@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import type { ListColumn } from '@/api/types'
 
-/** Narrow enough to stay readable, wide enough not to clip a date. */
-const MIN_WIDTH = 64
+/** frappe-ui's `ListHeaderItem` floor. */
+const MIN_WIDTH = 50
 
 /**
  * Drag a column's right edge to resize it.
@@ -16,8 +16,8 @@ const MIN_WIDTH = 64
  * pointer ends up over the page; bound to the handle, the column would stop following the
  * cursor and stick.
  *
- * Widths are stored as `rem` strings to match what the server already holds (`"16rem"`),
- * and measured in pixels, so the conversion happens here and nowhere else.
+ * A dragged width is stored in pixels (`"180px"`), as frappe-ui's `ListHeaderItem` stores
+ * it; the defaults the server sends are in `rem`, and both are valid CSS widths.
  */
 export function useColumnResize(
   columns: ListColumn[],
@@ -61,7 +61,7 @@ export function useColumnResize(
             onCommit(
               columns.map((column) =>
                 column.key === current.key
-                  ? { ...column, width: `${(width / 16).toFixed(2)}rem` }
+                  ? { ...column, width: `${Math.round(width)}px` }
                   : column,
               ),
             )

@@ -149,18 +149,17 @@ export async function createSession({ browser, base, user, shotsDir, userFor, ma
   const text = () => page.evaluate(() => document.body.innerText)
 
   /**
-   * The toolbar's total, not the rendered row count.
+   * The list's total, from the footer's "<shown> of <total>", not the rendered row count.
    *
    * The table is capped at `page_length`, so "one more row than before" stopped being true
    * the moment repeated runs pushed the list past 20 — an assertion that broke on its own
-   * success.
+   * success. An empty list has no footer, and counts 0.
    */
   const totalRows = () =>
     page.evaluate(() => {
-      const span = [...document.querySelectorAll('span')].find((el) =>
-        /^\d+ rows?$/.test(el.innerText.trim()),
-      )
-      return span ? Number(span.innerText.trim().split(' ')[0]) : NaN
+      const total = document.querySelector('[data-testid="total-count"]')
+      if (total) return Number(total.innerText.trim())
+      return document.querySelector('[data-testid="list-empty"]') ? 0 : NaN
     })
 
   const session = {

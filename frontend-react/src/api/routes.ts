@@ -169,6 +169,11 @@ const SEARCHABLE = [
   'WhatsApp Message',
 ] as const satisfies readonly DocType[]
 
+/** Whether a record type has the link search (`<resource>/search/`), so a Link to it is a picker. */
+export function isSearchable(doctype: string): boolean {
+  return (SEARCHABLE as readonly string[]).includes(doctype)
+}
+
 export type ServedRoute = {
   readonly method: HttpMethod
   /** `/api/v1/…`, with `<resource>` and `<name>` where the inputs go into the route. */
@@ -280,6 +285,8 @@ export const ROUTES = {
     route: '/api/v1/meta/quick-filters/update/',
   },
   'crm.api.views.get_views': { method: 'GET', route: '/api/v1/views/' },
+  /** Frappe's own answer: `{ message: null, docs: [...] }`, read with `callEnvelope`. */
+  'frappe.desk.form.load.getdoctype': { method: 'GET', route: '/api/v1/meta/doctype/' },
   'crm.demo.api.clear_demo_data': { method: 'POST', route: '/api/v1/demo/clear/' },
   /** The boot values (`frontend/JWT_PATCH.md`, the third deviation). */
   'crm.www.crm.get_context_for_dev': { method: 'POST', route: '/api/v1/boot/' },

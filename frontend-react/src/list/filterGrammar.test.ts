@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest'
+import {
+  applyQuickFilter,
+  defaultOperator,
+  defaultValue,
+  operatorsFor,
+  quickFilterValue,
+  valueAfterOperatorChange,
+  valueControl,
+} from './filterGrammar'
+
+const values = (fieldtype: string, fieldname = 'x') =>
+  operatorsFor(fieldtype, fieldname).map((op) => op.value)
+
+/** `Filter.vue`'s operators, defaults and value controls, by field type. */
+describe('operatorsFor', () => {
+  it('offers a text field equals, like, in and is', () => {
+    expect(values('Data')).toEqual(['=', '!=', 'like', 'not like', 'in', 'not in', 'is'])
+  })
+
+  it('offers a Select no like', () => {
+    expect(values('Select')).toEqual(['=', '!=', 'in', 'not in', 'is'])
+  })
+
+  it('offers a Check equals only', () => {
+    expect(values('Check')).toEqual(['='])
+  })
+
+  it('offers numbers the comparisons as well', () => {
+    expect(values('Currency')).toEqual([
+      '=', '!=', 'like', 'not like', 'in', 'not in', 'is', '<', '>', '<=', '>=',
+    ])
+  })
+
+  it('offers `_assign` only like, not like and is, whatever its type', () => {
+    expect(values('Text', '_assign')).toEqual(['like', 'not like', 'is'])
+  })
+
+  // backend_v2 has no `timespan` operator; offering it would send a filter the server
+  // fails on (VUE_DIVERGENCES 27).
+  it('offers dates between but not timespan', () => {
+    expect(values('Date')).toEqual(['=', '!=', 'is', '>', '<', '>=', '<=', 'between'])
+    expect(values('Datetime')).not.toContain('timespan')
+  })
+})
+
+describe('a new filter', () => {
+  it('starts as like for text, equals for a Select, a Check or a number, between for a date', () => {
+    expect(defaultOperator('Data')).toBe('like')
+    expect(defaultOperator('Link')).toBe('like')
+    expect(defaultOperator('Select')).toBe('=')
+    expect(defaultOperator('Check')).toBe('=')
+    expect(defaultOperator('Int')).toBe('=')
+    expect(defaultOperator('Date')).toBe('between')
+  })
+
+  it('starts with a Select’s first option, Yes for a Check, and nothing otherwise', () => {
+    expect(defaultValue({ fieldtype: 'Select', options: '1-10\n11-50' })).toBe('1-10')
+    expect(defaultValue({ fieldtype: 'Select', options: [{ value: '' }, { value: 'A' }] })).toBe('')
+    expect(defaultValue({ fieldtype: 'Check' })).toBe('Yes')
+    expect(defaultValue({ fieldtype: 'Data' })).toBe('')
+  })
+
+  it('resets the value when the operator changes, to `set` for is', () => {
+    expect(valueAfterOperatorChange({ fieldtype: 'Data' }, 'is')).toBe('set')
+    expect(valueAfterOperatorChange({ fieldtype: 'Select', options: 'A\nB' }, '!=')).toBe('A')
+  })
+})
+
+describe('valueControl', () => {
+  it('types like and in, whatever the field', () => {
+    expect(valueControl('Select', 'in')).toBe('text')
+    expect(valueControl('Link', 'like')).toBe('text')
+  })
+
+  it('picks from the choices for an equality on a Select, a Check or a Link', () => {
+    expect(valueControl('Select', '=')).toBe('select')
+    expect(valueControl('Check', '=')).toBe('check')
+    expect(valueControl('Link', '=')).toBe('link')
+    expect(valueControl('Dynamic Link', '=')).toBe('text')
+  })
+
+  it('gives dates a date, a datetime or a range', () => {
+    expect(valueControl('Date', 'between')).toBe('date-range')
+    expect(valueControl('Date', '>')).toBe('date')
+    expect(valueControl('Datetime', '=')).toBe('datetime')
+    expect(valueControl('Date', 'is')).toBe('is')
+  })
+})
+
+describe('quick filters', () => {
+  const email = { label: 'Email', fieldname: 'email', fieldtype: 'Data' }
+  const status = { label: 'Status', fieldname: 'status', fieldtype: 'Link' }
+
+  it('sets like for text and an equality for a Link, Select, Check or date', () => {
+    expect(applyQuickFilter(email, 'acme', [])).toEqual([
+      { fieldname: 'email', operator: 'like', value: 'acme' },
+    ])
+    expect(applyQuickFilter(status, 'New', [])).toEqual([
+      { fieldname: 'status', operator: '=', value: 'New' },
+    ])
+  })
+
+  it('replaces the filter on its field in place, and an empty value removes it', () => {
+    const filters = [
+      { fieldname: 'status', operator: '=', value: 'New' },
+      { fieldname: 'email', operator: 'like', value: 'a' },
+    ]
+    expect(applyQuickFilter(status, 'Contacted', filters)[0]).toEqual({
+      fieldname: 'status',
+      operator: '=',
+      value: 'Contacted',
+    })
+    expect(applyQuickFilter(status, '', filters)).toEqual([filters[1]])
+  })
+
+  it('shows a filter on its field only when it is the kind it sets', () => {
+    expect(quickFilterValue(email, [{ fieldname: 'email', operator: 'like', value: '%acme%' }])).toBe('acme')
+    expect(quickFilterValue(email, [{ fieldname: 'email', operator: '=', value: 'a@b.c' }])).toBe('')
+    expect(quickFilterValue(status, [{ fieldname: 'status', operator: 'like', value: 'Ne' }])).toBe('')
+  })
+})

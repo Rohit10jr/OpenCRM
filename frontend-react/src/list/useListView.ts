@@ -231,12 +231,15 @@ export function useListView({
     /** For the toolbar, which needs a concrete value to show as the current sort. */
     orderBy: effectiveOrderBy,
     viewType: currentViewType,
+    isDefault: payload?.is_default ?? true,
     isPending: query.isPending,
     isFetching: query.isFetching,
     error: query.error,
     refetch: query.refetch,
 
     pageLength,
+    /** The page size the footer shows as chosen (`page_length_count`). */
+    pageLengthCount,
     setPageSize,
     loadMore,
     hasMore,
@@ -256,12 +259,29 @@ export function toFilterDict(filters: ListFilter[]): Filters {
   const out: Record<string, unknown> = {}
   for (const filter of filters) {
     if (!filter.fieldname || filter.value === '') continue
-    out[filter.fieldname] =
-      filter.operator === '='
-        ? filter.value
-        : [filter.operator, likeWrap(filter.operator, filter.value)]
+    const value = wireValue(filter.operator, filter.value)
+    if (value === undefined) continue
+    out[filter.fieldname] = filter.operator === '=' ? value : [filter.operator, value]
   }
   return out
+}
+
+/**
+ * A row's text as `Filter.vue`'s `parseFilters` sends it: an equality of `Yes` or `No` as
+ * `true` or `false` (it does this for every field type, a Check's `Yes`/`No` being the
+ * reason), `in` lists and `between` bounds split on commas, `like` values wrapped.
+ * `undefined` for a `between` that does not have both bounds yet.
+ */
+function wireValue(operator: string, value: string): unknown {
+  if (operator === '=') return value === 'Yes' ? true : value === 'No' ? false : value
+  if (operator === 'in' || operator === 'not in') {
+    return value.split(',').map((part) => part.trim())
+  }
+  if (operator === 'between') {
+    const bounds = value.split(',').map((part) => part.trim())
+    return bounds.length === 2 && bounds[0] && bounds[1] ? bounds : undefined
+  }
+  return likeWrap(operator, value)
 }
 
 /**
