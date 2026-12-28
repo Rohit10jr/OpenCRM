@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useSearch } from '@tanstack/react-router'
 import type { RowSelectionState } from '@tanstack/react-table'
 import { AlertCircle, ChevronDown, FileText, Loader2, type LucideIcon } from 'lucide-react'
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { showRefusal } from '@/permissions/showRefusal'
 import { BulkActions, SelectionBanner } from './BulkActions'
+import { columnsOnScreen, isAnswered, type SentColumns } from './columnChanges'
 import { Cell, type CellOverride } from './Cell'
 import { KanbanBoard, type KanbanCardSlots } from './KanbanBoard'
 import { loadMoreColumns, parseList } from './kanban'
@@ -313,20 +314,43 @@ export function ListView({
     }
   }
 
+  /** The columns on screen: the last change sent, until the list answers it. */
+  const [sentColumns, setSentColumns] = useState<SentColumns>()
+  const columnsReadAt = useRef(0)
+  columnsReadAt.current = list.columnsReadAt
+  if (sentColumns && (sentColumns.scope !== viewScope || isAnswered(sentColumns, list.columnsReadAt, list.isPlaceholder))) {
+    setSentColumns(undefined)
+  }
+  const { columns, rows, isDefault } = columnsOnScreen(
+    { columns: list.columns, rows: list.payload?.rows ?? [], isDefault: list.isDefault },
+    // A public view's are part of the request, so they wait only for its answer.
+    list.isPlaceholder && pendingColumns
+      ? pendingColumns
+      : sentColumns?.scope === viewScope
+        ? sentColumns.change
+        : undefined,
+  )
+
   /**
    * `updateColumns`: on the user's standard view, or on the saved view with what is on screen
-   * (`persistCustomView`); a public view's columns wait for Save Changes.
+   * (`persistCustomView`); a public view's columns wait for Save Changes. A refused write (shown
+   * by the write itself) puts the list's own columns back.
    */
   const saveColumns = (change: ColumnChange) => {
-    if (!savedViewName) {
-      settings.saveStandard.mutate({ ...onScreen, ...change })
-    } else if (savedView?.public) {
-      setPendingColumns(change)
-    } else if (savedView) {
-      settings.saveView.mutate({ ...onScreen, ...change }, { onSuccess: dropChanges })
-    }
+    if (savedView?.public) return setPendingColumns(change)
+    if (savedViewName && !savedView) return
+    const write = { ...onScreen, ...change }
+    const saving = savedViewName
+      ? settings.saveView.mutateAsync(write, { onSuccess: dropChanges })
+      : settings.saveStandard.mutateAsync(write)
+    const settle = (next: (sent: SentColumns) => SentColumns | undefined) =>
+      setSentColumns((sent) => (sent?.change === change ? next(sent) : sent))
+    setSentColumns({ scope: viewScope, change })
+    saving.then(
+      () => settle((sent) => ({ ...sent, savedAt: columnsReadAt.current })),
+      () => settle(() => undefined),
+    )
   }
-  const rows = list.payload?.rows ?? []
   const doctypeFields = useDoctypeFields(doctype)
 
   /** `likeDoc`: like or unlike, then reload the list. */
@@ -476,9 +500,9 @@ export function ListView({
         titleField={list.payload?.title_field ?? undefined}
         cardFields={list.payload?.kanban_fields ?? []}
         onKanbanApply={applyKanbanSettings}
-        columns={list.columns}
+        columns={columns}
         rows={rows}
-        isDefault={list.isDefault}
+        isDefault={isDefault}
         columnCandidates={[...doctypeFields, ...STANDARD_FIELDS]}
         onColumnsChange={saveColumns}
         savingColumns={settings.saveStandard.isPending || settings.saveView.isPending}
@@ -488,7 +512,7 @@ export function ListView({
         hideColumnsButton={hideColumnsButton}
         exportList={{
           doctype,
-          columns: list.columns,
+          columns,
           defaultFilters,
           filters: list.params.filters ?? {},
           orderBy: list.params.order_by ?? list.orderBy,
@@ -525,8 +549,8 @@ export function ListView({
             <>
               {/* One shared header, then a headerless table per group. */}
               <ListTableHeader
-                columns={list.columns}
-                onResize={(columns) => saveColumns({ columns, rows })}
+                columns={columns}
+                onResize={(resized) => saveColumns({ columns: resized, rows })}
               />
               {list.groups.map((group) => (
                 <GroupSection
@@ -538,7 +562,7 @@ export function ListView({
                 >
                   <ListTable
                     rows={group.rows}
-                    columns={list.columns}
+                    columns={columns}
                     selection={selection}
                     onSelectionChange={setSelection}
                     onRowClick={onRowClick}
@@ -556,13 +580,13 @@ export function ListView({
           ) : (
             <ListTable
               rows={list.rows}
-              columns={list.columns}
+              columns={columns}
               selection={selection}
               onSelectionChange={setSelection}
               onRowClick={onRowClick}
               getStatusColor={getStatusColor}
               overrides={cellOverrides}
-              onResize={(columns) => saveColumns({ columns, rows })}
+              onResize={(resized) => saveColumns({ columns: resized, rows })}
               onCellFilter={addCellFilter}
               onToggleLike={(row, liked) => toggleLike.mutate({ row, liked })}
               sessionUser={sessionUser}

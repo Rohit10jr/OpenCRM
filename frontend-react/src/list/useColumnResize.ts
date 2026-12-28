@@ -26,7 +26,10 @@ export function useColumnResize(
 ) {
   /** Pixel widths mid-drag, keyed by column. Empty except while dragging. */
   const [pending, setPending] = useState<Record<string, number>>({})
-  const drag = useRef<{ key: string; startX: number; startWidth: number }>()
+  const drag = useRef<{ key: string; startX: number; startWidth: number; width: number }>()
+  // Read on release: the columns may have changed while the edge was held.
+  const latest = useRef({ columns, onCommit })
+  latest.current = { columns, onCommit }
 
   const start = useCallback(
     (key: string, event: React.PointerEvent) => {
@@ -38,12 +41,13 @@ export function useColumnResize(
       // width plus the gap between columns (`trackWidth`); the width is what is stored.
       const th = (event.currentTarget as HTMLElement).closest('th')
       const startWidth = th ? th.getBoundingClientRect().width - gapPx() : MIN_WIDTH
-      drag.current = { key, startX: event.clientX, startWidth }
+      drag.current = { key, startX: event.clientX, startWidth, width: startWidth }
 
       const move = (moveEvent: PointerEvent) => {
         if (!drag.current) return
         const delta = moveEvent.clientX - drag.current.startX
         const width = Math.max(MIN_WIDTH, drag.current.startWidth + delta)
+        drag.current.width = width
         setPending({ [drag.current.key]: width })
       }
 
@@ -55,27 +59,22 @@ export function useColumnResize(
         drag.current = undefined
         if (!current) return
 
-        setPending((widths) => {
-          const width = widths[current.key]
-          // A click with no movement is not a resize, and saving one would write the
-          // measured width over a stored value the user never touched.
-          if (width && Math.round(width) !== Math.round(current.startWidth)) {
-            onCommit(
-              columns.map((column) =>
-                column.key === current.key
-                  ? { ...column, width: `${Math.round(width)}px` }
-                  : column,
-              ),
-            )
-          }
-          return {}
-        })
+        setPending({})
+        const width = Math.round(current.width)
+        // A click with no movement is not a resize, and saving one would write the
+        // measured width over a stored value the user never touched.
+        if (width === Math.round(current.startWidth)) return
+        latest.current.onCommit(
+          latest.current.columns.map((column) =>
+            column.key === current.key ? { ...column, width: `${width}px` } : column,
+          ),
+        )
       }
 
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', end)
     },
-    [columns, onCommit],
+    [],
   )
 
   /** The width to render: the drag's if one is in flight, else the stored one. */

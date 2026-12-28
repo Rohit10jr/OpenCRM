@@ -15,6 +15,7 @@ import { backendShellAsync } from '../backend-shell.mjs'
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { TEMPLATE_PREFIX, removeTestTemplates } from '../email-telephony-data.mjs'
 import { apiSession } from '../leads-data.mjs'
+import { restoreViews, snapshotViews } from '../views-data.mjs'
 
 export const name = 'review-fixes-2'
 export const signedIn = true
@@ -37,12 +38,13 @@ async function until(what, check, timeout = 15000) {
 
 /**
  * Requests matching `pattern`, answered in the browser: `answer(request)` gives `{status, body}`
- * (or a promise of one), or nothing to let the request go on. `seen` holds each request.
+ * (or a promise of one), or nothing to let the request go on. `seen` holds each request. With
+ * `stage` `Response` the server has done its work and its answer is what waits.
  */
-async function intercept(page, pattern, answer) {
+async function intercept(page, pattern, answer, stage = 'Request') {
   const cdp = await page.createCDPSession()
   const seen = []
-  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: 'Request' }] })
+  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: stage }] })
   cdp.on('Fetch.requestPaused', async ({ requestId, request }) => {
     seen.push(request)
     const reply = await answer(request, seen.length)
@@ -504,6 +506,55 @@ async function columnChanges(t) {
     await shot(page, 'review2-4-1-second-view')
     await switchTo('A')
     await waitHeads(['Name', 'Status', 'Email'])
+  })
+
+  await step('4.2 two columns removed while the first save is on its way are both removed, and saved', async () => {
+    const mine = await apiSession(BASE, t.user)
+    try {
+      const before = await snapshotViews(mine.request, t.me)
+      const forget = addCleanup('the review-fixes-2 leads columns', async () => {
+        const session = await apiSession(BASE, t.user)
+        try {
+          await restoreViews(session.request, t.me, before)
+        } finally {
+          await session.close()
+        }
+      })
+      let release
+      const held = new Promise((resolve) => (release = resolve))
+      try {
+        await mine.request('POST', '/api/v1/view-settings/standard-view/', {
+          view: { doctype: 'CRM Lead', type: 'list', label: 'List', route_name: 'Leads', filters: { lead_name: ['like', `%${tag}%`] }, columns: Object.values(COLUMNS), rows: ROWS },
+        })
+        await page.goto(`${BASE}/leads/view/list`, { waitUntil: 'domcontentloaded' })
+        await settled()
+        await waitHeads(['Name', 'Status', 'Email', 'Mobile No'])
+        const writes = await intercept(page, '*/api/v1/view-settings/standard-view/*', (_request, n) => (n === 1 ? held.then(() => null) : null), 'Response')
+        try {
+          await removeColumn('Status')
+          await until('the first save', () => writes.seen.length)
+          await removeColumn('Email')
+          await sleep(300)
+          release()
+          await until('two saves', () => writes.seen.length === 2)
+          await waitHeads(['Name', 'Mobile No'])
+          await settled()
+          await waitHeads(['Name', 'Mobile No'])
+        } finally {
+          release()
+          await writes.stop()
+        }
+        const stored = [...(await snapshotViews(mine.request, t.me)).values()].find((view) => view.is_standard && view.dt === 'CRM Lead' && (view.type || 'list') === 'list')
+        const keys = JSON.parse(stored.columns).map((column) => column.key).join()
+        if (keys !== 'lead_name,mobile_no') throw new Error(`stored: ${keys}`)
+        await closeMenu()
+        await shot(page, 'review2-4-2-both-removed')
+      } finally {
+        await runOwnCleanups([forget])
+      }
+    } finally {
+      await mine.close()
+    }
   })
 }
 
