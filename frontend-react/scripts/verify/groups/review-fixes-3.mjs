@@ -396,4 +396,37 @@ async function sendOnce(t) {
   }
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce]
+// ------------------------------------------------------------------ 3.7
+
+/** What is typed in the WhatsApp box while a message is on its way is not lost: the box does not take it. */
+async function whatsappTyping(t) {
+  const { page, step, shot } = t
+  const input = '[data-testid="whatsapp-input"]'
+  await step('3.7 the WhatsApp box takes no text while a message is on its way, keeps the focus, and is empty after', async () => {
+    const enabled = await intercept(page, '*/api/v1/whatsapp/enabled/*', () => ({ status: 200, body: { message: true } }))
+    const sent = await hold(page, '*/api/v1/*whatsapp*', isPost)
+    try {
+      await t.openLead('whatsapp')
+      await page.waitForSelector(input, { visible: true, timeout: 15000 })
+      await page.click(input)
+      await page.keyboard.type('one')
+      await page.keyboard.press('Enter')
+      await until('the message', sent.count)
+      await page.keyboard.type('two')
+      const during = await page.$eval(input, (el) => ({ text: el.value, focused: document.activeElement === el }))
+      if (during.text !== 'one' || !during.focused) throw new Error(`while sending: ${JSON.stringify(during)}`)
+      await shot(page, 'review3-3-7-sending')
+      sent.release({ status: 200, body: { message: 'zz-review3' } })
+      await page.waitForFunction((sel) => document.querySelector(sel).value === '', { timeout: 10000 }, input)
+      // A sent message takes the focus from the box, as in Vue.
+      await page.click(input)
+      await page.keyboard.type('two')
+      if ((await page.$eval(input, (el) => el.value)) !== 'two') throw new Error('the box takes no text after the answer')
+    } finally {
+      await sent.stop()
+      await enabled.stop()
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping]

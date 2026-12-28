@@ -60,7 +60,7 @@ owner in conversation.
 | 3.4 | low/medium | `Attachments.tsx:76`, `TaskArea.tsx:67`, `NoteArea.tsx:42`, `CallsTab.tsx:89` | Keyboard: Enter on a control inside a clickable row also triggers the row (Delete on a note also opens it; Listen also opens Call Details) | C (not run) | Act only when the key is on the row itself. **Fixed in react/review-fixes-3** |
 | 3.5 | low | `FilesUploader.tsx:90` | The camera can stay on when the dialog is left before the permission prompt is answered | C | Stop the tracks after the await if the mode changed |
 | 3.6 | low | `CommentBox.tsx:174`, `EmailComposer.tsx:361` | Send is enabled during an upload: the message goes without the file, which can then attach to the next one | C | Disable Send while uploading. **Fixed in react/review-fixes-3** |
-| 3.7 | low | `WhatsAppBox.tsx:65` | Text typed during a WhatsApp upload is neither sent nor kept | C | Disable the box while sending |
+| 3.7 | low | `WhatsAppBox.tsx:65` | Text typed during a WhatsApp upload is neither sent nor kept | C | Disable the box while sending. **Fixed in react/review-fixes-3** |
 | 3.8 | low | `CallsTab.tsx:147` | Listen with a slow or refused answer shows "Hide Recording" and nothing else | C | The modal's fallback text |
 | 3.9 | low | `AttachmentItem.tsx:57` | The text preview shows the body of a 403 or 404 as the file's content | C | Check `response.ok` |
 | 3.10 | low | `ActivityTimeline.tsx:272`, `:169`, `:389` | Duplicate React keys in folded changes (as Vue); duplicate element ids for a comment | C | Add the index; one id |
