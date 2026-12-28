@@ -708,4 +708,37 @@ async function textPreview(t) {
   )
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview]
+// ------------------------------------------------------------------ 5.2
+
+/** The backend adds one address at a time: a refusal reads the list again too. */
+async function addRefused(t) {
+  const { page, step, shot } = t
+  if (!t.isManager) return
+  await step(
+    '5.2 Add Existing User: a refusal reads the users again',
+    async () => {
+      const add = await intercept(page, '*/api/v1/users/add-existing/*', () => refusal)
+      try {
+        await t.open('/settings/users')
+        await page.waitForSelector('[data-testid="users-list"]', { timeout: 20000 })
+        await page.click('[data-testid="users-new"]')
+        await t.clickText('[role="menuitem"]', 'Add Existing User')
+        await page.waitForSelector('[data-testid="add-existing-input"]', { visible: true, timeout: 5000 })
+        await page.type('[data-testid="add-existing-input"]', 'zz-review3@example.com')
+        await page.keyboard.press('Enter')
+        const again = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/users/directory/', { timeout: 8000 })
+        again.catch(() => {})
+        await t.clickText('[data-testid="add-existing-dialog"] button', 'Add')
+        await until('the add', () => add.seen.length)
+        await again
+        await t.see(REFUSED, '[data-sonner-toast]')
+        await shot(page, 'review3-5-2-refused')
+      } finally {
+        await add.stop()
+      }
+    },
+    { expect: [{ status: 417, path: '/api/v1/users/add-existing/' }] },
+  )
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused]

@@ -1854,3 +1854,15 @@ sentence instead:
   body as the file's text.
 
 **Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 4.8, 5.6, 3.8, 3.9).
+
+## 88. A change refused half way shows what was done
+
+**Where:** `frontend-react/src/pages/settings/AddExistingUserModal.tsx`, `Hierarchy.tsx`, `Users.tsx`; Vue:
+`AddExistingUserModal.vue`, `Settings/Hierarchy/*`, `Users.vue`.
+
+Adding several users, and removing someone who has reports from the sales hierarchy, are done one step at
+a time, and a refusal stops them with the earlier steps done. React reads the list again then too; Vue
+only after a success. While a hierarchy removal runs neither of its two buttons can be pressed; in Vue
+the other one can. A user removed on Users is also gone from Sales Hierarchy when it is next opened.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 5.2, 5.4, 5.5).
