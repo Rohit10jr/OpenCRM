@@ -654,4 +654,31 @@ async function listsRefused(t) {
   }
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused]
+// ------------------------------------------------------------------ 3.8
+
+/** Listen says what it waits for, and that there is nothing to play. */
+async function recordingStates(t) {
+  const { page, step, shot } = t
+  const path = `/api/v1/call-logs/${t.call}/details/`
+  await step(
+    '3.8 Listen says Loading… while the call is read, and Recording not available when it is refused',
+    async () => {
+      const details = await hold(page, `*${path}*`)
+      try {
+        await t.openLead('calls')
+        const call = `[data-call="${t.call}"]`
+        await page.waitForSelector(`${call} [data-testid="call-listen"]`, { timeout: 15000 })
+        await page.click(`${call} [data-testid="call-listen"]`)
+        await t.see('Loading…', call)
+        details.release(refusal)
+        await t.see('Recording not available', call)
+        await shot(page, 'review3-3-8-unavailable')
+      } finally {
+        await details.stop()
+      }
+    },
+    { expect: [{ status: 417, path }] },
+  )
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates]

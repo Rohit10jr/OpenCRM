@@ -289,10 +289,15 @@ function CreationValue({ date }: { date: unknown }) {
   )
 }
 
+/** What stands in the player's place. */
+export function RecordingNote({ children }: { children: React.ReactNode }) {
+  return <div className="flex h-9 items-center text-base text-ink-gray-5">{children}</div>
+}
+
 /** The browser's player; a recording that cannot be played says so (`recordingError`). */
-function Recording({ src }: { src: string }) {
+export function Recording({ src }: { src: string }) {
   const [failed, setFailed] = useState(false)
-  if (failed) return <div className="flex h-9 items-center text-base text-ink-gray-5">Recording not available</div>
+  if (failed) return <RecordingNote>Recording not available</RecordingNote>
   return (
     <audio
       key={src}
