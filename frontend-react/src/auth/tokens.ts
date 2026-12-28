@@ -75,36 +75,70 @@ export function clearTokens() {
 
 let refreshInFlight: Promise<boolean> | null = null
 
+/** The Web Lock every tab of this origin takes around a refresh. */
+const REFRESH_LOCK = 'crm:refresh'
+
 /**
- * Exchange the refresh token for a new pair. Resolves to true on success.
+ * Exchange the refresh token for a new pair. Resolves to true when the caller may replay with
+ * the stored access token.
  *
  * Concurrent callers collapse into one request: a list screen can fire a dozen requests
  * at once and each must not spend a refresh token, and with `ROTATE_REFRESH_TOKENS` the
  * loser of that race would be redeeming a token the winner has already blacklisted.
+ *
+ * Other tabs share the stored pair but not `refreshInFlight`, so the same race exists between
+ * them. A lock lets one tab refresh at a time, and the ones that waited find the new pair
+ * stored and send nothing. `navigator.locks` exists only on https and localhost, and a browser
+ * may show one tab's write to another a few milliseconds after the lock passes on; in both cases
+ * `exchange` still recognises, on being refused, a pair another tab has stored.
  */
 export function refreshAccessToken(): Promise<boolean> {
   const refresh = getRefreshToken()
   if (!refresh) return Promise.resolve(false)
 
   if (!refreshInFlight) {
-    refreshInFlight = fetch(REFRESH_URL, {
+    refreshInFlight = refreshOneTabAtATime(refresh).finally(() => {
+      refreshInFlight = null
+    })
+  }
+
+  return refreshInFlight
+}
+
+async function refreshOneTabAtATime(refresh: string): Promise<boolean> {
+  const locks = globalThis.navigator?.locks as LockManager | undefined
+  if (!locks) return exchange(refresh)
+  try {
+    return await locks.request(REFRESH_LOCK, () => {
+      const stored = getRefreshToken()
+      // Changed while waiting: another tab refreshed, or signed out and left none.
+      return stored === refresh ? exchange(refresh) : Boolean(stored)
+    })
+  } catch {
+    // `exchange` never rejects, so this is the lock itself being refused.
+    return exchange(refresh)
+  }
+}
+
+async function exchange(refresh: string): Promise<boolean> {
+  try {
+    const response = await fetch(REFRESH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh }),
     })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body) => {
-        if (!body?.message?.access) return false
-        setTokens(body.message)
-        return true
-      })
-      .catch(() => false)
-      .finally(() => {
-        refreshInFlight = null
-      })
+    if (!response.ok) {
+      // Refused because another tab has already spent this token: its new pair is stored.
+      const stored = getRefreshToken()
+      return response.status < 500 && Boolean(stored) && stored !== refresh
+    }
+    const body = await response.json()
+    if (!body?.message?.access) return false
+    setTokens(body.message)
+    return true
+  } catch {
+    return false
   }
-
-  return refreshInFlight
 }
 
 /**

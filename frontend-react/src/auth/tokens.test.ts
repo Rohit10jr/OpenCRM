@@ -96,6 +96,126 @@ describe('the private-file cookie', () => {
 })
 
 /**
+ * Two tabs share the stored pair, and backend_v2 blacklists a refresh token once it is spent
+ * (`ROTATE_REFRESH_TOKENS`, `BLACKLIST_AFTER_ROTATION`). "The other tab" here is a write to the
+ * same storage.
+ */
+describe('a refresh while another tab refreshes', () => {
+  const otherTabRefreshes = () => {
+    store.set('crm:access_token', 'other.access.t')
+    store.set('crm:refresh_token', 'r2')
+  }
+  const answer = (status: number, message?: object) =>
+    new Response(JSON.stringify(message ? { message } : {}), { status })
+
+  /** `navigator.locks` with the lock held by the other tab until `release`. */
+  function heldLock() {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const request = vi.fn(async (_name: string, work: () => unknown) => {
+      await held
+      return work()
+    })
+    vi.stubGlobal('navigator', { locks: { request } })
+    return { release, request }
+  }
+
+  beforeEach(() => {
+    store.set('crm:access_token', 'old.access.t')
+    store.set('crm:refresh_token', 'r1')
+    vi.stubGlobal('navigator', {})
+  })
+
+  it('counts as refreshed when refused because the other tab has stored a new pair', async () => {
+    vi.stubGlobal('fetch', async () => {
+      otherTabRefreshes()
+      return answer(401)
+    })
+    expect(await refreshAccessToken()).toBe(true)
+    expect(store.get('crm:access_token')).toBe('other.access.t')
+    expect(getRefreshToken()).toBe('r2')
+  })
+
+  it('is still a failure when refused with the same token stored, or none', async () => {
+    vi.stubGlobal('fetch', async () => answer(401))
+    expect(await refreshAccessToken()).toBe(false)
+
+    vi.stubGlobal('fetch', async () => {
+      store.clear()
+      return answer(401)
+    })
+    expect(await refreshAccessToken()).toBe(false)
+  })
+
+  it('leaves a server error and a network failure as failures', async () => {
+    vi.stubGlobal('fetch', async () => {
+      otherTabRefreshes()
+      return answer(502)
+    })
+    expect(await refreshAccessToken()).toBe(false)
+
+    store.set('crm:refresh_token', 'r1')
+    vi.stubGlobal('fetch', async () => {
+      otherTabRefreshes()
+      throw new TypeError('Failed to fetch')
+    })
+    expect(await refreshAccessToken()).toBe(false)
+  })
+
+  it('sends nothing when the token changed while it waited for the lock', async () => {
+    const lock = heldLock()
+    const fetchMock = vi.fn(async () => answer(401))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const refreshing = refreshAccessToken()
+    otherTabRefreshes()
+    lock.release()
+
+    expect(await refreshing).toBe(true)
+    expect(lock.request).toHaveBeenCalledWith('crm:refresh', expect.any(Function))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(getRefreshToken()).toBe('r2')
+  })
+
+  it('sends nothing and fails when the other tab signed out while it waited', async () => {
+    const lock = heldLock()
+    const fetchMock = vi.fn(async () => answer(401))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const refreshing = refreshAccessToken()
+    store.clear()
+    lock.release()
+
+    expect(await refreshing).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refreshes under the lock when nothing changed, once for concurrent callers', async () => {
+    const lock = heldLock()
+    const fetchMock = vi.fn(async () => answer(200, { access: 'new.access.t', refresh: 'r2' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const both = Promise.all([refreshAccessToken(), refreshAccessToken()])
+    lock.release()
+
+    expect(await both).toEqual([true, true])
+    expect(lock.request).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(getRefreshToken()).toBe('r2')
+  })
+
+  it('refreshes without the lock when there is none, or the browser refuses it', async () => {
+    const fetchMock = vi.fn(async () => answer(200, { access: 'new.access.t', refresh: 'r2' }))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await refreshAccessToken()).toBe(true)
+
+    vi.stubGlobal('navigator', { locks: { request: async () => Promise.reject(new Error('refused')) } })
+    expect(await refreshAccessToken()).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+/**
  * Who the route guard sees, decided as `frontend/src/stores/session.js` decides `user`: from
  * the access token when first asked, then only on sign-in and sign-out. Each test loads the
  * module afresh, as a page load does.

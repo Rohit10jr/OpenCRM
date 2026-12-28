@@ -1714,3 +1714,40 @@ CRM" link stays: it names the project this one is ported from and leads to it. `
 onboarding code is the key `backend_v2` stores the checklist under, not a name a user sees.
 
 **Us:** *Diverge, small* (`react/rename-1`).
+
+## 79. Two tabs that refresh their sign-in at the same time both stay signed in
+
+**Where:** `frontend-react/src/auth/tokens.ts` (`refreshAccessToken`); Vue: `frontend/src/auth/tokens.js`.
+
+The tabs of one browser share the stored tokens, and `backend_v2` accepts a refresh token once. In
+Vue, when the access tokens of two open tabs expire together, the tab that asks second is refused
+and both tabs end at the sign-in page. React refreshes in one tab at a time (a Web Lock, where the
+browser has them: https and localhost) and a tab that finds another has already refreshed carries on
+with the stored tokens. A refresh refused for any other reason still goes to the sign-in page.
+
+**Us:** *Diverge, small* (`react/review-fixes-1`; docs/react/REVIEW_2.md, 1.1).
+
+## 80. Comments, notes and template previews are drawn from a short list of what may appear
+
+**Where:** `frontend-react/src/components/richTextHtml.ts`, used by `RichTextView`: comments, note
+cards, the Notes page, a call's linked note and task, and the previews in the email and WhatsApp
+template pickers. Vue: `sanitizeHTML` (`frontend/src/utils`, DOMPurify's defaults) for comments, and
+a read-only editor for notes.
+
+React draws paragraphs, line breaks, headings, bold, italic, underline, strike, code, quotes, lists,
+rules, tables, links, images and mentions. Of the rest it keeps the words only, or nothing where the
+content is not text. What a user notices:
+
+* **Text colour, highlight, alignment and cell colour set in the Vue app are not shown**, and
+  neither are videos and embedded pages.
+* **An image is shown when it is a file of this app's** (`/files/…`, `/private/files/…`) or is stored
+  within the text. An image at any other address is left out.
+* **A link opens in a new tab** when it goes to a web, mail or phone address or a path in the app;
+  otherwise its words are shown without the link.
+* **A template's preview is plainer than the email it makes.** The composer and the sent email are
+  unchanged, and so is an email in the thread, which is drawn in a frame of its own (entry 48).
+
+Why: this content is written by other users and drawn inside the app's own page, so it may carry
+text and structure and not the page's layout, a form or a request to another site.
+
+**Us:** *Diverge* (`react/review-fixes-1`; docs/react/REVIEW_2.md, 3.1).

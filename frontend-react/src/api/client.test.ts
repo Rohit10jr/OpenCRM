@@ -250,6 +250,24 @@ describe('the 401 path', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it('replays with the other tab’s token when the refresh is refused because that tab has refreshed', async () => {
+    const access = token('ada@example.com', 'other tab')
+    stubRefresh(async () => {
+      store.set('crm:access_token', access)
+      store.set('crm:refresh_token', 'refresh-2')
+      return new Response('{}', { status: 401 })
+    })
+    replies.push(() => AUTH_ERROR)
+    replies.push(() => ({ status: 200, data: { message: ['row'] } }))
+
+    await expect(callGet('crm.api.session.get_users')).resolves.toEqual(['row'])
+
+    expect(sent).toHaveLength(2)
+    expect(sent[1].auth).toBe(`Bearer ${access}`)
+    expect(store.get('crm:refresh_token')).toBe('refresh-2')
+    expect(location.href).toBe('http://127.0.0.1:5174/deals/view')
+  })
+
   it('clears the tokens and goes to the login page when the refresh fails', async () => {
     stubRefresh(() => Promise.resolve(new Response('{}', { status: 401 })))
     replies.push(() => AUTH_ERROR)
