@@ -191,8 +191,9 @@ export function ViewBreadcrumbs({
     if (editing) onEditingClose()
   }
 
+  const saving = mutations.create.isPending || mutations.update.isPending
   function submit(next: { label: string; icon: string }) {
-    if (!shownModal) return
+    if (!shownModal || saving) return
     const view: ViewInput = { ...shownModal.view, label: next.label, icon: next.icon }
     if (shownModal.mode === 'edit') {
       mutations.update.mutate(view, {
@@ -270,7 +271,7 @@ export function ViewBreadcrumbs({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <ViewModal state={shownModal} onClose={closeModal} onSubmit={submit} />
+      <ViewModal state={shownModal} saving={saving} onClose={closeModal} onSubmit={submit} />
 
       <Dialog open={Boolean(deleting)} onOpenChange={(next) => !next && setDeleting(undefined)}>
         <DialogContent title="Delete View" aria-describedby={undefined}>
@@ -370,10 +371,12 @@ function ViewRow({
  */
 function ViewModal({
   state,
+  saving,
   onClose,
   onSubmit,
 }: {
   state: ModalState
+  saving: boolean
   onClose: () => void
   onSubmit: (next: { label: string; icon: string }) => void
 }) {
@@ -425,7 +428,7 @@ function ViewModal({
             />
           </div>
           <div className="flex justify-end">
-            <Button type="submit" variant="solid" disabled={!label.trim()}>
+            <Button type="submit" variant="solid" disabled={!label.trim()} loading={saving}>
               {action}
             </Button>
           </div>

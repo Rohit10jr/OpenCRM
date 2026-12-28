@@ -429,4 +429,34 @@ async function whatsappTyping(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping]
+// ------------------------------------------------------------------ 4.5
+
+/** Two quick Enters in Create View make one view. */
+async function viewOnce(t) {
+  const { page, step, shot, tag } = t
+  await step('4.5 Enter twice in Create View sends one view', async () => {
+    const made = await hold(page, '*/api/v1/view-settings/create-view/*', isPost)
+    try {
+      await t.open('/leads/view/list')
+      await page.waitForSelector('[data-testid="view-picker"]', { timeout: 20000 })
+      await page.waitForNetworkIdle({ idleTime: 600, timeout: 15000 }).catch(() => {})
+      await page.click('[data-testid="view-picker"]')
+      await t.clickText('[data-testid="view-menu"] [role="menuitem"]', 'Create View')
+      await page.waitForSelector('[data-testid="view-modal"] input[aria-label="View Name"]', { visible: true, timeout: 5000 })
+      await page.click('[data-testid="view-modal"] input[aria-label="View Name"]', { count: 3 })
+      await page.keyboard.type(`${tag} once`)
+      await page.keyboard.press('Enter')
+      await until('the view', made.count)
+      await page.keyboard.press('Enter')
+      await sleep(400)
+      if (made.count() !== 1) throw new Error(`${made.count()} views sent`)
+      await shot(page, 'review3-4-5-saving')
+      made.release(null)
+      await page.waitForSelector('[data-testid="view-modal"]', { hidden: true, timeout: 10000 })
+    } finally {
+      await made.stop()
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce]

@@ -77,7 +77,7 @@ owner in conversation.
 | 4.2 | medium | `list/ColumnMenu.tsx:56`, `useColumnResize.ts:63` | Two quick column changes: the second is built from the columns before the first, so the first is undone | C | Keep the last change as the local columns until the list answers. **Fixed in react/review-fixes-2** |
 | 4.3 | medium/low | `list/ColumnMenu.tsx:39` | Columns → Reset Changes after switching views can write the previous view's columns into this one | C | Key the menu by view. **Fixed in react/review-fixes-2** |
 | 4.4 | low | `list/ViewBreadcrumbs.tsx:151` | Duplicating a never-changed standard Kanban may make a board with the list's columns. As Vue | S | Send `column_field` |
-| 4.5 | low | `list/ViewBreadcrumbs.tsx:194` | Create / Duplicate / Save view can be submitted twice | C | Loading state on the button |
+| 4.5 | low | `list/ViewBreadcrumbs.tsx:194` | Create / Duplicate / Save view can be submitted twice | C | Loading state on the button. **Fixed in react/review-fixes-3** |
 | 4.6 | low | `list/QuickFilters.tsx:56` | Typing in two text quick filters within 500 ms drops the first filter | C | Read current filters through a ref |
 | 4.7 | low | `list/cellValues.ts:92` | Clicking a cell whose text is "Yes" or "No" filters on a boolean; Vue sends the text | C | Send the raw value |
 | 4.8 | low | `list/DeleteDialogs.tsx:48` | A failed linked-documents read looks like "nothing is linked" (the backend still refuses the delete) | C | Show the error, keep Delete disabled |
