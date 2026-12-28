@@ -15,6 +15,7 @@ import {
   initialPosition,
   noteHasContent,
   savesFor,
+  type CallPanelAction,
   type CallPanelState,
 } from './callPanelState'
 
@@ -24,6 +25,9 @@ import {
  */
 
 const ME = 'ada@example.com'
+/** The answer to a save sent with `from`'s note and task. */
+const saved = (kind: 'note' | 'task', name: string, sid: string, from: CallPanelState): CallPanelAction =>
+  kind === 'note' ? { type: 'saved', kind, name, sid, sent: from.note } : { type: 'saved', kind, name, sid, sent: from.task }
 const incoming = (sid: string, agent = ME) => ({
   CallSid: sid,
   EventType: 'Dial',
@@ -195,7 +199,7 @@ describe('callPanelReducer: the states', () => {
   it("a new incoming call for this user over an ended call opens the popup for it, with an empty note and task", () => {
     let state = run([incoming('A'), inProgress('A'), completed('A')])
     state = callPanelReducer(state, { type: 'note', content: '<p>Spoke to them</p>' })
-    state = callPanelReducer(state, { type: 'saved', kind: 'note', name: 'N-1', sid: 'A' })
+    state = callPanelReducer(state, saved('note', 'N-1', 'A', state))
     state = callPanelReducer(state, { type: 'task', patch: { title: 'Call back' } })
     state = callPanelReducer(state, { type: 'pane', pane: 'task' })
     const next = run([{ ...incoming('B'), CallFrom: '+1 555 0799', From: '+1 555 0799' }], { state })
@@ -209,11 +213,11 @@ describe('callPanelReducer: the states', () => {
       pane: 'none',
       note: { name: '', content: '' },
       task: emptyTask(),
-      dirty: false,
+      dirty: { note: false, task: false },
     })
     expect(next.position).toEqual(state.position)
     // A save answered for the earlier call belongs to no panel.
-    expect(callPanelReducer(next, { type: 'saved', kind: 'task', name: 'T-1', sid: 'A' })).toBe(next)
+    expect(callPanelReducer(next, saved('task', 'T-1', 'A', next))).toBe(next)
   })
 
   it("over the pill it opens the popup for the new call; another user's incoming call, or the earlier call's late event, leaves the pill", () => {
@@ -283,23 +287,53 @@ describe('the note and the task: Save, then Update', () => {
     let state = run([incoming('A')])
     state = callPanelReducer(state, { type: 'note', content: '<p>Wants a demo</p>' })
     state = callPanelReducer(state, { type: 'task', patch: { title: 'Send the quote' } })
-    state = callPanelReducer(state, { type: 'saved', kind: 'note', name: 'NOTE-1', sid: 'A' })
-    state = callPanelReducer(state, { type: 'saved', kind: 'task', name: 'TASK-1', sid: 'A' })
+    state = callPanelReducer(state, saved('note', 'NOTE-1', 'A', state))
+    state = callPanelReducer(state, saved('task', 'TASK-1', 'A', state))
     expect(state.note.name).toBe('NOTE-1')
     expect(state.task.name).toBe('TASK-1')
     expect(footerAction(state)).toBeNull()
     state = callPanelReducer(state, { type: 'task', patch: { status: 'Todo' } })
     expect(footerAction(state)).toBe('update')
-    state = callPanelReducer(state, { type: 'saved', kind: 'task', name: 'TASK-1', sid: 'A' })
+    state = callPanelReducer(state, saved('task', 'TASK-1', 'A', state))
+    expect(footerAction(state)).toBeNull()
+  })
+
+  it('offers Update for the piece whose save was refused, and nothing once it is saved', () => {
+    let state = run([incoming('A')])
+    state = callPanelReducer(state, { type: 'note', content: '<p>Wants a demo</p>' })
+    state = callPanelReducer(state, { type: 'task', patch: { title: 'Send the quote' } })
+    state = callPanelReducer(state, saved('note', 'NOTE-1', 'A', state))
+    expect(footerAction(state)).toBe('update')
+    expect(savesFor(state)).toEqual({ note: true, task: true })
+    state = callPanelReducer(state, saved('task', 'TASK-1', 'A', state))
+    expect(footerAction(state)).toBeNull()
+  })
+
+  it('offers Update for what was typed while the save was on its way', () => {
+    let state = run([incoming('A')])
+    state = callPanelReducer(state, { type: 'note', content: '<p>Wants</p>' })
+    const sent = state
+    state = callPanelReducer(state, { type: 'note', content: '<p>Wants a demo</p>' })
+    state = callPanelReducer(state, saved('note', 'NOTE-1', 'A', sent))
+    expect(footerAction(state)).toBe('update')
+    state = callPanelReducer(state, saved('note', 'NOTE-1', 'A', state))
+    expect(footerAction(state)).toBeNull()
+  })
+
+  it('offers nothing for a task that has no title yet beside a saved note', () => {
+    let state = run([incoming('A')])
+    state = callPanelReducer(state, { type: 'note', content: '<p>Wants a demo</p>' })
+    state = callPanelReducer(state, { type: 'task', patch: { description: '<p>x</p>' } })
+    state = callPanelReducer(state, saved('note', 'NOTE-1', 'A', state))
     expect(footerAction(state)).toBeNull()
   })
 
   it('drops an answer for a call that is no longer shown', () => {
     const ended = run([incoming('A'), incomingEnded('A')])
     const closed = callPanelReducer(ended, { type: 'close' })
-    expect(callPanelReducer(closed, { type: 'saved', kind: 'note', name: 'NOTE-1', sid: 'A' })).toBe(closed)
+    expect(callPanelReducer(closed, saved('note', 'NOTE-1', 'A', closed))).toBe(closed)
     const other = run([incoming('B')], { state: closed })
-    expect(callPanelReducer(other, { type: 'saved', kind: 'note', name: 'NOTE-1', sid: 'A' })).toBe(other)
+    expect(callPanelReducer(other, saved('note', 'NOTE-1', 'A', other))).toBe(other)
   })
 
   it('starts a task as Vue does: Backlog, Low', () => {
@@ -353,10 +387,10 @@ describe('placing a call: ExotelCallUI.vue makeOutgoingCall', () => {
     state = callPanelReducer(state, { type: 'note', content: '<p>Spoke to them</p>' })
     state = callPanelReducer(state, { type: 'toggle' })
     const next = placed(state, 'OUT-2')
-    expect(next).toMatchObject({ shown: 'popup', sid: 'OUT-2', status: 'Calling...', timerStartedAt: null, note: { name: '', content: '' }, task: emptyTask(), dirty: false })
+    expect(next).toMatchObject({ shown: 'popup', sid: 'OUT-2', status: 'Calling...', timerStartedAt: null, note: { name: '', content: '' }, task: emptyTask(), dirty: { note: false, task: false } })
     expect(next.position).toEqual(state.position)
     // A save answered for the old call belongs to no panel.
-    expect(callPanelReducer(next, { type: 'saved', kind: 'note', name: 'N-1', sid: 'A' })).toBe(next)
+    expect(callPanelReducer(next, saved('note', 'N-1', 'A', next))).toBe(next)
   })
 })
 

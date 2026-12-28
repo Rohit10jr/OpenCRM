@@ -128,13 +128,13 @@ export function useCallPanel(): CallPanelController {
         call<{ name: string }>('crm.integrations.api.add_note_to_call_log', {
           call_sid: sid,
           note: { name: note.name, content: note.content },
-        }).then((answer) => dispatch({ type: 'saved', kind: 'note', name: answer.name, sid })),
+        }).then((answer) => dispatch({ type: 'saved', kind: 'note', name: answer.name, sid, sent: note })),
       )
     }
     if (wants.task) {
       requests.push(
         call<{ name: string }>('crm.integrations.api.add_task_to_call_log', { call_sid: sid, task }).then(
-          (answer) => dispatch({ type: 'saved', kind: 'task', name: answer.name, sid }),
+          (answer) => dispatch({ type: 'saved', kind: 'task', name: answer.name, sid, sent: task }),
         ),
       )
     }

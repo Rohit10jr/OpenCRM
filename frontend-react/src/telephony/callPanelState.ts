@@ -45,8 +45,8 @@ export type CallPanelState = {
   pane: CallPane
   note: CallNote
   task: CallTask
-  /** A saved note or task changed since its last save (`dirty`). */
-  dirty: boolean
+  /** What changed since it was last saved, the note and the task each (Vue has one `dirty` for both). */
+  dirty: { note: boolean; task: boolean }
   /** The popup's top-left corner (`useDraggable`'s `style`). */
   position: Position
 }
@@ -60,7 +60,9 @@ export type CallPanelAction =
   | { type: 'move'; position: Position }
   | { type: 'note'; content: string }
   | { type: 'task'; patch: Partial<Omit<CallTask, 'name'>> }
-  | { type: 'saved'; kind: 'note' | 'task'; name: string; sid: string }
+  /** `sent`: what the request carried, so words typed while it was on its way still count as changed. */
+  | { type: 'saved'; kind: 'note'; name: string; sid: string; sent: CallNote }
+  | { type: 'saved'; kind: 'task'; name: string; sid: string; sent: CallTask }
 
 export const emptyNote = (): CallNote => ({ name: '', content: '' })
 
@@ -90,7 +92,7 @@ export function initialCallPanel(position: Position): CallPanelState {
     pane: 'none',
     note: emptyNote(),
     task: emptyTask(),
-    dirty: false,
+    dirty: { note: false, task: false },
     position,
   }
 }
@@ -146,14 +148,21 @@ export function noteHasContent(content: string): boolean {
 }
 
 /**
- * The footer's button: Update once a note or a task is saved and something changed since,
- * Save while neither is saved and there is a note or a task title, else none.
+ * The footer's button: Save while neither the note nor the task is saved and there is a note or a
+ * task title; once one is, Update while either has something to send: a change to a saved one, or
+ * one that is not saved yet, whose request was refused, say (VUE_DIVERGENCES 84). Else none.
  */
 export function footerAction(state: Pick<CallPanelState, 'note' | 'task' | 'dirty'>): 'update' | 'save' | null {
   const { note, task, dirty } = state
-  if ((note.name || task.name) && dirty) return 'update'
-  if ((noteHasContent(note.content) || task.title) && !note.name && !task.name) return 'save'
-  return null
+  const noteToSend = dirty.note && Boolean(note.name || noteHasContent(note.content))
+  const taskToSend = dirty.task && Boolean(task.name || task.title)
+  if (!noteToSend && !taskToSend) return null
+  return note.name || task.name ? 'update' : 'save'
+}
+
+/** The same fields, whatever the name: a first save gives the task one. */
+function sameTask(a: CallTask, b: CallTask): boolean {
+  return (Object.keys(a) as (keyof CallTask)[]).every((key) => key === 'name' || a[key] === b[key])
 }
 
 /** What Save and Update send: the note when it has text, the task when it has a title. */
@@ -231,15 +240,23 @@ export function callPanelReducer(state: CallPanelState, action: CallPanelAction)
       return { ...state, position: action.position }
     case 'note':
       if (action.content === state.note.content) return state
-      return { ...state, note: { ...state.note, content: action.content }, dirty: true }
+      return { ...state, note: { ...state.note, content: action.content }, dirty: { ...state.dirty, note: true } }
     case 'task':
-      return { ...state, task: { ...state.task, ...action.patch }, dirty: true }
+      return { ...state, task: { ...state.task, ...action.patch }, dirty: { ...state.dirty, task: true } }
     case 'saved':
       // An answer that lands after its call was closed belongs to no panel.
       if (action.sid !== state.sid || state.shown === 'none') return state
       return action.kind === 'note'
-        ? { ...state, note: { ...state.note, name: action.name }, dirty: false }
-        : { ...state, task: { ...state.task, name: action.name }, dirty: false }
+        ? {
+            ...state,
+            note: { ...state.note, name: action.name },
+            dirty: { ...state.dirty, note: state.note.content !== action.sent.content },
+          }
+        : {
+            ...state,
+            task: { ...state.task, name: action.name },
+            dirty: { ...state.dirty, task: !sameTask(state.task, action.sent) },
+          }
   }
 }
 

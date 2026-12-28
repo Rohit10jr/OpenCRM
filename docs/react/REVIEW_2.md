@@ -116,7 +116,7 @@ typed.
 
 | # | Sev | Where | What happens | | Fix proposed |
 |---|---|---|---|---|---|
-| 6.1 | medium | `telephony/callPanelState.ts:152`, `:237` | Call panel: when the note saves and the task is refused, no Save or Update button is left until the user edits something; text typed during the save is not offered for Update | C (test) | Offer Update while a piece with content has no name; clear `dirty` only if what was saved is what is there |
+| 6.1 | medium | `telephony/callPanelState.ts:152`, `:237` | Call panel: when the note saves and the task is refused, no Save or Update button is left until the user edits something; text typed during the save is not offered for Update | C (test) | Offer Update while a piece with content has no name; clear `dirty` only if what was saved is what is there. **Fixed in react/review-fixes-2** |
 | 6.2 | low | `lib/dates.ts:143`, `:164`, `:131` | A date-shaped string with month 00 or above 12 throws during render; `Deal 12` or `5` is read as a date. Needs a hand-made value (a stored filter or the address), never a backend Date | C (test) | Validate the day; strict ISO in the fallback |
 | 6.3 | low | `pages/Notes.tsx:98`, `onboarding/OnboardingPanel.tsx:223` | A note card and an onboarding step cannot be opened from the keyboard. As Vue | C | Make them buttons |
 | 6.4 | low | `components/ui/datePickers.tsx:438`, `lib/dates.ts:143` | A date-and-time box holding a date-only value shows one time in its text and another in its calendar when the user's and system's zones differ | C (test) | Only Date fields use the unshifted reading |

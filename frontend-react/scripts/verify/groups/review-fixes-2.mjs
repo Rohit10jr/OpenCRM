@@ -12,7 +12,8 @@
  * failure or an order the backend would not give on its own.
  */
 import { ACCOUNT_PREFIX } from '../account-data.mjs'
-import { backendShellAsync } from '../backend-shell.mjs'
+import { backendShell, backendShellAsync } from '../backend-shell.mjs'
+import { FLAGS, PUBLISH, answerTelephony, refusalBody, watchRealtimeSocket, wrongFlags } from '../calls-data.mjs'
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { TEMPLATE_PREFIX, removeTestTemplates } from '../email-telephony-data.mjs'
 import { apiSession } from '../leads-data.mjs'
@@ -662,4 +663,92 @@ async function renameThenRefused(t) {
   }
 }
 
-const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges, renameThenRefused]
+// ------------------------------------------------------------------ 6.1
+
+/**
+ * The call panel after a save half refused, and after words typed during a save. As in
+ * `realtime-call-panel`, no provider is on and none is asked: Exotel is answered on in the browser,
+ * the call's event comes from the backend's shell, and here the note's and task's requests are
+ * answered in the browser too, so nothing is stored.
+ */
+async function callPanelSave(t) {
+  const { page, BASE, step, shot } = t
+  const button = () => page.$eval('[data-testid="call-save"]', (el) => el.innerText.trim()).catch(() => '')
+  const waitButton = (want) =>
+    until(`the button "${want}"`, async () => (await button()) === want, 5000).catch(async () => {
+      throw new Error(`the footer offers "${await button()}", not "${want}"`)
+    })
+  // The refusal's toast lies over the panel's foot for a moment, so the button is pressed in the DOM.
+  const press = () => page.$eval('[data-testid="call-save"]', (el) => el.click())
+  const path = `/api/v1/call-logs/ZZverify-R2-${t.user.key}/`
+  await step(
+    '6.1 the call panel offers Update for a refused task, and for a note typed on during its save',
+    async () => {
+      const wrong = wrongFlags(backendShell(FLAGS).split('\n').pop())
+      if (wrong) throw new Error(wrong)
+      const socket = await watchRealtimeSocket(page)
+      const telephony = await answerTelephony(page)
+      telephony.exotel = true
+      let release
+      const held = new Promise((resolve) => (release = resolve))
+      let tasks = 0
+      let notes = 0
+      const saves = await intercept(page, `*${path}*`, async (request) => {
+        if (request.url.includes('/add-task/')) {
+          tasks += 1
+          return tasks === 1 ? { status: 417, body: refusalBody('ZZ verify review2: refused once') } : { status: 200, body: { message: { name: 'ZZ-TASK' } } }
+        }
+        notes += 1
+        if (notes === 2) await held
+        return { status: 200, body: { message: { name: 'ZZ-NOTE' } } }
+      })
+      try {
+        await page.goto(`${BASE}/notifications`, { waitUntil: 'domcontentloaded' })
+        await until('the socket', () => socket.liveSocket())
+        await sleep(1500)
+        const call = { CallSid: `ZZverify-R2-${t.user.key}`, EventType: 'Dial', Direction: 'incoming', Status: 'busy', CallFrom: '+15550990099', From: '+15550990099', AgentEmail: t.me }
+        await backendShellAsync(PUBLISH, { CP_MESSAGE: JSON.stringify(call) })
+        await page.waitForSelector('[data-testid="call-note-button"]', { visible: true, timeout: 10000 })
+        await page.click('[data-testid="call-note-button"]')
+        const editor = '[data-testid="call-note"] .ProseMirror'
+        await page.waitForSelector(editor, { visible: true, timeout: 15000 })
+        await page.click(editor)
+        await page.keyboard.type('Wants a demo')
+        await page.click('[data-testid="call-task-button"]')
+        await page.waitForSelector('[data-testid="call-task-title"]', { timeout: 5000 })
+        await page.type('[data-testid="call-task-title"]', 'Send the quote')
+        await waitButton('Save')
+        await press()
+        await until('both answers', () => tasks === 1 && notes === 1)
+        await sleep(800)
+        await waitButton('Update')
+        await shot(page, 'review2-6-1-update-offered')
+        await page.click('[data-testid="call-note-button"]')
+        await page.waitForSelector(editor, { visible: true, timeout: 5000 })
+        await press()
+        await until('the second save', () => notes === 2 && tasks === 2)
+        await page.click(editor)
+        await page.keyboard.press('End')
+        await page.keyboard.type(' on Friday')
+        release()
+        await sleep(800)
+        await waitButton('Update')
+        await press()
+        await until('the third save', () => notes === 3)
+        await waitButton('')
+        const last = JSON.parse(saves.seen.filter((r) => r.url.includes('/add-note/')).pop().postData)
+        if (!JSON.stringify(last).includes('Wants a demo on Friday')) throw new Error('the last note sent lacks the words typed')
+        if (telephony.calls.length) throw new Error('the call route was asked')
+      } finally {
+        release()
+        await saves.stop()
+        await telephony.stop()
+        await socket.detach()
+        await page.goto(`${BASE}/notifications`, { waitUntil: 'domcontentloaded' })
+      }
+    },
+    { expect: [{ status: 417, path: `${path}add-task/` }] },
+  )
+}
+
+const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges, renameThenRefused, callPanelSave]

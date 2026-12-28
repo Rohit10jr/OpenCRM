@@ -1792,3 +1792,15 @@ first. When the second is refused, Vue's form still holds the old name, so savin
 the form is opened anew. React's form goes on with the new name, and Save sends what is left.
 
 **Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 5.1).
+
+## 84. The call panel offers Update for whatever is not saved yet
+
+**Where:** `frontend-react/src/telephony/callPanelState.ts`; Vue: `ExotelCallUI.vue`.
+
+The note and the task of a call are saved with one button. Vue remembers one "changed" for both and
+clears it when either is saved, so with the note saved and the task refused no button is left until
+something is edited, and words typed while the save was on its way are not offered for Update. React
+remembers it for each, and compares with what was sent: Update stays while either has something to
+send. A task without a title is not something to send, as before.
+
+**Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 6.1).
