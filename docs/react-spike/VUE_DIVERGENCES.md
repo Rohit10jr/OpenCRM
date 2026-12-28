@@ -1781,3 +1781,14 @@ when the backend refuses (a 4xx other than 429). Otherwise the request that need
 own message, the user stays where they are with what they had typed, and the next request tries again.
 
 **Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 1.3).
+
+## 83. After a rename, a refused save can be sent again
+
+**Where:** `frontend-react/src/pages/settings/EmailTemplates.tsx`, `EmailAccounts.tsx`; Vue:
+`EditEmailTemplate.vue`, `EmailEdit.vue`.
+
+An email template or account whose name and other fields change is saved in two steps, the name
+first. When the second is refused, Vue's form still holds the old name, so saving again fails until
+the form is opened anew. React's form goes on with the new name, and Save sends what is left.
+
+**Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 5.1).
