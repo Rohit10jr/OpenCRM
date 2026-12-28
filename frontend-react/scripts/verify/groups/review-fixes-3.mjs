@@ -918,4 +918,33 @@ async function backAfterLogin(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin]
+// ------------------------------------------------------------------ 1.7
+
+/** A link of the user menu opens without a handle on this window. */
+async function menuLinks(t) {
+  const { page, step } = t
+  await step('1.7 a link of the user menu opens with noopener and noreferrer', async () => {
+    const settings = await t.asAdmin((api) => api.request('GET', '/api/v1/crm-settings/'))
+    const link = { doctype: 'CRM Dropdown Item', idx: 1, name1: 'zz-review3', label: 'ZZ review3 link', type: 'Route', route: 'https://example.com/zz-review3', open_in_new_window: 1, is_standard: 0, hidden: 0 }
+    const answer = { ...settings, dropdown_items: [link, ...(settings.dropdown_items ?? [])] }
+    const read = await intercept(page, '*/api/v1/crm-settings/*', (request) => (request.method === 'GET' ? { status: 200, body: { message: answer, data: answer } } : null))
+    try {
+      await t.open('/notifications')
+      await page.waitForSelector('[data-testid="user-full-name"]', { timeout: 20000 })
+      await page.evaluate(() => {
+        window.zzOpened = []
+        window.open = (...args) => (window.zzOpened.push(args), null)
+      })
+      await openUserMenu(page)
+      await t.clickText('[role="menu"] [role="menuitem"]', 'ZZ review3 link')
+      await until('the link', () => page.evaluate(() => window.zzOpened.length))
+      const [[url, target, features]] = await page.evaluate(() => window.zzOpened)
+      if (url !== link.route || target !== '_blank' || !/noopener/.test(features) || !/noreferrer/.test(features)) throw new Error(`opened with ${JSON.stringify([url, target, features])}`)
+      if (await page.$('[role="menu"]')) await closeUserMenu(page)
+    } finally {
+      await read.stop()
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks]

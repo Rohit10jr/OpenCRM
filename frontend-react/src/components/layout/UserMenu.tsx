@@ -76,7 +76,9 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
         void logout()
         break
       case 'link':
-        if (isOpenableRoute(entry.route)) window.open(entry.route, entry.newWindow ? '_blank' : '')
+        if (isOpenableRoute(entry.route)) {
+          window.open(entry.route, entry.newWindow ? '_blank' : '', 'noopener,noreferrer')
+        }
         break
       default:
         break
