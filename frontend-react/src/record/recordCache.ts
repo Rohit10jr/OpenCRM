@@ -22,10 +22,18 @@ const refresh = (client: QueryClient, queryKeys: QueryKey[]) => {
 /**
  * Every record type's lists: after a delete, whose linked records may have gone or changed with
  * it, and after a lead's conversion, which makes a deal, a contact and an organization.
+ * `fromItsScreen`: the deleted record's screen is still drawn. Its lists are the gone record's (a
+ * contact's deals), so nothing is read again until another screen asks.
  */
-export function refreshAllLists(client: QueryClient) {
-  refresh(client, [keys.list.all, keys.contactDeals.all, keys.organizations])
-  void client.invalidateQueries({ queryKey: keys.doc.all, predicate: ({ queryKey }) => queryKey[2] === 'list' })
+export function refreshAllLists(client: QueryClient, { fromItsScreen = false } = {}) {
+  const refetchType = fromItsScreen ? 'none' : 'active'
+  for (const queryKey of [keys.list.all, keys.contactDeals.all, keys.organizations])
+    void client.invalidateQueries({ queryKey, refetchType })
+  void client.invalidateQueries({
+    queryKey: keys.doc.all,
+    predicate: ({ queryKey }) => queryKey[2] === 'list',
+    refetchType,
+  })
 }
 
 /** A record of this type changed in a way its lists show. */

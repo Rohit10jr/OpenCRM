@@ -589,7 +589,7 @@ export function RecordScreen({
           onOpenChange={setShowDelete}
           onDeleted={() => {
             setShowDelete(false)
-            refreshAllLists(queryClient)
+            refreshAllLists(queryClient, { fromItsScreen: true })
             nameGone.current = name
             void navigate({ to: backTo })
           }}

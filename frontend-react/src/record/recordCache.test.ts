@@ -47,6 +47,22 @@ describe('what a change to a record makes stale', () => {
     expect(stale(client)).toEqual(['leadList', 'dealList', 'orgDeals', 'contactDeals', 'directory'])
   })
 
+  it('a contact deleted on its screen: every list is stale, and its deals are not asked for again', () => {
+    for (const [fromItsScreen, reads] of [[true, 0], [false, 1]] as const) {
+      const client = cache()
+      let asked = 0
+      const stop = new QueryObserver(client, {
+        queryKey: KEYS.contactDeals,
+        queryFn: () => ++asked,
+        staleTime: Infinity,
+      }).subscribe(() => {})
+      refreshAllLists(client, { fromItsScreen })
+      expect(stale(client)).toEqual(['leadList', 'dealList', 'orgDeals', 'contactDeals', 'directory'])
+      expect(asked).toBe(reads)
+      stop()
+    }
+  })
+
   it('a deleted record’s own reads are dropped, and no other record’s', () => {
     const client = cache()
     forgetRecord(client, 'CRM Lead', 'L-1')
