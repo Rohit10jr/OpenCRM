@@ -82,7 +82,10 @@ export function FilesUploader({
   const { restrictions, makeAttachmentsPublic } = uploaderRestrictions(defaults.data)
   const allowTakePhoto = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices)
 
+  /** Goes up when the camera is stopped, so one still being asked for knows it is no longer wanted. */
+  const cameraRequest = useRef(0)
   const stopStream = () => {
+    cameraRequest.current += 1
     stream.current?.getTracks().forEach((track) => track.stop())
     stream.current = null
   }
@@ -90,10 +93,14 @@ export function FilesUploader({
   async function startCamera(facing = facingMode) {
     setMode('camera')
     setCameraImage(null)
+    const request = cameraRequest.current
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false })
+      const started = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false })
+      if (request !== cameraRequest.current) return started.getTracks().forEach((track) => track.stop())
+      stream.current = started
       if (video.current) video.current.srcObject = stream.current
     } catch (error) {
+      if (request !== cameraRequest.current) return
       toast.error(error instanceof Error ? error.message : String(error))
     }
   }

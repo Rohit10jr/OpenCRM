@@ -947,4 +947,29 @@ async function menuLinks(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks]
+// ------------------------------------------------------------------ 3.5
+
+/** The camera allowed after its view was left is stopped at once. */
+async function cameraLeft(t) {
+  const { page, step } = t
+  await step('3.5 a camera allowed after the camera view was left does not stay on', async () => {
+    await t.openLead('attachments')
+    await page.waitForSelector(`[data-attachment="${t.attachment}"]`, { timeout: 15000 })
+    await page.evaluate(() => {
+      window.zzStopped = 0
+      const stream = new MediaStream()
+      stream.getTracks = () => [{ stop: () => (window.zzStopped += 1) }]
+      navigator.mediaDevices.getUserMedia = () => new Promise((resolve) => (window.zzAllow = () => resolve(stream)))
+    })
+    await t.clickText('button', 'Upload Attachment')
+    await page.waitForSelector('[data-testid="uploader-camera"]', { visible: true, timeout: 10000 })
+    await page.click('[data-testid="uploader-camera"]')
+    await until('the camera asked for', () => page.evaluate(() => Boolean(window.zzAllow)))
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-testid="files-uploader"]', { hidden: true, timeout: 5000 })
+    await page.evaluate(() => window.zzAllow())
+    await until('the camera stopped', () => page.evaluate(() => window.zzStopped === 1), 3000)
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks, cameraLeft]
