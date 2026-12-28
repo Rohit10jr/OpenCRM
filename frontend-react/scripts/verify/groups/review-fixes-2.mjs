@@ -72,6 +72,8 @@ export async function run(ctx) {
   const forgets = []
 
   const removeOwn = async (session) => {
+    for (const view of (await session.request('GET', `/api/v1/view-settings/?filters=${q({ label: ['like', `${tag}%`] })}&fields=${q(['name'])}&limit_page_length=0`)) ?? [])
+      await session.request('DELETE', `/api/v1/view-settings/${view.name}/`)
     const names = async (resource, field) =>
       ((await session.request('GET', `/api/v1/${resource}/?filters=${q({ [field]: ['like', `${tag}%`] })}&fields=${q(['name'])}&limit_page_length=0`)) ?? []).map((r) => r.name)
     await removeTestTemplates(session, `${TEMPLATE_PREFIX} review2 ${user.key}`)
@@ -424,4 +426,85 @@ async function statusProbability(t) {
   })
 }
 
-const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability]
+// ------------------------------------------------------------- 4.1, 4.2, 4.3
+
+const COLUMNS = {
+  lead_name: { label: 'Name', type: 'Data', key: 'lead_name', width: '12rem' },
+  status: { label: 'Status', type: 'Select', key: 'status', width: '8rem' },
+  email: { label: 'Email', type: 'Data', key: 'email', width: '12rem' },
+  mobile_no: { label: 'Mobile No', type: 'Data', key: 'mobile_no', width: '11rem' },
+}
+const ROWS = ['name', 'lead_name', 'status', 'email', 'mobile_no', 'modified', '_assign']
+
+/** Column changes: a public view's own, each built on the last, and Reset Changes per view. */
+async function columnChanges(t) {
+  const { page, BASE, step, shot, tag } = t
+  const heads = () => page.$$eval('table thead th', (ths) => ths.map((th) => th.innerText.trim()).filter(Boolean))
+  const waitHeads = async (wanted) => {
+    let seen = []
+    await until(`the columns ${wanted.join(', ')}`, async () => (seen = await heads()).join() === wanted.join(), 8000).catch((error) => {
+      throw new Error(`${error.message}; shown: ${seen.join(', ')}`)
+    })
+  }
+  const settled = async () => {
+    await page.waitForSelector('table thead', { timeout: 20000 })
+    await page.waitForNetworkIdle({ idleTime: 600, timeout: 15000 }).catch(() => {})
+  }
+  const removeColumn = async (label) => {
+    if (!(await page.$('[data-testid="columns-popover"]'))) await page.click('[data-testid="columns-button"]')
+    await page.waitForSelector(`[data-testid="columns-popover"] button[aria-label="Remove ${label}"]`, { timeout: 5000 })
+    await page.$eval(`[data-testid="columns-popover"] button[aria-label="Remove ${label}"]`, (button) => button.click())
+  }
+  const closeMenu = async () => {
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[data-testid="columns-popover"]', { hidden: true, timeout: 5000 })
+  }
+  /** Another view opened inside the app, as the sidebar does. */
+  const switchTo = async (key) => {
+    const entry = `aside [data-sidebar-entry="${tag} ${key}"]`
+    await page.waitForSelector(entry, { timeout: 10000 })
+    await page.$eval(entry, (el) => el.closest('a').click())
+    // The router quotes a view's name that reads as a number.
+    await until('the view in the address', async () => (await page.evaluate(() => new URL(location.href).searchParams.get('view')))?.replace(/"/g, '') === views[key])
+    await settled()
+  }
+  const views = {}
+  await step('4.1 set up: two public views of the leads list (API)', () =>
+    t.asAdmin(async (api) => {
+      for (const [key, columns] of [['A', ['lead_name', 'status', 'email']], ['B', ['lead_name', 'status', 'mobile_no']]]) {
+        const { name } = await api.request('POST', '/api/v1/view-settings/create-view/', {
+          view: {
+            doctype: 'CRM Lead',
+            label: `${tag} ${key}`,
+            type: 'list',
+            route_name: 'Leads',
+            filters: { lead_name: ['like', `%${tag}%`] },
+            columns: columns.map((column) => COLUMNS[column]),
+            rows: ROWS,
+          },
+        })
+        await api.request('POST', `/api/v1/view-settings/${name}/public/`, { value: true })
+        views[key] = String(name)
+      }
+    }))
+  const openView = async (key) => {
+    await page.goto(`${BASE}/leads/view/list?view=${views[key]}`, { waitUntil: 'domcontentloaded' })
+    await settled()
+  }
+
+  await step('4.1 a column removed on a public view and not saved is not taken to the next view, nor back again', async () => {
+    await openView('A')
+    await waitHeads(['Name', 'Status', 'Email'])
+    await removeColumn('Status')
+    await waitHeads(['Name', 'Email'])
+    await closeMenu()
+    await switchTo('B')
+    await waitHeads(['Name', 'Status', 'Mobile No'])
+    if (await page.$('[data-testid="view-changed"]')) throw new Error('the second view offers to save changes')
+    await shot(page, 'review2-4-1-second-view')
+    await switchTo('A')
+    await waitHeads(['Name', 'Status', 'Email'])
+  })
+}
+
+const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges]

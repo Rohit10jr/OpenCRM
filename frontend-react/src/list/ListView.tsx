@@ -108,20 +108,27 @@ export function ListView({
   const { user, name: sessionUser } = useSessionUser()
   const manager = isManager(user.role ?? null)
   const allViews = useAllViews()
-  /** Columns changed on a public saved view, kept until Save Changes (`updateColumns`). */
-  const [pendingColumns, setPendingColumns] = useState<ColumnChange>()
+  /** The list type and saved view on screen: what is changed and not saved belongs to it. */
+  const viewScope = `${viewType ?? ''}|${savedViewName ?? ''}`
+  /**
+   * Columns changed on a public saved view, kept until Save Changes (`updateColumns`). They
+   * are that view's: another view starts without them, and coming back does not bring them back.
+   */
+  const [pending, setPending] = useState<{ scope: string; change?: ColumnChange }>({ scope: viewScope })
+  if (pending.scope !== viewScope) setPending({ scope: viewScope })
+  const pendingColumns = pending.scope === viewScope ? pending.change : undefined
+  const setPendingColumns = (change?: ColumnChange) => setPending({ scope: viewScope, change })
   /**
    * A board's state for this list type and view: its settings changed on a saved view and
    * kept until Save Changes (`updateKanbanSettings`), and its columns for this visit (Load
    * More, Reload Columns). Another view or list type starts without them.
    */
-  const kanbanScope = `${viewType ?? ''}|${savedViewName ?? ''}`
   const [kanbanState, setKanbanState] = useState<{
     scope: string
     change?: KanbanChange
     local?: KanbanColumn[]
-  }>({ scope: kanbanScope })
-  const kanban = kanbanState.scope === kanbanScope ? kanbanState : { scope: kanbanScope }
+  }>({ scope: viewScope })
+  const kanban = kanbanState.scope === viewScope ? kanbanState : { scope: viewScope }
 
   /**
    * Filters, sort and the group-by field are in the URL as well as on the view, so changing
@@ -206,7 +213,7 @@ export function ListView({
   /** The URL's changes to a saved view, dropped: Cancel, or after Save Changes. */
   const dropChanges = () => {
     setPendingColumns(undefined)
-    setKanbanState({ scope: kanbanScope })
+    setKanbanState({ scope: viewScope })
     setSearch({ filters: undefined, order_by: undefined, group_by: undefined })
   }
   const viewChanged =
@@ -256,10 +263,10 @@ export function ListView({
    */
   const changeKanban = (change: KanbanChange): Promise<unknown> | void => {
     if (!savedViewName) {
-      setKanbanState({ scope: kanbanScope })
+      setKanbanState({ scope: viewScope })
       return settings.saveStandard.mutateAsync({ ...onScreen, ...change })
     }
-    setKanbanState({ scope: kanbanScope, change: { ...kanban.change, ...change } })
+    setKanbanState({ scope: viewScope, change: { ...kanban.change, ...change } })
   }
 
   /** Kanban Settings' Apply: a new column field starts its columns afresh. */
