@@ -1835,3 +1835,22 @@ the pointer.
   on Profile cannot be typed in while the photo uploads, whose save would drop it.
 
 **Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 3.6, 3.7, 3.11, 4.5, 5.7, 5.8, 5.10).
+
+## 87. What could not be read says so
+
+**Where:** `frontend-react/src/list/DeleteDialogs.tsx`, `pages/settings/EmailAccounts.tsx`,
+`EmailTemplates.tsx`, `InviteUser.tsx`, `Hierarchy.tsx`, `record/CallsTab.tsx`, `AttachmentItem.tsx`; Vue:
+`DeleteLinkedDocModal.vue`, the same settings pages, `CallArea.vue`, `AttachmentItem.vue`.
+
+Where a read is refused or fails, Vue draws what it draws for an empty answer. React shows the backend's
+sentence instead:
+
+* in **the delete dialog**, when the linked documents could not be read; Delete is then not offered;
+* on **Email Accounts, Email Templates, Sales Hierarchy and the pending invitations**, in place of
+  "No … Found" or of nothing;
+* under a call's **Listen**: "Loading…" while the call is read, and "Recording not available" when there
+  is nothing to play, as in the call's detail;
+* in **a text attachment's preview**: "The file could not be opened", where Vue shows the refusal's own
+  body as the file's text.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 4.8, 5.6, 3.8, 3.9).

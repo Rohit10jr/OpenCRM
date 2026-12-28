@@ -594,4 +594,30 @@ async function invitesDeleting(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting]
+// ------------------------------------------------------------------ 4.8
+
+/** A linked-documents read that is refused says so, and Delete stays closed. */
+async function linkedDocsRefused(t) {
+  const { page, step, shot } = t
+  const path = `/api/v1/leads/${t.lead}/linked-documents/`
+  await step(
+    '4.8 Delete says why the linked documents could not be read, and is not offered',
+    async () => {
+      const read = await intercept(page, `*${path}*`, () => refusal)
+      try {
+        await t.openLead('comments')
+        await page.waitForSelector('[data-testid="delete-record"]', { visible: true, timeout: 15000 })
+        await page.click('[data-testid="delete-record"]')
+        await t.see(REFUSED, '[data-testid="delete-dialog"]')
+        const offered = await page.$$eval('[data-testid="delete-dialog"] button', (all) => all.some((b) => b.innerText.trim() === 'Delete' && !b.disabled))
+        if (offered) throw new Error('Delete is offered')
+        await shot(page, 'review3-4-8-refused')
+      } finally {
+        await read.stop()
+      }
+    },
+    { expect: [{ status: 417, path }] },
+  )
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused]

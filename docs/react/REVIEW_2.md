@@ -80,7 +80,7 @@ owner in conversation.
 | 4.5 | low | `list/ViewBreadcrumbs.tsx:194` | Create / Duplicate / Save view can be submitted twice | C | Loading state on the button. **Fixed in react/review-fixes-3** |
 | 4.6 | low | `list/QuickFilters.tsx:56` | Typing in two text quick filters within 500 ms drops the first filter | C | Read current filters through a ref |
 | 4.7 | low | `list/cellValues.ts:92` | Clicking a cell whose text is "Yes" or "No" filters on a boolean; Vue sends the text | C | Send the raw value |
-| 4.8 | low | `list/DeleteDialogs.tsx:48` | A failed linked-documents read looks like "nothing is linked" (the backend still refuses the delete) | C | Show the error, keep Delete disabled |
+| 4.8 | low | `list/DeleteDialogs.tsx:48` | A failed linked-documents read looks like "nothing is linked" (the backend still refuses the delete) | C | Show the error, keep Delete disabled. **Fixed in react/review-fixes-3** |
 | 4.9 | low | `list/ListView.tsx:227` | Other lists stay stale after Convert to Deal or a delete with linked items | C | Invalidate all lists. **Fixed in react/review-fixes-2** |
 | 4.10 | low | `ListView.tsx:142`, `useViewSettings.ts:188` | Requests not needed: the plain list before the landing redirect; both view queries after each change; `get_data` twice after the first change | C | — |
 | 4.11 | low | `list/Cell.tsx:67` | Each cell rebuilds the users map | S | Memoise |
