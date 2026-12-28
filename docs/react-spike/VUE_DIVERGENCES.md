@@ -1694,6 +1694,8 @@ a day from a month calendar. What a user notices:
 * **Bulk Edit of a date-and-time field** sets midnight of the picked day in the user's zone.
 * **The popover** has a Clear button in the calendar, and is the app's own drawing, so its size and
   spacing differ slightly.
+* **Text that is no date is shown as it is** (a filter written by hand with a month 13, or `Deal 12`);
+  Vue shows "Invalid Date" or the date the browser guesses (`react/review-fixes-3`).
 * **A format changed in Settings, Defaults shows without loading the page again** (entry 61).
 
 The same as in Vue, and easy to take for a fault: a "between" filter on a date-and-time field sends

@@ -19,6 +19,7 @@ import {
   pickDay,
   pickTime,
   readInstant,
+  storedDay,
   timeOptionAt,
   today,
   wallAt,
@@ -408,7 +409,7 @@ export function DatePicker({
         }
         return (
           <Calendar
-            selected={current}
+            selected={storedDay(current)}
             focusKey={focusKey}
             onSelect={pick}
             onToday={() => pick(today(settings))}
@@ -658,7 +659,7 @@ export function DateRangePicker({
         }
         return (
           <Calendar
-            selected={start || current[0]}
+            selected={start || storedDay(current[0])}
             range={start ? [start, ''] : current}
             focusKey={focusKey}
             onSelect={pick}
