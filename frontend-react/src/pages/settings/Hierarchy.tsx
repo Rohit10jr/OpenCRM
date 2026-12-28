@@ -26,7 +26,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
+import { ErrorMessage, Input } from '@/components/ui/input'
 import {
   Avatar,
   Badge,
@@ -41,6 +41,7 @@ import { isAdmin } from '@/components/layout/shell'
 import { useSessionUser } from '@/components/layout/useShellData'
 import { useUsers } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
+import { refusalMessage } from '@/permissions/refusal'
 import { showRefusal } from '@/permissions/showRefusal'
 import type { CrmSettingsDoc } from './crmSettings'
 import { SettingsEmptyState } from './SettingsEmptyState'
@@ -252,6 +253,8 @@ export function HierarchySettingsPage() {
             <div className="flex justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-ink-gray-5" aria-label="Loading" />
             </div>
+          ) : rows.isError && !rows.data ? (
+            <ErrorMessage message={refusalMessage(rows.error, 'Could not read the hierarchy')} />
           ) : !visibleRoots.length ? (
             <SettingsEmptyState
               name="Users in Hierarchy"

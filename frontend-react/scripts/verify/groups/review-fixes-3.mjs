@@ -620,4 +620,38 @@ async function linkedDocsRefused(t) {
   )
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused]
+// ------------------------------------------------------------------ 5.6
+
+/** A settings list that could not be read says so, instead of "No … Found". */
+async function listsRefused(t) {
+  const { page, step, shot } = t
+  const pages = [
+    ['email-templates', '/settings/email-templates', true],
+    ['email-accounts', '/settings/email-accounts', t.isManager],
+    ['invitations', '/settings/invite', t.isManager],
+    ['sales-hierarchies', '/settings/hierarchy', t.isManager],
+  ]
+  for (const [resource, to, shown] of pages) {
+    if (!shown) continue
+    await step(
+      `5.6 ${to} says that its list could not be read`,
+      async () => {
+        const on = resource === 'sales-hierarchies' ? await hierarchyOn(t) : null
+        const read = await intercept(page, `*/api/v1/${resource}/*`, () => refusal)
+        try {
+          await t.open(to)
+          await t.see(REFUSED, '[role="alert"]')
+          const text = await page.evaluate(() => document.body.innerText)
+          if (/No .* Found|Add one to get started/.test(text)) throw new Error('the page also says that there is nothing')
+          await shot(page, `review3-5-6-${resource}`)
+        } finally {
+          await read.stop()
+          await on?.stop()
+        }
+      },
+      { expect: [{ status: 417, path: `/api/v1/${resource}/` }] },
+    )
+  }
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused]

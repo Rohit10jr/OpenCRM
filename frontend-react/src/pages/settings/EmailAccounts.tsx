@@ -118,7 +118,9 @@ function EmailAccountList({ onAdd, onEdit }: { onAdd: () => void; onEdit: (accou
               </li>
             ))}
           </ul>
-        ) : accounts.isPending ? null : (
+        ) : accounts.isPending ? null : accounts.isError ? (
+          <ErrorMessage message={refusalMessage(accounts.error, 'Could not read email accounts')} />
+        ) : (
           <SettingsEmptyState
             name="Email Accounts"
             description={canAdd ? 'Add one to get started.' : undefined}

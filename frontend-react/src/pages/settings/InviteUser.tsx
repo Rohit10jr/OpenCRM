@@ -176,6 +176,9 @@ export function InviteUserSettingsPage() {
             </ul>
           </div>
         ) : null}
+        {pending.isError && !pending.data ? (
+          <ErrorMessage message={refusalMessage(pending.error, 'Could not read the pending invitations')} />
+        ) : null}
         <ErrorMessage message={error} />
       </div>
     </SettingsPage>
