@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/primitives'
 import { FieldPicker } from '@/list/FieldPicker'
 import { showRefusal } from '@/permissions/showRefusal'
+import { useRoles } from '@/permissions/useRoles'
 import {
   addableAccounts,
   emailSettingsChanges,
@@ -29,13 +30,14 @@ import { useSaveShortcut } from './useSaveShortcut'
  * switches a step inside the dialog.
  *
  * backend_v2 lists Email Accounts to a System Manager or Administrator only and writes
- * `user_emails` for them only (PE-27): anyone else sees an empty picker.
+ * `user_emails` for them only (PE-27): anyone else sees their rows without Remove and Add Email.
  */
 export function UserEmailSettingsPage() {
   const { user } = useSession()
   const queryClient = useQueryClient()
   const form = useDocForm<UserDoc>('User', user ?? undefined)
   const doc = form.draft
+  const canChangeEmails = useRoles().isAdmin
   const accounts = useDocList<OutgoingAccount>('Email Account', {
     fields: ['name', 'email_id'],
     filters: { enable_outgoing: 1 },
@@ -123,37 +125,41 @@ export function UserEmailSettingsPage() {
                     >
                       <span className="truncate font-medium text-ink-gray-8">{row.email_account}</span>
                       <span className="truncate text-ink-gray-6">{row.email_id}</span>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Remove"
-                        title="Remove"
-                        className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
-                        onClick={() => form.change({ user_emails: withoutAddress(doc.user_emails, row.email_id) })}
-                      >
-                        <X className="size-4" />
-                      </Button>
+                      {canChangeEmails ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Remove"
+                          title="Remove"
+                          className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                          onClick={() => form.change({ user_emails: withoutAddress(doc.user_emails, row.email_id) })}
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      ) : null}
                     </div>
                   ))}
                 </div>
               ) : null}
-              <FieldPicker
-                options={options}
-                emptyText="No results"
-                onSelect={(option) => form.change({ user_emails: withAccount(doc.user_emails, option) })}
-                renderOption={(option) => (
-                  <div className="flex flex-col gap-1 text-ink-gray-9">
-                    <div>{option.label}</div>
-                    <div className="text-sm text-ink-gray-4">{option.email}</div>
-                  </div>
-                )}
-                trigger={
-                  <Button variant="outline" data-testid="add-email">
-                    <Plus className="size-4" />
-                    Add Email
-                  </Button>
-                }
-              />
+              {canChangeEmails ? (
+                <FieldPicker
+                  options={options}
+                  emptyText="No results"
+                  onSelect={(option) => form.change({ user_emails: withAccount(doc.user_emails, option) })}
+                  renderOption={(option) => (
+                    <div className="flex flex-col gap-1 text-ink-gray-9">
+                      <div>{option.label}</div>
+                      <div className="text-sm text-ink-gray-4">{option.email}</div>
+                    </div>
+                  )}
+                  trigger={
+                    <Button variant="outline" data-testid="add-email">
+                      <Plus className="size-4" />
+                      Add Email
+                    </Button>
+                  }
+                />
+              ) : null}
             </div>
           </div>
         </div>

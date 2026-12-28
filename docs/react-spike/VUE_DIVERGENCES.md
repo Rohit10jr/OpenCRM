@@ -1256,7 +1256,8 @@ option lists from the doctype meta, and the toasts are Vue's. What a user notice
 * **No Appearance section on Preferences.** Vue's theme switch (Light, Dark, System) is not built:
   this app has no dark theme (not built; recorded for the owner). **Choosing a language
   stores it and changes no text**: translations are not built (PLAN.md §5).
-* **A send-from row's remove button also shows on keyboard focus**, not only on hover.
+* **A send-from row's remove button also shows on keyboard focus**, not only on hover (entry 90 says who
+  has one).
 * **Defaults' selects are the browser's own.** An empty Currency Precision shows blank where
   Vue's select shows a grey "3" placeholder.
 * **After a signature save the composer reads the signature again** at once; Vue's composer reads
@@ -1890,3 +1891,13 @@ and signing in lands on the default view. React's login page remembers the addre
 the check on loading a page does in both apps, and returns there.
 
 **Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 1.6).
+
+## 90. Send-from addresses are changed by an administrator only, and the page says so
+
+**Where:** `frontend-react/src/pages/settings/EmailSettings.tsx`; Vue: `UserEmailSettings.vue`.
+
+The backend changes a user's send-from rows for an administrator alone and passes over anyone else's
+change. Vue shows everyone Add Email (an empty list for the others) and each row's remove button, says
+"updated", and the row comes back. React shows the others their rows without either control.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 5.3).

@@ -1003,4 +1003,27 @@ async function twoQuickFilters(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks, cameraLeft, twoQuickFilters]
+// ------------------------------------------------------------------ 5.3
+
+/** Who may change `user_emails` is offered it; anyone else sees the rows. */
+async function sendFromRows(t) {
+  const { page, step, shot } = t
+  const route = `/api/v1/users/${encodeURIComponent(t.me)}/`
+  await step(`5.3 a send-from row ${t.isAdmin ? 'has' : 'has no'} Remove, and Add Email is ${t.isAdmin ? '' : 'not '}offered`, async () => {
+    const doc = await t.asAdmin((api) => api.request('GET', route))
+    const answer = { ...doc, user_emails: [{ name: 'zz-review3', idx: 1, email_account: 'ZZ review3', email_id: 'zz-review3@example.com' }] }
+    const read = await intercept(page, `*${route}*`, (request) => (request.method === 'GET' ? { status: 200, body: { message: answer, data: answer } } : null))
+    try {
+      await t.open('/settings/profile/email')
+      const row = '[data-user-email="zz-review3@example.com"]'
+      await page.waitForSelector(row, { timeout: 20000 })
+      const offered = await page.evaluate((r) => [`${r} button[aria-label="Remove"]`, '[data-testid="add-email"]'].map((s) => Boolean(document.querySelector(s))), row)
+      if (offered.some((shown) => shown !== t.isAdmin)) throw new Error(`Remove, Add Email shown: ${offered.join(', ')}`)
+      await shot(page, 'review3-5-3-send-from')
+    } finally {
+      await read.stop()
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks, cameraLeft, twoQuickFilters, sendFromRows]
