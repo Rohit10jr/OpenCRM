@@ -383,7 +383,8 @@ export async function run(ctx) {
     if (isAdmin) {
       await step('Settings → Defaults: a Date Format changed there shows on the deals without a page load', async () => {
         await page.goto(`${BASE}/settings/defaults`, { waitUntil: 'domcontentloaded' })
-        await page.waitForSelector('[data-testid="setting-date_format"] select', { timeout: 15000 })
+        // The select is drawn before its options have been read.
+        await page.waitForSelector('[data-testid="setting-date_format"] select option[value="mm-dd-yyyy"]', { timeout: 15000 })
         await page.evaluate(() => (window.sameLoad = true))
         await page.select('[data-testid="setting-date_format"] select', 'mm-dd-yyyy')
         const reread = waitFor('POST', '/api/v1/boot/')

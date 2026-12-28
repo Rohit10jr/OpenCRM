@@ -16,7 +16,8 @@ export async function run(ctx) {
 
   await step('the app root loads', async () => {
     const response = await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
-    if (!response || !response.ok()) {
+    // 304: the page this browser already holds is current.
+    if (!response || !(response.ok() || response.status() === 304)) {
       throw new Error(`GET / answered ${response ? response.status() : 'nothing'}`)
     }
     await page.waitForFunction(() => document.querySelector('#root')?.childElementCount > 0, {
