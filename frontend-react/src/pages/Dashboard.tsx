@@ -138,7 +138,7 @@ export function DashboardPage() {
 
       <div className="flex items-center gap-4 p-5 pb-2">
         {preset === 'Custom Range' ? (
-          <CustomRange onCommit={commitCustom} />
+          <CustomRange onCommit={commitCustom} onDismiss={() => choosePreset(DEFAULT_PRESET, 30)} />
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -201,8 +201,8 @@ export function DashboardPage() {
   )
 }
 
-/** The custom range (`DateRangePicker`), open as soon as Custom Range is chosen. */
-function CustomRange({ onCommit }: { onCommit: (range: [string, string]) => void }) {
+/** The custom range (`DateRangePicker`), open as soon as Custom Range is chosen; closed without one, the presets return. */
+function CustomRange({ onCommit, onDismiss }: { onCommit: (range: [string, string]) => void; onDismiss: () => void }) {
   return (
     <DateRangePicker
       startOpen
@@ -213,6 +213,7 @@ function CustomRange({ onCommit }: { onCommit: (range: [string, string]) => void
       icon={<Calendar className="h-4 w-4 text-ink-gray-5" />}
       value={['', '']}
       onCommit={(range) => range && onCommit(range)}
+      onDismiss={onDismiss}
     />
   )
 }

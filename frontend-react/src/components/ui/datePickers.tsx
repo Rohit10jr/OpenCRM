@@ -619,12 +619,15 @@ export function DateRangePicker({
   value,
   onCommit,
   startOpen = false,
+  onDismiss,
   ...box
 }: BoxProps & {
   /** The two ends, `''` for one not set. */
   value: readonly [string, string]
   onCommit: (value: [string, string] | null) => void
   startOpen?: boolean
+  /** The calendar closed while no range is set. */
+  onDismiss?: () => void
 }) {
   const settings = useDateSettings()
   const [current, setCurrent] = useState(value)
@@ -633,9 +636,13 @@ export function DateRangePicker({
   const [open, setOpen] = useState(startOpen)
   /** The first end, while the second is still to be clicked. */
   const [start, setStart] = useState('')
+  // A ref: the range picked and the calendar closing come in one event.
+  const isSet = useRef(false)
+  isSet.current = Boolean(current[0])
 
   const commit = (next: [string, string] | null | undefined) => {
     if (next === undefined) return
+    isSet.current = next !== null
     setCurrent(next ?? ['', ''])
     onCommit(next)
   }
@@ -648,7 +655,9 @@ export function DateRangePicker({
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (!next) setStart('')
+        if (next) return
+        setStart('')
+        if (!isSet.current) onDismiss?.()
       }}
     >
       {({ close, focusKey }) => {

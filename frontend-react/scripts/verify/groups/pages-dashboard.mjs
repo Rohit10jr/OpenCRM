@@ -11,7 +11,7 @@
  *
  * Then: the sidebar's entry opens the dashboard with every item's title and every number as
  * the payload says; Last 7 Days and a custom range send their dates and the numbers follow;
- * Refresh with Custom Range chosen and not set sends no dates, as Vue's reload; a
+ * Custom Range closed without a range goes back to Last 30 Days; a
  * manager picks the Sales User in the user filter and the numbers follow, while a Sales User
  * has no filter and the backend gives their own figures whatever `user` asks; Administrator
  * changes the stored layout through the API, and Edit → Reset to Default puts the default back,
@@ -245,22 +245,23 @@ export async function run(ctx) {
       await fullShot('dashboard-date-range')
     })
 
-    await step("Custom Range chosen and not set, then Refresh: the read sends no dates, as Vue's reload with the period cleared, and the numbers follow", async () => {
+    await step('Custom Range closed without a range: the presets are back, on Last 30 Days, and the numbers follow (VUE_DIVERGENCES 91)', async () => {
       await page.click('[data-testid="dashboard-period"]')
       await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
       await clickMenuItem(page, 'Custom Range')
       await page.waitForSelector('[data-testid="dashboard-custom-range-panel"]', { visible: true, timeout: 5000 })
       await page.keyboard.press('Escape')
-      await page.waitForFunction(() => !document.querySelector('[data-testid="dashboard-custom-range-panel"]'), { timeout: 5000 })
+      await page.waitForFunction(() => document.querySelector('[data-testid="dashboard-period"]')?.textContent.includes('Last 30 Days'), { timeout: 5000 })
+      await matchPayload(last30)
       requests.length = 0
       await page.click('[data-testid="dashboard-refresh"]')
       const deadline = Date.now() + 10000
       while (!requests.some((r) => r.method === 'GET' && /\/api\/v1\/dashboard\/(\?|$)/.test(r.path)) && Date.now() < deadline) await sleep(50)
-      expectRead({})
-      const payload = await matchPayload({})
-      console.log(`        no dates sent: total leads ${totalLeads(payload)} (the backend's current month)`)
+      expectRead(last30)
       // The custom range again, for the steps that follow.
-      await page.click('[data-testid="dashboard-custom-range"]')
+      await page.click('[data-testid="dashboard-period"]')
+      await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
+      await clickMenuItem(page, 'Custom Range')
       await page.waitForSelector('[data-testid="dashboard-custom-range-panel"]', { visible: true, timeout: 5000 })
       await typeRange()
       await page.waitForSelector('[data-testid="dashboard-period"]', { visible: true, timeout: 5000 })

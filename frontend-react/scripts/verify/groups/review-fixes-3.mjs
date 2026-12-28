@@ -826,4 +826,19 @@ async function treeAfterUserRemoved(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved]
+/** Closed without a range, the custom range gives way to the presets. */
+async function customRangeDismissed(t) {
+  const { page, step, shot } = t
+  await step('6.7 Custom Range closed without a range: the presets are back, on Last 30 Days', async () => {
+    await t.open('/dashboard')
+    await page.waitForSelector('[data-testid="dashboard-period"]', { visible: true, timeout: 20000 })
+    await page.click('[data-testid="dashboard-period"]')
+    await t.clickText('[role="menuitem"]', 'Custom Range')
+    await page.waitForSelector('[data-testid="dashboard-custom-range-panel"]', { visible: true, timeout: 5000 })
+    await page.keyboard.press('Escape')
+    await t.see('Last 30 Days', '[data-testid="dashboard-period"]')
+    await shot(page, 'review3-6-7-presets')
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRangeDismissed]

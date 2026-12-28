@@ -1869,3 +1869,12 @@ only after a success. While a hierarchy removal runs neither of its two buttons 
 the other one can. A user removed on Users is also gone from Sales Hierarchy when it is next opened.
 
 **Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 5.2, 5.4, 5.5).
+
+## 91. The dashboard's Custom Range closed without a range goes back to the presets
+
+**Where:** `frontend-react/src/pages/Dashboard.tsx`, `components/ui/datePickers.tsx`; Vue: `Dashboard.vue`.
+
+Vue goes back to Last 30 Days when a range is cleared, but closing the calendar with none chosen leaves
+the empty range box, with no way to the presets but a reload. React goes back to Last 30 Days there too.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 6.7).
