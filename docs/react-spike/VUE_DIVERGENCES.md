@@ -1685,7 +1685,8 @@ a day from a month calendar. What a user notices:
   fields, where Vue prints the stored value.
 * **Typed dates** are read in the system's order of day, month and year, with `-`, `/` or `.`
   between, as `YYYY-MM-DD`, or with the month's name. Anything else puts the old value back.
-  frappe-ui hands what it cannot read to the browser, which guesses.
+  frappe-ui hands what it cannot read to the browser, which guesses. A time such as `10.5` or `12345`,
+  which could mean two things, is not taken either.
 * **Typed text is kept when the focus moves into the calendar**, as well as on Enter and on leaving.
 * **Opening a box and leaving it changes nothing**: seconds that the format hides stay stored, and
   so does the second of two equal hours when the clocks go back. A time typed in that repeated hour

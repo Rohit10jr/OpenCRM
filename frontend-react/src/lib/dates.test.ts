@@ -177,7 +177,7 @@ describe('what is typed', () => {
     expect(parseTime(text)).toEqual({ hour, minute, second })
   })
 
-  it.each(['25:00', '10:60', '13 pm', '0 am', 'noon', ''])('not the time %j', (text) => {
+  it.each(['25:00', '10:60', '13 pm', '0 am', 'noon', '', '10.5', '12345'])('not the time %j', (text) => {
     expect(parseTime(text)).toBeNull()
   })
 

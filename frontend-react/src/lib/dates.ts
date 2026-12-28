@@ -300,8 +300,9 @@ export function parseDate(text: string, settings: Pick<DateSettings, 'dateFormat
 
 /** A typed time, as frappe-ui's TimePicker reads it: `15:00`, `1500`, `930`, `3pm`, `3.30 pm`. */
 export function parseTime(text: string): Clock | null {
-  const match = /^(\d{1,2})(?:[:.]?(\d{2}))?(?:[:.]?(\d{2}))?(?:\.\d+)?\s*(am|pm|a|p)?\.?$/i.exec(text.trim())
-  if (!match) return null
+  const match = /^(\d{1,2})(?:[:.]?(\d{2})(?:[:.]?(\d{2})(?:\.\d+)?)?)?\s*(am|pm|a|p)?\.?$/i.exec(text.trim())
+  // Five figures in a row do not say where the hour ends.
+  if (!match || /^\d{5}(?!\d)/.test(text.trim())) return null
   let hour = Number(match[1])
   const minute = Number(match[2] ?? 0)
   const second = Number(match[3] ?? 0)
