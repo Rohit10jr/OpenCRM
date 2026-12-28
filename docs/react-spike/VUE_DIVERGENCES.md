@@ -1811,16 +1811,19 @@ send. A task without a title is not something to send, as before.
 
 **Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 6.1).
 
-## 85. A note card and a getting-started step are reached from the keyboard
+## 85. Rows, cards and the assignees box work from the keyboard
 
-**Where:** `frontend-react/src/pages/Notes.tsx`, `onboarding/OnboardingPanel.tsx`; Vue: `pages/Notes.vue`,
-frappe-ui's `OnboardingSteps.vue`.
+**Where:** `frontend-react/src/pages/Notes.tsx`, `onboarding/OnboardingPanel.tsx`, `record/AssignTo.tsx`,
+`PrimaryDropdown.tsx`, `TaskArea.tsx`, `NoteArea.tsx`, `CallsTab.tsx`, `Attachments.tsx`; Vue: `pages/Notes.vue`,
+frappe-ui's `OnboardingSteps.vue`, `AssignTo.vue`, `PrimaryDropdownItem.vue`, `components/Activities/*`.
 
 In Vue both open on a click only. In React Tab reaches each card on the Notes page and each step still
 to do, and Enter or Space opens it. A step's Skip and Reset show when Tab reaches them, not only under
-the pointer.
+the pointer. The assignees box opens its search the same way, and so do a task, a note, a file and a call
+in the activity tabs, which in Vue also open on a click only. A key pressed on a button inside a row
+presses that button and leaves the row alone.
 
-**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 6.3).
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 2.6, 3.4, 6.3).
 
 ## 86. A message, a view and a settings page are sent once
 
@@ -1873,15 +1876,6 @@ the other one can. A user removed on Users is also gone from Sales Hierarchy whe
 
 **Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 5.2, 5.4, 5.5).
 
-## 91. The dashboard's Custom Range closed without a range goes back to the presets
-
-**Where:** `frontend-react/src/pages/Dashboard.tsx`, `components/ui/datePickers.tsx`; Vue: `Dashboard.vue`.
-
-Vue goes back to Last 30 Days when a range is cleared, but closing the calendar with none chosen leaves
-the empty range box, with no way to the presets but a reload. React goes back to Last 30 Days there too.
-
-**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 6.7).
-
 ## 89. After a session ends, signing in returns to the page
 
 **Where:** `frontend-react/src/api/client.ts`, `auth/loginRedirect.ts`; Vue: `frontend/src/auth/tokens.js`.
@@ -1901,3 +1895,27 @@ change. Vue shows everyone Add Email (an empty list for the others) and each row
 "updated", and the row comes back. React shows the others their rows without either control.
 
 **Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 5.3).
+
+## 91. The dashboard's Custom Range closed without a range goes back to the presets
+
+**Where:** `frontend-react/src/pages/Dashboard.tsx`, `components/ui/datePickers.tsx`; Vue: `Dashboard.vue`.
+
+Vue goes back to Last 30 Days when a range is cleared, but closing the calendar with none chosen leaves
+the empty range box, with no way to the presets but a reload. React goes back to Last 30 Days there too.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 6.7).
+
+## 92. Three small differences left as they are
+
+**Where:** `frontend-react/src/record/dependsOn.ts`, `record/RecordScreen.tsx`, `list/cellValues.ts`; Vue:
+`utils/expressions.js` (`evaluateDependsOnValue`), `composables/useActiveTabManager.js`, `ViewControls.vue`.
+
+* **An expression React does not read** (entry 31) counts as true for "mandatory" and "read only" as well
+  as for "shown". A layout with a longer expression there would ask for a field, or lock it, where Vue
+  works the expression out. No stock layout has one.
+* **A link to the tab the record was opened on** may not go back to that tab once another was clicked, for
+  the same record without leaving it.
+* **A click on a cell whose text is "Yes" or "No"** filters by the tick a Check field would hold; Vue
+  sends the text. No shipped field holds such text.
+
+**Us:** *Diverge, small* (left as they are; docs/react/REVIEW_2.md, 2.9, 2.10, 4.7).
