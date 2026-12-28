@@ -62,7 +62,7 @@ owner in conversation.
 | 3.6 | low | `CommentBox.tsx:174`, `EmailComposer.tsx:361` | Send is enabled during an upload: the message goes without the file, which can then attach to the next one | C | Disable Send while uploading. **Fixed in react/review-fixes-3** |
 | 3.7 | low | `WhatsAppBox.tsx:65` | Text typed during a WhatsApp upload is neither sent nor kept | C | Disable the box while sending. **Fixed in react/review-fixes-3** |
 | 3.8 | low | `CallsTab.tsx:147` | Listen with a slow or refused answer shows "Hide Recording" and nothing else | C | The modal's fallback text. **Fixed in react/review-fixes-3** |
-| 3.9 | low | `AttachmentItem.tsx:57` | The text preview shows the body of a 403 or 404 as the file's content | C | Check `response.ok` |
+| 3.9 | low | `AttachmentItem.tsx:57` | The text preview shows the body of a 403 or 404 as the file's content | C | Check `response.ok`. **Fixed in react/review-fixes-3** |
 | 3.10 | low | `ActivityTimeline.tsx:272`, `:169`, `:389` | Duplicate React keys in folded changes (as Vue); duplicate element ids for a comment | C | Add the index; one id |
 | 3.11 | low | `EmailComposer.tsx:156`, `CommentBox.tsx:73` | Reopening the box and sending again while the first send is in flight sends twice. As Vue | C | Clear or disable on send. **Fixed in react/review-fixes-3** |
 | 3.12 | low | `EmailComposer.tsx:298` | A picture pasted into an email is a private file; an outside recipient gets a broken image. As Vue; backend side | C | Owner / backend |

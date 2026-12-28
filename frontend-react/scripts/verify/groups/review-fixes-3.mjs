@@ -681,4 +681,31 @@ async function recordingStates(t) {
   )
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates]
+// ------------------------------------------------------------------ 3.9
+
+/** A text attachment that cannot be read says so; the answer's body is not the file. */
+async function textPreview(t) {
+  const { page, step, shot } = t
+  await step(
+    '3.9 a text attachment the server does not give says so, instead of showing the answer as the file',
+    async () => {
+      await t.asAdmin((api) => api.request('POST', `/api/v1/leads/${t.lead}/comments/`, { content: '<p>with a file</p>', attachments: [t.attachment] }))
+      const read = await intercept(page, `*${t.attachmentUrl}*`, () => ({ status: 404, body: { answer: 'not the file' } }))
+      try {
+        await t.openLead('comments')
+        await t.clickText('[data-testid="comment"] [data-testid="attachment-item"] button', 'zz-verify-att-review3')
+        await page.waitForSelector('[role="dialog"]', { visible: true, timeout: 5000 })
+        await until('the file read', () => read.seen.length)
+        await sleep(500)
+        const text = await page.$eval('[role="dialog"]', (el) => el.innerText)
+        if (text.includes('not the file') || !text.includes('The file could not be opened')) throw new Error(`the dialog reads ${JSON.stringify(text)}`)
+        await shot(page, 'review3-3-9-text')
+      } finally {
+        await read.stop()
+      }
+    },
+    { expect: [{ status: 404, path: t.attachmentUrl }] },
+  )
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview]

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   attachmentIcon,
   captureFileName,
@@ -7,6 +7,7 @@ import {
   isImage,
   maxFilesWarning,
   previewUrl,
+  readTextFile,
   restrictionWarnings,
   safeFileUrl,
   uploaderIcon,
@@ -107,5 +108,22 @@ describe('the upload dialog', () => {
 
   it('names a camera picture by the time it was taken', () => {
     expect(captureFileName(new Date('2026-12-04T03:35:07Z'), { dateFormat: 'DD/MM/YYYY', timeFormat: 'HH:mm', zone: 'Asia/Kolkata', systemZone: 'UTC' })).toBe('capture_2026_12_04_09_05_07.png')
+  })
+})
+
+describe('readTextFile', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const answer = (response: Promise<Response>) => vi.stubGlobal('fetch', () => response)
+
+  it("is the file's text", async () => {
+    answer(Promise.resolve(new Response('words')))
+    expect(await readTextFile('/private/files/a.txt')).toBe('words')
+  })
+
+  it('is an error, and never the text of a refusal, when the file is not given', async () => {
+    answer(Promise.resolve(new Response('{"exc_type":"PermissionError"}', { status: 403 })))
+    await expect(readTextFile('/private/files/a.txt')).rejects.toThrow('403')
+    answer(Promise.reject(new TypeError('Failed to fetch')))
+    await expect(readTextFile('/private/files/a.txt')).rejects.toThrow('Failed to fetch')
   })
 })

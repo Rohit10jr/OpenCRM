@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { File, FileImage, FileSpreadsheet, FileText, FileType } from 'lucide-react'
+import { ErrorMessage } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
-import { safeFileUrl } from './attachments'
+import { readTextFile, safeFileUrl } from './attachments'
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i
 const SPREADSHEET = /\.(xlsx?|ods|numbers)$/i
@@ -37,6 +38,7 @@ export function AttachmentItem({
   const showable = Boolean(url) && (kind === 'text' || kind === 'image')
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
+  const [failed, setFailed] = useState(false)
 
   const body = (
     <span className="inline-flex h-7 items-center gap-1.5 rounded border border-outline-gray-2 bg-surface-white px-2 text-base text-ink-gray-8 hover:bg-surface-gray-2">
@@ -54,9 +56,11 @@ export function AttachmentItem({
           onClick={() => {
             if (!showable || !url) return
             if (kind === 'text') {
-              void fetch(url)
-                .then((response) => response.text())
-                .then(setText)
+              setFailed(false)
+              readTextFile(url).then(setText, () => {
+                setText('')
+                setFailed(true)
+              })
             }
             setOpen(true)
           }}
@@ -66,7 +70,9 @@ export function AttachmentItem({
         {showable ? (
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent title={label} className="max-w-4xl">
-              {kind === 'text' ? (
+              {failed ? (
+                <ErrorMessage message="The file could not be opened" />
+              ) : kind === 'text' ? (
                 <div className="max-h-[70vh] overflow-auto whitespace-pre-wrap text-sm text-ink-gray-8">{text}</div>
               ) : (
                 <img src={url} alt={label} className="m-auto max-h-[70vh] rounded border" />
