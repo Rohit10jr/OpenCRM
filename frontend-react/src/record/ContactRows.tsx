@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { call, errorMessage } from '@/api/client'
 import { CONTACT_ROWS, contactRowError, contactRowOptions, type ContactRowKind } from './contactFields'
 import { PrimaryDropdown } from './PrimaryDropdown'
+import { refreshLists } from './recordCache'
 import type { PanelField } from './types'
 
 /** Vue's `frappe.client.set_value` and `frappe.client.delete` on a `Contact Email` or `Contact Phone` row. */
@@ -31,8 +33,11 @@ export function ContactRows({
 }) {
   const spec = CONTACT_ROWS[kind]
   const rowRoutes = ROW_ROUTES[kind]
+  const queryClient = useQueryClient()
 
   async function reloadWithToast(message: string) {
+    // The contacts list shows the primary email and phone.
+    refreshLists(queryClient, 'Contact')
     await reload()
     toast.success(message)
   }

@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Contact as ContactIcon, Handshake, type LucideIcon } from 'lucide-react'
 import { callGet } from '@/api/client'
 import { useDocList } from '@/api/hooks'
+import { keys } from '@/api/queryKeys'
 import type { DocRow, ListColumn } from '@/api/types'
 import { contactNameCell, Cell, organizationCell, userCell, type CellOverride } from '@/list/Cell'
 import { trackWidth } from '@/list/columnWidths'
@@ -49,7 +50,7 @@ const CONTACT_FIELDS = ['name', 'full_name', 'image', 'email_id', 'mobile_no', '
 /** `Contact.vue`'s tabs: the contact's deals. */
 export function ContactLists({ contactId }: { contactId: string }) {
   const deals = useQuery({
-    queryKey: ['contact-deals', contactId],
+    queryKey: keys.contactDeals.of(contactId),
     queryFn: () => callGet<DocRow[]>('crm.api.contact.get_linked_deals', { contact: contactId }),
     retry: false,
   })

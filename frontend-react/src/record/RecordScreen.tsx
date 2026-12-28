@@ -24,7 +24,6 @@ type ActivityModal = { kind: 'task' | 'note' | 'call'; name?: string | null } | 
 import { toast } from 'sonner'
 import { call, callGet } from '@/api/client'
 import { useDoc } from '@/api/hooks'
-import { keys } from '@/api/queryKeys'
 import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 import {
@@ -62,6 +61,7 @@ import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
 import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
+import { forgetRecord, refreshAfterOrganizationRename, refreshLists } from './recordCache'
 import { imageFileError, loadFailure, safeWebsiteUrl, tabEntries } from './recordState'
 import { useMakeCall } from '@/telephony/callContext'
 import { SidePanel, type LinkActions } from './SidePanel'
@@ -204,6 +204,18 @@ export function RecordScreen({
 
   const doc = record.doc
 
+  /**
+   * The name of a record this screen has just deleted or renamed away: what was read under it is
+   * forgotten once the screen has left it (sooner, the screen would ask for it again).
+   */
+  const nameGone = useRef<string>()
+  useEffect(
+    () => () => {
+      if (nameGone.current === name) setTimeout(() => forgetRecord(queryClient, doctype, name))
+    },
+    [queryClient, doctype, name],
+  )
+
   /** `afterDoctype`: the timeline reloaded, and the tab of what was saved shown (`redirect`). */
   const afterActivity = (kind: 'task' | 'note' | 'call') => {
     reloadTimeline()
@@ -257,7 +269,8 @@ export function RecordScreen({
       const newName = String(value ?? '')
       void call<string>('frappe.client.rename_doc', { doctype, old_name: name, new_name: newName })
         .then(() => {
-          void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
+          refreshAfterOrganizationRename(queryClient, name)
+          nameGone.current = name
           void navigate({ to: '/organizations/$organizationId', params: { organizationId: newName } })
         })
         .catch((error) => showRefusal(error))
@@ -575,6 +588,8 @@ export function RecordScreen({
           onOpenChange={setShowDelete}
           onDeleted={() => {
             setShowDelete(false)
+            refreshLists(queryClient, doctype)
+            nameGone.current = name
             void navigate({ to: backTo })
           }}
         />

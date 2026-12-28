@@ -751,4 +751,126 @@ async function callPanelSave(t) {
   )
 }
 
-const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges, renameThenRefused, callPanelSave]
+// ------------------------------------------------------------------ 2.2
+
+/** Lists read a moment ago, opened again after a record was deleted, renamed or changed on its screen. */
+async function staleLists(t) {
+  const { page, BASE, step, shot, tag } = t
+  const listOf = (route, field) => `${route}?filters=${q([{ fieldname: field, operator: 'like', value: `%${tag}%` }])}`
+  const LEADS = listOf('/leads/view/list', 'lead_name')
+  const DEALS = listOf('/deals/view/list', 'organization')
+  const CONTACTS = listOf('/contacts/view/list', 'full_name')
+  /** Opened inside the app: the page is not loaded again, so what was read stays read. */
+  const go = (path) => page.evaluate((to) => window.history.pushState({}, '', to), path)
+  const listText = () => page.$eval('[data-testid="list-body"]', (el) => el.innerText).catch(() => '')
+  /** The list on screen has (or has not) `text`; a stale one is given the time to be read again. */
+  const lists = async (text, wanted) => {
+    await page.waitForSelector('[data-testid="list-body"]', { timeout: 15000 })
+    await until(`the list ${wanted ? 'showing' : 'without'} "${text}"`, async () => {
+      const shown = await listText()
+      return shown && !shown.includes('Loading') && shown.includes(text) === wanted
+    }, 8000)
+  }
+  const toast = (text) =>
+    page.waitForFunction((wanted) => [...document.querySelectorAll('[data-sonner-toast]')].some((el) => el.innerText.includes(wanted)), { timeout: 10000 }, text)
+  const r = {}
+  await step('2.2 set up: a lead, a deal of an organization, a contact with two emails (API)', () =>
+    t.asAdmin(async (api) => {
+      r.gone = (await api.request('POST', '/api/v1/leads/', { first_name: `${tag} gone`, status: 'New', lead_owner: t.me })).name
+      r.org = await t.organization(api, 'org before')
+      r.deal = (await api.request('POST', '/api/v1/deals/', { status: 'Qualification', deal_owner: t.me, organization: r.org })).name
+      r.first = `zz-review2-${t.user.key}-first@example.com`
+      r.second = `zz-review2-${t.user.key}-second@example.com`
+      r.contact = (
+        await api.request('POST', '/api/v1/contacts/', {
+          first_name: `${tag} person`,
+          email_ids: [{ email_id: r.first, is_primary: 1 }, { email_id: r.second, is_primary: 0 }],
+        })
+      ).name
+    }))
+  if (!r.contact) return
+
+  const goneRoutes = ['', 'permissions/'].map((end) => ({ status: 404, path: `/api/v1/leads/${r.gone}/${end}` }))
+  await step(
+    '2.2 a lead deleted from its screen is gone from the list read before, and its address no longer opens it',
+    async () => {
+      await page.goto(`${BASE}${LEADS}`, { waitUntil: 'domcontentloaded' })
+      await lists(`${tag} gone`, true)
+      await go(`/leads/${r.gone}`)
+      await page.waitForSelector('[data-testid="delete-record"]', { visible: true, timeout: 15000 })
+      await page.click('[data-testid="delete-record"]')
+      const dialog = '[data-testid="delete-dialog"]'
+      await page.waitForFunction((sel) => /Are you sure you want to delete|Delete All/.test(document.querySelector(sel)?.innerText ?? ''), { timeout: 10000 }, dialog)
+      if ((await page.$eval(dialog, (el) => el.innerText)).includes('Delete All')) {
+        await t.clickText(`${dialog} button`, 'Delete All')
+        await t.clickText(`${dialog} button`, 'Delete Linked Item')
+        await page.waitForFunction((sel) => document.querySelector(sel)?.innerText.includes('Are you sure you want to delete CRM Lead'), { timeout: 10000 }, dialog)
+      }
+      const asked = []
+      const onRequest = (request) => new URL(request.url()).pathname.startsWith(`/api/v1/leads/${r.gone}/`) && request.method() === 'GET' && asked.push(request.url())
+      page.on('request', onRequest)
+      const confirm = (sel) => [...document.querySelectorAll(`${sel} button`)].find((b) => b.innerText.trim() === 'Delete' && !b.disabled)
+      await page.waitForFunction(confirm, { timeout: 10000 }, dialog)
+      await page.evaluate(`(${confirm})(${JSON.stringify(dialog)}).click()`)
+      await page.waitForFunction(() => location.pathname.startsWith('/leads/view'), { timeout: 10000 })
+      await go(LEADS)
+      await lists(`${tag} gone`, false)
+      page.off('request', onRequest)
+      if (asked.length) throw new Error('the deleted lead was asked for again')
+      await shot(page, 'review2-2-2-list-after-delete')
+      await go(`/leads/${r.gone}`)
+      await page.waitForFunction(() => document.body.innerText.includes('Document not found'), { timeout: 10000 })
+    },
+    { expect: goneRoutes },
+  )
+
+  await step('2.2 an organization renamed on its screen has its new name in the deals list and on the deal', async () => {
+    const renamed = `${tag} org after`
+    await page.goto(`${BASE}${DEALS}`, { waitUntil: 'domcontentloaded' })
+    await lists(r.org, true)
+    await go(`/deals/${r.deal}`)
+    const shown = (name) => page.waitForFunction((want) => document.querySelector('[data-testid="record-aside"]')?.innerText.includes(want), { timeout: 8000 }, name)
+    await shown(r.org)
+    await go(`/organizations/${encodeURIComponent(r.org)}`)
+    await t.fill('[data-field="organization_name"] input', renamed)
+    await page.keyboard.press('Enter')
+    await page.waitForFunction((org) => decodeURIComponent(location.pathname) === `/organizations/${org}`, { timeout: 10000 }, renamed)
+    await go(DEALS)
+    await lists(renamed, true)
+    await lists(r.org, false)
+    await shot(page, 'review2-2-2-list-after-rename')
+    await go(`/deals/${r.deal}`)
+    await shown(renamed)
+  })
+
+  await step('2.2 a contact added to a deal has the deal on its own screen', async () => {
+    await page.goto(`${BASE}/contacts/${encodeURIComponent(r.contact)}`, { waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => document.querySelector('[data-testid="tab-count-deals"]')?.innerText.trim() === '0', { timeout: 15000 })
+    await go(`/deals/${r.deal}`)
+    await page.waitForSelector('[data-testid="add-deal-contact"]', { visible: true, timeout: 15000 })
+    await page.click('[data-testid="add-deal-contact"]')
+    await page.waitForSelector('[data-radix-popper-content-wrapper] input', { timeout: 5000 })
+    await page.type('[data-radix-popper-content-wrapper] input', `${tag} person`)
+    await t.clickText('[data-radix-popper-content-wrapper] li button', `${tag} person`)
+    await toast('Contact Added')
+    await go(`/contacts/${encodeURIComponent(r.contact)}`)
+    await page.waitForFunction(() => document.querySelector('[data-testid="tab-count-deals"]')?.innerText.trim() === '1', { timeout: 8000 })
+  })
+
+  await step('2.2 another primary email chosen on a contact is in the contacts list', async () => {
+    await page.goto(`${BASE}${CONTACTS}`, { waitUntil: 'domcontentloaded' })
+    await lists(r.first, true)
+    await go(`/contacts/${encodeURIComponent(r.contact)}`)
+    await page.waitForSelector('[data-testid="contact-email"]', { visible: true, timeout: 15000 })
+    await page.click('[data-testid="contact-email"]')
+    const option = `[data-testid="contact-email-list"] [data-value="${r.second}"] [role="button"]`
+    await page.waitForSelector(option, { timeout: 10000 })
+    await page.click(option)
+    await page.waitForFunction((want) => document.querySelector('[data-testid="contact-email"]')?.innerText.includes(want), { timeout: 10000 }, r.second)
+    await page.keyboard.press('Escape')
+    await go(CONTACTS)
+    await lists(r.second, true)
+  })
+}
+
+const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges, renameThenRefused, callPanelSave, staleLists]

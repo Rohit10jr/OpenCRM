@@ -25,6 +25,8 @@ export const keys = {
     all: ['doc'] as const,
     one: (doctype: string, name: string) => ['doc', doctype, name] as const,
     list: (doctype: string, params: unknown) => ['doc', doctype, 'list', params] as const,
+    /** Every filtered list of one doctype. */
+    lists: (doctype: string) => ['doc', doctype, 'list'] as const,
   },
 
   /** What one lead or deal screen reads besides the document. */
@@ -34,6 +36,14 @@ export const keys = {
     assignees: (doctype: string, name: string) => ['assignees', doctype, name] as const,
     whatsapp: (doctype: string, name: string) => ['whatsapp', doctype, name] as const,
   },
+
+  /** The deals a contact is on (`RecordLists.tsx`). */
+  contactDeals: {
+    all: ['contact-deals'] as const,
+    of: (contact: string) => ['contact-deals', contact] as const,
+  },
+  /** Every organization's name and logo (`useLookups.ts`). */
+  organizations: ['organizations', 'directory'] as const,
 
   /** One record's `<resource>/<name>/permissions/` answer (`useRecordPermissions`). */
   permissions: (doctype: string, name: string) => ['permissions', doctype, name] as const,
