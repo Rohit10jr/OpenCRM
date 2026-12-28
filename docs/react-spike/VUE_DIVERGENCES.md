@@ -1804,3 +1804,14 @@ remembers it for each, and compares with what was sent: Update stays while eithe
 send. A task without a title is not something to send, as before.
 
 **Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 6.1).
+
+## 85. A note card and a getting-started step are reached from the keyboard
+
+**Where:** `frontend-react/src/pages/Notes.tsx`, `onboarding/OnboardingPanel.tsx`; Vue: `pages/Notes.vue`,
+frappe-ui's `OnboardingSteps.vue`.
+
+In Vue both open on a click only. In React Tab reaches each card on the Notes page and each step still
+to do, and Enter or Space opens it. A step's Skip and Reset show when Tab reaches them, not only under
+the pointer.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 6.3).

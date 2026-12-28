@@ -208,16 +208,20 @@ function StepRow({
 }) {
   const Icon = STEP_ICONS[step.name]
   const locked = Boolean(prerequisite(step, steps))
+  // A button, so the keyboard reaches the step; its click is the row's. A locked one says why.
   const label = (
-    <div
+    <button
+      type="button"
+      disabled={step.completed}
+      aria-disabled={locked || undefined}
       className={cn(
-        'flex items-center gap-2',
+        'flex cursor-pointer items-center gap-2 text-left',
         step.completed ? 'text-ink-gray-5' : locked ? 'text-ink-gray-4' : 'text-ink-gray-8',
       )}
     >
       <Icon className="h-4 w-4" />
       <span className={cn('text-base', step.completed && 'line-through')}>{step.title}</span>
-    </div>
+    </button>
   )
   return (
     <li
@@ -244,7 +248,7 @@ function StepButton({ label, onClick }: { label: string; onClick: () => void }) 
   return (
     <button
       type="button"
-      className="hidden h-4 items-center rounded bg-surface-gray-2 px-1.5 text-xs text-ink-gray-6 hover:bg-surface-gray-3 group-hover:flex"
+      className="flex h-4 items-center rounded bg-surface-gray-2 px-1.5 text-xs text-ink-gray-6 opacity-0 pointer-events-none hover:bg-surface-gray-3 focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
       onClick={(event) => {
         event.stopPropagation()
         onClick()

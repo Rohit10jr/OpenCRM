@@ -311,6 +311,33 @@ export async function run(ctx) {
       await waitRow('create_first_task', true)
     })
 
+    await step('the panel by keyboard: Tab from a step reaches its Skip, which Enter presses; Enter on a step opens it', async () => {
+      const row = `${panel} li[data-step="create_first_note"]`
+      const focused = () => page.evaluate((r) => (document.activeElement?.closest(r) ? document.activeElement.innerText.trim() : null), row)
+      await page.waitForSelector(row, { timeout: 5000 })
+      await page.focus(`${row} button`)
+      await page.keyboard.press('Tab')
+      if ((await focused()) !== 'Skip') throw new Error(`Tab went to ${await focused()}`)
+      await sleep(300)
+      const opacity = await page.evaluate(() => getComputedStyle(document.activeElement).opacity)
+      if (opacity !== '1') throw new Error(`Skip has the focus and is drawn at ${opacity}`)
+      await shot(page, 'review3-6-3-step')
+      await page.keyboard.press('Enter')
+      await waitStored('create_first_note', true)
+      await waitRow('create_first_note', true)
+      await page.focus(`${row} button:not([disabled])`)
+      if ((await focused()) !== 'Reset') throw new Error('a completed step has no Reset to reach')
+      await page.keyboard.press('Enter')
+      await waitStored('create_first_note', false)
+      await waitRow('create_first_note', false)
+      await page.focus(`${row} button`)
+      await page.keyboard.press('Enter')
+      await page.waitForFunction((p) => document.querySelector(p)?.dataset.minimized === 'true', { timeout: 10000 }, panel)
+      await page.goto(`${BASE}/tasks/view/list`, { waitUntil: 'domcontentloaded' })
+      await waitPanel()
+      await page.waitForSelector(row, { timeout: 10000 })
+    })
+
     await step('Skip ticks a step without doing it (screen and API)', async () => {
       await stepButton('create_first_note', 'Skip')
       await waitStored('create_first_note', true)

@@ -330,4 +330,17 @@ async function activityKeys(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys]
+// ------------------------------------------------------------------ 6.3
+
+/** A card on the Notes page is reached and opened from the keyboard. */
+async function noteCard(t) {
+  const { page, step, shot } = t
+  await step('6.3 a note card on the Notes page takes the focus, and Enter opens it', async () => {
+    await t.open('/notes/view')
+    await t.press(`[data-testid="note-cards"] [data-note="${t.note}"]`)
+    await page.waitForSelector('[role="dialog"]', { visible: true, timeout: 5000 })
+    await shot(page, 'review3-6-3-note')
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard]
