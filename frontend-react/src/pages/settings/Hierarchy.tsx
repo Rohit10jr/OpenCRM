@@ -47,6 +47,8 @@ import type { CrmSettingsDoc } from './crmSettings'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
 import {
+  DOCTYPE,
+  NODES_KEY,
   buildTree,
   candidates as candidatesFor,
   canDrop,
@@ -66,9 +68,7 @@ import {
   type TreeNode,
 } from './hierarchy'
 
-const DOCTYPE = 'CRM Sales Hierarchy'
 const SETTINGS = 'FCRM Settings'
-const NODES_KEY = ['doc', DOCTYPE, 'tree'] as const
 /** What a drag carries, so a drop reads the node from the drag itself (the kanban's rule). */
 const DRAG_TYPE = 'application/x-crm-hierarchy-node'
 

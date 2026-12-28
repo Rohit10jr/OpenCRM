@@ -31,6 +31,7 @@ import { useSessionUser } from '@/components/layout/useShellData'
 import { useUsers } from '@/list/useLookups'
 import { cn } from '@/lib/utils'
 import { showRefusal } from '@/permissions/showRefusal'
+import { NODES_KEY } from './hierarchy'
 import { AddExistingUserModal } from './AddExistingUserModal'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
@@ -95,6 +96,8 @@ export function UsersSettingsPage() {
     onSuccess: (_, user) => {
       toast.success(`User ${user.full_name} has been removed`)
       void reload()
+      // The backend removes the user's place in the sales hierarchy with the roles.
+      void queryClient.invalidateQueries({ queryKey: NODES_KEY })
     },
     onError: (error) => showRefusal(error, 'Something went wrong'),
   })

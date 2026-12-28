@@ -5,6 +5,9 @@
  */
 import type { DirectoryUser } from './people'
 
+export const DOCTYPE = 'CRM Sales Hierarchy'
+export const NODES_KEY = ['doc', DOCTYPE, 'tree'] as const
+
 /** A `CRM Sales Hierarchy` row, with the fields Vue reads. */
 export type HierarchyRow = {
   name: string

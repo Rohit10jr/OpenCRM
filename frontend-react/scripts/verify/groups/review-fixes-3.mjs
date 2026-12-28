@@ -792,4 +792,38 @@ async function hierarchyRemoval(t) {
   )
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval]
+/** A user removed from the CRM leaves the hierarchy with it: the tree read before is read again. */
+async function treeAfterUserRemoved(t) {
+  const { page, step } = t
+  if (!t.isAdmin) return
+  await step('5.5 a user removed on the Users page is asked for again on the Sales Hierarchy page', async () => {
+    const on = await hierarchyOn(t)
+    const nodes = await hierarchyRows(page, () => null)
+    const removal = await intercept(page, '*/api/v1/users/*/remove-crm-roles/*', () => ({ status: 200, body: { message: null } }))
+    const go = (to) => page.evaluate((target) => window.history.pushState({}, '', target), to)
+    try {
+      await t.open('/settings/hierarchy')
+      await page.waitForSelector('[data-row="grace@example.com"]', { timeout: 20000 })
+      await go('/settings/users')
+      const more = '[data-user-row="grace@example.com"] button[aria-label^="More"]'
+      await page.waitForSelector(more, { timeout: 15000 })
+      const before = nodes.seen.length
+      await page.click(more)
+      await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
+      for (let i = 0; i < 2 && !removal.seen.length; i++) {
+        await page.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find((el) => /Remove/.test(el.innerText))?.click())
+        await sleep(500)
+      }
+      await until('the removal', () => removal.seen.length)
+      await sleep(500)
+      await go('/settings/hierarchy')
+      await until('the tree read again', () => nodes.seen.length > before, 8000)
+    } finally {
+      await removal.stop()
+      await nodes.stop()
+      await on.stop()
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved]
