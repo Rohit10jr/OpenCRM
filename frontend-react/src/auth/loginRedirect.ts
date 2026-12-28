@@ -17,3 +17,8 @@ export function loginSearch(search: Record<string, unknown>): LoginSearch {
   const value = search.redirect
   return { redirect: typeof value === 'string' && SAME_APP_PATH.test(value) ? value : undefined }
 }
+
+/** The login page's address for a session that ended at `at`, which signing in comes back to. */
+export function loginHref(at: { pathname: string; search?: string; hash?: string }): string {
+  return `/login?redirect=${encodeURIComponent(`${at.pathname}${at.search ?? ''}${at.hash ?? ''}`)}`
+}

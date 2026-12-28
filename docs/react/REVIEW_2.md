@@ -26,7 +26,7 @@ marked "Fixed in react/review-fixes-2" below.** The rest is the list to go throu
 | 1.3 | medium | `auth/tokens.ts:94` | A refresh that fails for a network error or a 5xx signs the user out, the same as a refused one. As Vue | C (test) | Tell "refused" from "could not ask"; sign out only on refused. **Fixed in react/review-fixes-2** |
 | 1.4 | medium/low | `api/routes.ts:748` | Text typed into a GET search is JSON-decoded by the backend: `0`, `null`, `false`, `[]` search for nothing; `1e5` searches for 100000.0 | C (request and decoding; not run) | JSON-encode a string that would parse as JSON |
 | 1.5 | low/medium | `auth/tokens.ts:145`, `auth/session.tsx:44` | After another tab signs in as someone else, this tab keeps showing the first user while its requests go out as the second. STATUS decision 11. As Vue | C | Reload on a `storage` event that changes the user |
-| 1.6 | low | `api/client.ts:48` | A session that ends mid-use returns to `/login` without the page the user was on | C | Add the same `redirect` the route guard adds |
+| 1.6 | low | `api/client.ts:48` | A session that ends mid-use returns to `/login` without the page the user was on | C | Add the same `redirect` the route guard adds. **Fixed in react/review-fixes-3** |
 | 1.7 | low | `components/layout/UserMenu.tsx:79` | A custom user-menu link opens with `window.open(route, '_blank')` and no `noopener` | C | Pass `noopener,noreferrer` |
 | 1.8 | low | — | No test mounts a sign-in screen, the session provider or the shell | C | Component tests need a DOM test environment |
 

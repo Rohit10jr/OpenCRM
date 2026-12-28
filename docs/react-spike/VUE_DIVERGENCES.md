@@ -1880,3 +1880,13 @@ Vue goes back to Last 30 Days when a range is cleared, but closing the calendar 
 the empty range box, with no way to the presets but a reload. React goes back to Last 30 Days there too.
 
 **Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 6.7).
+
+## 89. After a session ends, signing in returns to the page
+
+**Where:** `frontend-react/src/api/client.ts`, `auth/loginRedirect.ts`; Vue: `frontend/src/auth/tokens.js`.
+
+When the backend no longer renews a sign-in while the app is in use, Vue goes to the plain login page,
+and signing in lands on the default view. React's login page remembers the address the user was on, as
+the check on loading a page does in both apps, and returns there.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 1.6).

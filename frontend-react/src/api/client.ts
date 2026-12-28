@@ -3,6 +3,7 @@ import axios, {
   type AxiosInstance,
   type InternalAxiosRequestConfig,
 } from 'axios'
+import { loginHref } from '@/auth/loginRedirect'
 import { clearTokens, getAccessToken, getRefreshToken, refreshAccessToken } from '@/auth/tokens'
 import { resolveRoute, type Inputs, type RoutePath } from './routes'
 
@@ -49,7 +50,7 @@ client.interceptors.response.use(
       // A full reload rather than a router navigation: this runs outside React, and the
       // query cache holds data belonging to a session that no longer exists.
       if (!window.location.pathname.startsWith('/login')) {
-        window.location.href = '/login'
+        window.location.href = loginHref(window.location)
       }
       throw error
     }

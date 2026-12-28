@@ -871,4 +871,51 @@ async function customRangeDismissed(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed]
+// ------------------------------------------------------------------ 1.6
+
+/** A session that ended comes back, after signing in, to the page it ended on. */
+async function backAfterLogin(t) {
+  const { step, shot, problems } = t
+  await step('1.6 a session that ends sends the user to a login page that remembers where they were', async () => {
+    // A tab of its own: its refused requests are on purpose, which the run's watch would count.
+    await t.page.goto(`${t.BASE}/src/index.css`)
+    const tab = await t.page.browserContext().newPage()
+    let refresh = null
+    let data = null
+    try {
+      await tab.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 })
+      tab.on('pageerror', (error) => problems.push(`pageerror (1.6): ${error.message}`))
+      await tab.goto(`${t.BASE}/notifications`, { waitUntil: 'domcontentloaded' })
+      await tab.waitForSelector('[data-testid="user-full-name"]', { timeout: 20000 })
+      await sleep(1000)
+      // The pair is kept in the tab itself and put back below: the backend was never asked.
+      await tab.evaluate(() => {
+        for (const key of ['crm:access_token', 'crm:refresh_token']) sessionStorage.setItem(`zz:${key}`, localStorage.getItem(key))
+      })
+      const ended = { status: 401, body: { exc_type: 'AuthenticationError', message: 'expired' } }
+      refresh = await intercept(tab, '*/api/v1/auth/token/refresh/*', () => ended)
+      data = await intercept(tab, '*/api/v1/contacts/*', () => ended)
+      await tab.evaluate(() => window.history.pushState({}, '', '/contacts/view/list?order_by=creation+desc'))
+      await tab.waitForFunction(() => location.pathname === '/login', { timeout: 15000 })
+      const back = await tab.evaluate(() => new URLSearchParams(location.search).get('redirect'))
+      if (!back?.startsWith('/contacts/view/list?') || !back.includes('order_by')) throw new Error(`the login page remembers ${JSON.stringify(back)}`)
+      await tab.waitForSelector('form', { timeout: 10000 })
+      await tab.bringToFront()
+      await shot(tab, 'review3-1-6-login')
+    } finally {
+      await refresh?.stop()
+      await data?.stop()
+      await tab
+        .evaluate(() => {
+          for (const key of ['crm:access_token', 'crm:refresh_token']) if (sessionStorage.getItem(`zz:${key}`)) localStorage.setItem(key, sessionStorage.getItem(`zz:${key}`))
+        })
+        .catch(() => {})
+      await tab.close().catch(() => {})
+      await t.page.bringToFront()
+      await t.page.goto(`${t.BASE}/notifications`, { waitUntil: 'domcontentloaded' })
+      await t.page.waitForSelector('[data-testid="user-full-name"]', { timeout: 15000 })
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin]
