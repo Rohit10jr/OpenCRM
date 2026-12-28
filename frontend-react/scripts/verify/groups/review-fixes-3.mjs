@@ -16,12 +16,20 @@ import os from 'node:os'
 import path from 'node:path'
 import { restoreUser, snapshotUser } from '../account-data.mjs'
 import { refusalBody } from '../calls-data.mjs'
+import { removeTestFiles } from '../attachments-data.mjs'
+import { backendShell } from '../backend-shell.mjs'
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { TEMPLATE_PREFIX, removeTestTemplates } from '../email-telephony-data.mjs'
 import { apiSession } from '../leads-data.mjs'
 import { CALL_PREFIX } from '../pages-data.mjs'
 import { TINY_PNG } from '../settings-data.mjs'
 import { closeUserMenu, openUserMenu } from '../shell-ui.mjs'
+
+const FILE = 'zz-verify-att-review3'
+const REMOVE_FILE_LINES = `
+from activities.models import Comment
+Comment.objects.filter(reference_doctype="Comment", content__contains="${FILE}").delete()
+`
 
 export const name = 'review-fixes-3'
 export const signedIn = true
@@ -114,6 +122,9 @@ export async function run(ctx) {
       const result = await session.request('POST', `/api/v1/${resource}/bulk-delete/`, { items, delete_linked: true })
       if (result?.failed?.length) throw new Error(`${resource} not deleted: ${result.failed.map((f) => `${f.name} (${f.message})`).join(', ')}`)
     }
+    // The comment's file outlives the comment, and so does the line the timeline keeps for it.
+    await removeTestFiles(session, FILE)
+    backendShell(REMOVE_FILE_LINES)
   }
   const asAdmin = async (work) => {
     const session = await apiSession(BASE, admin)
@@ -181,7 +192,7 @@ export async function run(ctx) {
         })
       ).name
       const form = new FormData()
-      form.append('file', new Blob(['words']), 'zz-verify-att-review3.txt')
+      form.append('file', new Blob(['words']), `${FILE}.txt`)
       form.append('doctype', 'CRM Lead')
       form.append('docname', lead)
       form.append('is_private', '1')
@@ -693,7 +704,7 @@ async function textPreview(t) {
       const read = await intercept(page, `*${t.attachmentUrl}*`, () => ({ status: 404, body: { answer: 'not the file' } }))
       try {
         await t.openLead('comments')
-        await t.clickText('[data-testid="comment"] [data-testid="attachment-item"] button', 'zz-verify-att-review3')
+        await t.clickText('[data-testid="comment"] [data-testid="attachment-item"] button', FILE)
         await page.waitForSelector('[role="dialog"]', { visible: true, timeout: 5000 })
         await until('the file read', () => read.seen.length)
         await sleep(500)
