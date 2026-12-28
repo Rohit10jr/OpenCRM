@@ -281,9 +281,11 @@ function EmailAdd({ onDone }: { onDone: () => void }) {
   )
 }
 
-function EmailEdit({ account, onDone }: { account: EmailAccount; onDone: () => void }) {
+function EmailEdit({ account: opened, onDone }: { account: EmailAccount; onDone: () => void }) {
   const queryClient = useQueryClient()
-  const [state, setState] = useState<AccountState>(() => accountStateFrom(account))
+  /** What is stored: its name changes with a rename, so a refused second step can be sent again. */
+  const [account, setAccount] = useState(opened)
+  const [state, setState] = useState<AccountState>(() => accountStateFrom(opened))
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const custom = isCustomService(account.service)
@@ -307,6 +309,9 @@ function EmailEdit({ account, onDone }: { account: EmailAccount; onDone: () => v
     try {
       if (plan.rename) {
         name = await call<string>('frappe.client.rename_doc', { doctype: DOCTYPE, old_name: account.name, new_name: plan.rename })
+        const renamed = name
+        setAccount((current) => ({ ...current, name: renamed, email_account_name: renamed }))
+        setState((current) => ({ ...current, email_account_name: renamed }))
         updated()
       }
       if (plan.values) {

@@ -95,7 +95,7 @@ every row or none (same in `backend/`).
 
 | # | Sev | Where | What happens | | Fix proposed |
 |---|---|---|---|---|---|
-| 5.1 | medium | `EmailTemplates.tsx:504`, `EmailAccounts.tsx:296` | A save that renames and then fails cannot be retried: the form keeps using the old name, which no longer exists | C | Keep the current name in state; or patch first and rename last, as rules and SLA do |
+| 5.1 | medium | `EmailTemplates.tsx:504`, `EmailAccounts.tsx:296` | A save that renames and then fails cannot be retried: the form keeps using the old name, which no longer exists | C | Keep the current name in state; or patch first and rename last, as rules and SLA do. **Fixed in react/review-fixes-2** |
 | 5.2 | low/medium | `AddExistingUserModal.tsx:38` | When one of several addresses is refused, the others are already added but the Users list is not refreshed | C | Invalidate on error too |
 | 5.3 | low | `EmailSettings.tsx:125` | Remove on a send-from row is offered to everyone; the backend ignores it for non-admins and answers 200, so the page says "updated" and the row returns | C | Offer it to admins only |
 | 5.4 | low | `Hierarchy.tsx:159` | A removal that fails part-way leaves the tree stale; the second choice stays clickable meanwhile. As Vue | C | Reload in `finally`; disable both |

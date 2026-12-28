@@ -11,6 +11,7 @@
  * A request is held, refused or answered inside the browser (`intercept`) where a step needs a
  * failure or an order the backend would not give on its own.
  */
+import { ACCOUNT_PREFIX } from '../account-data.mjs'
 import { backendShellAsync } from '../backend-shell.mjs'
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { TEMPLATE_PREFIX, removeTestTemplates } from '../email-telephony-data.mjs'
@@ -79,6 +80,8 @@ export async function run(ctx) {
     const names = async (resource, field) =>
       ((await session.request('GET', `/api/v1/${resource}/?filters=${q({ [field]: ['like', `${tag}%`] })}&fields=${q(['name'])}&limit_page_length=0`)) ?? []).map((r) => r.name)
     await removeTestTemplates(session, `${TEMPLATE_PREFIX} review2 ${user.key}`)
+    for (const row of (await session.request('GET', `/api/v1/email-accounts/?filters=${q({ name: ['like', `${ACCOUNT_PREFIX} review2 ${user.key}%`] })}&fields=${q(['name'])}`)) ?? [])
+      await session.request('DELETE', `/api/v1/email-accounts/${encodeURIComponent(row.name)}/`)
     for (const [resource, field] of [['leads', 'first_name'], ['deals', 'organization'], ['notes', 'title'], ['tasks', 'title'], ['contacts', 'first_name'], ['organizations', 'organization_name']]) {
       const items = await names(resource, field)
       if (!items.length) continue
@@ -108,6 +111,12 @@ export async function run(ctx) {
     },
     /** An organization of the group's own, made through `api`; its name. */
     organization: async (api, suffix) => (await api.request('POST', '/api/v1/organizations/', { organization_name: `${tag} ${suffix}` })).name,
+    /** Replace an input's text. */
+    fill: async (selector, text) => {
+      await page.waitForSelector(selector, { visible: true, timeout: 10000 })
+      await page.click(selector, { count: 3 })
+      await page.keyboard.type(text)
+    },
     /** Click the first element of `selector` whose text is `label` (or starts with it). */
     clickText: async (selector, label) => {
       const find = (sel, text) => [...document.querySelectorAll(sel)].find((el) => el.innerText.trim().startsWith(text))
@@ -578,4 +587,79 @@ async function columnChanges(t) {
   })
 }
 
-const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges]
+// ------------------------------------------------------------------ 5.1
+
+/** A save that renames and whose second step is refused can be pressed again: it goes to the new name. */
+async function renameThenRefused(t) {
+  if (t.user.key !== 'administrator') return
+  const { page, BASE, step, shot } = t
+  const sentence = 'ZZ verify review2: refused once'
+  const cases = [
+    {
+      what: 'an email template',
+      resource: 'email-templates',
+      name: `${TEMPLATE_PREFIX} review2 ${t.user.key} rename`,
+      record: { subject: 'before', response: '<p>text</p>', enabled: 1, reference_doctype: 'CRM Lead' },
+      open: async (name) => {
+        await page.waitForSelector('[data-testid="email-templates"] .truncate', { timeout: 15000 })
+        // Drawn only over a list long enough to search.
+        if (await page.$('input[aria-label="Search Template"]')) await t.fill('input[aria-label="Search Template"]', name)
+        await t.clickText('[data-testid="email-templates"] .truncate', name)
+      },
+      form: '[data-testid="email-template-edit"]',
+      nameInput: 'input[name="name"]',
+      change: (form) => t.fill(`${form} input[name="subject"]`, 'after'),
+      save: 'Save',
+      stored: (row) => row.subject === 'after',
+    },
+    {
+      what: 'an email account',
+      resource: 'email-accounts',
+      name: `${ACCOUNT_PREFIX} review2 ${t.user.key}`,
+      record: { email_id: 'zz-verify-review2@verify.invalid', service: 'GMail', enable_incoming: 0, enable_outgoing: 0, default_incoming: 1, default_outgoing: 0 },
+      open: (name) => page.waitForSelector(`[data-account="${name}"]`, { timeout: 15000 }).then((row) => row.click()),
+      form: '[data-testid="email-account-edit"]',
+      nameInput: 'input[name="email_account_name"]',
+      change: (form) => page.click(`${form} [data-field="default_incoming"] [role="checkbox"]`),
+      save: 'Update Account',
+      stored: (row) => !row.default_incoming,
+    },
+  ]
+  for (const c of cases) {
+    const renamed = `${c.name} new`
+    const base = `/api/v1/${c.resource}/`
+    await step(
+      `5.1 ${c.what} renamed and changed, the change refused once: Save again stores it under the new name`,
+      async () => {
+        await t.asAdmin((api) => api.request('POST', base, { ...c.record, [c.resource === 'email-accounts' ? 'email_account_name' : 'name']: c.name }))
+        await page.goto(`${BASE}/settings/${c.resource}`, { waitUntil: 'domcontentloaded' })
+        await c.open(c.name)
+        await page.waitForSelector(c.form, { timeout: 10000 })
+        await t.fill(`${c.form} ${c.nameInput}`, renamed)
+        await c.change(c.form)
+        let refused = 0
+        const writes = await intercept(page, `*${base}*`, (request) =>
+          request.method === 'PATCH' && !refused++
+            ? { status: 417, body: { exc_type: 'ValidationError', _server_messages: JSON.stringify([JSON.stringify({ message: sentence })]) } }
+            : null,
+        )
+        try {
+          await t.clickText(`${c.form} button`, c.save)
+          await page.waitForFunction((sel) => document.querySelector(`${sel} [role="alert"]`)?.innerText, { timeout: 10000 }, c.form)
+          await shot(page, `review2-5-1-refused-${c.resource}`)
+          await t.clickText(`${c.form} button`, c.save)
+          await page.waitForSelector(c.form, { hidden: true, timeout: 10000 }).catch(async () => {
+            throw new Error(`the form is still open: ${await page.$eval(`${c.form} [role="alert"]`, (el) => el.innerText).catch(() => 'no message')}`)
+          })
+        } finally {
+          await writes.stop()
+        }
+        const row = await t.asAdmin((api) => api.request('GET', `${base}${encodeURIComponent(renamed)}/`))
+        if (!c.stored(row)) throw new Error('the change is not stored under the new name')
+      },
+      { expect: [{ status: 417, path: `${base}${encodeURIComponent(renamed)}/` }] },
+    )
+  }
+}
+
+const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges, renameThenRefused]
