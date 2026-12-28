@@ -972,4 +972,35 @@ async function cameraLeft(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks, cameraLeft]
+// ------------------------------------------------------------------ 4.6
+
+/** Two quick filters typed one after the other both apply. */
+async function twoQuickFilters(t) {
+  const { page, step, shot, tag } = t
+  await step('4.6 two quick filters typed within half a second both apply', async () => {
+    // On a saved view, where a filter stays in the address and is not stored.
+    const { name: view } = await t.asAdmin((api) =>
+      api.request('POST', '/api/v1/view-settings/create-view/', { view: { doctype: 'CRM Lead', label: `${tag} filters`, type: 'list', route_name: 'Leads', filters: {} } }),
+    )
+    await t.asAdmin((api) => api.request('POST', `/api/v1/view-settings/${view}/public/`, { value: true }))
+    const fields = [{ fieldname: 'lead_name', fieldtype: 'Data', label: 'ZZ Name' }, { fieldname: 'email', fieldtype: 'Data', label: 'ZZ Email' }]
+    const quick = await intercept(page, '*/api/v1/meta/quick-filters/*', () => ({ status: 200, body: { message: fields } }))
+    try {
+      await t.open(`/leads/view/list?view=${view}`)
+      await page.waitForSelector('[data-quick-filter="lead_name"] input', { visible: true, timeout: 20000 })
+      await page.waitForNetworkIdle({ idleTime: 600, timeout: 15000 }).catch(() => {})
+      await page.click('[data-quick-filter="lead_name"] input')
+      await page.keyboard.type('zz')
+      await page.click('[data-quick-filter="email"] input')
+      await page.keyboard.type('zz')
+      await sleep(1500)
+      const applied = await page.evaluate(() => decodeURIComponent(new URL(location.href).searchParams.get('filters') ?? ''))
+      if (!applied.includes('lead_name') || !applied.includes('email')) throw new Error(`applied: ${applied}`)
+      await shot(page, 'review3-4-6-both')
+    } finally {
+      await quick.stop()
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks, cameraLeft, twoQuickFilters]

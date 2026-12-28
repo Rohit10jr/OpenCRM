@@ -49,6 +49,14 @@ export function QuickFilterBar({
   filters: ListFilter[]
   onChange: (filters: ListFilter[]) => void
 }) {
+  // A text filter commits half a second after it was typed, when the others may have changed.
+  // Read here and not from the render: the address takes a commit a moment later, and one filter
+  // committed in that moment would otherwise be put on the filters without the other.
+  const latest = useRef(filters)
+  const shown = JSON.stringify(filters)
+  useEffect(() => {
+    latest.current = JSON.parse(shown) as ListFilter[]
+  }, [shown])
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto" data-testid="quick-filters">
       {quickFilters.map((filter) => (
@@ -56,7 +64,10 @@ export function QuickFilterBar({
           <QuickFilterField
             filter={filter}
             value={quickFilterValue(filter, filters)}
-            onChange={(value) => onChange(applyQuickFilter(filter, value, filters))}
+            onChange={(value) => {
+              latest.current = applyQuickFilter(filter, value, latest.current)
+              onChange(latest.current)
+            }}
           />
         </div>
       ))}

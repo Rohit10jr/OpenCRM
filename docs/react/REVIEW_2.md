@@ -78,7 +78,7 @@ owner in conversation.
 | 4.3 | medium/low | `list/ColumnMenu.tsx:39` | Columns → Reset Changes after switching views can write the previous view's columns into this one | C | Key the menu by view. **Fixed in react/review-fixes-2** |
 | 4.4 | low | `list/ViewBreadcrumbs.tsx:151` | Duplicating a never-changed standard Kanban may make a board with the list's columns. As Vue | S | Send `column_field` |
 | 4.5 | low | `list/ViewBreadcrumbs.tsx:194` | Create / Duplicate / Save view can be submitted twice | C | Loading state on the button. **Fixed in react/review-fixes-3** |
-| 4.6 | low | `list/QuickFilters.tsx:56` | Typing in two text quick filters within 500 ms drops the first filter | C | Read current filters through a ref |
+| 4.6 | low | `list/QuickFilters.tsx:56` | Typing in two text quick filters within 500 ms drops the first filter | C | Read current filters through a ref. **Fixed in react/review-fixes-3** |
 | 4.7 | low | `list/cellValues.ts:92` | Clicking a cell whose text is "Yes" or "No" filters on a boolean; Vue sends the text | C | Send the raw value |
 | 4.8 | low | `list/DeleteDialogs.tsx:48` | A failed linked-documents read looks like "nothing is linked" (the backend still refuses the delete) | C | Show the error, keep Delete disabled. **Fixed in react/review-fixes-3** |
 | 4.9 | low | `list/ListView.tsx:227` | Other lists stay stale after Convert to Deal or a delete with linked items | C | Invalidate all lists. **Fixed in react/review-fixes-2** |
