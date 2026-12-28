@@ -1919,3 +1919,12 @@ the empty range box, with no way to the presets but a reload. React goes back to
   sends the text. No shipped field holds such text.
 
 **Us:** *Diverge, small* (left as they are; docs/react/REVIEW_2.md, 2.9, 2.10, 4.7).
+
+## 93. A signature read late still goes into the email
+
+**Where:** `frontend-react/src/record/EmailComposer.tsx`; Vue: `CommunicationArea.vue` (`setSignature`).
+
+Vue puts the user's signature in as the email box opens. Opened before the signature is read, just after
+the page loads, the email stays without it. React then puts it in when it arrives, above what was typed.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`).

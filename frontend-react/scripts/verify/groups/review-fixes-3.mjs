@@ -1071,4 +1071,33 @@ async function placeholder(t) {
   await signature.stop()
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks, cameraLeft, twoQuickFilters, sendFromRows, placeholder]
+// ------------------------------------------------- the signature, late
+
+/** A signature the backend gives after the email box was opened. */
+async function lateSignature(t) {
+  const { page, step, tag } = t
+  const editor = '[data-testid="email-box"] .ProseMirror'
+  await step('a signature that arrives after the email box was opened goes in, above what was typed, which goes on where it was', async () => {
+    for (const typed of ['', `${tag} typed`]) {
+      const signature = await hold(page, '*/api/v1/users/signature/*')
+      try {
+        await t.openLead('comments')
+        await t.clickText('button', 'Reply')
+        await page.waitForSelector(editor, { visible: true, timeout: 15000 })
+        await until('the signature read', signature.count)
+        await page.click(editor)
+        if (typed) await page.keyboard.type(typed)
+        signature.release({ status: 200, body: { message: '<p>ZZ review3 signature</p>' } })
+        await t.see('ZZ review3 signature', editor)
+        await page.keyboard.type('!')
+        const text = (await page.$eval(editor, (el) => el.innerText)).replace(/\s*\n\s*/g, '|')
+        const want = typed ? `ZZ review3 signature|${typed}!` : '!ZZ review3 signature'
+        if (text.replace(/^\||\|$/g, '') !== want) throw new Error(`the box holds ${JSON.stringify(text)}`)
+      } finally {
+        await signature.stop()
+      }
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks, cameraLeft, twoQuickFilters, sendFromRows, placeholder, lateSignature]

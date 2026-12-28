@@ -84,7 +84,7 @@ export const EmailComposer = forwardRef<
   /** Files on their way, the pasted pictures too: an email sent before they land would go without them. */
   const [uploads, setUploads] = useState(0)
   const [sending, setSending] = useState(false)
-  const [signatureAdded, setSignatureAdded] = useState(false)
+  const signatureAdded = useRef(false)
   const [focusKey, setFocusKey] = useState(0)
   const [picking, setPicking] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -98,16 +98,31 @@ export const EmailComposer = forwardRef<
     setFromEmail((current) => (values.includes(current) ? current : values[0] ?? ''))
   }, [fromKey])
 
-  // `setSignature`, when the box opens: once per fresh email.
+  const openedWith = useRef(content)
+  // `setSignature`, once per fresh email.
+  function addSignature() {
+    if (!signature.data || signatureAdded.current) return
+    setContent((current) => withSignature(sanitizeRichText(String(signature.data)), current))
+    signatureAdded.current = true
+  }
+
   useEffect(() => {
     if (!open) return
-    if (signature.data && !signatureAdded) {
-      setContent((current) => withSignature(sanitizeRichText(String(signature.data)), current))
-      setSignatureAdded(true)
-    }
+    openedWith.current = content
+    addSignature()
     setFocusKey((key) => key + 1)
     // Only on opening, as Vue's watcher on `showEmailBox`.
   }, [open])
+
+  // The box can be opened before the signature is read.
+  useEffect(() => {
+    if (!open || !signature.data || signatureAdded.current) return
+    addSignature()
+    // The cursor goes back to the start, unless the user has written or gone to another field.
+    if (latestContent.current === openedWith.current && document.activeElement?.closest('[data-testid="email-editor"]')) {
+      setFocusKey((key) => key + 1)
+    }
+  }, [signature.data])
 
   useImperativeHandle(ref, () => ({
     reply: (email, replyAll) => {
@@ -159,7 +174,7 @@ export const EmailComposer = forwardRef<
     setShowCc(false)
     setShowBcc(false)
     setContent('')
-    setSignatureAdded(false)
+    signatureAdded.current = false
   }
 
   const tick = useOnboardingStep()
@@ -196,7 +211,7 @@ export const EmailComposer = forwardRef<
     // What was sent goes; what was written since (a reply opened meanwhile) stays.
     if (latestContent.current === content) {
       setContent('')
-      setSignatureAdded(false)
+      signatureAdded.current = false
     }
     setAttachments((current) => current.filter((file) => !attachments.includes(file)))
     onSent()
