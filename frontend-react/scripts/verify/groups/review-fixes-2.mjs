@@ -508,6 +508,26 @@ async function columnChanges(t) {
     await waitHeads(['Name', 'Status', 'Email'])
   })
 
+  await step('4.3 Reset Changes puts back the columns of the view on screen, not the one before it', async () => {
+    const reset = () =>
+      page.evaluate(() => [...document.querySelectorAll('[data-testid="columns-popover"] button')].some((b) => b.innerText.trim() === 'Reset Changes'))
+    await openView('A')
+    await waitHeads(['Name', 'Status', 'Email'])
+    await removeColumn('Status')
+    await waitHeads(['Name', 'Email'])
+    await closeMenu()
+    await switchTo('B')
+    await waitHeads(['Name', 'Status', 'Mobile No'])
+    await page.click('[data-testid="columns-button"]')
+    await page.waitForSelector('[data-testid="columns-popover"]', { timeout: 5000 })
+    if (await reset()) throw new Error('Reset Changes is offered on a view nothing was changed on')
+    await removeColumn('Status')
+    await waitHeads(['Name', 'Mobile No'])
+    await shot(page, 'review2-4-3-reset-changes')
+    await t.clickText('[data-testid="columns-popover"] button', 'Reset Changes')
+    await waitHeads(['Name', 'Status', 'Mobile No'])
+    await closeMenu()
+  })
   await step('4.2 two columns removed while the first save is on its way are both removed, and saved', async () => {
     const mine = await apiSession(BASE, t.user)
     try {

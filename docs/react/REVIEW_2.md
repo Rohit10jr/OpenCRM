@@ -75,7 +75,7 @@ owner in conversation.
 |---|---|---|---|---|---|
 | 4.1 | medium | `list/ListView.tsx:112`, `useListView.ts:135` | Unsaved column changes on a public view follow the user to the next view: they are shown there and Save Changes writes them into it; on the standard list only a reload clears them | C | Scope the pending columns to the view, as the kanban state is. **Fixed in react/review-fixes-2** |
 | 4.2 | medium | `list/ColumnMenu.tsx:56`, `useColumnResize.ts:63` | Two quick column changes: the second is built from the columns before the first, so the first is undone | C | Keep the last change as the local columns until the list answers. **Fixed in react/review-fixes-2** |
-| 4.3 | medium/low | `list/ColumnMenu.tsx:39` | Columns → Reset Changes after switching views can write the previous view's columns into this one | C | Key the menu by view |
+| 4.3 | medium/low | `list/ColumnMenu.tsx:39` | Columns → Reset Changes after switching views can write the previous view's columns into this one | C | Key the menu by view. **Fixed in react/review-fixes-2** |
 | 4.4 | low | `list/ViewBreadcrumbs.tsx:151` | Duplicating a never-changed standard Kanban may make a board with the list's columns. As Vue | S | Send `column_field` |
 | 4.5 | low | `list/ViewBreadcrumbs.tsx:194` | Create / Duplicate / Save view can be submitted twice | C | Loading state on the button |
 | 4.6 | low | `list/QuickFilters.tsx:56` | Typing in two text quick filters within 500 ms drops the first filter | C | Read current filters through a ref |

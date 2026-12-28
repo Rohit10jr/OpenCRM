@@ -500,9 +500,11 @@ export function ListView({
         titleField={list.payload?.title_field ?? undefined}
         cardFields={list.payload?.kanban_fields ?? []}
         onKanbanApply={applyKanbanSettings}
+        viewKey={viewScope}
         columns={columns}
         rows={rows}
         isDefault={isDefault}
+        columnsLoaded={!list.isPlaceholder}
         columnCandidates={[...doctypeFields, ...STANDARD_FIELDS]}
         onColumnsChange={saveColumns}
         savingColumns={settings.saveStandard.isPending || settings.saveView.isPending}

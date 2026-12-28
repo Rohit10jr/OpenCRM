@@ -18,6 +18,7 @@ export function ColumnMenu({
   columns,
   rows,
   isDefault,
+  loaded,
   fields,
   onChange,
   saving,
@@ -28,6 +29,8 @@ export function ColumnMenu({
   rows: string[]
   /** The payload's `is_default`. */
   isDefault: boolean
+  /** The columns are this view's answer, not the previous one's standing in for it. */
+  loaded: boolean
   /** The doctype's fields and the standard ones: the candidates to add. */
   fields: DocField[]
   onChange: (change: ColumnChange) => void
@@ -37,9 +40,10 @@ export function ColumnMenu({
   const [draft, setDraft] = useState({ label: '', width: '' })
   const [dragging, setDragging] = useState<number | null>(null)
   const [changed, setChanged] = useState(false)
-  // What the list opened with, for Reset Changes (`oldValues`, taken once).
+  // What the view opened with, for Reset Changes (`oldValues`, taken once; the menu is keyed by
+  // the view, so each has its own).
   const initial = useRef<ColumnChange | null>(null)
-  if (!initial.current && columns.length) {
+  if (!initial.current && loaded && columns.length) {
     initial.current = { columns, rows, isDefault }
   }
 
