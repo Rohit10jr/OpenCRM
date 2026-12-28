@@ -1,7 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import { keys } from '@/api/queryKeys'
-import { forgetRecord, refreshAfterOrganizationRename, refreshLists } from './recordCache'
+import { forgetRecord, refreshAfterOrganizationRename, refreshAllLists, refreshLists } from './recordCache'
 
 const KEYS = {
   leadList: keys.list.view('CRM Lead', { page_length: 20 }),
@@ -39,6 +39,12 @@ describe('what a change to a record makes stale', () => {
     const deals = cache()
     refreshLists(deals, 'CRM Deal')
     expect(stale(deals)).toEqual(['dealList', 'orgDeals', 'contactDeals'])
+  })
+
+  it('every list, and no record, after a delete with linked records or a conversion', () => {
+    const client = cache()
+    refreshAllLists(client)
+    expect(stale(client)).toEqual(['leadList', 'dealList', 'orgDeals', 'contactDeals', 'directory'])
   })
 
   it('a deleted record’s own reads are dropped, and no other record’s', () => {

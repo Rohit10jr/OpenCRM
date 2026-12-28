@@ -753,13 +753,9 @@ async function callPanelSave(t) {
 
 // ------------------------------------------------------------------ 2.2
 
-/** Lists read a moment ago, opened again after a record was deleted, renamed or changed on its screen. */
-async function staleLists(t) {
-  const { page, BASE, step, shot, tag } = t
+/** Moving between lists inside the app, so that what one of them read stays read, and what a list shows. */
+function listTools({ page, tag }) {
   const listOf = (route, field) => `${route}?filters=${q([{ fieldname: field, operator: 'like', value: `%${tag}%` }])}`
-  const LEADS = listOf('/leads/view/list', 'lead_name')
-  const DEALS = listOf('/deals/view/list', 'organization')
-  const CONTACTS = listOf('/contacts/view/list', 'full_name')
   /** Opened inside the app: the page is not loaded again, so what was read stays read. */
   const go = (path) => page.evaluate((to) => window.history.pushState({}, '', to), path)
   const listText = () => page.$eval('[data-testid="list-body"]', (el) => el.innerText).catch(() => '')
@@ -771,6 +767,32 @@ async function staleLists(t) {
       return shown && !shown.includes('Loading') && shown.includes(text) === wanted
     }, 8000)
   }
+  return { listOf, go, lists }
+}
+
+/** The delete dialog gone through: what links to the record first, then the record. */
+async function deleteWithLinked({ page, clickText }, doctype) {
+  const dialog = '[data-testid="delete-dialog"]'
+  // Delete is there, disabled, until what links to the record has been read.
+  const ready = (sel) => [...document.querySelectorAll(`${sel} button`)].some((b) => ['Delete', 'Delete All'].includes(b.innerText.trim()) && !b.disabled)
+  await page.waitForFunction(ready, { timeout: 10000 }, dialog)
+  if ((await page.$eval(dialog, (el) => el.innerText)).includes('Delete All')) {
+    await clickText(`${dialog} button`, 'Delete All')
+    await clickText(`${dialog} button`, 'Delete Linked Item')
+    await page.waitForFunction((sel, type) => document.querySelector(sel)?.innerText.includes(`Are you sure you want to delete ${type}`), { timeout: 10000 }, dialog, doctype)
+  }
+  const confirm = (sel) => [...document.querySelectorAll(`${sel} button`)].find((b) => b.innerText.trim() === 'Delete' && !b.disabled)
+  await page.waitForFunction(confirm, { timeout: 10000 }, dialog)
+  await page.evaluate(`(${confirm})(${JSON.stringify(dialog)}).click()`)
+}
+
+/** Lists read a moment ago, opened again after a record was deleted, renamed or changed on its screen. */
+async function staleLists(t) {
+  const { page, BASE, step, shot, tag } = t
+  const { listOf, go, lists } = listTools(t)
+  const LEADS = listOf('/leads/view/list', 'lead_name')
+  const DEALS = listOf('/deals/view/list', 'organization')
+  const CONTACTS = listOf('/contacts/view/list', 'full_name')
   const toast = (text) =>
     page.waitForFunction((wanted) => [...document.querySelectorAll('[data-sonner-toast]')].some((el) => el.innerText.includes(wanted)), { timeout: 10000 }, text)
   const r = {}
@@ -799,19 +821,10 @@ async function staleLists(t) {
       await go(`/leads/${r.gone}`)
       await page.waitForSelector('[data-testid="delete-record"]', { visible: true, timeout: 15000 })
       await page.click('[data-testid="delete-record"]')
-      const dialog = '[data-testid="delete-dialog"]'
-      await page.waitForFunction((sel) => /Are you sure you want to delete|Delete All/.test(document.querySelector(sel)?.innerText ?? ''), { timeout: 10000 }, dialog)
-      if ((await page.$eval(dialog, (el) => el.innerText)).includes('Delete All')) {
-        await t.clickText(`${dialog} button`, 'Delete All')
-        await t.clickText(`${dialog} button`, 'Delete Linked Item')
-        await page.waitForFunction((sel) => document.querySelector(sel)?.innerText.includes('Are you sure you want to delete CRM Lead'), { timeout: 10000 }, dialog)
-      }
       const asked = []
       const onRequest = (request) => new URL(request.url()).pathname.startsWith(`/api/v1/leads/${r.gone}/`) && request.method() === 'GET' && asked.push(request.url())
       page.on('request', onRequest)
-      const confirm = (sel) => [...document.querySelectorAll(`${sel} button`)].find((b) => b.innerText.trim() === 'Delete' && !b.disabled)
-      await page.waitForFunction(confirm, { timeout: 10000 }, dialog)
-      await page.evaluate(`(${confirm})(${JSON.stringify(dialog)}).click()`)
+      await deleteWithLinked(t, 'CRM Lead')
       await page.waitForFunction(() => location.pathname.startsWith('/leads/view'), { timeout: 10000 })
       await go(LEADS)
       await lists(`${tag} gone`, false)
@@ -873,4 +886,50 @@ async function staleLists(t) {
   })
 }
 
-const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges, renameThenRefused, callPanelSave, staleLists]
+// ------------------------------------------------------------------ 4.9
+
+/** The other lists after a lead is deleted from its list with what links to it, and after a conversion. */
+async function otherLists(t) {
+  const { page, BASE, step, shot, tag } = t
+  const { listOf, go, lists } = listTools(t)
+  const r = {}
+  await step('4.9 set up: a lead with a task, and one to convert (API)', () =>
+    t.asAdmin(async (api) => {
+      r.linked = (await api.request('POST', '/api/v1/leads/', { first_name: `${tag} linked`, status: 'New', lead_owner: t.me })).name
+      await api.request('POST', '/api/v1/tasks/', { title: `${tag} task`, reference_doctype: 'CRM Lead', reference_docname: r.linked, assigned_to: t.me })
+      r.convert = (await api.request('POST', '/api/v1/leads/', { first_name: `${tag} convert`, status: 'New', lead_owner: t.me, organization: `${tag} convert org` })).name
+    }))
+  if (!r.convert) return
+
+  await step('4.9 a lead deleted from the list with its task: the task is gone from the tasks list read before', async () => {
+    const TASKS = listOf('/tasks/view/list', 'title')
+    await page.goto(`${BASE}${TASKS}`, { waitUntil: 'domcontentloaded' })
+    await lists(`${tag} task`, true)
+    await go(listOf('/leads/view/list', 'lead_name'))
+    const box = `button[aria-label="Select ${r.linked}"]`
+    await page.waitForSelector(box, { visible: true, timeout: 15000 })
+    await page.click(box)
+    await page.click('button[aria-label="Bulk actions"]')
+    await t.clickText('[data-testid="bulk-actions-menu"] [role="menuitem"]', 'Delete')
+    await deleteWithLinked(t, 'CRM Lead')
+    await lists(`${tag} linked`, false)
+    await go(TASKS)
+    await lists(`${tag} task`, false)
+    await shot(page, 'review2-4-9-tasks')
+  })
+  await step('4.9 a lead converted to a deal: its contact is in the contacts list read before', async () => {
+    const CONTACTS = listOf('/contacts/view/list', 'full_name')
+    await page.goto(`${BASE}${CONTACTS}`, { waitUntil: 'domcontentloaded' })
+    await lists(`${tag} convert`, false)
+    await go(`/leads/${r.convert}`)
+    await page.waitForSelector('[data-testid="convert-to-deal"]', { visible: true, timeout: 15000 })
+    await page.click('[data-testid="convert-to-deal"]')
+    await page.waitForFunction(() => document.querySelector('[data-testid="convert-dialog"]')?.innerText.includes('Status'), { timeout: 10000 })
+    await t.clickText('[data-testid="convert-dialog"] button', 'Convert')
+    await page.waitForFunction(() => /^\/deals\/CRM-DEAL/.test(location.pathname), { timeout: 15000 })
+    await go(CONTACTS)
+    await lists(`${tag} convert`, true)
+  })
+}
+
+const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges, renameThenRefused, callPanelSave, staleLists, otherLists]

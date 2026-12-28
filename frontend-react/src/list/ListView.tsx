@@ -11,6 +11,7 @@ import { useAllViews, useSessionUser } from '@/components/layout/useShellData'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { showRefusal } from '@/permissions/showRefusal'
+import { refreshAllLists } from '@/record/recordCache'
 import { BulkActions, SelectionBanner } from './BulkActions'
 import { columnsOnScreen, isAnswered, type SentColumns } from './columnChanges'
 import { Cell, type CellOverride } from './Cell'
@@ -231,14 +232,12 @@ export function ListView({
   const [selection, setSelection] = useState<RowSelectionState>({})
   // Another list, view or view type starts with nothing selected, as Vue's list view does.
   useEffect(() => setSelection({}), [doctype, viewType, savedViewName])
-  /** `ListBulkActions.vue`'s `reload`: unselect, and reload the list. */
+  /** `ListBulkActions.vue`'s `reload`: unselect, and reload the list. Other lists show what a delete or a conversion touched. */
   const reloadAfterBulk = () => {
     setSelection({})
-    void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
+    refreshAllLists(queryClient)
   }
-  const followQueuedDelete = useQueuedDelete(() => {
-    void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
-  })
+  const followQueuedDelete = useQueuedDelete(() => refreshAllLists(queryClient))
 
   /**
    * Moving a kanban card to another column writes the board's column field on that record:

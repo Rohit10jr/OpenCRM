@@ -61,7 +61,7 @@ import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
 import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
-import { forgetRecord, refreshAfterOrganizationRename, refreshLists } from './recordCache'
+import { forgetRecord, refreshAfterOrganizationRename, refreshAllLists } from './recordCache'
 import { imageFileError, loadFailure, safeWebsiteUrl, tabEntries } from './recordState'
 import { useMakeCall } from '@/telephony/callContext'
 import { SidePanel, type LinkActions } from './SidePanel'
@@ -588,7 +588,7 @@ export function RecordScreen({
           onOpenChange={setShowDelete}
           onDeleted={() => {
             setShowDelete(false)
-            refreshLists(queryClient, doctype)
+            refreshAllLists(queryClient)
             nameGone.current = name
             void navigate({ to: backTo })
           }}

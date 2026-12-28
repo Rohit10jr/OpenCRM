@@ -19,7 +19,16 @@ const refresh = (client: QueryClient, queryKeys: QueryKey[]) => {
   for (const queryKey of queryKeys) void client.invalidateQueries({ queryKey })
 }
 
-/** A record of this type was deleted, or changed in a way its lists show. */
+/**
+ * Every record type's lists: after a delete, whose linked records may have gone or changed with
+ * it, and after a lead's conversion, which makes a deal, a contact and an organization.
+ */
+export function refreshAllLists(client: QueryClient) {
+  refresh(client, [keys.list.all, keys.contactDeals.all, keys.organizations])
+  void client.invalidateQueries({ queryKey: keys.doc.all, predicate: ({ queryKey }) => queryKey[2] === 'list' })
+}
+
+/** A record of this type changed in a way its lists show. */
 export function refreshLists(client: QueryClient, doctype: string) {
   refresh(client, listsOf(doctype))
 }
