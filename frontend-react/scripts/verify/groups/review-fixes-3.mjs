@@ -124,6 +124,8 @@ export async function run(ctx) {
     }
     // The comment's file outlives the comment, and so does the line the timeline keeps for it.
     await removeTestFiles(session, FILE)
+    // A photo the Profile step sent, had it been let through: `settings-shell` uploads the same picture.
+    await removeTestFiles(session, 'zz-review3')
     backendShell(REMOVE_FILE_LINES)
   }
   const asAdmin = async (work) => {
