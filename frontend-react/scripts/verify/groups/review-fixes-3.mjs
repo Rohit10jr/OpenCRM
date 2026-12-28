@@ -254,4 +254,80 @@ async function rowKeys(t) {
   })
 }
 
-const FINDINGS = [rowKeys]
+// ------------------------------------------------------------------ 3.4
+
+/** A button inside a task, note, attachment or call does its own thing from the keyboard; the row still opens. */
+async function activityKeys(t) {
+  const { page, step, shot } = t
+  const noDialog = async (what) => {
+    await sleep(500)
+    const open = await t.dialogs()
+    if (open.length) throw new Error(`${what} also opened ${open.join(', ')}`)
+  }
+  await step('3.4 Enter on a task’s status button and on a status opens no task; on the row it does', async () => {
+    await t.openLead('tasks')
+    const row = `[data-task="${t.task}"]`
+    await t.press(`${row} [role="button"]`)
+    await page.waitForSelector('[role="dialog"]', { visible: true, timeout: 5000 })
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role="dialog"]', { hidden: true, timeout: 5000 })
+    await t.press(`${row} [data-task-status-button]`)
+    await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
+    await noDialog('the status button')
+    await shot(page, 'review3-3-4-task')
+    // The first status is the focused one: the change is refused in the browser, the menu's key is the point.
+    const writes = await intercept(page, `*/api/v1/tasks/${t.task}/*`, (request) => (request.method === 'GET' ? null : { status: 200, body: { message: {} } }))
+    try {
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await noDialog('a status')
+    } finally {
+      await writes.stop()
+    }
+  })
+  await step('3.4 Enter on a note’s menu opens no note; on the row it does', async () => {
+    await t.openLead('notes')
+    await t.press(`[data-note="${t.note}"] button[aria-haspopup="menu"]`)
+    await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
+    await noDialog('the menu button')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role="menu"]', { hidden: true, timeout: 5000 })
+    await t.press(`[role="button"]:has([data-note="${t.note}"])`)
+    await page.waitForSelector('[role="dialog"]', { visible: true, timeout: 5000 })
+  })
+  await step('3.4 Enter on an attachment’s privacy button asks, and does not open the file', async () => {
+    await t.openLead('attachments')
+    await page.evaluate(() => {
+      window.zzOpened = []
+      window.open = (url) => (window.zzOpened.push(String(url)), null)
+    })
+    await t.press(`[data-attachment="${t.attachment}"] [data-testid="attachment-privacy"]`)
+    await page.waitForSelector('[role="dialog"]', { visible: true, timeout: 5000 })
+    const opened = await page.evaluate(() => window.zzOpened)
+    if (opened.length) throw new Error(`${opened.length} tab(s) opened`)
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role="dialog"]', { hidden: true, timeout: 5000 })
+    await t.press(`[data-attachment="${t.attachment}"]`)
+    if ((await page.evaluate(() => window.zzOpened.length)) !== 1) throw new Error('Enter on the row did not open the file')
+  })
+  await step('3.4 Enter on a call’s Listen opens no call; on the card it does', async () => {
+    const recording = await intercept(page, '*call-recordings*', () => ({ status: 404 }))
+    try {
+      await t.openLead('calls')
+      const details = await intercept(page, `*/api/v1/call-logs/${t.call}/details/*`, () => new Promise(() => {}))
+      try {
+        await t.press(`[data-call="${t.call}"] [data-testid="call-listen"]`)
+        await t.see('Hide Recording', `[data-call="${t.call}"]`)
+        await noDialog('Listen')
+        await t.press(`[data-call="${t.call}"] [data-testid="call-card"]`)
+        await page.waitForSelector('[role="dialog"]', { visible: true, timeout: 5000 })
+      } finally {
+        await details.stop()
+      }
+    } finally {
+      await recording.stop()
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys]
