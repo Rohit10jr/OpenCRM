@@ -1770,3 +1770,14 @@ What a user pastes or types is not changed by this. An error's sentence and a no
 have shorter lists still (`components/messageHtml.ts`): the bold words and lines the backend writes.
 
 **Us:** *Diverge* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 3.14).
+
+## 82. A sign-in that could not be refreshed is kept
+
+**Where:** `frontend-react/src/auth/tokens.ts`, `api/client.ts`; Vue: `frontend/src/auth/tokens.js`.
+
+Every five minutes the app exchanges its stored sign-in for a new one. In Vue any failure of that
+request signs the user out, a lost connection or a restarting server included. React signs out only
+when the backend refuses (a 4xx other than 429). Otherwise the request that needed it fails with its
+own message, the user stays where they are with what they had typed, and the next request tries again.
+
+**Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 1.3).

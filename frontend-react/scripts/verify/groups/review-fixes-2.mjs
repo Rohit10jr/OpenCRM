@@ -93,6 +93,7 @@ export async function run(ctx) {
 
   const t = {
     ...ctx,
+    ctx,
     tag,
     me: user.key === 'administrator' ? 'Administrator' : user.username,
     asAdmin,
@@ -284,4 +285,55 @@ async function assignTo(t) {
   })
 }
 
-const FINDINGS = [editorContent, assignTo]
+// ------------------------------------------------------------------ 1.3
+
+/** While refreshes answer 502 the user stays signed in; once they are answered again so are the requests. */
+async function refreshUnavailable(t) {
+  const { step, shot, problems } = t
+  await step('1.3 a refresh the server cannot answer keeps the user signed in, and the next request refreshes', async () => {
+    // A tab of its own: every request in it is refused on purpose, which the run's watch would count.
+    await t.page.goto(`${t.BASE}/src/index.css`)
+    const tab = await t.page.browserContext().newPage()
+    let down = true
+    let refresh = null
+    try {
+      await tab.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 })
+      tab.on('pageerror', (error) => problems.push(`pageerror (1.3): ${error.message}`))
+      await tab.goto(`${t.BASE}/notifications`, { waitUntil: 'domcontentloaded' })
+      await tab.waitForSelector('[data-testid="user-full-name"]', { timeout: 20000 })
+      await sleep(1500)
+      refresh = await intercept(tab, '*/api/v1/auth/token/refresh/*', () => (down ? { status: 502, body: {} } : null))
+      const stored = () => tab.evaluate(() => localStorage.getItem('crm:refresh_token'))
+      const before = await stored()
+      // Past its `exp`, which backend_v2 refuses; the refresh token stays the real one.
+      await tab.evaluate(() => {
+        const [header, payload, signature] = localStorage.getItem('crm:access_token').split('.')
+        const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+        claims.exp = Math.floor(Date.now() / 1000) - 60
+        const encoded = btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        localStorage.setItem('crm:access_token', `${header}.${encoded}.${signature}`)
+      })
+      const visit = (href) => tab.evaluate((to) => document.querySelector(`aside a[href="${to}"]`).click(), href)
+      await visit('/contacts/view')
+      await until('the refresh', () => refresh.seen.length)
+      await sleep(1000)
+      const at = await tab.evaluate(() => ({ path: location.pathname, shell: Boolean(document.querySelector('[data-testid="user-full-name"]')) }))
+      if (!at.shell || !at.path.startsWith('/contacts/view')) throw new Error(`the page: ${JSON.stringify(at)}`)
+      if (!before || (await stored()) !== before) throw new Error('the stored refresh token changed or is gone')
+      await tab.bringToFront()
+      await shot(tab, 'review2-1-3-signed-in')
+      down = false
+      await visit('/organizations/view')
+      await until('a new pair', async () => ![null, before].includes(await stored()))
+      await tab.waitForSelector('table thead, [data-testid="list-empty"]', { timeout: 15000 })
+    } finally {
+      await refresh?.stop()
+      await tab.close().catch(() => {})
+      await t.page.bringToFront()
+      await t.page.goto(`${t.BASE}/notifications`, { waitUntil: 'domcontentloaded' })
+      t.ctx.signedIn = await t.page.waitForSelector('[data-testid="user-full-name"]', { timeout: 15000 }).then(() => true, () => false)
+    }
+  })
+}
+
+const FINDINGS = [editorContent, assignTo, refreshUnavailable]

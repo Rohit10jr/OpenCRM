@@ -73,7 +73,7 @@ describe('the private-file cookie', () => {
     )
     vi.stubGlobal('fetch', fetchMock)
 
-    expect(await refreshAccessToken()).toBe(true)
+    expect(await refreshAccessToken()).toBe('refreshed')
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/auth/token/refresh/', {
@@ -89,9 +89,34 @@ describe('the private-file cookie', () => {
   it('is left alone when the refresh is refused', async () => {
     store.set('crm:refresh_token', 'r1')
     vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 401 })))
-    expect(await refreshAccessToken()).toBe(false)
+    expect(await refreshAccessToken()).toBe('refused')
     expect(getRefreshToken()).toBe('r1')
     expect(cookieWrites).toEqual([])
+  })
+})
+
+describe('what a failed refresh says', () => {
+  const outcome = async (answer: () => Promise<Response>) => {
+    store.set('crm:refresh_token', 'r1')
+    vi.stubGlobal('fetch', answer)
+    return refreshAccessToken()
+  }
+
+  it('is a refusal for a 4xx other than 429', async () => {
+    for (const status of [400, 401, 403, 417])
+      expect(await outcome(async () => new Response('{}', { status })), String(status)).toBe('refused')
+  })
+
+  it('is no answer for a 5xx, a 429, a lost connection or an answer that is not the backend’s', async () => {
+    for (const status of [429, 500, 502, 503])
+      expect(await outcome(async () => new Response('{}', { status })), String(status)).toBe('unavailable')
+    expect(await outcome(() => Promise.reject(new TypeError('Failed to fetch')))).toBe('unavailable')
+    expect(await outcome(async () => new Response('<html></html>', { status: 200 }))).toBe('unavailable')
+    expect(getRefreshToken()).toBe('r1')
+  })
+
+  it('is a refusal with no refresh token to send', async () => {
+    expect(await refreshAccessToken()).toBe('refused')
   })
 })
 
@@ -131,35 +156,35 @@ describe('a refresh while another tab refreshes', () => {
       otherTabRefreshes()
       return answer(401)
     })
-    expect(await refreshAccessToken()).toBe(true)
+    expect(await refreshAccessToken()).toBe('refreshed')
     expect(store.get('crm:access_token')).toBe('other.access.t')
     expect(getRefreshToken()).toBe('r2')
   })
 
   it('is still a failure when refused with the same token stored, or none', async () => {
     vi.stubGlobal('fetch', async () => answer(401))
-    expect(await refreshAccessToken()).toBe(false)
+    expect(await refreshAccessToken()).toBe('refused')
 
     vi.stubGlobal('fetch', async () => {
       store.clear()
       return answer(401)
     })
-    expect(await refreshAccessToken()).toBe(false)
+    expect(await refreshAccessToken()).toBe('refused')
   })
 
-  it('leaves a server error and a network failure as failures', async () => {
+  it('says a server error and a network failure were no answer, not a refusal', async () => {
     vi.stubGlobal('fetch', async () => {
       otherTabRefreshes()
       return answer(502)
     })
-    expect(await refreshAccessToken()).toBe(false)
+    expect(await refreshAccessToken()).toBe('unavailable')
 
     store.set('crm:refresh_token', 'r1')
     vi.stubGlobal('fetch', async () => {
       otherTabRefreshes()
       throw new TypeError('Failed to fetch')
     })
-    expect(await refreshAccessToken()).toBe(false)
+    expect(await refreshAccessToken()).toBe('unavailable')
   })
 
   it('sends nothing when the token changed while it waited for the lock', async () => {
@@ -171,7 +196,7 @@ describe('a refresh while another tab refreshes', () => {
     otherTabRefreshes()
     lock.release()
 
-    expect(await refreshing).toBe(true)
+    expect(await refreshing).toBe('refreshed')
     expect(lock.request).toHaveBeenCalledWith('crm:refresh', expect.any(Function))
     expect(fetchMock).not.toHaveBeenCalled()
     expect(getRefreshToken()).toBe('r2')
@@ -186,7 +211,7 @@ describe('a refresh while another tab refreshes', () => {
     store.clear()
     lock.release()
 
-    expect(await refreshing).toBe(false)
+    expect(await refreshing).toBe('refused')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -198,7 +223,7 @@ describe('a refresh while another tab refreshes', () => {
     const both = Promise.all([refreshAccessToken(), refreshAccessToken()])
     lock.release()
 
-    expect(await both).toEqual([true, true])
+    expect(await both).toEqual(['refreshed', 'refreshed'])
     expect(lock.request).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(getRefreshToken()).toBe('r2')
@@ -207,10 +232,10 @@ describe('a refresh while another tab refreshes', () => {
   it('refreshes without the lock when there is none, or the browser refuses it', async () => {
     const fetchMock = vi.fn(async () => answer(200, { access: 'new.access.t', refresh: 'r2' }))
     vi.stubGlobal('fetch', fetchMock)
-    expect(await refreshAccessToken()).toBe(true)
+    expect(await refreshAccessToken()).toBe('refreshed')
 
     vi.stubGlobal('navigator', { locks: { request: async () => Promise.reject(new Error('refused')) } })
-    expect(await refreshAccessToken()).toBe(true)
+    expect(await refreshAccessToken()).toBe('refreshed')
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })
@@ -311,7 +336,7 @@ describe('the session decision', () => {
         }),
       ),
     )
-    expect(await tokens.refreshAccessToken()).toBe(true)
+    expect(await tokens.refreshAccessToken()).toBe('refreshed')
     expect(tokens.getSessionUser()).toBe('ada@example.com')
   })
 })
