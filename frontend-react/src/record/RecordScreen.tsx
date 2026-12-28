@@ -23,6 +23,7 @@ import {
 type ActivityModal = { kind: 'task' | 'note' | 'call'; name?: string | null } | null
 import { toast } from 'sonner'
 import { call, callGet } from '@/api/client'
+import { uploadFile } from '@/api/upload'
 import { useDoc } from '@/api/hooks'
 import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
@@ -648,6 +649,11 @@ function TabBody({
             isPending={record.activitiesPending}
             onChanged={reloadTimeline}
             onReply={onReply}
+            uploadImage={
+              editable
+                ? (file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)
+                : undefined
+            }
           />
         </div>
       </>

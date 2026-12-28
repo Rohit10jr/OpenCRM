@@ -932,4 +932,42 @@ async function otherLists(t) {
   })
 }
 
-const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges, renameThenRefused, callPanelSave, staleLists, otherLists]
+// ------------------------------------------------------------------ 3.3
+
+/** A comment edited on its record keeps its picture and its mention. */
+async function editedComment(t) {
+  const { page, step, shot, tag } = t
+  const PICTURE =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  await step('3.3 a comment edited on its record keeps its picture and its mention', async () => {
+    const mine = await apiSession(t.BASE, t.user)
+    try {
+      await mine.request('POST', `/api/v1/leads/${t.lead}/comments/`, {
+        content: `<p>${tag} words <span class="mention" data-type="mention" data-id="${t.me}" data-label="${t.me}">@${t.me}</span></p><p><img src="${PICTURE}" alt="dot"></p>`,
+      })
+    } finally {
+      await mine.close()
+    }
+    await t.openLead('comments')
+    const comment = '[data-testid="comment"]'
+    await page.waitForSelector(`${comment} button[aria-label="Comment actions"]`, { visible: true, timeout: 15000 })
+    await page.click(`${comment} button[aria-label="Comment actions"]`)
+    await t.clickText('[role="menuitem"]', 'Edit')
+    const editor = `${comment} .ProseMirror`
+    await page.waitForSelector(editor, { visible: true, timeout: 15000 })
+    await page.click(`${editor} p`)
+    await page.keyboard.press('Home')
+    await page.keyboard.type('Edited: ')
+    await shot(page, 'review2-3-3-edit-box')
+    const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().includes('/api/v1/comments/'), { timeout: 15000 })
+    await t.clickText(`${comment} button`, 'Save')
+    const response = await saved
+    if (!response.ok()) throw new Error(`the save answered ${response.status()}`)
+    const sent = String(response.request().postData())
+    await page.waitForFunction((sel) => !document.querySelector(`${sel} .ProseMirror`) && document.querySelector(sel)?.innerText.includes('Edited: '), { timeout: 10000 }, comment)
+    const kept = await page.$eval(comment, (el) => ({ picture: Boolean(el.querySelector('img[alt="dot"]')), mention: Boolean(el.querySelector('span[data-type="mention"]')) }))
+    if (!kept.picture || !kept.mention || !sent.includes('data-type')) throw new Error(`after the save: ${JSON.stringify(kept)}`)
+  })
+}
+
+const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability, columnChanges, renameThenRefused, callPanelSave, staleLists, otherLists, editedComment]
