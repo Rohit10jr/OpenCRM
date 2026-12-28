@@ -50,6 +50,7 @@ owner in conversation.
 | 2.9 | low | `record/dependsOn.ts:23` | An unreadable expression counts as true for mandatory and read-only as well as for depends-on; `==` differs from JavaScript for `'0.000' == 0` and `true == 1`; a trailing `;` makes an expression unreadable. No stock field on the four record types triggers it | C (test) | Unreadable is false for mandatory and read-only; strip `;`; compare numbers numerically. **Left as it is: no stock field on these record types triggers it (VUE_DIVERGENCES 31, 92)** |
 | 2.10 | low | `record/RecordScreen.tsx:119` | A tab chosen by click is not known to the router, so a later link to the same record and tab does not switch | S | Change the tab through `navigate`. **Left as it is: suspected only, and a second click on the tab puts it right (VUE_DIVERGENCES 92)** |
 | 2.11 | low | `record/products.ts:88` | A new product row has an empty rate while its cell shows 0.00; the save may be refused for a missing rate. As Vue | C/S | Start the rate at 0. **Left as it is: same as Vue** |
+| 2.12 | low | `record/RecordLists.tsx` (`ContactLists`, `OrganizationLists`) | Found by the browser tester of `react/review-fixes-3`: when the read of a contact's deals is refused, the Deals tab says "No Deals Found" | C (browser) | An error branch, as 5.6 gave the settings lists. **Open** |
 
 ## 3. Records: activities
 
