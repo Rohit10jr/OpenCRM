@@ -1384,8 +1384,8 @@ has it), so what a user notices:
   "Assignment rule updated" (or "SLA policy updated") all the same.
 * **A refused priority or switch change goes back** to the stored value; Vue's list keeps the
   value it was refused.
-* **A Sales Manager opening a rule** sees the backend's sentence ("No permission for Assignment
-  Rule …") in place of the form; Vue opens an empty view. The list, from `summary/`, is the same.
+* **A Sales Manager sees the rules and opens none** (entry 75); Vue opens an empty view. The list, from
+  `summary/`, is the same.
 * **The "Last" marker shows** beside the assignee the rule last assigned to (`last_user`). Vue's
   view reads a `lastUser` it never fills, so its marker never shows.
 * **Unsaved Changes also asks when the page is left through the app** (another settings page,
