@@ -11,6 +11,7 @@
  * A request is held, refused or answered inside the browser (`intercept`) where a step needs a
  * failure or an order the backend would not give on its own.
  */
+import { backendShellAsync } from '../backend-shell.mjs'
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { TEMPLATE_PREFIX, removeTestTemplates } from '../email-telephony-data.mjs'
 import { apiSession } from '../leads-data.mjs'
@@ -222,4 +223,65 @@ async function editorContent(t) {
   })
 }
 
-const FINDINGS = [editorContent]
+// ------------------------------------------------------------------ 2.1
+
+/** `docinfo_update` for an assignment: the key table names it, but backend_v2 publishes none itself (`realtime-events`). */
+const PUBLISH_ASSIGNMENT = `
+import os
+from core import realtime
+name = os.environ["R2_LEAD"]
+doc = {"name": "zz-review2-assign", "reference_doctype": "CRM Lead", "reference_name": name}
+realtime.publish_to_doc("CRM Lead", name, "docinfo_update", {"doc": doc, "key": "assignments", "action": "add"})
+`
+
+/** Assign To changes only what the user changed, and opens only once the assignees are read. */
+async function assignTo(t) {
+  const { page, step, shot } = t
+  const other = t.me === 'grace@example.com' ? 'ada@example.com' : 'grace@example.com'
+  const assigned = () => t.asAdmin((api) => api.request('GET', `/api/v1/leads/${t.lead}/assigned-users/`))
+  await step('2.1 someone assigned while the panel is open stays assigned when it closes', async () => {
+    await t.openLead('comments')
+    await page.waitForSelector('[data-testid="assign-to"] button:not([disabled])', { timeout: 15000 })
+    // The owner's assignment is drawn by name.
+    await page.waitForFunction(() => document.querySelector('[data-testid="assign-to"]').innerText.trim() !== 'Assign To', { timeout: 15000 })
+    const sent = await intercept(page, '*/remove-assignments/*', () => null)
+    try {
+      await page.click('[data-testid="assign-to"]')
+      await page.waitForSelector(`[data-testid="assign-to-panel"] [data-assignee="${t.me}"]`, { timeout: 5000 })
+      await t.asAdmin((api) => api.request('POST', `/api/v1/leads/${t.lead}/assign/`, { assign_to: [other] }))
+      await backendShellAsync(PUBLISH_ASSIGNMENT, { R2_LEAD: t.lead })
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="assign-to"] [data-name]').length === 2, { timeout: 15000 })
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('[data-testid="assign-to-panel"]', { hidden: true, timeout: 5000 })
+      await sleep(1500)
+      const users = await assigned()
+      if (sent.seen.length || !users.includes(other) || !users.includes(t.me)) throw new Error(`${sent.seen.length} removal(s) sent; assigned: ${users.join(', ')}`)
+      await shot(page, 'review2-2-1-assignees')
+    } finally {
+      await sent.stop()
+    }
+  })
+  await step('2.1 Assign To does not open before the assignees are read', async () => {
+    let release
+    const held = new Promise((resolve) => (release = resolve))
+    const read = await intercept(page, '*/assigned-users/*', () => held.then(() => null))
+    try {
+      await page.goto(`${t.BASE}/leads/${t.lead}`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('[data-testid="assign-to"]', { timeout: 20000 })
+      await until('the assignees read', () => read.seen.length)
+      await page.click('[data-testid="assign-to"]')
+      await sleep(500)
+      if (await page.$('[data-testid="assign-to-panel"]')) throw new Error('the panel opened')
+      release()
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="assign-to"] [data-name]').length === 2, { timeout: 15000 })
+      await page.click('[data-testid="assign-to"]')
+      await page.waitForSelector(`[data-testid="assign-to-panel"] [data-assignee="${other}"]`, { timeout: 5000 })
+      await page.keyboard.press('Escape')
+    } finally {
+      release()
+      await read.stop()
+    }
+  })
+}
+
+const FINDINGS = [editorContent, assignTo]

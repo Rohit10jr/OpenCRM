@@ -143,7 +143,8 @@ export function useRecord(doctype: string, name: string) {
     titleField: doctypeMeta?.title_field,
     sections: sections.data ?? [],
     reloadSections: () => sections.refetch(),
-    assignees: assignees.data ?? [],
+    /** Undefined until read. */
+    assignees: assignees.data,
     permissions: permissions.permissions,
     /** Whether the user may change this record: true while the permissions answer is awaited. */
     editable: recordEditable(permissions),

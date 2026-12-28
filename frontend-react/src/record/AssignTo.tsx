@@ -25,7 +25,7 @@ import { assignToView } from './recordAccess'
 export function AssignTo({
   doctype,
   name,
-  assignees,
+  assignees: loaded,
   ownerField,
   owner,
   onOwnerChange,
@@ -33,7 +33,8 @@ export function AssignTo({
 }: {
   doctype: string
   name: string
-  assignees: string[]
+  /** Undefined until they have been read: the panel then does not open. */
+  assignees: string[] | undefined
   /** `lead_owner` or `deal_owner`; the other record types have no owner to follow. */
   ownerField?: string
   owner?: string | null
@@ -46,6 +47,9 @@ export function AssignTo({
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<string[]>([])
+  /** `oldAssignees`: who was assigned when the panel opened, which the change is worked out against. */
+  const [before, setBefore] = useState<string[]>([])
+  const assignees = loaded ?? []
   const [picking, setPicking] = useState(false)
   const [search, setSearch] = useState('')
 
@@ -95,7 +99,7 @@ export function AssignTo({
       (!needle || `${user.full_name ?? ''} ${user.name}`.toLowerCase().includes(needle)),
   )
   const assignedToMe = Boolean(me && draft.includes(me))
-  const view = assignToView(assignees.length, editable)
+  const view = assignToView(assignees.length, editable, loaded !== undefined)
   if (!view.show) return null
 
   const trigger = (
@@ -128,7 +132,7 @@ export function AssignTo({
           ))}
         </button>
       ) : (
-        <Button variant="subtle" title="Assigned to">
+        <Button variant="subtle" title="Assigned to" disabled={!view.opens}>
           Assign To
         </Button>
       )}
@@ -142,11 +146,12 @@ export function AssignTo({
       onOpenChange={(next) => {
         setOpen(next)
         if (next) {
+          setBefore(assignees)
           setDraft(assignees)
         } else {
           setPicking(false)
           setSearch('')
-          void apply(assignees, draft)
+          void apply(before, draft)
         }
       }}
     >
