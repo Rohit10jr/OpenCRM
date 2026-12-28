@@ -459,4 +459,105 @@ async function viewOnce(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce]
+// ------------------------------------------------------------- 5.7, 5.8
+
+const PROFILE_NAME = '[data-testid="profile-name-input"]'
+
+/** Ctrl+S twice sends one save; nothing is stored, the answer being a refusal. */
+async function saveOnce(t) {
+  const { page, step, shot } = t
+  const route = `/api/v1/users/${encodeURIComponent(t.me)}/`
+  const pages = [
+    {
+      what: 'Profile',
+      to: '/settings/profile',
+      change: async () => {
+        await page.waitForSelector('[data-testid="profile-name-edit"]', { timeout: 20000 })
+        await page.click('[data-testid="profile-name-edit"]')
+        await page.waitForSelector(PROFILE_NAME, { visible: true, timeout: 5000 })
+        await page.click(PROFILE_NAME, { count: 3 })
+        await page.keyboard.type('Zz Review Three')
+      },
+    },
+    {
+      what: 'Preferences',
+      to: '/settings/preferences',
+      change: async () => {
+        await page.waitForSelector('[data-testid="preference-time_zone"] button', { timeout: 20000 })
+        await page.click('[data-testid="preference-time_zone"] button')
+        await page.waitForSelector('[data-field-picker] [data-value="Asia/Tokyo"]', { timeout: 10000 })
+        await page.click('[data-field-picker] [data-value="Asia/Tokyo"]')
+      },
+    },
+    {
+      what: 'Emails & Signature',
+      to: '/settings/profile/email',
+      change: async () => {
+        await page.waitForSelector('[data-testid="email-signature"] .ProseMirror', { visible: true, timeout: 20000 })
+        await page.click('[data-testid="email-signature"] .ProseMirror')
+        await page.keyboard.type('zz')
+      },
+    },
+  ]
+  for (const p of pages) {
+    await step(
+      `5.7 ${p.what}: Ctrl+S twice sends one save`,
+      async () => {
+        const saves = await hold(page, `*${route}*`, (request) => request.method === 'PATCH')
+        try {
+          await t.open(p.to)
+          await p.change()
+          await sleep(300)
+          const save = async () => {
+            await page.keyboard.down('Control')
+            await page.keyboard.press('KeyS')
+            await page.keyboard.up('Control')
+          }
+          await save()
+          await until('the save', saves.count)
+          await save()
+          await sleep(400)
+          if (saves.count() !== 1) throw new Error(`${saves.count()} saves sent`)
+          if (p.what === 'Profile') await shot(page, 'review3-5-7-saving')
+          saves.release(refusal)
+          await t.see(REFUSED, '[data-sonner-toast]')
+        } finally {
+          await saves.stop()
+        }
+      },
+      { expect: [{ status: 417, path: route }] },
+    )
+  }
+}
+
+/** The name box takes no text the photo's save would drop. */
+async function nameDuringUpload(t) {
+  const { page, step, shot } = t
+  await step(
+    '5.8 Profile: the name box takes no text while the photo uploads',
+    async () => {
+      const upload = await hold(page, '*/upload/*', isPost)
+      try {
+        await t.open('/settings/profile')
+        await page.waitForSelector('[data-testid="profile-name-edit"]', { timeout: 20000 })
+        const before = await page.$eval('[data-testid="profile-name"]', (el) => el.innerText.trim())
+        await page.click('[data-testid="profile-name-edit"]')
+        await page.waitForSelector(PROFILE_NAME, { visible: true, timeout: 5000 })
+        await (await page.$('[data-testid="profile-photo-file"]')).uploadFile(t.file('zz-review3.png', TINY_PNG))
+        await until('the upload', upload.count)
+        await page.click(PROFILE_NAME)
+        await page.keyboard.type('lost')
+        const text = await page.$eval(PROFILE_NAME, (el) => el.value)
+        if (text !== before) throw new Error(`the box took ${JSON.stringify(text)}`)
+        await shot(page, 'review3-5-8-uploading')
+        upload.release(refusal)
+        await page.waitForFunction((sel) => !document.querySelector(sel).readOnly, { timeout: 10000 }, PROFILE_NAME)
+      } finally {
+        await upload.stop()
+      }
+    },
+    { expect: [{ status: 417, path: '/api/v1/users/upload/' }, { status: 417, path: '/api/v1/files/upload/' }] },
+  )
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload]

@@ -32,6 +32,7 @@ export function PreferencesSettingsPage() {
   const zoneOptions = (timeZones.data?.timezones ?? []).map((zone) => ({ label: zone, value: zone }))
 
   function save() {
+    if (form.save.isPending) return
     const reload = preferencesNeedReload(form.draft, form.saved)
     form.save.mutate(form.changes, {
       onSuccess: () => {

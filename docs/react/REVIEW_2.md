@@ -101,8 +101,8 @@ every row or none (same in `backend/`).
 | 5.4 | low | `Hierarchy.tsx:159` | A removal that fails part-way leaves the tree stale; the second choice stays clickable meanwhile. As Vue | C | Reload in `finally`; disable both |
 | 5.5 | low | `Users.tsx:93` | Removing a user does not refresh the hierarchy | C | Invalidate it |
 | 5.6 | low | Email Accounts, Email Templates, Hierarchy, Users, Invite | A failed read is drawn as "nothing here" | C | An error branch, as Assignment Rules has |
-| 5.7 | low | `Profile.tsx:39`, `Preferences.tsx:34`, `EmailSettings.tsx:47` | Cmd/Ctrl+S or Enter twice sends the save twice | C | Return early while pending |
-| 5.8 | low | `Profile.tsx:64` | A name typed while a photo uploads is lost | C | Read latest changes, or disable the box |
+| 5.7 | low | `Profile.tsx:39`, `Preferences.tsx:34`, `EmailSettings.tsx:47` | Cmd/Ctrl+S or Enter twice sends the save twice | C | Return early while pending. **Fixed in react/review-fixes-3** |
+| 5.8 | low | `Profile.tsx:64` | A name typed while a photo uploads is lost | C | Read latest changes, or disable the box. **Fixed in react/review-fixes-3** |
 | 5.9 | low | `router.tsx:257`, `settingsNav.ts:114` | `/settings/lead-syncing` and `/settings/whatsapp` open by address for every role; the first asks for a column the resource lacks | C/S | Drop the routes or guard them |
 | 5.10 | low | `InviteUser.tsx:160` | A pending invitation's delete can be pressed twice | C | Track pending names |
 | 5.11 | low | VUE_DIVERGENCES 64 | The entry still says a Sales Manager opening a rule sees the backend's sentence; the code no longer opens it (entry 75) | C | Correct the entry |

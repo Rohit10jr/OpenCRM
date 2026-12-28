@@ -47,6 +47,7 @@ export function UserEmailSettingsPage() {
   function update() {
     form.save.mutate(changes, {
       onSuccess: () => {
+    if (form.save.isPending) return
         toast.success('Email settings updated successfully')
         // The composer's signature (`users/signature/`) is read from the saved one.
         queryClient.invalidateQueries({ queryKey: ['user-signature'] })
