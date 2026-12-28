@@ -166,10 +166,11 @@ export function HierarchySettingsPage() {
         else await updateDoc(DOCTYPE, step.name, { reports_to: step.reportsTo })
       }
       toast.success('Removed from hierarchy.')
-      void reloadNodes()
     } catch (error) {
       showRefusal(error, 'Could not remove.')
     } finally {
+      // After a refusal too: the steps before the refused one are done.
+      void reloadNodes()
       setRemoving(null)
       setRemoveTarget(null)
     }
@@ -391,11 +392,21 @@ function RemoveDialog({
       <div className="mt-6 flex flex-wrap justify-end gap-2">
         {withReports ? (
           <>
-            <Button variant="danger" loading={removing === 'cascade'} onClick={() => onConfirm('cascade')}>
+            <Button
+              variant="danger"
+              loading={removing === 'cascade'}
+              disabled={removing !== null}
+              onClick={() => onConfirm('cascade')}
+            >
               <Trash2 className="h-4 w-4" />
               Unlink & Delete {count} Users
             </Button>
-            <Button variant="subtle" loading={removing === 'reassign'} onClick={() => onConfirm('reassign')}>
+            <Button
+              variant="subtle"
+              loading={removing === 'reassign'}
+              disabled={removing !== null}
+              onClick={() => onConfirm('reassign')}
+            >
               <LockOpen className="h-4 w-4" />
               Delete Only User
             </Button>

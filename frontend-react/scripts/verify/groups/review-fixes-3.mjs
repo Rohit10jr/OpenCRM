@@ -741,4 +741,55 @@ async function addRefused(t) {
   )
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused]
+// ------------------------------------------------------------- 5.4, 5.5
+
+const node = (userName, reportsTo = null) => ({ name: `zz-review3-${userName}`, user: userName, full_name: userName, reports_to: reportsTo, is_group: reportsTo ? 0 : 1 })
+
+/** Two nodes answered in the browser: Grace, and Ada under Grace. The stored tree is not touched. */
+async function hierarchyRows(page, write) {
+  const top = node('grace@example.com')
+  const rows = [top, node('ada@example.com', top.name)]
+  return intercept(page, '*/api/v1/sales-hierarchies/*', (request) => (request.method === 'GET' ? { status: 200, body: { message: rows, data: rows } } : write(request)))
+}
+
+/** A removal that stops half way reads the tree again, and offers neither button while it runs. */
+async function hierarchyRemoval(t) {
+  const { page, step, shot } = t
+  if (!t.isAdmin) return
+  await step(
+    '5.4 Sales Hierarchy: neither delete button is offered while one runs, and a refused removal reads the tree again',
+    async () => {
+      let release
+      const answer = new Promise((resolve) => (release = resolve))
+      const on = await hierarchyOn(t)
+      const nodes = await hierarchyRows(page, () => answer)
+      const reads = () => nodes.seen.filter((r) => r.method === 'GET').length
+      try {
+        await t.open('/settings/hierarchy')
+        await page.waitForSelector('[data-row="grace@example.com"]', { timeout: 20000 })
+        await page.hover('[data-row="grace@example.com"]')
+        await page.click('[data-row="grace@example.com"] button[aria-label^="More for"]')
+        await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
+        await t.clickText('[role="menuitem"]', 'Delete')
+        await page.waitForSelector('[data-testid="hierarchy-remove-dialog"]', { visible: true, timeout: 5000 })
+        const before = reads()
+        await t.clickText('[data-testid="hierarchy-remove-dialog"] button', 'Unlink')
+        await until('the removal', () => nodes.seen.some((r) => r.method !== 'GET'))
+        const open = await page.$$eval('[data-testid="hierarchy-remove-dialog"] button', (all) => all.filter((b) => !b.disabled && /Delete/.test(b.innerText)).map((b) => b.innerText.trim()))
+        if (open.length) throw new Error(`still offered: ${open.join(', ')}`)
+        await shot(page, 'review3-5-4-removing')
+        release(refusal)
+        await t.see(REFUSED, '[data-sonner-toast]')
+        await until('the tree read again', () => reads() > before, 8000)
+      } finally {
+        release(refusal)
+        await sleep(100)
+        await nodes.stop()
+        await on.stop()
+      }
+    },
+    { expect: ['grace@example.com', 'ada@example.com'].map((who) => ({ status: 417, path: `/api/v1/sales-hierarchies/${encodeURIComponent(`zz-review3-${who}`)}/` })) },
+  )
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval]
