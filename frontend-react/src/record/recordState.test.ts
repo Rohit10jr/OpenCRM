@@ -5,6 +5,7 @@ import {
   layoutControlField,
   loadErrorPage,
   loadErrorToast,
+  loadFailure,
   missingMandatory,
   parsePanelField,
   readOnlyAsText,
@@ -30,6 +31,24 @@ function refusal(status: number, excType: string, messages: string[]) {
     data,
   })
 }
+
+describe('loadFailure', () => {
+  const failed = refusal(500, 'ValidationError', ['The server is busy'])
+
+  it('is the error page while there is no document', () => {
+    expect(loadFailure(failed, false)).toEqual({ page: { title: 'Error occurred', message: 'The server is busy' }, toast: null })
+    expect(loadFailure(refusal(404, 'DoesNotExistError', ['Gone']), false).toast).toBe('Gone')
+  })
+
+  it('is only a toast once the document is on the screen, whatever the error', () => {
+    expect(loadFailure(failed, true)).toEqual({ page: null, toast: 'The server is busy' })
+    expect(loadFailure(new Error('Network Error'), true)).toEqual({ page: null, toast: 'Could not reload the document' })
+  })
+
+  it('is nothing without an error', () => {
+    expect(loadFailure(null, true)).toEqual({ page: null, toast: null })
+  })
+})
 
 describe('loadErrorPage', () => {
   it('says "Document not found" for a missing record, with the backend’s message', () => {

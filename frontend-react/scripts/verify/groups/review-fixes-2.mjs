@@ -226,13 +226,16 @@ async function editorContent(t) {
 
 // ------------------------------------------------------------------ 2.1
 
-/** `docinfo_update` for an assignment: the key table names it, but backend_v2 publishes none itself (`realtime-events`). */
-const PUBLISH_ASSIGNMENT = `
+/**
+ * `docinfo_update` for the lead, of the kind `key` names: `assignments` refreshes the assignees and
+ * `like_logs` the document. backend_v2 publishes neither itself (`realtime-events`).
+ */
+const PUBLISH_DOCINFO = `
 import os
 from core import realtime
 name = os.environ["R2_LEAD"]
-doc = {"name": "zz-review2-assign", "reference_doctype": "CRM Lead", "reference_name": name}
-realtime.publish_to_doc("CRM Lead", name, "docinfo_update", {"doc": doc, "key": "assignments", "action": "add"})
+doc = {"name": "zz-review2", "reference_doctype": "CRM Lead", "reference_name": name}
+realtime.publish_to_doc("CRM Lead", name, "docinfo_update", {"doc": doc, "key": os.environ["R2_KEY"], "action": "add"})
 `
 
 /** Assign To changes only what the user changed, and opens only once the assignees are read. */
@@ -250,7 +253,7 @@ async function assignTo(t) {
       await page.click('[data-testid="assign-to"]')
       await page.waitForSelector(`[data-testid="assign-to-panel"] [data-assignee="${t.me}"]`, { timeout: 5000 })
       await t.asAdmin((api) => api.request('POST', `/api/v1/leads/${t.lead}/assign/`, { assign_to: [other] }))
-      await backendShellAsync(PUBLISH_ASSIGNMENT, { R2_LEAD: t.lead })
+      await backendShellAsync(PUBLISH_DOCINFO, { R2_LEAD: t.lead, R2_KEY: 'assignments' })
       await page.waitForFunction(() => document.querySelectorAll('[data-testid="assign-to"] [data-name]').length === 2, { timeout: 15000 })
       await page.keyboard.press('Escape')
       await page.waitForSelector('[data-testid="assign-to-panel"]', { hidden: true, timeout: 5000 })
@@ -336,4 +339,40 @@ async function refreshUnavailable(t) {
   })
 }
 
-const FINDINGS = [editorContent, assignTo, refreshUnavailable]
+// ------------------------------------------------------------------ 2.4
+
+/** A reload of the open record that fails keeps the screen, and what is typed on it. */
+async function failedReload(t) {
+  const { page, step, shot } = t
+  const sentence = 'ZZ verify review2: the document could not be read'
+  await step(
+    '2.4 a failed reload of the open record is a toast: the screen and the comment being typed stay',
+    async () => {
+      await t.openLead('comments')
+      await page.waitForSelector('[data-testid="open-comment-box"]', { visible: true, timeout: 15000 })
+      await page.click('[data-testid="open-comment-box"]')
+      await page.waitForSelector('[data-testid="comment-box"] .ProseMirror', { visible: true, timeout: 15000 })
+      await page.click('[data-testid="comment-box"] .ProseMirror')
+      await page.keyboard.type('Half a sentence')
+      await sleep(1500)
+      const reads = await intercept(page, `*/api/v1/leads/${t.lead}/`, (request, n) =>
+        request.method === 'GET' && n === 1
+          ? { status: 500, body: { exc_type: 'ValidationError', _server_messages: JSON.stringify([JSON.stringify({ message: sentence })]) } }
+          : null,
+      )
+      try {
+        await backendShellAsync(PUBLISH_DOCINFO, { R2_LEAD: t.lead, R2_KEY: 'like_logs' })
+        await until('the document read again', () => reads.seen.length)
+        await page.waitForFunction((text) => [...document.querySelectorAll('[data-sonner-toast]')].some((el) => el.innerText.includes(text)), { timeout: 5000 }, sentence)
+        const typed = await page.$eval('[data-testid="comment-box"] .ProseMirror', (el) => el.innerText).catch(() => null)
+        if (!typed?.includes('Half a sentence')) throw new Error(`the comment box: ${JSON.stringify(typed)}`)
+        await shot(page, 'review2-2-4-screen-kept')
+      } finally {
+        await reads.stop()
+      }
+    },
+    { expect: [{ status: 500, path: `/api/v1/leads/${t.lead}/` }] },
+  )
+}
+
+const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload]

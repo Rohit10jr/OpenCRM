@@ -62,7 +62,7 @@ import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
 import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
-import { imageFileError, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
+import { imageFileError, loadFailure, safeWebsiteUrl, tabEntries } from './recordState'
 import { useMakeCall } from '@/telephony/callContext'
 import { SidePanel, type LinkActions } from './SidePanel'
 import { SlaSection } from './SlaSection'
@@ -297,7 +297,7 @@ export function RecordScreen({
       }
     : undefined
 
-  const errorPage = record.error ? loadErrorPage(record.error) : null
+  const errorPage = loadFailure(record.error, doc !== undefined).page
   const title = doc
     ? String(doc[record.titleField || titleField || 'name'] || name)
     : name

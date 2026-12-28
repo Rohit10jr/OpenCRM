@@ -7,7 +7,7 @@ import { keys } from '@/api/queryKeys'
 import { useCrmSettings } from '@/components/layout/useShellData'
 import { useRecordPermissions } from '@/permissions/useRecordPermissions'
 import { recordEditable } from './recordAccess'
-import { loadErrorToast, missingMandatory, restoreRefusedFields, saveErrorToasts, type MetaField } from './recordState'
+import { loadFailure, missingMandatory, restoreRefusedFields, saveErrorToasts, type MetaField } from './recordState'
 import type { ActivitiesPayload, PanelSection } from './types'
 
 /**
@@ -44,11 +44,13 @@ export function useRecord(doctype: string, name: string) {
 
   const doc = useDoc(doctype, name, { retry: false })
 
-  // `useDocument`'s `onError`: a missing or refused record is also said in a toast.
+  // `useDocument`'s `onError`: a missing or refused record is also said in a toast, and so is a
+  // failed reload of a record already on the screen, which stays (`loadFailure`).
   useEffect(() => {
-    if (!doc.error) return
-    const message = loadErrorToast(doc.error)
+    const message = loadFailure(doc.error, doc.data !== undefined).toast
     if (message) toast.error(message)
+    // Once per failure: the document changing is not another one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.error])
 
   /** The doctype's fields (`stores/meta.js`): the title field and the mandatory check. */
