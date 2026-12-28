@@ -821,15 +821,22 @@ async function staleLists(t) {
       await go(`/leads/${r.gone}`)
       await page.waitForSelector('[data-testid="delete-record"]', { visible: true, timeout: 15000 })
       await page.click('[data-testid="delete-record"]')
+      // A read sent before the delete was answered is the open screen's own.
       const asked = []
-      const onRequest = (request) => new URL(request.url()).pathname.startsWith(`/api/v1/leads/${r.gone}/`) && request.method() === 'GET' && asked.push(request.url())
+      let deleted = false
+      const onResponse = (response) => {
+        if (response.request().method() === 'DELETE') deleted = true
+      }
+      const onRequest = (request) => deleted && new URL(request.url()).pathname.startsWith(`/api/v1/leads/${r.gone}/`) && request.method() === 'GET' && asked.push(request.url())
       page.on('request', onRequest)
+      page.on('response', onResponse)
       await deleteWithLinked(t, 'CRM Lead')
       await page.waitForFunction(() => location.pathname.startsWith('/leads/view'), { timeout: 10000 })
       await go(LEADS)
       await lists(`${tag} gone`, false)
       page.off('request', onRequest)
-      if (asked.length) throw new Error('the deleted lead was asked for again')
+      page.off('response', onResponse)
+      if (asked.length) throw new Error(`the deleted lead was asked for again: ${asked.join(', ')}`)
       await shot(page, 'review2-2-2-list-after-delete')
       await go(`/leads/${r.gone}`)
       await page.waitForFunction(() => document.body.innerText.includes('Document not found'), { timeout: 10000 })
@@ -943,7 +950,7 @@ async function editedComment(t) {
     const mine = await apiSession(t.BASE, t.user)
     try {
       await mine.request('POST', `/api/v1/leads/${t.lead}/comments/`, {
-        content: `<p>${tag} words <span class="mention" data-type="mention" data-id="${t.me}" data-label="${t.me}">@${t.me}</span></p><p><img src="${PICTURE}" alt="dot"></p>`,
+        content: `<p>${tag} words <span class="mention" data-type="mention" data-id="${t.me}" data-label="${t.me}">@${t.me}</span> please</p><p><img src="${PICTURE}" alt="dot"></p>`,
       })
     } finally {
       await mine.close()
@@ -955,16 +962,19 @@ async function editedComment(t) {
     await t.clickText('[role="menuitem"]', 'Edit')
     const editor = `${comment} .ProseMirror`
     await page.waitForSelector(editor, { visible: true, timeout: 15000 })
-    await page.click(`${editor} p`)
-    await page.keyboard.press('Home')
-    await page.keyboard.type('Edited: ')
+    await page.waitForSelector(`${editor} span[data-type="mention"]`, { timeout: 5000 })
+    await page.waitForSelector(`${editor} img[alt="dot"]`, { timeout: 5000 })
+    // On the first word: a click on the mention selects it, and typing would replace it.
+    await page.click(`${editor} p`, { offset: { x: 8, y: 8 } })
+    await page.keyboard.press('End')
+    await page.keyboard.type(', edited')
     await shot(page, 'review2-3-3-edit-box')
     const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().includes('/api/v1/comments/'), { timeout: 15000 })
     await t.clickText(`${comment} button`, 'Save')
     const response = await saved
     if (!response.ok()) throw new Error(`the save answered ${response.status()}`)
     const sent = String(response.request().postData())
-    await page.waitForFunction((sel) => !document.querySelector(`${sel} .ProseMirror`) && document.querySelector(sel)?.innerText.includes('Edited: '), { timeout: 10000 }, comment)
+    await page.waitForFunction((sel) => !document.querySelector(`${sel} .ProseMirror`) && document.querySelector(sel)?.innerText.includes('please, edited'), { timeout: 10000 }, comment)
     const kept = await page.$eval(comment, (el) => ({ picture: Boolean(el.querySelector('img[alt="dot"]')), mention: Boolean(el.querySelector('span[data-type="mention"]')) }))
     if (!kept.picture || !kept.mention || !sent.includes('data-type')) throw new Error(`after the save: ${JSON.stringify(kept)}`)
   })
