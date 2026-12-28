@@ -560,4 +560,38 @@ async function nameDuringUpload(t) {
   )
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload]
+// ------------------------------------------------------------------ 5.10
+
+/** Two invitations deleted one after the other both stay disabled until each is gone. */
+async function invitesDeleting(t) {
+  const { page, step, shot } = t
+  if (!t.isManager) return
+  await step('5.10 two pending invitations deleted together: both rows stay disabled until they are gone', async () => {
+    let rows = ['a', 'b'].map((key) => ({ name: `zz-review3-${key}`, email: `zz-review3-${key}@example.com`, role: 'Sales User' }))
+    let release
+    const answer = new Promise((resolve) => (release = resolve))
+    const invitations = await intercept(page, '*/api/v1/invitations/*', (request) =>
+      request.method === 'DELETE' ? answer : { status: 200, body: { message: rows, data: rows } },
+    )
+    const button = (key) => `[data-invite="zz-review3-${key}@example.com"] button`
+    try {
+      await t.open('/settings/invite')
+      await page.waitForSelector(button('a'), { timeout: 20000 })
+      await page.click(button('a'))
+      await page.click(button('b'))
+      await until('both deletes', () => invitations.seen.filter((r) => r.method === 'DELETE').length === 2)
+      const states = await Promise.all(['a', 'b'].map((key) => page.$eval(button(key), (el) => el.disabled)))
+      if (states.includes(false)) throw new Error(`disabled: ${states.join(', ')}`)
+      await shot(page, 'review3-5-10-deleting')
+      rows = []
+      release({ status: 200, body: { message: 'ok' } })
+      await page.waitForSelector('[data-testid="pending-invites"]', { hidden: true, timeout: 10000 })
+    } finally {
+      release(refusal)
+      await sleep(100)
+      await invitations.stop()
+    }
+  })
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting]

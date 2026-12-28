@@ -79,8 +79,12 @@ export function InviteUserSettingsPage() {
     },
   })
 
+  /** Each invitation being deleted, until the list without it is read. */
+  const [removing, setRemoving] = useState<string[]>([])
   const remove = useMutation({
     mutationFn: (name: string) => deleteDoc('CRM Invitation', name),
+    onMutate: (name) => setRemoving((current) => [...current, name]),
+    onSettled: (_answer, _error, name) => setRemoving((current) => current.filter((item) => item !== name)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: PENDING_INVITATIONS_KEY }),
     onError: (e) => showRefusal(e, 'Something went wrong'),
   })
@@ -157,10 +161,10 @@ export function InviteUserSettingsPage() {
                       variant="ghost"
                       size="icon"
                       aria-label="Delete Invitation"
-                      disabled={remove.isPending && remove.variables === row.name}
+                      disabled={removing.includes(row.name)}
                       onClick={() => remove.mutate(row.name)}
                     >
-                      {remove.isPending && remove.variables === row.name ? (
+                      {removing.includes(row.name) ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
                         <X className="h-4 w-4" />
