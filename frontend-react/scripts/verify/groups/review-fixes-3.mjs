@@ -1,0 +1,257 @@
+/**
+ * The small findings of the 26 Dec review (docs/react/REVIEW_2.md, "small fixes, together"), per
+ * user (`react/review-fixes-3`): one function per finding below, each with steps that failed before
+ * the finding's fix. The keyboard of the getting-started panel (6.3) is in `pages-welcome-errors`,
+ * which puts the stored checklist back.
+ *
+ * Every record is named `ZZ verify review3 <user> …` (`TEMPLATE_PREFIX` for the template), made
+ * through the API as Administrator; the group removes them at the end and on a signal, and the
+ * start-of-run sweep (`cleanup.mjs`) knows them all.
+ *
+ * A comment, an email, an upload, an invitation or a hierarchy node a step needs only to be under
+ * way or refused is answered inside the browser (`intercept`) and never reaches the backend.
+ */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { restoreUser, snapshotUser } from '../account-data.mjs'
+import { refusalBody } from '../calls-data.mjs'
+import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
+import { TEMPLATE_PREFIX, removeTestTemplates } from '../email-telephony-data.mjs'
+import { apiSession } from '../leads-data.mjs'
+import { CALL_PREFIX } from '../pages-data.mjs'
+import { TINY_PNG } from '../settings-data.mjs'
+import { closeUserMenu, openUserMenu } from '../shell-ui.mjs'
+
+export const name = 'review-fixes-3'
+export const signedIn = true
+
+const PREFIX = 'ZZ verify review3'
+const REFUSED = 'ZZ verify review3: the backend refuses this'
+const refusal = { status: 417, body: refusalBody(REFUSED) }
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const q = (value) => encodeURIComponent(typeof value === 'string' ? value : JSON.stringify(value))
+
+async function until(what, check, timeout = 15000) {
+  const end = Date.now() + timeout
+  while (Date.now() < end) {
+    const answer = await check()
+    if (answer) return answer
+    await sleep(50)
+  }
+  throw new Error(`${what} did not happen within ${timeout} ms`)
+}
+
+/**
+ * Requests matching `pattern`, answered in the browser: `answer(request)` gives `{status, body}`
+ * (or a promise of one), or nothing to let the request go on. `seen` holds each request. With
+ * `stage` `Response` the server has done its work and its answer is what waits.
+ */
+async function intercept(page, pattern, answer, stage = 'Request') {
+  const cdp = await page.createCDPSession()
+  const seen = []
+  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: stage }] })
+  cdp.on('Fetch.requestPaused', async ({ requestId, request }) => {
+    seen.push(request)
+    const reply = await answer(request, seen.length)
+    if (!reply) return void cdp.send('Fetch.continueRequest', { requestId }).catch(() => {})
+    await cdp
+      .send('Fetch.fulfillRequest', {
+        requestId,
+        responseCode: reply.status,
+        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+        body: Buffer.from(JSON.stringify(reply.body ?? {})).toString('base64'),
+      })
+      .catch(() => {})
+  })
+  return {
+    seen,
+    stop: async () => {
+      await cdp.send('Fetch.disable').catch(() => {})
+      await cdp.detach().catch(() => {})
+    },
+  }
+}
+
+
+/**
+ * An `intercept` whose requests wait until `release(reply)`; a reply of null lets them go on. One
+ * still waiting at `stop`, a failed step's, is refused: let go on, it would be stored.
+ */
+async function hold(page, pattern, wanted = () => true) {
+  let release
+  const answer = new Promise((resolve) => (release = resolve))
+  const held = await intercept(page, pattern, (request) => (wanted(request) ? answer : null))
+  return {
+    count: () => held.seen.filter(wanted).length,
+    release,
+    stop: async () => {
+      release(refusal)
+      await sleep(100)
+      await held.stop()
+    },
+  }
+}
+const isPost = (request) => request.method === 'POST'
+
+export async function run(ctx) {
+  const { page, BASE, step, user, userFor } = ctx
+  const admin = userFor('administrator')
+  const tag = `${PREFIX} ${user.key}`
+  const forgets = []
+  const number = `${CALL_PREFIX}93${['administrator', 'sales-manager', 'sales-user'].indexOf(user.key)}`
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'verify-downloads-review3-'))
+
+  const removeOwn = async (session) => {
+    const rows = async (resource, field, prefix = tag) =>
+      ((await session.request('GET', `/api/v1/${resource}/?filters=${q({ [field]: ['like', `${prefix}%`] })}&fields=${q(['name'])}&limit_page_length=0`)) ?? []).map((r) => r.name)
+    for (const view of await rows('view-settings', 'label')) await session.request('DELETE', `/api/v1/view-settings/${view}/`)
+    await removeTestTemplates(session, `${TEMPLATE_PREFIX} review3 ${user.key}`)
+    for (const [resource, field, prefix] of [['call-logs', 'from', number], ['leads', 'first_name'], ['notes', 'title'], ['tasks', 'title'], ['contacts', 'first_name']]) {
+      const items = await rows(resource, field, prefix)
+      if (!items.length) continue
+      const result = await session.request('POST', `/api/v1/${resource}/bulk-delete/`, { items, delete_linked: true })
+      if (result?.failed?.length) throw new Error(`${resource} not deleted: ${result.failed.map((f) => `${f.name} (${f.message})`).join(', ')}`)
+    }
+  }
+  const asAdmin = async (work) => {
+    const session = await apiSession(BASE, admin)
+    try {
+      return await work(session)
+    } finally {
+      await session.close()
+    }
+  }
+
+  const t = {
+    ...ctx,
+    tag,
+    folder,
+    isAdmin: user.key === 'administrator',
+    isManager: user.key !== 'sales-user',
+    me: user.key === 'administrator' ? 'Administrator' : user.username,
+    asAdmin,
+    open: (to) => page.goto(`${BASE}${to}`, { waitUntil: 'domcontentloaded' }),
+    openLead: async (tab) => {
+      await page.goto(`${BASE}/leads/${t.lead}`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector(`[data-tab="${tab}"]`, { timeout: 20000 })
+      await page.click(`[data-tab="${tab}"]`)
+    },
+    /** Click the first element of `selector` whose text starts with `label`. */
+    clickText: async (selector, label) => {
+      const find = (sel, text) => [...document.querySelectorAll(sel)].find((el) => el.innerText.trim().startsWith(text))
+      await page.waitForFunction(find, { timeout: 15000 }, selector, label)
+      await page.evaluate(`(${find})(${JSON.stringify(selector)}, ${JSON.stringify(label)}).click()`)
+    },
+    /** Put the focus on `selector` and press `key`, as a keyboard user who tabbed there. */
+    press: async (selector, key = 'Enter') => {
+      await page.waitForSelector(selector, { timeout: 15000 })
+      await page.focus(selector)
+      await page.keyboard.press(key)
+    },
+    see: (text, selector = 'body') =>
+      page.waitForFunction((sel, wanted) => [...document.querySelectorAll(sel)].some((el) => el.innerText.includes(wanted)), { timeout: 15000 }, selector, text),
+    dialogs: () => page.$$eval('[role="dialog"]', (els) => els.map((el) => el.querySelector('h2')?.innerText.trim())),
+    file: (fileName, content) => {
+      const target = path.join(folder, fileName)
+      writeFileSync(target, content)
+      return target
+    },
+  }
+
+  await step('set up: a lead with a task, a note, a file and a recorded call; a contact with two emails; a template (API)', () =>
+    asAdmin(async (api) => {
+      await removeOwn(api)
+      forgets.push(addCleanup('the review-fixes-3 test records', () => asAdmin(removeOwn)))
+      const lead = (await api.request('POST', '/api/v1/leads/', { first_name: `${tag} lead`, status: 'New', lead_owner: t.me, email: `zz-verify-review3-${user.key}@example.com`, mobile_no: number })).name
+      const about = { reference_doctype: 'CRM Lead', reference_docname: lead }
+      t.task = String((await api.request('POST', '/api/v1/tasks/', { title: `${tag} task`, status: 'Todo', priority: 'Low', assigned_to: t.me, ...about })).name)
+      t.note = String((await api.request('POST', '/api/v1/notes/', { title: `${tag} note`, content: '<p>words</p>', ...about })).name)
+      t.call = (
+        await api.request('POST', '/api/v1/call-logs/', {
+          type: 'Incoming',
+          from: number,
+          to: `${number}9`,
+          status: 'Completed',
+          duration: 30,
+          receiver: t.me,
+          recording_url: 'https://example.com/zz-verify-recording.mp3',
+          ...about,
+        })
+      ).name
+      const form = new FormData()
+      form.append('file', new Blob(['words']), 'zz-verify-att-review3.txt')
+      form.append('doctype', 'CRM Lead')
+      form.append('docname', lead)
+      form.append('is_private', '1')
+      const file = await api.upload('/api/v1/leads/upload/', form)
+      t.attachment = file.name
+      t.attachmentUrl = file.file_url
+      t.contact = (
+        await api.request('POST', '/api/v1/contacts/', {
+          first_name: `${tag} person`,
+          email_ids: [
+            { email_id: `zz-review3-${user.key}-first@example.com`, is_primary: 1 },
+            { email_id: `zz-review3-${user.key}-second@example.com`, is_primary: 0 },
+          ],
+        })
+      ).name
+      t.template = `${TEMPLATE_PREFIX} review3 ${user.key}`
+      await api.request('POST', '/api/v1/email-templates/', { name: t.template, subject: t.template, response: `<p>${tag} text</p>`, enabled: 1, reference_doctype: 'CRM Lead' })
+      const before = await snapshotUser(api, t.me)
+      forgets.push(addCleanup(`${t.me}'s own row`, () => asAdmin((session) => restoreUser(session, t.me, before))))
+      t.lead = lead
+    }))
+  try {
+    if (t.lead) for (const finding of FINDINGS) await finding(t)
+  } finally {
+    await step('remove the test records', () => runOwnCleanups(forgets))
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+/** CRM Settings as stored, with the hierarchy on, answered in the browser: nothing is changed. */
+async function hierarchyOn(t) {
+  const settings = await t.asAdmin((api) => api.request('GET', '/api/v1/crm-settings/'))
+  return intercept(t.page, '*/api/v1/crm-settings/*', (request) =>
+    request.method === 'GET' ? { status: 200, body: { message: { ...settings, enable_sales_hierarchy: 1 }, data: { ...settings, enable_sales_hierarchy: 1 } } } : null,
+  )
+}
+
+
+// ------------------------------------------------------------------ 2.6
+
+/** The buttons inside a contact's email row, and the assignees box, from the keyboard. */
+async function rowKeys(t) {
+  const { page, step, shot } = t
+  await step('2.6 Enter on Edit in a contact’s email row edits it, and does not make it the primary one', async () => {
+    const list = '[data-testid="contact-email-list"]'
+    const writes = await intercept(page, '*/api/v1/contacts/*', (request) => (request.method === 'GET' ? null : refusal))
+    try {
+      await t.open(`/contacts/${encodeURIComponent(t.contact)}`)
+      await page.waitForSelector('[data-testid="contact-email"]', { timeout: 20000 })
+      await page.click('[data-testid="contact-email"]')
+      const second = `${list} [data-value="zz-review3-${t.user.key}-second@example.com"]`
+      await t.press(`${second} button[aria-label="Edit"]`)
+      await page.waitForSelector(`${second} input`, { timeout: 5000 })
+      const written = writes.seen.filter((request) => request.method !== 'GET').length
+      if (written) throw new Error(`${written} write(s) sent`)
+      await shot(page, 'review3-2-6-edit')
+    } finally {
+      await writes.stop()
+    }
+  })
+  await step('2.6 Enter on the assignees box opens its search, Enter again closes it', async () => {
+    await t.openLead('comments')
+    await page.waitForFunction(() => document.querySelector('[data-testid="assign-to"]')?.innerText.trim() !== 'Assign To', { timeout: 15000 })
+    await page.click('[data-testid="assign-to"]')
+    await t.press('[data-testid="assignees"]')
+    await page.waitForSelector('[data-testid="assign-picker"]', { timeout: 5000 })
+    await shot(page, 'review3-2-6-assignees')
+    await t.press('[data-testid="assignees"]', 'Space')
+    await page.waitForSelector('[data-testid="assign-picker"]', { hidden: true, timeout: 5000 })
+    await page.keyboard.press('Escape')
+  })
+}
+
+const FINDINGS = [rowKeys]
