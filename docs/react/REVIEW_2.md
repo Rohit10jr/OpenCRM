@@ -120,7 +120,7 @@ typed.
 | 6.2 | low | `lib/dates.ts:143`, `:164`, `:131` | A date-shaped string with month 00 or above 12 throws during render; `Deal 12` or `5` is read as a date. Needs a hand-made value (a stored filter or the address), never a backend Date | C (test) | Validate the day; strict ISO in the fallback. **Fixed in react/review-fixes-3** |
 | 6.3 | low | `pages/Notes.tsx:98`, `onboarding/OnboardingPanel.tsx:223` | A note card and an onboarding step cannot be opened from the keyboard. As Vue | C | Make them buttons. **Fixed in react/review-fixes-3** |
 | 6.4 | low | `components/ui/datePickers.tsx:438`, `lib/dates.ts:143` | A date-and-time box holding a date-only value shows one time in its text and another in its calendar when the user's and system's zones differ | C (test) | Only Date fields use the unshifted reading. **Fixed in react/review-fixes-3** |
-| 6.5 | low | `components/ui/datePickers.tsx:103` | Escape in a picker's text box saves what was typed | S | Discard on Escape |
+| 6.5 | low | `components/ui/datePickers.tsx:103` | Escape in a picker's text box saves what was typed | S | Discard on Escape. **Fixed in react/review-fixes-3** |
 | 6.6 | low | `lib/dates.ts:300` | `10.5` is read as 10:00 and `12345` as 01:23:45 | C (test) | Tighten the pattern. **Fixed in react/review-fixes-3** |
 | 6.7 | low | `pages/Dashboard.tsx:80` | Custom Range dismissed without a range leaves no way back to the presets | C | Put back "Last 30 Days", as Vue's empty branch. **Fixed in react/review-fixes-3** |
 

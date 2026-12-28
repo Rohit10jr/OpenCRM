@@ -1688,6 +1688,8 @@ a day from a month calendar. What a user notices:
   frappe-ui hands what it cannot read to the browser, which guesses. A time such as `10.5` or `12345`,
   which could mean two things, is not taken either.
 * **Typed text is kept when the focus moves into the calendar**, as well as on Enter and on leaving.
+* **Escape drops what was typed** and puts the value back; frappe-ui's boxes save it as they close
+  (`react/review-fixes-3`).
 * **Opening a box and leaving it changes nothing**: seconds that the format hides stay stored, and
   so does the second of two equal hours when the clocks go back. A time typed in that repeated hour
   is the first of the two; one in the hour skipped in spring moves forward by the hour.

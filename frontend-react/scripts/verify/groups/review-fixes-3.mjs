@@ -826,6 +826,36 @@ async function treeAfterUserRemoved(t) {
   })
 }
 
+// ------------------------------------------------------------- 6.5, 6.7
+
+/** The custom range: Escape saves nothing typed, and a calendar closed without a range brings the presets back. */
+async function customRange(t) {
+  const { page, step, shot } = t
+  const openRange = async () => {
+    await t.open('/dashboard')
+    await page.waitForSelector('[data-testid="dashboard-period"]', { visible: true, timeout: 20000 })
+    await page.click('[data-testid="dashboard-period"]')
+    await page.waitForSelector('[role="menuitem"]', { visible: true, timeout: 5000 })
+    await t.clickText('[role="menuitem"]', 'Custom Range')
+    await page.waitForSelector('[data-testid="dashboard-custom-range-panel"]', { visible: true, timeout: 5000 })
+  }
+  await step('6.5 Escape in a picker’s box drops what was typed', async () => {
+    const reads = await intercept(page, '*/api/v1/dashboard/*', () => null)
+    try {
+      await openRange()
+      await page.click('[data-testid="dashboard-custom-range"]')
+      await page.keyboard.type('2026-01-05 to 2026-01-09')
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('[data-testid="dashboard-custom-range-panel"]', { hidden: true, timeout: 5000 })
+      await sleep(500)
+      const sent = reads.seen.filter((r) => r.url.includes('2026-01-05'))
+      if (sent.length) throw new Error('the range was sent')
+    } finally {
+      await reads.stop()
+    }
+  })
+}
+
 /** Closed without a range, the custom range gives way to the presets. */
 async function customRangeDismissed(t) {
   const { page, step, shot } = t
@@ -841,4 +871,4 @@ async function customRangeDismissed(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRangeDismissed]
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed]

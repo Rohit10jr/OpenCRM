@@ -93,12 +93,14 @@ function PickerBox({
   const box = useRef<HTMLInputElement>(null)
   const wrapper = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  /** Escape is closing the popover: what was typed is dropped. */
+  const escaping = useRef(false)
 
   // A value picked in the popover, or changed by another field's save, replaces what was typed.
   useEffect(() => setDraft(null), [text])
 
   const commit = () => {
-    if (draft !== null && draft !== text) onText(draft)
+    if (draft !== null && draft !== text && !escaping.current) onText(draft)
     setDraft(null)
   }
   const change = (next: boolean) => {
@@ -107,6 +109,7 @@ function PickerBox({
       commit()
       setFocusKey(0)
       if (panel.current?.contains(document.activeElement)) box.current?.focus()
+      escaping.current = false
     }
     onOpenChange(next)
   }
@@ -142,6 +145,8 @@ function PickerBox({
               } else if (event.key === 'Enter') {
                 event.preventDefault()
                 change(false)
+              } else if (event.key === 'Escape') {
+                setDraft(null)
               } else if (event.key === 'ArrowDown') {
                 event.preventDefault()
                 if (!open) change(true)
@@ -173,6 +178,9 @@ function PickerBox({
         data-date-panel
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
+        onEscapeKeyDown={() => {
+          escaping.current = true
+        }}
         onInteractOutside={(event) => {
           if (wrapper.current?.contains(event.target as Node)) event.preventDefault()
         }}
