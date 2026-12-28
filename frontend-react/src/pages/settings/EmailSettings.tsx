@@ -45,9 +45,9 @@ export function UserEmailSettingsPage() {
   const options = addableAccounts(accounts.data, doc?.user_emails)
 
   function update() {
+    if (form.save.isPending) return
     form.save.mutate(changes, {
       onSuccess: () => {
-    if (form.save.isPending) return
         toast.success('Email settings updated successfully')
         // The composer's signature (`users/signature/`) is read from the saved one.
         queryClient.invalidateQueries({ queryKey: ['user-signature'] })
