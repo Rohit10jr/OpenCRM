@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { callGet } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/primitives'
 import { evaluateDependsOn } from './dependsOn'
+import { changedFields, dealStatusProbability, withStatusProbability } from './forecasting'
 import { FieldLayoutForm } from './FieldLayoutForm'
 import { Grid, type ChildField } from './Grid'
 import { PRODUCTS, setRowValue, storedTotals, type ProductRow } from './products'
+import { showRefusal } from '@/permissions/showRefusal'
 import type { PanelField, PanelSection } from './types'
 import { useDoctypeMeta } from './useRecord'
 
@@ -49,6 +51,24 @@ export function DataTab({
   const meta = useDoctypeMeta(doctype)
   const draft = { ...doc, ...changes }
 
+  /**
+   * A field changed. A deal's new status puts its probability into the form at once
+   * (`forecasting.ts`), so one typed after it is what Save sends; a read overtaken by either
+   * field changing again is dropped.
+   */
+  const probabilityRead = useRef(0)
+  function changeField(fieldname: string, value: unknown) {
+    setChanges((current) => ({ ...current, [fieldname]: value }))
+    if (fieldname !== 'status' && fieldname !== 'probability') return
+    const read = ++probabilityRead.current
+    if (fieldname === 'probability') return
+    void withStatusProbability(doctype, { status: value }, dealStatusProbability)
+      .then((patch) => {
+        if (read === probabilityRead.current) setChanges((current) => ({ ...current, ...patch }))
+      })
+      .catch((error) => showRefusal(error))
+  }
+
   /** The rows of a child table changed: on the products table, the totals follow. */
   function changeTable(fieldname: string, childDoctype: string, update: (rows: ProductRow[]) => ProductRow[]) {
     setChanges((current) => {
@@ -85,7 +105,8 @@ export function DataTab({
       />
     )
   }
-  const dirty = Object.entries(changes).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(doc[key]))
+  const changed = changedFields(changes, doc)
+  const dirty = Object.keys(changed).length > 0
   const sections = (layout.data ?? [])
     .flatMap((tab) => tab.sections ?? [])
     .map((section) => ({
@@ -114,9 +135,7 @@ export function DataTab({
           disabled={!dirty || readOnly}
           loading={saving}
           onClick={() => {
-            const changed = Object.fromEntries(
-              Object.entries(changes).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(doc[key])),
-            )
+            probabilityRead.current += 1
             // Kept until the server takes them: a refused save leaves the form as it was typed,
             // as `createDocumentResource` puts the edited document back on an error.
             onSave(changed, () => setChanges({}))
@@ -133,7 +152,7 @@ export function DataTab({
             sections={sections}
             doc={draft}
             readOnly={readOnly}
-            onChange={(fieldname, value) => setChanges((current) => ({ ...current, [fieldname]: value }))}
+            onChange={changeField}
             renderField={renderTable}
           />
         </div>

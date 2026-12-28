@@ -102,6 +102,8 @@ export async function run(ctx) {
       await page.waitForSelector(`[data-tab="${tab}"]`, { timeout: 20000 })
       await page.click(`[data-tab="${tab}"]`)
     },
+    /** An organization of the group's own, made through `api`; its name. */
+    organization: async (api, suffix) => (await api.request('POST', '/api/v1/organizations/', { organization_name: `${tag} ${suffix}` })).name,
     /** Click the first element of `selector` whose text is `label` (or starts with it). */
     clickText: async (selector, label) => {
       const find = (sel, text) => [...document.querySelectorAll(sel)].find((el) => el.innerText.trim().startsWith(text))
@@ -375,4 +377,51 @@ async function failedReload(t) {
   )
 }
 
-const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload]
+// ------------------------------------------------------------------ 2.3
+
+/**
+ * The Data tab puts a picked status's probability into the form, and one typed after it is saved. The
+ * stock deal layout has no Status, so the layout's answer gains it in the browser, not in the database.
+ */
+async function statusProbability(t) {
+  const { page, step, shot } = t
+  const status = 'Negotiation'
+  await step('2.3 a status picked in the Data tab brings its probability at once; one typed after it is what Save sends', async () => {
+    const { deal, expected, layout } = await t.asAdmin(async (api) => ({
+      deal: (await api.request('POST', '/api/v1/deals/', { status: 'Qualification', deal_owner: t.me, organization: await t.organization(api, 'deal org') })).name,
+      expected: Number((await api.request('GET', `/api/v1/deal-statuses/value/?fieldname=probability&filters=${q({ name: status })}`)).probability),
+      layout: await api.request('GET', `/api/v1/fields-layouts/layout/?doctype=${q('CRM Deal')}&type=${q('Data Fields')}`),
+    }))
+    layout[0].sections[0].columns[0].fields.unshift({ fieldname: 'status', fieldtype: 'Link', label: 'Status', options: 'CRM Deal Status' })
+    const layouts = await intercept(page, '*/api/v1/fields-layouts/layout/*', (request) =>
+      request.url.includes('Data') && request.url.includes('Fields') ? { status: 200, body: { message: layout } } : null,
+    )
+    const probability = '[data-testid="data-tab"] [data-field="probability"] input'
+    try {
+      await page.goto(`${t.BASE}/deals/${deal}`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('[data-tab="data"]', { timeout: 20000 })
+      await page.click('[data-tab="data"]')
+      await page.waitForSelector(probability, { timeout: 15000 })
+      await page.click('[data-testid="data-tab"] [data-field="status"] button')
+      await page.waitForSelector('[data-radix-popper-content-wrapper] input', { timeout: 5000 })
+      await page.type('[data-radix-popper-content-wrapper] input', status)
+      await t.clickText('[data-radix-popper-content-wrapper] li button', status)
+      const shown = () => page.$eval(probability, (input) => parseFloat(input.value))
+      await until(`the probability ${expected} in the form`, async () => (await shown()) === expected)
+      await shot(page, 'review2-2-3-probability')
+      await page.click(probability, { count: 3 })
+      await page.keyboard.type('42')
+      await page.keyboard.press('Tab')
+      const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/v1/deals/${deal}/`, { timeout: 15000 })
+      await t.clickText('[data-testid="data-tab"] button', 'Save')
+      const response = await saved
+      if (!response.ok()) throw new Error(`the save answered ${response.status()}`)
+      const stored = await t.asAdmin((api) => api.request('GET', `/api/v1/deals/${deal}/`))
+      if (stored.status !== status || Number(stored.probability) !== 42) throw new Error(`stored: ${stored.status}, ${stored.probability}`)
+    } finally {
+      await layouts.stop()
+    }
+  })
+}
+
+const FINDINGS = [editorContent, assignTo, refreshUnavailable, failedReload, statusProbability]

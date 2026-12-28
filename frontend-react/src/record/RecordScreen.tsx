@@ -57,7 +57,7 @@ import { DataTab } from './DataTab'
 import { EmailComposer, type EmailComposerHandle } from './EmailComposer'
 import type { EmailData } from './emailReply'
 import { ErrorPage } from './ErrorPage'
-import { withStatusProbability } from './forecasting'
+import { dealStatusProbability, withStatusProbability } from './forecasting'
 import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
@@ -230,20 +230,14 @@ export function RecordScreen({
 
   /**
    * `triggerStatusChange` and `beforeStatusChange`: a change made in the header, the side panel
-   * or the Data tab. One that carries a status reads, on a deal, the new status's probability
+   * or the Data tab. One that carries a status without a probability reads, on a deal, the new status's probability
    * and saves it with it (`forecasting.ts`; a failed read saves nothing, as the script's error
    * stops Vue's save); a Lost status with no lost reason opens the Lost Reason dialog first
    * (`statusChange.ts`). Any other change is saved.
    */
   function applyChanges(changes: Record<string, unknown>, onSaved?: () => void) {
     if (!Object.hasOwn(changes, 'status')) return saveFields(changes, onSaved)
-    void withStatusProbability(doctype, changes, (value) =>
-      callGet<{ probability?: unknown }>('frappe.client.get_value', {
-        doctype: 'CRM Deal Status',
-        fieldname: 'probability',
-        filters: { name: value },
-      }).then((row) => row?.probability),
-    )
+    void withStatusProbability(doctype, changes, dealStatusProbability)
       .then((patched) => {
         if (statusChangeStep(patched, (value) => getStatus(value)?.type, doc ?? {}) === 'ask-lost-reason') {
           setLosing({ changes: patched, onSaved })
