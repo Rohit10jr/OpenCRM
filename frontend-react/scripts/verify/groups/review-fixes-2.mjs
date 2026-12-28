@@ -838,8 +838,11 @@ async function staleLists(t) {
       page.off('response', onResponse)
       if (asked.length) throw new Error(`the deleted lead was asked for again: ${asked.join(', ')}`)
       await shot(page, 'review2-2-2-list-after-delete')
+      // Both reads are refused, and both belong to this step.
+      const refused = goneRoutes.map(({ path }) => page.waitForResponse((response) => new URL(response.url()).pathname === path, { timeout: 10000 }))
       await go(`/leads/${r.gone}`)
       await page.waitForFunction(() => document.body.innerText.includes('Document not found'), { timeout: 10000 })
+      await Promise.all(refused)
     },
     { expect: goneRoutes },
   )
