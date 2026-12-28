@@ -1744,10 +1744,29 @@ content is not text. What a user notices:
   within the text. An image at any other address is left out.
 * **A link opens in a new tab** when it goes to a web, mail or phone address or a path in the app;
   otherwise its words are shown without the link.
-* **A template's preview is plainer than the email it makes.** The composer and the sent email are
-  unchanged, and so is an email in the thread, which is drawn in a frame of its own (entry 48).
+* An email in the thread is unchanged: it is drawn in a frame of its own (entry 48). The composer
+  takes the same list as here (entry 81).
 
 Why: this content is written by other users and drawn inside the app's own page, so it may carry
 text and structure and not the page's layout, a form or a request to another site.
 
 **Us:** *Diverge* (`react/review-fixes-1`; docs/react/REVIEW_2.md, 3.1).
+
+## 81. What is put into an editor goes through the same short list
+
+**Where:** `frontend-react/src/components/RichTextEditorImpl.tsx`, `record/EmailComposer.tsx`. Vue
+hands the stored text to its editor as it is.
+
+A picked email template, the user's signature, the quote of a reply, and a note, task, comment or
+template opened for editing are first reduced to the list of entry 80, then put into the editor. What
+a user notices:
+
+* **A picture at another address in a template, a signature or a quoted email is not put into the
+  composer**, so it is not in the email that is sent. A picture that is a file of this app's is kept.
+* **Inline styles and page layout of an HTML template are not kept** in the email made from it, only
+  its text and structure. (Tables stay unless the text is then changed: this editor has none.)
+
+What a user pastes or types is not changed by this. An error's sentence and a notification's text
+have shorter lists still (`components/messageHtml.ts`): the bold words and lines the backend writes.
+
+**Us:** *Diverge* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 3.14).

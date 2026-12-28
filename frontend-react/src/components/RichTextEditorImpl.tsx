@@ -5,6 +5,7 @@ import { Bold, Italic, List, ListOrdered, Strikethrough } from 'lucide-react'
 import { toast } from 'sonner'
 import { uploadErrorMessage } from '@/api/upload'
 import { cn } from '@/lib/utils'
+import { sanitizeRichText } from './richTextHtml'
 import { matchMention, type MentionItem } from './mentions'
 
 /**
@@ -192,6 +193,10 @@ export default function RichTextEditorImpl({
     }))
   }
 
+  // What a caller hands over was stored by any user, or by the Vue app. What is typed here is not
+  // changed: it comes back as `value` equal to the editor's own text.
+  const entering = (html: string) => sanitizeRichText(html, { replyMarker: keepParagraphClass })
+
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -199,7 +204,7 @@ export default function RichTextEditorImpl({
       ...(keepParagraphClass ? [ParagraphClass] : []),
       ...(uploadImage || keepImages ? [Image] : []),
     ],
-    content: value,
+    content: entering(value),
     editable: !disabled,
     onUpdate: ({ editor: instance }) => {
       onChange(instance.getHTML())
@@ -259,7 +264,7 @@ export default function RichTextEditorImpl({
   // with the email composer), and any use of one throws; it makes a new one on the next render.
   useEffect(() => {
     if (editor && !editor.isDestroyed && value !== editor.getHTML()) {
-      editor.commands.setContent(value, { emitUpdate: false })
+      editor.commands.setContent(entering(value), { emitUpdate: false })
     }
   }, [editor, value])
 

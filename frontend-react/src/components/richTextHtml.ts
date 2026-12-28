@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify'
 
 /**
  * What stored rich text (a comment, a note, a task's description, a template) may draw inside
- * the app's own page.
+ * the app's own page, in the read-only view and in the editors alike.
  *
  * `backend_v2` stores this HTML as it is sent, so what is kept is a list of what may pass, not
  * of what may not: the text structure the app's editors make (React's TipTap, and the Vue app's,
@@ -90,13 +90,17 @@ export function isAllowedImage(src: string, origin: string): boolean {
   }
 }
 
+/** The class of the empty paragraph before a reply's quote, where the thread folds it (`emailHtml.ts`). */
+const REPLY_MARKER = 'reply-to-content'
+
 /** The value an attribute is drawn with, or null when it is dropped. */
 export function keptAttribute(
   tag: string,
   name: string,
   value: string,
-  { mention, origin }: { mention: boolean; origin: string },
+  { mention, origin, replyMarker }: { mention: boolean; origin: string; replyMarker?: boolean },
 ): string | null {
+  if (replyMarker && tag === 'p' && name === 'class') return value.split(/\s+/).includes(REPLY_MARKER) ? REPLY_MARKER : null
   if (!RICH_TEXT_TAGS[tag]?.includes(name)) return null
   if (tag === 'span') return mention ? (name === 'class' ? 'mention' : value) : null
   if (name === 'href') return isAllowedLink(value) ? value : null
@@ -105,6 +109,7 @@ export function keptAttribute(
 }
 
 let purifier: ReturnType<typeof DOMPurify> | null = null
+let keepReplyMarker = false
 
 function richTextPurifier() {
   if (purifier) return purifier
@@ -112,7 +117,7 @@ function richTextPurifier() {
   purifier.addHook('afterSanitizeAttributes', (node) => {
     if (!(node instanceof Element)) return
     const tag = node.nodeName.toLowerCase()
-    const context = { mention: node.getAttribute('data-type') === 'mention', origin: window.location.origin }
+    const context = { mention: node.getAttribute('data-type') === 'mention', origin: window.location.origin, replyMarker: keepReplyMarker }
     for (const { name, value } of Array.from(node.attributes)) {
       const kept = keptAttribute(tag, name, value, context)
       if (kept === null) node.removeAttribute(name)
@@ -127,8 +132,13 @@ function richTextPurifier() {
   return purifier
 }
 
-/** Stored rich text as it may be drawn. Run on every render, never stored. */
-export function sanitizeRichText(html: unknown): string {
+/**
+ * Stored rich text as it may be drawn, and as it may enter an editor: run on every render, and on
+ * every text put into the editor (`RichTextEditorImpl`). `replyMarker`, for the email composer
+ * alone, also keeps the class that marks where a reply's quote begins.
+ */
+export function sanitizeRichText(html: unknown, { replyMarker = false }: { replyMarker?: boolean } = {}): string {
   if (typeof html !== 'string' || !html) return ''
+  keepReplyMarker = replyMarker
   return richTextPurifier().sanitize(html, RICH_TEXT_CONFIG)
 }

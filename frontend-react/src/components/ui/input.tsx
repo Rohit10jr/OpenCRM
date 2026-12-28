@@ -1,7 +1,7 @@
 import * as React from 'react'
 import * as LabelPrimitive from '@radix-ui/react-label'
-import DOMPurify from 'dompurify'
 import { Eye, EyeOff } from 'lucide-react'
+import { sanitizeMessageHtml } from '@/components/messageHtml'
 import { cn } from '@/lib/utils'
 
 export const Input = React.forwardRef<
@@ -61,7 +61,7 @@ export function ErrorMessage({ message }: { message?: string | null }) {
     <p
       role="alert"
       className="whitespace-pre-line text-sm text-red-600"
-      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(message) }}
+      dangerouslySetInnerHTML={{ __html: sanitizeMessageHtml(message) }}
     />
   )
 }

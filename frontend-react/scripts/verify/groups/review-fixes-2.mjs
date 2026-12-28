@@ -1,0 +1,225 @@
+/**
+ * The medium findings of the 26 Dec review (docs/react/REVIEW_2.md, "fix next"), per user
+ * (`react/review-fixes-2`): one function per finding below, each with steps that failed before the
+ * finding's fix.
+ *
+ * Every record is named `ZZ verify review2 <user> …` (`TEMPLATE_PREFIX` and `ACCOUNT_PREFIX` for a
+ * template and an email account, which have a name of their own to sweep by), made through the API
+ * as Administrator and owned by the user where the type has an owner; the group removes them at
+ * the end and on a signal, and the start-of-run sweep (`cleanup.mjs`) knows them all.
+ *
+ * A request is held, refused or answered inside the browser (`intercept`) where a step needs a
+ * failure or an order the backend would not give on its own.
+ */
+import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
+import { TEMPLATE_PREFIX, removeTestTemplates } from '../email-telephony-data.mjs'
+import { apiSession } from '../leads-data.mjs'
+
+export const name = 'review-fixes-2'
+export const signedIn = true
+
+const PREFIX = 'ZZ verify review2'
+const REMOTE_HOST = 'elsewhere.example.org'
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const q = (value) => encodeURIComponent(typeof value === 'string' ? value : JSON.stringify(value))
+
+async function until(what, check, timeout = 15000) {
+  const end = Date.now() + timeout
+  while (Date.now() < end) {
+    const answer = await check()
+    if (answer) return answer
+    await sleep(50)
+  }
+  throw new Error(`${what} did not happen within ${timeout} ms`)
+}
+
+/**
+ * Requests matching `pattern`, answered in the browser: `answer(request)` gives `{status, body}`
+ * (or a promise of one), or nothing to let the request go on. `seen` holds each request.
+ */
+async function intercept(page, pattern, answer) {
+  const cdp = await page.createCDPSession()
+  const seen = []
+  await cdp.send('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: 'Request' }] })
+  cdp.on('Fetch.requestPaused', async ({ requestId, request }) => {
+    seen.push(request)
+    const reply = await answer(request, seen.length)
+    if (!reply) return void cdp.send('Fetch.continueRequest', { requestId }).catch(() => {})
+    await cdp
+      .send('Fetch.fulfillRequest', {
+        requestId,
+        responseCode: reply.status,
+        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+        body: Buffer.from(JSON.stringify(reply.body ?? {})).toString('base64'),
+      })
+      .catch(() => {})
+  })
+  return {
+    seen,
+    stop: async () => {
+      await cdp.send('Fetch.disable').catch(() => {})
+      await cdp.detach().catch(() => {})
+    },
+  }
+}
+
+export async function run(ctx) {
+  const { page, BASE, step, user, userFor } = ctx
+  const admin = userFor('administrator')
+  const tag = `${PREFIX} ${user.key}`
+  const forgets = []
+
+  const removeOwn = async (session) => {
+    const names = async (resource, field) =>
+      ((await session.request('GET', `/api/v1/${resource}/?filters=${q({ [field]: ['like', `${tag}%`] })}&fields=${q(['name'])}&limit_page_length=0`)) ?? []).map((r) => r.name)
+    await removeTestTemplates(session, `${TEMPLATE_PREFIX} review2 ${user.key}`)
+    for (const [resource, field] of [['leads', 'first_name'], ['deals', 'organization'], ['notes', 'title'], ['tasks', 'title'], ['contacts', 'first_name'], ['organizations', 'organization_name']]) {
+      const items = await names(resource, field)
+      if (!items.length) continue
+      const result = await session.request('POST', `/api/v1/${resource}/bulk-delete/`, { items, delete_linked: true })
+      if (result?.failed?.length) throw new Error(`${resource} not deleted: ${result.failed.map((f) => `${f.name} (${f.message})`).join(', ')}`)
+    }
+  }
+  const asAdmin = async (work) => {
+    const session = await apiSession(BASE, admin)
+    try {
+      return await work(session)
+    } finally {
+      await session.close()
+    }
+  }
+
+  const t = {
+    ...ctx,
+    tag,
+    me: user.key === 'administrator' ? 'Administrator' : user.username,
+    asAdmin,
+    openLead: async (tab, lead = t.lead) => {
+      await page.goto(`${BASE}/leads/${lead}`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector(`[data-tab="${tab}"]`, { timeout: 20000 })
+      await page.click(`[data-tab="${tab}"]`)
+    },
+    /** Click the first element of `selector` whose text is `label` (or starts with it). */
+    clickText: async (selector, label) => {
+      const find = (sel, text) => [...document.querySelectorAll(sel)].find((el) => el.innerText.trim().startsWith(text))
+      await page.waitForFunction(find, { timeout: 15000 }, selector, label)
+      await page.evaluate(`(${find})(${JSON.stringify(selector)}, ${JSON.stringify(label)}).click()`)
+    },
+  }
+
+  await step('set up: a lead of the user’s (API)', () =>
+    asAdmin(async (api) => {
+      await removeOwn(api)
+      forgets.push(addCleanup('the review-fixes-2 test records', () => asAdmin(removeOwn)))
+      t.lead = (await api.request('POST', '/api/v1/leads/', { first_name: `${tag} lead`, status: 'New', lead_owner: t.me })).name
+    }))
+  try {
+    if (t.lead) for (const finding of FINDINGS) await finding(t)
+  } finally {
+    await step('remove the test records', () => runOwnCleanups(forgets))
+  }
+}
+
+// ------------------------------------------------------------------ 3.14
+
+const hostile = (tag) =>
+  [
+    '<style>#root{display:none!important}</style>',
+    `<p style="position:fixed;inset:0" class="fixed inset-0">${tag} text, <strong>bold words</strong></p>`,
+    `<form action="https://${REMOTE_HOST}/"><input name="p"><button>Go</button></form>`,
+    `<p><img src="https://${REMOTE_HOST}/picture.png" alt="remote picture"></p>`,
+  ].join('')
+
+/** What enters an editor (a template, a signature, a reply's quote, a note) is the narrow list only. */
+async function editorContent(t) {
+  const { page, step, shot, tag } = t
+  const checkEditor = async (selector, remote) => {
+    await page.waitForFunction((sel, text) => document.querySelector(sel)?.innerText.includes(text), { timeout: 15000 }, selector, `${tag} text`)
+    await sleep(1000)
+    const seen = await page.$eval(selector, (el) => ({
+      bold: [...el.querySelectorAll('strong')].map((b) => b.innerText).includes('bold words'),
+      kept: [...el.querySelectorAll('style, form, input, button, [style], [class*="fixed"]')].map((n) => n.tagName),
+      pictures: [...el.querySelectorAll('img:not(.ProseMirror-separator)')].map((img) => img.src),
+      app: document.querySelector('#root').getBoundingClientRect().width === innerWidth,
+    }))
+    if (!seen.bold || seen.kept.length || seen.pictures.length || !seen.app) throw new Error(`the editor: ${JSON.stringify(seen)}`)
+    if (remote.length) throw new Error(`${remote.length} request(s) to the other address`)
+  }
+  const watched = async (work) => {
+    const remote = []
+    const onRequest = (request) => request.url().includes(REMOTE_HOST) && remote.push(request.url())
+    page.on('request', onRequest)
+    try {
+      await work(remote)
+    } finally {
+      page.off('request', onRequest)
+    }
+  }
+  const EDITOR = '[data-testid="email-box"] .ProseMirror'
+  const template = `${TEMPLATE_PREFIX} review2 ${t.user.key}`
+  const note = `${tag} note`
+
+  await step('3.14 set up: a template and a note holding the same markup (API)', () =>
+    t.asAdmin(async (api) => {
+      await api.request('POST', '/api/v1/email-templates/', { name: template, subject: template, response: hostile(tag), enabled: 1, reference_doctype: 'CRM Lead' })
+      await api.request('POST', '/api/v1/notes/', { title: note, content: hostile(tag), reference_doctype: 'CRM Lead', reference_docname: t.lead })
+    }))
+  await step('3.14 a picked email template enters the composer without its styles, form and remote picture', () =>
+    watched(async (remote) => {
+      await t.openLead('comments')
+      await t.clickText('button', 'Reply')
+      await page.waitForSelector(EDITOR, { visible: true, timeout: 15000 })
+      await page.click('[data-testid="email-box"] button[aria-label="Insert Email Template"]')
+      await page.waitForSelector('[data-testid="email-template-picker"] input', { visible: true, timeout: 10000 })
+      await page.type('[data-testid="email-template-picker"] input', template)
+      await t.clickText('[data-testid="email-template-card"]', template)
+      await checkEditor(EDITOR, remote)
+      await shot(page, 'review2-3-14-template')
+    }))
+  await step('3.14 so does a signature', () =>
+    watched(async (remote) => {
+      const signature = await intercept(page, '*/api/v1/users/signature/*', () => ({ status: 200, body: { message: hostile(tag) } }))
+      try {
+        await t.openLead('comments')
+        await until('the signature read', () => signature.seen.length)
+        await sleep(500)
+        await t.clickText('button', 'Reply')
+        await page.waitForSelector(EDITOR, { visible: true, timeout: 15000 })
+        await checkEditor(EDITOR, remote)
+      } finally {
+        await signature.stop()
+      }
+    }))
+  await step('3.14 a note opened in Edit Note', () =>
+    watched(async (remote) => {
+      await t.openLead('notes')
+      await t.clickText('[data-note]', note)
+      await checkEditor('[role="dialog"] .ProseMirror', remote)
+      await shot(page, 'review2-3-14-note')
+    }))
+  await step('3.14 the quote of a reply enters the composer the same way, after the marker the thread folds at', async () => {
+    // Last, and its requests not counted: the thread's own frame loads an email's pictures (VUE_DIVERGENCES 48).
+    await t.asAdmin((api) =>
+      api.request('POST', '/api/v1/communications/', {
+        communication_type: 'Communication',
+        communication_medium: 'Email',
+        sent_or_received: 'Received',
+        reference_doctype: 'CRM Lead',
+        reference_name: t.lead,
+        subject: `${tag} mail`,
+        content: hostile(tag),
+        sender: 'zz-verify-review2@example.com',
+        recipients: 'zz-verify-review2-to@example.com',
+      }),
+    )
+    await t.openLead('emails')
+    await page.waitForSelector('[data-testid="email-entry"] button[aria-label="Reply"]', { timeout: 15000 })
+    await page.click('[data-testid="email-entry"] button[aria-label="Reply"]')
+    await page.waitForSelector(EDITOR, { visible: true, timeout: 15000 })
+    await checkEditor(EDITOR, [])
+    if (!(await page.$(`${EDITOR} p.reply-to-content + blockquote`))) throw new Error('no marker before the quote')
+  })
+}
+
+const FINDINGS = [editorContent]

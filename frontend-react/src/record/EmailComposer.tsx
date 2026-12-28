@@ -1,13 +1,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import DOMPurify from 'dompurify'
 import { LayoutTemplate, Paperclip, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet } from '@/api/client'
 import { useDoc } from '@/api/hooks'
 import { useSession } from '@/auth/session'
-import { sanitizeEmailHtml } from '@/components/emailHtml'
 import { RichTextEditor } from '@/components/RichText'
+import { sanitizeRichText } from '@/components/richTextHtml'
 import { uploadErrorMessage, uploadFile, type UploadedFile } from '@/api/upload'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/primitives'
@@ -99,7 +98,7 @@ export const EmailComposer = forwardRef<
   useEffect(() => {
     if (!open) return
     if (signature.data && !signatureAdded) {
-      setContent((current) => withSignature(DOMPurify.sanitize(String(signature.data)), current))
+      setContent((current) => withSignature(sanitizeRichText(String(signature.data)), current))
       setSignatureAdded(true)
     }
     setFocusKey((key) => key + 1)
@@ -108,7 +107,7 @@ export const EmailComposer = forwardRef<
 
   useImperativeHandle(ref, () => ({
     reply: (email, replyAll) => {
-      const draft = replyDraft(email, replyAll, sanitizeEmailHtml(email.content))
+      const draft = replyDraft(email, replyAll, sanitizeRichText(email.content, { replyMarker: true }))
       setTo(draft.to)
       setCc(draft.cc)
       setBcc(draft.bcc)
@@ -194,7 +193,7 @@ export const EmailComposer = forwardRef<
         { template_name: template.name, doc },
       )
       if (template.subject) setSubject(String(data?.subject ?? ''))
-      if (template.response) setContent(DOMPurify.sanitize(String(data?.message ?? '')))
+      if (template.response) setContent(sanitizeRichText(String(data?.message ?? '')))
       setPicking(false)
     } catch (error) {
       showRefusal(error)

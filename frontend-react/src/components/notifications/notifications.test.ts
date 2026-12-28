@@ -4,7 +4,6 @@ import {
   markReadDoc,
   markedRead,
   notificationLink,
-  sanitizeNotificationHtml,
   unreadCount,
   type BellNotification,
 } from './notifications'
@@ -98,13 +97,6 @@ describe('the unread count', () => {
   it('counts the unread rows', () => {
     expect(unreadCount([{ read: false }, { read: true }, { read: false }])).toBe(2)
     expect(unreadCount(undefined)).toBe(0)
-  })
-})
-
-describe("a notification's text", () => {
-  it('draws nothing for a missing text', () => {
-    expect(sanitizeNotificationHtml(null)).toBe('')
-    expect(sanitizeNotificationHtml('')).toBe('')
   })
 })
 
