@@ -1026,4 +1026,36 @@ async function sendFromRows(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks, cameraLeft, twoQuickFilters, sendFromRows]
+// ------------------------------------------------------------------ 3.15
+
+/** The composer's hint is gone once a template fills it. */
+async function placeholder(t) {
+  const { page, step, shot, tag } = t
+  const editor = '[data-testid="email-box"] .ProseMirror'
+  const hint = () => page.$eval('[data-testid="email-box"]', (el) => el.innerText.includes('Hi John'))
+  // A user with a signature opens on it, and has no hint to see.
+  const signature = await intercept(page, '*/api/v1/users/signature/*', () => ({ status: 200, body: { message: null } }))
+  await step('3.15 a picked template replaces the email box’s hint, which comes back when the box is emptied', async () => {
+    await t.openLead('comments')
+    await t.clickText('button', 'Reply')
+    await page.waitForSelector(editor, { visible: true, timeout: 15000 })
+    await until('the hint of an empty box', hint)
+    await page.click('[data-testid="email-box"] button[aria-label="Insert Email Template"]')
+    await page.waitForSelector('[data-testid="email-template-picker"] input', { visible: true, timeout: 10000 })
+    await page.type('[data-testid="email-template-picker"] input', t.template)
+    await t.clickText('[data-testid="email-template-card"]', t.template)
+    await t.see(`${tag} text`, editor)
+    await sleep(500)
+    if (await hint()) throw new Error('the hint is still drawn')
+    await shot(page, 'review3-3-15-template')
+    await page.click(editor)
+    await page.keyboard.down('Control')
+    await page.keyboard.press('KeyA')
+    await page.keyboard.up('Control')
+    await page.keyboard.press('Backspace')
+    await until('the hint again', hint, 5000)
+  })
+  await signature.stop()
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce, whatsappTyping, viewOnce, saveOnce, nameDuringUpload, invitesDeleting, linkedDocsRefused, listsRefused, recordingStates, textPreview, addRefused, hierarchyRemoval, treeAfterUserRemoved, customRange, customRangeDismissed, backAfterLogin, menuLinks, cameraLeft, twoQuickFilters, sendFromRows, placeholder]

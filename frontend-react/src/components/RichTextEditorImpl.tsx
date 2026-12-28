@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { EditorContent, Extension, Node, mergeAttributes, useEditor, type Editor } from '@tiptap/react'
+import { EditorContent, Extension, Node, mergeAttributes, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Bold, Italic, List, ListOrdered, Strikethrough } from 'lucide-react'
 import { toast } from 'sonner'
@@ -256,6 +256,8 @@ export default function RichTextEditorImpl({
   })
 
   editorRef.current = editor
+  // Read from the editor itself: a text set from outside (a template, a signature) draws nothing again here.
+  const isEmpty = useEditorState({ editor, selector: ({ editor: instance }) => instance?.isEmpty ?? true })
 
   // The caller can reset the field — sending a comment clears it — and TipTap holds its own
   // document, so it has to be told. Guarded on inequality or every keystroke would reset
@@ -343,7 +345,7 @@ export default function RichTextEditorImpl({
         </div>
       )}
 
-      {editor.isEmpty && placeholder ? (
+      {isEmpty && placeholder ? (
         <p className="pointer-events-none absolute px-2 py-1.5 text-base text-ink-gray-4">
           {placeholder}
         </p>

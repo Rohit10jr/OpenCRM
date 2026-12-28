@@ -68,6 +68,7 @@ owner in conversation.
 | 3.12 | low | `EmailComposer.tsx:298` | A picture pasted into an email is a private file; an outside recipient gets a broken image. As Vue; backend side | C | Owner / backend |
 | 3.13 | low | `WhatsAppArea.tsx:200` | A WhatsApp attachment at any web address is drawn at once; the Attachments tab previews only the app's own files | C | Decide one rule |
 | 3.14 | medium | `record/EmailComposer.tsx` (template and signature into the editor) | Found by the browser tester of `react/review-fixes-1`, 27 Dec: content put into an editor (a picked email template, and by the same path a signature) is sanitised with the sanitiser's default settings, so an image at another address in a template is loaded when the template is picked. The read-only views use the narrow allow-list since `react/review-fixes-1`; the editors do not. Other default-settings uses to look at: `ui/input.tsx`, `notifications.ts`, `ErrorPage.tsx`. Not tried: a hostile note, task or comment opened in its editor | C (browser) | Run what enters an editor through the same allow-list. **Fixed in react/review-fixes-2** |
+| 3.15 | low | `components/RichTextEditorImpl.tsx` | Found by the browser tester of `react/review-fixes-2`: once a template is picked, or any text is put in from outside, the email box's grey hint is still drawn over it | C (browser) | Show the hint only while the editor is empty. **Fixed in react/review-fixes-3** |
 
 ## 4. Lists
 
