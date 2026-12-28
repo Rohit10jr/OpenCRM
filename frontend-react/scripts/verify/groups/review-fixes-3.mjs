@@ -343,4 +343,57 @@ async function noteCard(t) {
   })
 }
 
-const FINDINGS = [rowKeys, activityKeys, noteCard]
+// ------------------------------------------------------------ 3.6, 3.11
+
+/** Send waits for a file on its way and is sent once; what is written meanwhile stays. */
+async function sendOnce(t) {
+  const { page, step, shot, tag } = t
+  const uploaded = { status: 200, body: { message: { name: 'zz-review3', file_name: 'zz-review3.txt', file_url: '/private/files/zz-review3.txt' } } }
+  const boxes = [
+    { what: 'comment', box: '[data-testid="comment-box"]', open: '[data-testid="open-comment-box"]', send: '[data-testid="comment-submit"]', file: '[data-testid="comment-file"]', route: `*/api/v1/leads/${t.lead}/comments/*` },
+    { what: 'email', box: '[data-testid="email-box"]', label: 'Reply', send: '[data-testid="email-send"]', file: '[data-testid="email-file"]', route: `*/api/v1/leads/${t.lead}/send-email/*` },
+  ]
+  for (const b of boxes) {
+    const editor = `${b.box} .ProseMirror`
+    const disabled = (selector) => page.$eval(selector, (el) => el.disabled)
+    const reopen = async () => {
+      if (!(await page.$eval(editor, (el) => Boolean(el.offsetParent)).catch(() => false))) await (b.open ? page.click(b.open) : t.clickText('button', b.label))
+      await page.waitForSelector(editor, { visible: true, timeout: 15000 })
+    }
+    await step(`3.6 the ${b.what} waits for a file still uploading, and is sent once; a line written while it is sent stays`, async () => {
+      await t.openLead('comments')
+      await reopen()
+      await page.click(editor)
+      await page.keyboard.type(`${tag} first`)
+      const upload = await hold(page, '*/upload/*', isPost)
+      const sent = await hold(page, b.route, isPost)
+      try {
+        await (await page.$(b.file)).uploadFile(t.file('zz-review3.txt', 'words'))
+        await until('the upload', () => upload.count())
+        if (!(await disabled(b.send))) throw new Error('Send is offered while the file is on its way')
+        await shot(page, `review3-3-6-${b.what}-uploading`)
+        upload.release(uploaded)
+        await page.waitForFunction((sel) => !document.querySelector(sel).disabled, { timeout: 10000 }, b.send)
+        await page.click(b.send)
+        await until('the send', sent.count)
+        await reopen()
+        if (!(await disabled(b.send))) throw new Error('Send is offered again before the first is answered')
+        await page.click(editor)
+        await page.keyboard.press('End')
+        await page.keyboard.type(' and more')
+        await sleep(300)
+        sent.release({ status: 200, body: { message: { name: 'zz-review3' } } })
+        await page.waitForFunction((box) => !document.querySelector(`${box} [data-testid="attachment-item"]`), { timeout: 10000 }, b.box)
+        await sleep(300)
+        const text = await page.$eval(editor, (el) => el.innerText)
+        if (!text.includes('and more')) throw new Error(`the box holds ${JSON.stringify(text)}`)
+        if (sent.count() !== 1) throw new Error(`${sent.count()} sent`)
+      } finally {
+        await upload.stop()
+        await sent.stop()
+      }
+    })
+  }
+}
+
+const FINDINGS = [rowKeys, activityKeys, noteCard, sendOnce]

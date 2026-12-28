@@ -1815,3 +1815,23 @@ to do, and Enter or Space opens it. A step's Skip and Reset show when Tab reache
 the pointer.
 
 **Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 6.3).
+
+## 86. A message, a view and a settings page are sent once
+
+**Where:** `frontend-react/src/record/CommentBox.tsx`, `EmailComposer.tsx`, `WhatsAppBox.tsx`,
+`list/ViewBreadcrumbs.tsx`, `pages/settings/Profile.tsx`, `Preferences.tsx`, `EmailSettings.tsx`,
+`InviteUser.tsx`; Vue: `CommunicationArea.vue`, `WhatsAppBox.vue`, `ViewModal.vue`, `Settings/Profile/*`,
+`InviteUserPage.vue`.
+
+* **Send waits for a file or a pasted picture still uploading**, and is not offered again before the
+  message is answered; nor is Discard, which deletes the files the message names. Vue sends without the
+  file, and sends twice when the box is opened again and Send pressed.
+* **What is written while a comment or an email is being sent stays** in the box; Vue empties it when
+  the first is answered.
+* **The WhatsApp box takes no text while a message or its file is being sent**; Vue takes it and then
+  clears it.
+* **A second Enter, click or Cmd/Ctrl+S before the answer does nothing** in Create, Duplicate and Edit
+  View, on Profile, Preferences and Emails & Signature, and on a pending invitation's delete. The name
+  on Profile cannot be typed in while the photo uploads, whose save would drop it.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 3.6, 3.7, 3.11, 4.5, 5.7, 5.8, 5.10).

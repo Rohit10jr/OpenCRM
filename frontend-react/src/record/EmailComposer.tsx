@@ -78,8 +78,12 @@ export const EmailComposer = forwardRef<
   const [showBcc, setShowBcc] = useState(false)
   const [subject, setSubject] = useState(() => defaultSubject(doc, name))
   const [content, setContent] = useState('')
+  const latestContent = useRef(content)
+  latestContent.current = content
   const [attachments, setAttachments] = useState<UploadedFile[]>([])
-  const [uploading, setUploading] = useState(false)
+  /** Files on their way, the pasted pictures too: an email sent before they land would go without them. */
+  const [uploads, setUploads] = useState(0)
+  const [sending, setSending] = useState(false)
   const [signatureAdded, setSignatureAdded] = useState(false)
   const [focusKey, setFocusKey] = useState(0)
   const [picking, setPicking] = useState(false)
@@ -121,17 +125,24 @@ export const EmailComposer = forwardRef<
   }))
 
   const empty = isContentEmpty(content) || !to.length
+  const held = uploads > 0 || sending
+
+  // frappe-ui's `FileUploader` with `private`, on the record.
+  async function store(file: File) {
+    setUploads((count) => count + 1)
+    try {
+      return await uploadFile(file, { doctype, docname: name, isPrivate: true })
+    } finally {
+      setUploads((count) => count - 1)
+    }
+  }
 
   async function upload(file: File) {
-    setUploading(true)
     try {
-      // frappe-ui's `FileUploader` with `private`, on the record.
-      const uploaded = await uploadFile(file, { doctype, docname: name, isPrivate: true })
+      const uploaded = await store(file)
       if (uploaded) setAttachments((current) => [...current, uploaded])
     } catch (error) {
       toast.error(uploadErrorMessage(error))
-    } finally {
-      setUploading(false)
     }
   }
 
@@ -153,10 +164,11 @@ export const EmailComposer = forwardRef<
 
   const tick = useOnboardingStep()
   async function submit() {
-    if (empty) return
+    if (empty || held) return
     onOpenChange(false)
+    setSending(true)
     const me = getUser(sessionUser)
-    const sending = call('frappe.core.doctype.communication.email.make', {
+    const answer = call('frappe.core.doctype.communication.email.make', {
       doctype,
       name,
       recipients: to.join(', '),
@@ -169,19 +181,24 @@ export const EmailComposer = forwardRef<
       sender: fromEmail || me.email || sessionUser,
       sender_full_name: me.full_name || undefined,
     })
-    toast.promise(sending, {
+    toast.promise(answer, {
       loading: 'Sending email...',
       success: 'Email sent',
       error: (error: unknown) => refusalMessage(error, 'Failed to send email!'),
     })
     try {
-      await sending
+      await answer
     } catch {
       return
+    } finally {
+      setSending(false)
     }
-    setContent('')
-    setAttachments([])
-    setSignatureAdded(false)
+    // What was sent goes; what was written since (a reply opened meanwhile) stays.
+    if (latestContent.current === content) {
+      setContent('')
+      setSignatureAdded(false)
+    }
+    setAttachments((current) => current.filter((file) => !attachments.includes(file)))
     onSent()
     tick('send_first_email')
   }
@@ -292,11 +309,7 @@ export const EmailComposer = forwardRef<
           keepImages
           // `uploadFile(file, doctype, docname)`: private, on the record. An upload needs write on
           // the record, so without it a pasted or dropped picture is not taken.
-          uploadImage={
-            editable
-              ? (file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)
-              : undefined
-          }
+          uploadImage={editable ? (file) => store(file).then((stored) => stored.file_url) : undefined}
         />
       </div>
       {attachments.length ? (
@@ -344,20 +357,21 @@ export const EmailComposer = forwardRef<
                   variant="ghost"
                   size="icon"
                   aria-label="Attach a File"
-                  loading={uploading}
+                  loading={uploads > 0}
                   onClick={() => fileInput.current?.click()}
                 >
-                  {uploading ? null : <Paperclip className="h-4 w-4" />}
+                  {uploads > 0 ? null : <Paperclip className="h-4 w-4" />}
                 </Button>
               </Tooltip>
             </>
           ) : null}
         </div>
         <div className="flex items-center justify-end gap-2">
-          <Button variant="subtle" onClick={() => void discard()}>
+          {/* Discard deletes the files, which an email on its way still names. */}
+          <Button variant="subtle" disabled={sending} onClick={() => void discard()}>
             Discard
           </Button>
-          <Button variant="solid" disabled={empty} onClick={() => void submit()} data-testid="email-send">
+          <Button variant="solid" disabled={empty || held} onClick={() => void submit()} data-testid="email-send">
             {`Send (${SHORTCUT})`}
           </Button>
         </div>

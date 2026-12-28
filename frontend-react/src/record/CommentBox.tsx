@@ -41,22 +41,31 @@ export function CommentBox({
 }) {
   const [content, setContent] = useState('')
   const [attachments, setAttachments] = useState<UploadedFile[]>([])
-  const [uploading, setUploading] = useState(false)
+  /** Files on their way, the pasted pictures too: a comment sent before they land would go without them. */
+  const [uploads, setUploads] = useState(0)
+  const [sending, setSending] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const { users } = useUsers()
   // `commentEmpty`: `isContentEmpty`, so a pasted picture alone is a comment.
   const empty = isContentEmpty(content)
+  const held = uploads > 0 || sending
+
+  // frappe-ui's `FileUploader` with `private`, on the record.
+  async function store(file: File) {
+    setUploads((count) => count + 1)
+    try {
+      return await uploadFile(file, { doctype, docname: name, isPrivate: true })
+    } finally {
+      setUploads((count) => count - 1)
+    }
+  }
 
   async function upload(file: File) {
-    setUploading(true)
     try {
-      // frappe-ui's `FileUploader` with `private`, on the record.
-      const uploaded = await uploadFile(file, { doctype, docname: name, isPrivate: true })
+      const uploaded = await store(file)
       if (uploaded) setAttachments((current) => [...current, uploaded])
     } catch (error) {
       toast.error(uploadErrorMessage(error))
-    } finally {
-      setUploading(false)
     }
   }
 
@@ -71,26 +80,30 @@ export function CommentBox({
 
   const tick = useOnboardingStep()
   async function submit() {
-    if (empty) return
+    if (empty || held) return
     onClose()
-    const sending = call('crm.api.comment.add_comment', {
+    setSending(true)
+    const answer = call('crm.api.comment.add_comment', {
       reference_doctype: doctype,
       reference_name: name,
       content,
       attachments: attachments.map((file) => file.name),
     })
-    toast.promise(sending, {
+    toast.promise(answer, {
       loading: 'Sending comment...',
       success: 'Comment sent',
       error: (error: unknown) => refusalMessage(error, 'Failed to send comment!'),
     })
     try {
-      await sending
+      await answer
     } catch {
       return
+    } finally {
+      setSending(false)
     }
-    setContent('')
-    setAttachments([])
+    // What was sent goes; what was written since, in the box opened again, stays.
+    setContent((current) => (current === content ? '' : current))
+    setAttachments((current) => current.filter((file) => !attachments.includes(file)))
     onSent()
     tick('add_first_comment')
   }
@@ -115,11 +128,7 @@ export function CommentBox({
           keepImages
           // `uploadFile(file, doctype, docname)`: private, on the record. An upload needs write on
           // the record, so without it a pasted or dropped picture is not taken.
-          uploadImage={
-            editable
-              ? (file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)
-              : undefined
-          }
+          uploadImage={editable ? (file) => store(file).then((stored) => stored.file_url) : undefined}
         />
       </div>
       {attachments.length ? (
@@ -159,7 +168,7 @@ export function CommentBox({
                 size="icon"
                 title="Attach a File"
                 aria-label="Attach a File"
-                loading={uploading}
+                loading={uploads > 0}
                 onClick={() => fileInput.current?.click()}
               >
                 <Paperclip className="h-4 w-4" />
@@ -168,10 +177,11 @@ export function CommentBox({
           ) : null}
         </div>
         <div className="flex items-center justify-end gap-2">
-          <Button variant="subtle" onClick={() => void discard()}>
+          {/* Discard deletes the files, which a comment on its way still names. */}
+          <Button variant="subtle" disabled={sending} onClick={() => void discard()}>
             Discard
           </Button>
-          <Button variant="solid" disabled={empty} onClick={() => void submit()} data-testid="comment-submit">
+          <Button variant="solid" disabled={empty || held} onClick={() => void submit()} data-testid="comment-submit">
             Comment (Ctrl+Enter)
           </Button>
         </div>
