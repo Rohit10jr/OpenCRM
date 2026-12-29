@@ -1973,3 +1973,16 @@ to the login page at once. What was being typed in that tab and was not saved is
 sign-in being renewed by another tab changes nothing.
 
 **Us:** *Diverge* (owner, 29 Dec 2026; `react/review-fixes-4`; docs/react/REVIEW_2.md, 1.5).
+
+## 96. A table put into an editor is flattened to paragraphs
+
+**Where:** `frontend-react/src/components/RichTextEditorImpl.tsx`; Vue: frappe-ui's `TextEditor`, which has
+tables.
+
+React's editor has no tables. When an email template with a table is picked, or an email with one is quoted
+in a reply, the table is flattened to paragraphs as it enters the box, and that is what is sent: a cell
+that holds paragraphs keeps them, and cells of plain text run together in one (`A`, `1`, `B`, `2` becomes
+"A1B2"). Emails and comments already written keep their tables where they are shown. Tables in the editor
+need another dependency, which the owner chose not to add.
+
+**Us:** *Diverge* (left as it is by the owner, 29 Dec 2026; docs/react/REVIEW_2.md, 3.3).

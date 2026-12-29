@@ -6,8 +6,8 @@ session's earlier reasoning or reviews. They read code and ran unit tests; **non
 browser**, and the unit tests have no DOM, so findings in component code are from reading.
 
 **Fixed so far: the two high findings, 1.1 and 3.1** (`react/review-fixes-1`), **and the findings
-marked "Fixed in react/review-fixes-2" or "Fixed in react/review-fixes-3" below.** A row marked "Left
-as it is" says why. What has neither mark is still open: 1.2, 1.4, 1.5, 3.2, the tables in 3.3, and 5.9.
+marked "Fixed in react/review-fixes-2", "-3" or "-4" below.** A row marked "Left as it is" says why.
+None is open: the owner decided the last ones (1.2, 1.5, 3.2, the tables in 3.3, 5.9) on 29 Dec 2026.
 
 - **Totals:** 66 findings: 2 high (both fixed in `react/review-fixes-1`), 15 medium (three of them rated medium/low; 3.14 was added by that milestone's browser tester), 49 low (3.15 was added by the browser tester of `react/review-fixes-2`). No reviewer found script running from
   user-written HTML, an open redirect, or a role offered something the backend refuses
@@ -58,7 +58,7 @@ owner in conversation.
 |---|---|---|---|---|---|
 | 3.1 | high | `components/RichText.tsx:76` | Comments, notes, the call detail's note and task, and the template pickers are sanitised with the sanitiser's default settings, which are wider than the allow-lists the email and WhatsApp views use (they keep style and form elements, inline styles and remote media). Scripts are removed. The browser script's hostile samples cover emails and WhatsApp only | C (code and library source; not run) | Give this view its own narrow allow-list, decide which image addresses may load, add comment and note samples to the browser script. **Fixed in react/review-fixes-1** |
 | 3.2 | medium | `record/WhatsAppBox.tsx:71` | A WhatsApp image, video or document is uploaded private and attached to nothing, so only its sender and Administrator can open it | C | Upload against the record (it then shows under Attachments), or a backend change (owner). **Fixed in react/review-fixes-4** |
-| 3.3 | medium | `components/RichTextEditorImpl.tsx:196`, `ActivityTimeline.tsx:440` | The editor drops whatever its schema lacks: editing a comment removes its pictures and turns mentions into text; a template or quoted email with a table loses the table | C (not run) | Pass `keepImages` and `mentions` to the comment's edit box; tables need a decision (a dependency) or a recorded difference. **The comment's edit box fixed in react/review-fixes-2**; tables are open |
+| 3.3 | medium | `components/RichTextEditorImpl.tsx:196`, `ActivityTimeline.tsx:440` | The editor drops whatever its schema lacks: editing a comment removes its pictures and turns mentions into text; a template or quoted email with a table loses the table | C (not run) | Pass `keepImages` and `mentions` to the comment's edit box; tables need a decision (a dependency) or a recorded difference. **The comment's edit box fixed in react/review-fixes-2**. **Tables left as they are (owner, 29 Dec 2026)** |
 | 3.4 | low/medium | `Attachments.tsx:76`, `TaskArea.tsx:67`, `NoteArea.tsx:42`, `CallsTab.tsx:89` | Keyboard: Enter on a control inside a clickable row also triggers the row (Delete on a note also opens it; Listen also opens Call Details) | C (not run) | Act only when the key is on the row itself. **Fixed in react/review-fixes-3** |
 | 3.5 | low | `FilesUploader.tsx:90` | The camera can stay on when the dialog is left before the permission prompt is answered | C | Stop the tracks after the await if the mode changed. **Fixed in react/review-fixes-3** |
 | 3.6 | low | `CommentBox.tsx:174`, `EmailComposer.tsx:361` | Send is enabled during an upload: the message goes without the file, which can then attach to the next one | C | Disable Send while uploading. **Fixed in react/review-fixes-3** |
