@@ -157,14 +157,16 @@ async function exchange(refresh: string): Promise<RefreshOutcome> {
  * re-validates the signature on every request.
  */
 export function getTokenUser(): string | null {
+  const claims = accessClaims()
+  if (!claims || (claims.exp && claims.exp * 1000 < Date.now())) return null
+  return claims.user_id || null
+}
+
+function accessClaims(): { exp?: number; user_id?: string } | null {
   const token = getAccessToken()
   if (!token) return null
   try {
-    const payload = token.split('.')[1]
-    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
-    const claims = JSON.parse(json)
-    if (claims.exp && claims.exp * 1000 < Date.now()) return null
-    return claims.user_id || null
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
   } catch {
     return null
   }
@@ -238,4 +240,24 @@ export function getSessionUser(): string | null {
  */
 export function isAuthenticated(): boolean {
   return Boolean(getSessionUser())
+}
+
+/**
+ * Calls `onChange` when another tab has put someone else's session in the shared storage, or ended
+ * it: from then on this tab's requests go out as that user, or as nobody, whatever it shows. A
+ * `storage` event is sent only to the other tabs, so this tab's own sign-out does not come here.
+ *
+ * A new pair for the same user, which every refresh stores, is not a change. The stored token is
+ * compared whether or not it has expired: a tab in the background may be told late. A tab that
+ * shows no user has nothing to put right.
+ */
+export function onSessionReplaced(onChange: () => void): () => void {
+  const listener = (event: StorageEvent) => {
+    // A null key is the whole storage cleared.
+    if (event.key !== ACCESS_KEY && event.key !== null) return
+    const shown = getSessionUser()
+    if (shown && (accessClaims()?.user_id ?? null) !== shown) onChange()
+  }
+  window.addEventListener('storage', listener)
+  return () => window.removeEventListener('storage', listener)
 }

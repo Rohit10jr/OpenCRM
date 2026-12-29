@@ -422,4 +422,67 @@ describe('the session decision', () => {
     expect(await tokens.refreshAccessToken()).toBe('refreshed')
     expect(tokens.getSessionUser()).toBe('ada@example.com')
   })
+
+  describe('when another tab writes to the shared storage', () => {
+    let listeners: Set<(event: { key: string | null }) => void>
+
+    beforeEach(() => {
+      listeners = new Set()
+      vi.stubGlobal('window', {
+        location,
+        addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      })
+      store.set('crm:access_token', access('ada@example.com', 300))
+      store.set('crm:refresh_token', 'r1')
+    })
+
+    /** The other tab's write, then the event the browser sends this one. */
+    const otherTab = (write: () => void, key: string | null = 'crm:access_token') => {
+      write()
+      for (const listener of listeners) listener({ key })
+    }
+
+    async function watched() {
+      const tokens = await freshModule()
+      expect(tokens.getSessionUser()).toBe('ada@example.com')
+      const onChange = vi.fn()
+      const stop = tokens.onSessionReplaced(onChange)
+      return { tokens, onChange, stop }
+    }
+
+    it('says so for another user, a sign-out and a cleared storage', async () => {
+      for (const [write, key] of [
+        [() => store.set('crm:access_token', access('grace@example.com', 300)), 'crm:access_token'],
+        [() => store.delete('crm:access_token'), 'crm:access_token'],
+        [() => store.clear(), null],
+      ] as const) {
+        store.set('crm:access_token', access('ada@example.com', 300))
+        const { onChange, stop } = await watched()
+        otherTab(write, key)
+        expect(onChange).toHaveBeenCalledTimes(1)
+        stop()
+        expect(listeners.size).toBe(0)
+      }
+    })
+
+    it('says nothing for a new pair of the same user, though it is read after it expired', async () => {
+      const { onChange } = await watched()
+      otherTab(() => store.set('crm:access_token', access('ada@example.com', 900)))
+      otherTab(() => store.set('crm:refresh_token', 'r2'), 'crm:refresh_token')
+      vi.setSystemTime(NOW + 60 * 60 * 1000)
+      otherTab(() => {})
+      otherTab(() => {}, 'crm:theme')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('says nothing in a tab that shows no user', async () => {
+      store.clear()
+      const tokens = await freshModule()
+      const onChange = vi.fn()
+      tokens.onSessionReplaced(onChange)
+      otherTab(() => store.set('crm:access_token', access('grace@example.com', 300)))
+      expect(onChange).not.toHaveBeenCalled()
+    })
+  })
 })

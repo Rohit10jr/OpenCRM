@@ -1947,3 +1947,15 @@ When the backend cannot be asked (no connection, a server error, too many reques
 20 seconds) React shows "Could not connect" with Try Again at the same address, and nobody is signed out.
 
 **Us:** *Diverge* (owner, 29 Dec 2026; `react/review-fixes-4`; docs/react/REVIEW_2.md, 1.2).
+
+## 95. A tab follows a sign-in or a sign-out in another tab
+
+**Where:** `frontend-react/src/auth/session.tsx`, `auth/tokens.ts`; Vue: `frontend/src/stores/session.js`.
+
+The tabs of one browser share one sign-in. When someone else signs in, in another tab, a Vue tab already
+open goes on showing the first user's name, menus and lists while its requests go out as the second. A
+React tab reloads at the same address, as the user now signed in; after a sign-out in another tab it goes
+to the login page at once. What was being typed in that tab and was not saved is gone. The same user's
+sign-in being renewed by another tab changes nothing.
+
+**Us:** *Diverge* (owner, 29 Dec 2026; `react/review-fixes-4`; docs/react/REVIEW_2.md, 1.5).

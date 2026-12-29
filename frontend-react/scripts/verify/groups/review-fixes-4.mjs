@@ -265,4 +265,82 @@ async function resumeAtLoad(t) {
     }))
 }
 
-const FINDINGS = [searchAsTyped, tabsRefused, resumeAtLoad]
+// ------------------------------------------------------------------ 1.5
+
+/** A tab follows a sign-in or a sign-out in another tab, and is left alone by the same user's new pair. */
+async function anotherTabsUser(t) {
+  const { step, shot, BASE, userFor } = t
+  const other = userFor(t.user.key === 'sales-manager' ? 'sales-user' : 'sales-manager')
+  const address = '/leads/view/list'
+  const shown = (tab) => tab.waitForSelector('[data-testid="user-full-name"]', { timeout: 20000 }).then(() => tab.$eval('[data-testid="user-full-name"]', (el) => el.innerText.trim()))
+  const listed = (tab) => tab.waitForSelector('table thead, [data-testid="list-empty"]', { timeout: 20000 })
+  /** A mark on the document, which a reload drops. */
+  const mark = (tab) => tab.evaluate(() => (window.zzMark = true))
+  const marked = (tab) => tab.evaluate(() => Boolean(window.zzMark))
+
+  await step('1.5 with two tabs: a refresh in one leaves the other alone; a sign-out, or another user’s sign-in, reloads it', () =>
+    inTabs(t, '1.5', async (openTab) => {
+      const first = await openTab()
+      const second = await openTab()
+      for (const tab of [first, second]) {
+        await tab.bringToFront()
+        await tab.goto(`${BASE}${address}`)
+        await listed(tab)
+      }
+      const name = await shown(first)
+      let pair = await storedPair(second)
+      let theirs = null
+      try {
+        await mark(first)
+        await expire(second)
+        await second.evaluate(() => document.querySelector('aside a[href="/contacts/view"]').click())
+        await until('a new pair', async () => ![null, pair[1]].includes((await storedPair(second))[1]))
+        await sleep(1500)
+        pair = await storedPair(second)
+        if (!(await marked(first))) throw new Error('a refresh in the second tab reloaded the first')
+
+        // What signing out leaves in the shared storage; the backend is not told, the pair is used again.
+        await second.evaluate((keys) => keys.forEach((key) => localStorage.removeItem(key)), KEYS)
+        // Not `waitForFunction`, which waits for a frame: a tab in the background draws none.
+        await until('the login page', () => first.evaluate(() => location.pathname === '/login').catch(() => false), 10000).catch(() => { throw new Error('the first tab still shows the app after a sign-out in the second') })
+        const back = await first.evaluate(() => new URLSearchParams(location.search).get('redirect'))
+        if (!back?.startsWith(address)) throw new Error(`the login page remembers ${JSON.stringify(back)}`)
+
+        await storePair(second, pair)
+        await first.bringToFront()
+        await first.goto(`${BASE}${address}`)
+        await listed(first)
+        await mark(first)
+
+        const login = await fetch(`${BASE}/api/v1/auth/login/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usr: other.username, pwd: other.password }),
+        })
+        if (!login.ok) throw new Error(`signing in as ${other.username} answered ${login.status}`)
+        theirs = (await login.json()).message
+        await first.bringToFront()
+        await storePair(second, [theirs.access, theirs.refresh])
+        await until('a reload of the first tab', async () => !(await marked(first).catch(() => true)), 10000)
+        await until(`${theirs.full_name}'s name in the first tab`, async () => (await shown(first)) === theirs.full_name)
+        if (theirs.full_name === name) throw new Error('both users have one name')
+        await listed(first)
+        const at = await first.evaluate(() => location.pathname)
+        if (at !== address) throw new Error(`the first tab is at ${at}`)
+        await sleep(1000)
+        await shot(first, 'review4-1-5-other-user')
+      } finally {
+        const [, refresh] = await storedPair(second)
+        await storePair(second, pair)
+        if (theirs) {
+          await fetch(`${BASE}/api/v1/auth/logout/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${theirs.access}` },
+            body: JSON.stringify({ refresh }),
+          }).catch(() => {})
+        }
+      }
+    }))
+}
+
+const FINDINGS = [searchAsTyped, tabsRefused, resumeAtLoad, anotherTabsUser]
