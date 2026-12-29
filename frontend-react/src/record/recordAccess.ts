@@ -24,14 +24,16 @@ export function recordEditable(permissions: Pick<RecordPermissions, 'can' | 'sta
 /**
  * How the header's Assign To is drawn (`AssignTo.vue`): one assignee by avatar and name,
  * several as overlapping avatars, none as an "Assign To" button. Without write the assignees
- * are still shown but open nothing, and the button is not drawn.
+ * are still shown but open nothing, and the button is not drawn. Until the assignees are read
+ * nothing opens: a change is worked out against who was assigned when the panel opened.
  */
 export function assignToView(
   assignees: number,
   editable: boolean,
+  loaded = true,
 ): { show: 'one' | 'many' | 'button' | null; opens: boolean } {
   const show = assignees === 1 ? 'one' : assignees > 1 ? 'many' : editable ? 'button' : null
-  return { show, opens: editable }
+  return { show, opens: editable && loaded }
 }
 
 /** A Link's actions on a record that may not be changed: only the arrow that opens it. */

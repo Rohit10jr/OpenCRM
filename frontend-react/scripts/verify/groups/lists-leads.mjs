@@ -408,6 +408,8 @@ export async function run(ctx) {
       await pickField('_liked_by')
       await page.waitForSelector('table tbody tr:first-child button[aria-label="Like"]', { timeout: 10000 })
       await page.keyboard.press('Escape')
+      // The column shows as it is chosen; the rows are drawn again when the list has answered.
+      await settled()
       const liked = (await shownNames())[0]
       await page.click('table tbody tr:first-child button[aria-label="Like"]')
       await page.waitForSelector('table tbody tr:first-child button[aria-label="Unlike"]', { timeout: 10000 })

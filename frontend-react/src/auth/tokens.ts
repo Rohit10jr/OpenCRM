@@ -73,14 +73,21 @@ export function clearTokens() {
   sessionUser = null
 }
 
-let refreshInFlight: Promise<boolean> | null = null
+/**
+ * What came of a refresh. `refreshed`: the caller may send its request again with the stored
+ * token. `refused`: the backend said no, so the session is over. `unavailable`: there was no
+ * answer about the token (the network, a 5xx, a 429), which is still good for a later request.
+ */
+export type RefreshOutcome = 'refreshed' | 'refused' | 'unavailable'
+
+let refreshInFlight: Promise<RefreshOutcome> | null = null
 
 /** The Web Lock every tab of this origin takes around a refresh. */
 const REFRESH_LOCK = 'crm:refresh'
 
 /**
- * Exchange the refresh token for a new pair. Resolves to true when the caller may replay with
- * the stored access token.
+ * Exchange the refresh token for a new pair. Never rejects. No stored refresh token counts as
+ * refused.
  *
  * Concurrent callers collapse into one request: a list screen can fire a dozen requests
  * at once and each must not spend a refresh token, and with `ROTATE_REFRESH_TOKENS` the
@@ -92,9 +99,9 @@ const REFRESH_LOCK = 'crm:refresh'
  * may show one tab's write to another a few milliseconds after the lock passes on; in both cases
  * `exchange` still recognises, on being refused, a pair another tab has stored.
  */
-export function refreshAccessToken(): Promise<boolean> {
+export function refreshAccessToken(): Promise<RefreshOutcome> {
   const refresh = getRefreshToken()
-  if (!refresh) return Promise.resolve(false)
+  if (!refresh) return Promise.resolve('refused')
 
   if (!refreshInFlight) {
     refreshInFlight = refreshOneTabAtATime(refresh).finally(() => {
@@ -105,14 +112,15 @@ export function refreshAccessToken(): Promise<boolean> {
   return refreshInFlight
 }
 
-async function refreshOneTabAtATime(refresh: string): Promise<boolean> {
+async function refreshOneTabAtATime(refresh: string): Promise<RefreshOutcome> {
   const locks = globalThis.navigator?.locks as LockManager | undefined
   if (!locks) return exchange(refresh)
   try {
     return await locks.request(REFRESH_LOCK, () => {
       const stored = getRefreshToken()
       // Changed while waiting: another tab refreshed, or signed out and left none.
-      return stored === refresh ? exchange(refresh) : Boolean(stored)
+      if (stored === refresh) return exchange(refresh)
+      return stored ? 'refreshed' : 'refused'
     })
   } catch {
     // `exchange` never rejects, so this is the lock itself being refused.
@@ -120,7 +128,7 @@ async function refreshOneTabAtATime(refresh: string): Promise<boolean> {
   }
 }
 
-async function exchange(refresh: string): Promise<boolean> {
+async function exchange(refresh: string): Promise<RefreshOutcome> {
   try {
     const response = await fetch(REFRESH_URL, {
       method: 'POST',
@@ -128,16 +136,17 @@ async function exchange(refresh: string): Promise<boolean> {
       body: JSON.stringify({ refresh }),
     })
     if (!response.ok) {
+      if (response.status >= 500 || response.status === 429) return 'unavailable'
       // Refused because another tab has already spent this token: its new pair is stored.
       const stored = getRefreshToken()
-      return response.status < 500 && Boolean(stored) && stored !== refresh
+      return stored && stored !== refresh ? 'refreshed' : 'refused'
     }
     const body = await response.json()
-    if (!body?.message?.access) return false
+    if (!body?.message?.access) return 'unavailable'
     setTokens(body.message)
-    return true
+    return 'refreshed'
   } catch {
-    return false
+    return 'unavailable'
   }
 }
 

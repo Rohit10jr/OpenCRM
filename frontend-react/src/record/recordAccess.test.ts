@@ -57,6 +57,12 @@ describe('assignToView', () => {
   })
 })
 
+describe('assignToView before the assignees are read', () => {
+  it('draws the button and opens nothing', () => {
+    expect(assignToView(0, true, false)).toEqual({ show: 'button', opens: false })
+  })
+})
+
 describe('openOnly', () => {
   it('keeps the arrow that opens the linked record and drops Create New and Edit', () => {
     const open = () => {}

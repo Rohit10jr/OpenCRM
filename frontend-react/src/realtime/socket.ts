@@ -148,8 +148,8 @@ export function initSocket(): CrmSocket {
       const looksLikeAuth = !opened || closeEvent.code === CLOSE_UNAUTHENTICATED
       if (looksLikeAuth && !retriedAfterRefresh) {
         retriedAfterRefresh = true
-        const refreshed = await refreshAccessToken()
-        if (refreshed) {
+        const outcome = await refreshAccessToken()
+        if (outcome === 'refreshed') {
           connect()
           return
         }

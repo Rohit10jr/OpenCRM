@@ -44,9 +44,11 @@ export function ViewControls({
   titleField,
   cardFields,
   onKanbanApply,
+  viewKey,
   columns,
   rows,
   isDefault,
+  columnsLoaded,
   columnCandidates,
   onColumnsChange,
   savingColumns,
@@ -78,9 +80,13 @@ export function ViewControls({
   titleField?: string
   cardFields: string[]
   onKanbanApply: (change: Required<Pick<KanbanChange, 'column_field' | 'title_field' | 'kanban_fields'>>) => void
+  /** The list type and saved view on screen: the Columns menu starts afresh with another. */
+  viewKey: string
   columns: ListColumn[]
   rows: string[]
   isDefault: boolean
+  /** The columns are this view's own answer, not the previous one's standing in for it. */
+  columnsLoaded: boolean
   columnCandidates: DocField[]
   onColumnsChange: (change: ColumnChange) => void
   savingColumns: boolean
@@ -183,9 +189,11 @@ export function ViewControls({
           />
         ) : hideColumnsButton ? null : (
           <ColumnMenu
+            key={viewKey}
             columns={columns}
             rows={rows}
             isDefault={isDefault}
+            loaded={columnsLoaded}
             fields={columnCandidates}
             onChange={onColumnsChange}
             saving={savingColumns}

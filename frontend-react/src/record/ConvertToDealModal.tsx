@@ -14,6 +14,7 @@ import { convertErrorText, prefillDeal } from './convertToDeal'
 import { FieldLayoutForm } from './FieldLayoutForm'
 import { LinkCombobox } from './LinkCombobox'
 import type { PanelField, PanelSection } from './types'
+import { refreshAllLists } from './recordCache'
 
 type LayoutTab = { name: string; sections: PanelSection[] }
 
@@ -92,8 +93,7 @@ export function ConvertToDealModal({
         existing_organization: existingOrganizationChecked ? existingOrganization : '',
       }),
     onSuccess: (dealId) => {
-      queryClient.invalidateQueries({ queryKey: keys.list.doctype('CRM Lead') })
-      queryClient.invalidateQueries({ queryKey: keys.list.doctype('CRM Deal') })
+      refreshAllLists(queryClient)
       queryClient.invalidateQueries({ queryKey: keys.doc.one('CRM Lead', String(lead.name)) })
       onOpenChange(false)
       if (!dealId) return

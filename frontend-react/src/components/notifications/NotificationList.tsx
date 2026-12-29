@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { MessageCircle } from 'lucide-react'
+import { sanitizeNotificationHtml } from '@/components/messageHtml'
 import { Avatar } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
 import { useUsers } from '@/list/useLookups'
@@ -7,7 +8,6 @@ import { prettyDate } from '@/lib/dates'
 import {
   markReadDoc,
   notificationLink,
-  sanitizeNotificationHtml,
   type BellNotification,
 } from './notifications'
 

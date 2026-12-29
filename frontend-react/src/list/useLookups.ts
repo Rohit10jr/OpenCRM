@@ -162,7 +162,7 @@ export type CrmOrganization = { name: string; organization_logo?: string | null 
  */
 export function useOrganizations() {
   const query = useQuery({
-    queryKey: ['organizations', 'directory'],
+    queryKey: keys.organizations,
     queryFn: () => callGet<CrmOrganization[]>('crm.api.session.get_organizations'),
     staleTime: Infinity,
   })

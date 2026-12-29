@@ -42,6 +42,18 @@ export function loadErrorToast(error: unknown): string | null {
   return null
 }
 
+/**
+ * What a failed read of the document does to its screen. With nothing loaded the error page is
+ * all there is to draw; once a document is on the screen it stays, with whatever is being typed
+ * on it, and the failure is said in a toast.
+ */
+export function loadFailure(error: unknown, loaded: boolean): { page: { title: string; message: string } | null; toast: string | null } {
+  if (!error) return { page: null, toast: null }
+  return loaded
+    ? { page: null, toast: refusalMessage(error, 'Could not reload the document') }
+    : { page: loadErrorPage(error), toast: loadErrorToast(error) }
+}
+
 const SAVE_FAILED = 'An error occurred while updating the document'
 
 /**

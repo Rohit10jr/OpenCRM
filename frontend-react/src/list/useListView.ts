@@ -114,7 +114,7 @@ export function useListView({
    * the Vue client never sends.
    */
   const [pageLengthCount, setPageLengthCount] = useState(DEFAULT_PAGE_LENGTH)
-  const { views, getView, isPending: viewsPending } = useViews(doctype)
+  const { views, getView, isPending: viewsPending, readAt: viewsReadAt } = useViews(doctype)
   const currentViewType: ViewType =
     viewType === 'kanban' || viewType === 'group_by' ? viewType : 'list'
   const savedView = getView(savedViewName)
@@ -290,6 +290,13 @@ export function useListView({
     isDefault: payload?.is_default ?? true,
     isPending: query.isPending,
     isFetching: query.isFetching,
+    /**
+     * When the columns on screen were last read: a saved view's come with the views, a standard
+     * view's with the list (`columnChanges.ts`).
+     */
+    columnsReadAt: savedViewName ? viewsReadAt : query.dataUpdatedAt,
+    /** The rows are the previous request's, standing in until this one answers. */
+    isPlaceholder: query.isPlaceholderData,
     error: query.error,
     refetch: query.refetch,
 

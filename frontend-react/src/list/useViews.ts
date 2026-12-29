@@ -30,7 +30,7 @@ export function useViews(doctype: string) {
   const getView = (name?: string) =>
     name ? views.find((view) => String(view.name) === String(name)) : undefined
 
-  return { views, getView, isPending: query.isPending }
+  return { views, getView, isPending: query.isPending, readAt: query.dataUpdatedAt }
 }
 
 /**

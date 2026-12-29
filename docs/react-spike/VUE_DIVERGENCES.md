@@ -1744,10 +1744,63 @@ content is not text. What a user notices:
   within the text. An image at any other address is left out.
 * **A link opens in a new tab** when it goes to a web, mail or phone address or a path in the app;
   otherwise its words are shown without the link.
-* **A template's preview is plainer than the email it makes.** The composer and the sent email are
-  unchanged, and so is an email in the thread, which is drawn in a frame of its own (entry 48).
+* An email in the thread is unchanged: it is drawn in a frame of its own (entry 48). The composer
+  takes the same list as here (entry 81).
 
 Why: this content is written by other users and drawn inside the app's own page, so it may carry
 text and structure and not the page's layout, a form or a request to another site.
 
 **Us:** *Diverge* (`react/review-fixes-1`; docs/react/REVIEW_2.md, 3.1).
+
+## 81. What is put into an editor goes through the same short list
+
+**Where:** `frontend-react/src/components/RichTextEditorImpl.tsx`, `record/EmailComposer.tsx`. Vue
+hands the stored text to its editor as it is.
+
+A picked email template, the user's signature, the quote of a reply, and a note, task, comment or
+template opened for editing are first reduced to the list of entry 80, then put into the editor. What
+a user notices:
+
+* **A picture at another address in a template, a signature or a quoted email is not put into the
+  composer**, so it is not in the email that is sent. A picture that is a file of this app's is kept.
+* **Inline styles and page layout of an HTML template are not kept** in the email made from it, only
+  its text and structure. (Tables stay unless the text is then changed: this editor has none.)
+
+What a user pastes or types is not changed by this. An error's sentence and a notification's text
+have shorter lists still (`components/messageHtml.ts`): the bold words and lines the backend writes.
+
+**Us:** *Diverge* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 3.14).
+
+## 82. A sign-in that could not be refreshed is kept
+
+**Where:** `frontend-react/src/auth/tokens.ts`, `api/client.ts`; Vue: `frontend/src/auth/tokens.js`.
+
+Every five minutes the app exchanges its stored sign-in for a new one. In Vue any failure of that
+request signs the user out, a lost connection or a restarting server included. React signs out only
+when the backend refuses (a 4xx other than 429). Otherwise the request that needed it fails with its
+own message, the user stays where they are with what they had typed, and the next request tries again.
+
+**Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 1.3).
+
+## 83. After a rename, a refused save can be sent again
+
+**Where:** `frontend-react/src/pages/settings/EmailTemplates.tsx`, `EmailAccounts.tsx`; Vue:
+`EditEmailTemplate.vue`, `EmailEdit.vue`.
+
+An email template or account whose name and other fields change is saved in two steps, the name
+first. When the second is refused, Vue's form still holds the old name, so saving again fails until
+the form is opened anew. React's form goes on with the new name, and Save sends what is left.
+
+**Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 5.1).
+
+## 84. The call panel offers Update for whatever is not saved yet
+
+**Where:** `frontend-react/src/telephony/callPanelState.ts`; Vue: `ExotelCallUI.vue`.
+
+The note and the task of a call are saved with one button. Vue remembers one "changed" for both and
+clears it when either is saved, so with the note saved and the task refused no button is left until
+something is edited, and words typed while the save was on its way are not offered for Update. React
+remembers it for each, and compares with what was sent: Update stays while either has something to
+send. A task without a title is not something to send, as before.
+
+**Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 6.1).

@@ -63,10 +63,11 @@ function useContactChange(dealId: string) {
   return useMutation({
     mutationFn: ({ change, contact }: { change: Change; contact: string }) =>
       call(ROUTE[change], { deal: dealId, contact }),
-    onSuccess: (answer, { change }) => {
+    onSuccess: (answer, { change, contact }) => {
       if (!answer) return
       toast.success(SUCCESS[change])
       void queryClient.invalidateQueries({ queryKey: dealContactsKey(dealId) })
+      void queryClient.invalidateQueries({ queryKey: keys.contactDeals.of(contact) })
       // The deal's email and mobile follow its primary contact (`set_primary_email_mobile_no`).
       void queryClient.invalidateQueries({ queryKey: keys.doc.one('CRM Deal', dealId) })
     },

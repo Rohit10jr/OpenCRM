@@ -185,7 +185,7 @@ describe('CallPanel, driven by socket events', () => {
     panel.dispatch({ type: 'pane', pane: 'note' })
     panel.dispatch({ type: 'note', content: '<p>Wants a demo</p>' })
     expect(text(panel.draw().popup)).toContain('Save')
-    panel.dispatch({ type: 'saved', kind: 'note', name: 'NOTE-1', sid: 'ZZ1' })
+    panel.dispatch({ type: 'saved', kind: 'note', name: 'NOTE-1', sid: 'ZZ1', sent: panel.state.note })
     expect(panel.draw().popup).not.toContain('data-testid="call-save"')
     panel.dispatch({ type: 'note', content: '<p>Wants a demo on Friday</p>' })
     expect(text(panel.draw().popup)).toContain('Update')

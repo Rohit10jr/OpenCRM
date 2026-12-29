@@ -493,9 +493,11 @@ function NewTemplate({ initial, duplicate, onDone }: { initial: TemplateForm; du
   )
 }
 
-function EditTemplate({ template, readOnly, onDone }: { template: EmailTemplate; readOnly: boolean; onDone: () => void }) {
+function EditTemplate({ template: opened, readOnly, onDone }: { template: EmailTemplate; readOnly: boolean; onDone: () => void }) {
   const invalidate = useInvalidateTemplates()
-  const [form, setForm] = useState(() => templateFormFrom(template))
+  /** What is stored: its name changes with a rename, so a refused second step can be sent again. */
+  const [template, setTemplate] = useState(opened)
+  const [form, setForm] = useState(() => templateFormFrom(opened))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const change = (changes: Partial<TemplateForm>) => setForm((current) => ({ ...current, ...changes }))
@@ -512,6 +514,9 @@ function EditTemplate({ template, readOnly, onDone }: { template: EmailTemplate;
     if (plan.rename) {
       try {
         name = await call<string>('frappe.client.rename_doc', { doctype: DOCTYPE, old_name: template.name, new_name: plan.rename })
+        const renamed = name
+        setTemplate((current) => ({ ...current, name: renamed }))
+        change({ name: renamed })
         void invalidate()
         toast.success('Template renamed successfully')
       } catch (e) {

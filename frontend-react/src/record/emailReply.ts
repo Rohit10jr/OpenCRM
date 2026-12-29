@@ -60,7 +60,8 @@ export type ReplyDraft = {
 /**
  * `EmailArea.vue`'s `reply`: To the sender; `Re: ` before the subject unless it is there; on
  * reply-all, Cc the original Cc and its other recipients, and Bcc the original Bcc; the message
- * quoted. `quote` is the message already sanitised.
+ * quoted. `quote` is the message already through
+ * `sanitizeRichText`.
  */
 export function replyDraft(email: EmailData, replyAll: boolean, quote: string): ReplyDraft {
   const subject = String(email.subject ?? '')

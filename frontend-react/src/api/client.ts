@@ -13,7 +13,8 @@ import { resolveRoute, type Inputs, type RoutePath } from './routes'
  *
  *   1. attach `Authorization: Bearer <access>`
  *   2. on 401, refresh once and replay the original request
- *   3. on refresh failure, clear tokens and bounce to login
+ *   3. on a refused refresh, clear tokens and bounce to login (one that could not be asked,
+ *      for the network or a 5xx, keeps them: VUE_DIVERGENCES 82)
  *
  * CSRF handling is deliberately absent: it existed to protect cookie auth, and there are
  * no cookies any more.
@@ -40,8 +41,10 @@ client.interceptors.response.use(
     if (!isAuthError(error) || !config || config._retried || config._anonymous) throw error
 
     config._retried = true
-    const refreshed = await refreshAccessToken()
-    if (!refreshed) {
+    const outcome = await refreshAccessToken()
+    // Not asked, so not refused: this request fails as it did, and a later one refreshes again.
+    if (outcome === 'unavailable') throw error
+    if (outcome === 'refused') {
       clearTokens()
       // A full reload rather than a router navigation: this runs outside React, and the
       // query cache holds data belonging to a session that no longer exists.

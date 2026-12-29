@@ -23,7 +23,7 @@ vi.mock('@/auth/tokens', () => ({
   refreshAccessToken: async () => {
     tokens.refreshCalls += 1
     if (tokens.hold) await new Promise<void>((resolve) => tokens.hold!(resolve))
-    return tokens.refreshed
+    return tokens.refreshed ? 'refreshed' : 'unavailable'
   },
 }))
 

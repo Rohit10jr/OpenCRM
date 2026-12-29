@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { call } from '@/api/client'
 import { useSession } from '@/auth/session'
+import { mentionableUsers } from '@/components/mentions'
 import { RichTextEditor, RichTextView } from '@/components/RichText'
 import { useCrmSettings } from '@/components/layout/useShellData'
 import { Button } from '@/components/ui/button'
@@ -57,6 +58,7 @@ export function ActivityTimeline({
   isPending,
   onChanged,
   onReply,
+  uploadImage,
 }: {
   tab: 'activity' | 'emails' | 'comments'
   entries: TimelineEntry[]
@@ -64,6 +66,8 @@ export function ActivityTimeline({
   onChanged: () => void
   /** An email's Reply and Reply All (`EmailArea.vue`'s `reply`): opens the composer filled. */
   onReply?: (email: EmailData, replyAll: boolean) => void
+  /** Stores a picture pasted while editing a comment; left out when the record may not be changed. */
+  uploadImage?: (file: File) => Promise<string>
 }) {
   useScrollToHash(!isPending && entries.length > 0)
   if (isPending) {
@@ -99,7 +103,7 @@ export function ActivityTimeline({
               <EntryIcon entry={entry} />
             </div>
           </div>
-          <EntryBody entry={entry} onChanged={onChanged} onReply={onReply} />
+          <EntryBody entry={entry} onChanged={onChanged} onReply={onReply} uploadImage={uploadImage} />
         </div>
       ))}
     </div>
@@ -152,10 +156,12 @@ function EntryBody({
   entry,
   onChanged,
   onReply,
+  uploadImage,
 }: {
   entry: TimelineEntry
   onChanged: () => void
   onReply?: (email: EmailData, replyAll: boolean) => void
+  uploadImage?: (file: File) => Promise<string>
 }) {
   if (entry.activity_type === 'communication') {
     return (
@@ -167,7 +173,7 @@ function EntryBody({
   if (entry.activity_type === 'comment') {
     return (
       <div className="mb-4" id={String(entry.name ?? '')}>
-        <CommentArea activity={entry} onChanged={onChanged} />
+        <CommentArea activity={entry} onChanged={onChanged} uploadImage={uploadImage} />
       </div>
     )
   }
@@ -344,8 +350,16 @@ function AttachmentLog({ entry }: { entry: TimelineEntry }) {
  * Edit (in place, saved through `Comment`'s own record) and Delete (asked twice: "Delete", then
  * "Confirm Delete"). The comment's HTML is sanitised; its attached files are listed.
  */
-function CommentArea({ activity, onChanged }: { activity: TimelineEntry; onChanged: () => void }) {
-  const { getUser } = useUsers()
+function CommentArea({
+  activity,
+  onChanged,
+  uploadImage,
+}: {
+  activity: TimelineEntry
+  onChanged: () => void
+  uploadImage?: (file: File) => Promise<string>
+}) {
+  const { getUser, users } = useUsers()
   const { user } = useSession()
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -437,7 +451,15 @@ function CommentArea({ activity, onChanged }: { activity: TimelineEntry; onChang
       <div className="rounded bg-surface-gray-1 px-3 py-[7.5px] text-base leading-6">
         {editing ? (
           <>
-            <RichTextEditor value={editContent} onChange={setEditContent} />
+            {/* As the new-comment box (`CommentBox.tsx`): without these the editor would drop the
+                comment's pictures and turn its mentions into plain text. */}
+            <RichTextEditor
+              value={editContent}
+              onChange={setEditContent}
+              mentions={mentionableUsers(users)}
+              keepImages
+              uploadImage={uploadImage}
+            />
             <div className="mt-2 flex justify-end gap-2">
               <Button
                 variant="subtle"

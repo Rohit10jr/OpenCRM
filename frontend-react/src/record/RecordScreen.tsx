@@ -23,8 +23,8 @@ import {
 type ActivityModal = { kind: 'task' | 'note' | 'call'; name?: string | null } | null
 import { toast } from 'sonner'
 import { call, callGet } from '@/api/client'
+import { uploadFile } from '@/api/upload'
 import { useDoc } from '@/api/hooks'
-import { keys } from '@/api/queryKeys'
 import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 import {
@@ -57,12 +57,13 @@ import { DataTab } from './DataTab'
 import { EmailComposer, type EmailComposerHandle } from './EmailComposer'
 import type { EmailData } from './emailReply'
 import { ErrorPage } from './ErrorPage'
-import { withStatusProbability } from './forecasting'
+import { dealStatusProbability, withStatusProbability } from './forecasting'
 import { LikeButton } from './LikeButton'
 import { organizationModal } from './quickModals'
 import { ContactLists, OrganizationLists } from './RecordLists'
 import { ContactProfile, OrganizationProfile, uploadImage as uploadProfileImage } from './RecordProfiles'
-import { imageFileError, loadErrorPage, safeWebsiteUrl, tabEntries } from './recordState'
+import { forgetRecord, refreshAfterOrganizationRename, refreshAllLists } from './recordCache'
+import { imageFileError, loadFailure, safeWebsiteUrl, tabEntries } from './recordState'
 import { useMakeCall } from '@/telephony/callContext'
 import { SidePanel, type LinkActions } from './SidePanel'
 import { SlaSection } from './SlaSection'
@@ -204,6 +205,18 @@ export function RecordScreen({
 
   const doc = record.doc
 
+  /**
+   * The name of a record this screen has just deleted or renamed away: what was read under it is
+   * forgotten once the screen has left it (sooner, the screen would ask for it again).
+   */
+  const nameGone = useRef<string>()
+  useEffect(
+    () => () => {
+      if (nameGone.current === name) setTimeout(() => forgetRecord(queryClient, doctype, name))
+    },
+    [queryClient, doctype, name],
+  )
+
   /** `afterDoctype`: the timeline reloaded, and the tab of what was saved shown (`redirect`). */
   const afterActivity = (kind: 'task' | 'note' | 'call') => {
     reloadTimeline()
@@ -230,20 +243,14 @@ export function RecordScreen({
 
   /**
    * `triggerStatusChange` and `beforeStatusChange`: a change made in the header, the side panel
-   * or the Data tab. One that carries a status reads, on a deal, the new status's probability
+   * or the Data tab. One that carries a status without a probability reads, on a deal, the new status's probability
    * and saves it with it (`forecasting.ts`; a failed read saves nothing, as the script's error
    * stops Vue's save); a Lost status with no lost reason opens the Lost Reason dialog first
    * (`statusChange.ts`). Any other change is saved.
    */
   function applyChanges(changes: Record<string, unknown>, onSaved?: () => void) {
     if (!Object.hasOwn(changes, 'status')) return saveFields(changes, onSaved)
-    void withStatusProbability(doctype, changes, (value) =>
-      callGet<{ probability?: unknown }>('frappe.client.get_value', {
-        doctype: 'CRM Deal Status',
-        fieldname: 'probability',
-        filters: { name: value },
-      }).then((row) => row?.probability),
-    )
+    void withStatusProbability(doctype, changes, dealStatusProbability)
       .then((patched) => {
         if (statusChangeStep(patched, (value) => getStatus(value)?.type, doc ?? {}) === 'ask-lost-reason') {
           setLosing({ changes: patched, onSaved })
@@ -263,7 +270,8 @@ export function RecordScreen({
       const newName = String(value ?? '')
       void call<string>('frappe.client.rename_doc', { doctype, old_name: name, new_name: newName })
         .then(() => {
-          void queryClient.invalidateQueries({ queryKey: keys.list.doctype(doctype) })
+          refreshAfterOrganizationRename(queryClient, name)
+          nameGone.current = name
           void navigate({ to: '/organizations/$organizationId', params: { organizationId: newName } })
         })
         .catch((error) => showRefusal(error))
@@ -297,7 +305,7 @@ export function RecordScreen({
       }
     : undefined
 
-  const errorPage = record.error ? loadErrorPage(record.error) : null
+  const errorPage = loadFailure(record.error, doc !== undefined).page
   const title = doc
     ? String(doc[record.titleField || titleField || 'name'] || name)
     : name
@@ -581,6 +589,8 @@ export function RecordScreen({
           onOpenChange={setShowDelete}
           onDeleted={() => {
             setShowDelete(false)
+            refreshAllLists(queryClient, { fromItsScreen: true })
+            nameGone.current = name
             void navigate({ to: backTo })
           }}
         />
@@ -639,6 +649,11 @@ function TabBody({
             isPending={record.activitiesPending}
             onChanged={reloadTimeline}
             onReply={onReply}
+            uploadImage={
+              editable
+                ? (file) => uploadFile(file, { doctype, docname: name, isPrivate: true }).then((f) => f.file_url)
+                : undefined
+            }
           />
         </div>
       </>

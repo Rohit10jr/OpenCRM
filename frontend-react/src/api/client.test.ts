@@ -5,7 +5,7 @@ import { call, callGet, callLogout, client, downloadFile, errorMessage, filename
 /**
  * The client against a fake axios adapter: what goes on the wire for a table entry, and the
  * interceptor's three duties (the bearer header, one refresh and replay on a 401, sign-out
- * when the refresh fails). Storage, the page address and `fetch` are stubbed: these tests
+ * when the refresh is refused). Storage, the page address and `fetch` are stubbed: these tests
  * run in Node, with no DOM.
  */
 
@@ -268,7 +268,26 @@ describe('the 401 path', () => {
     expect(location.href).toBe('http://127.0.0.1:5174/deals/view')
   })
 
-  it('clears the tokens and goes to the login page when the refresh fails', async () => {
+  it('keeps the session when the refresh could not be asked, fails with the request’s own error, and refreshes on the next request', async () => {
+    for (const answer of [
+      () => Promise.resolve(new Response('Bad Gateway', { status: 502 })),
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    ]) {
+      stubRefresh(answer)
+      sent = []
+      replies = [() => AUTH_ERROR]
+      await expect(call('crm.api.session.get_users')).rejects.toMatchObject({ response: { status: 401 } })
+      expect(sent).toHaveLength(1)
+      expect(store.get('crm:refresh_token')).toBe('refresh-1')
+      expect(location.href).toBe('http://127.0.0.1:5174/deals/view')
+    }
+    stubRefresh(refreshed(token('ada@example.com', 'new'), 'refresh-2'))
+    replies = [() => AUTH_ERROR, () => ({ status: 200, data: { message: 'users' } })]
+    expect(await call('crm.api.session.get_users')).toBe('users')
+    expect(store.get('crm:refresh_token')).toBe('refresh-2')
+  })
+
+  it('clears the tokens and goes to the login page when the refresh is refused', async () => {
     stubRefresh(() => Promise.resolve(new Response('{}', { status: 401 })))
     replies.push(() => AUTH_ERROR)
     await expect(callGet('crm.api.session.get_users')).rejects.toThrow()

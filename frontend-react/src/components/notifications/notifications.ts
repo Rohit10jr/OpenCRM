@@ -1,4 +1,3 @@
-import DOMPurify from 'dompurify'
 import { LIST_ROUTES } from '@/components/layout/shell'
 
 /**
@@ -70,16 +69,6 @@ export function markReadDoc(notification: BellNotification): string | undefined 
 /** `unreadNotificationsCount` before its compact formatting. */
 export function unreadCount(notifications: readonly Pick<BellNotification, 'read'>[] | undefined): number {
   return (notifications ?? []).filter((notification) => !notification.read).length
-}
-
-/**
- * A notification's text, sanitised for drawing (`sanitizeHTML`: DOMPurify's defaults). The
- * backend writes it as HTML around names users typed (a lead's name, a task's title), so it
- * is sanitised on every render and never stored.
- */
-export function sanitizeNotificationHtml(html: unknown): string {
-  if (typeof html !== 'string' || !html) return ''
-  return DOMPurify.sanitize(html)
 }
 
 /**

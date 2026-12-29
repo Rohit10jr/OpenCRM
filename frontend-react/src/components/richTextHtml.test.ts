@@ -91,6 +91,14 @@ describe('keptAttribute', () => {
   })
 })
 
+it('keeps the reply marker for the composer alone, and none of the other classes on it', () => {
+  const composer = { ...context, replyMarker: true }
+  expect(keptAttribute('p', 'class', 'reply-to-content fixed', composer)).toBe('reply-to-content')
+  expect(keptAttribute('p', 'class', 'fixed inset-0', composer)).toBeNull()
+  expect(keptAttribute('div', 'class', 'reply-to-content', composer)).toBeNull()
+  expect(keptAttribute('p', 'class', 'reply-to-content', context)).toBeNull()
+})
+
 it('answers nothing for what is not text', () => {
-  expect([undefined, null, 3, ''].map(sanitizeRichText)).toEqual(['', '', '', ''])
+  expect([undefined, null, 3, ''].map((value) => sanitizeRichText(value))).toEqual(['', '', '', ''])
 })
