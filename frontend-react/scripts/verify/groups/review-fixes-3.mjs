@@ -41,7 +41,7 @@ const refusal = { status: 417, body: refusalBody(REFUSED) }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const q = (value) => encodeURIComponent(typeof value === 'string' ? value : JSON.stringify(value))
 
-async function until(what, check, timeout = 15000) {
+export async function until(what, check, timeout = 15000) {
   const end = Date.now() + timeout
   while (Date.now() < end) {
     const answer = await check()
@@ -56,7 +56,7 @@ async function until(what, check, timeout = 15000) {
  * (or a promise of one), or nothing to let the request go on. `seen` holds each request. With
  * `stage` `Response` the server has done its work and its answer is what waits.
  */
-async function intercept(page, pattern, answer, stage = 'Request') {
+export async function intercept(page, pattern, answer, stage = 'Request') {
   const cdp = await page.createCDPSession()
   const seen = []
   await cdp.send('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: stage }] })
