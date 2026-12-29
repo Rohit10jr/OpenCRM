@@ -1012,6 +1012,13 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   the empty state alone. The conversation is read when the tab opens, not on every record screen
   as Vue's is; nothing on screen differs.
 * **Pressing the quote's X keeps the cursor in the box.**
+* **A document, image or video sent from the tab belongs to the lead or deal** (owner, 29 Dec 2026;
+  `react/review-fixes-4`; docs/react/REVIEW_2.md, 3.2). Vue uploads it attached to nothing, so only its
+  sender and Administrator can open it and everyone else sees a broken picture. In React whoever may read
+  the record may open it, and it is listed on the record's Attachments tab; deleted there, the message
+  can no longer show it. It is listed as soon as it is uploaded, so a message the backend then refuses
+  leaves the file on that tab. An upload needs the right to change the record: a user who may only
+  read it has no + menu, as the comment and email boxes have no paperclip.
 
 **Us:** *Diverge, small* (`react/activities-4`).
 

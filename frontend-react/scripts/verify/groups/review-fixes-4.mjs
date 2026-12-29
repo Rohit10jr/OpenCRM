@@ -5,8 +5,17 @@
  *
  * Every record is named `ZZ verify review4 <user> …`, made through the API as Administrator; the
  * group removes them at the start, at the end and on a signal, and the start-of-run sweep
- * (`cleanup.mjs`) knows them.
+ * (`cleanup.mjs`) knows them. The WhatsApp picture (3.2) is named `zz-verify-wa-review4-…` and its
+ * message numbered `+155509989…`, which the sweep knows too.
  */
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { removeTestFiles } from '../attachments-data.mjs'
+import { parseEnvFile } from '../config.mjs'
+import { WA_FILE_PREFIX, WA_NUMBER_PREFIX, removeTestMessages } from '../whatsapp-data.mjs'
 import { refusalBody } from '../calls-data.mjs'
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { apiSession } from '../leads-data.mjs'
@@ -32,7 +41,11 @@ export async function run(ctx) {
       await session.close()
     }
   }
+  const number = `${WA_NUMBER_PREFIX}9${['administrator', 'sales-manager', 'sales-user'].indexOf(user.key)}`
+  const picture = `${WA_FILE_PREFIX}review4-${user.key}`
   const removeOwn = async (session) => {
+    await removeTestMessages(session, number)
+    await removeTestFiles(session, picture)
     for (const [resource, field] of [['leads', 'first_name'], ['contacts', 'first_name'], ['organizations', 'organization_name']]) {
       const rows = await session.request('GET', `/api/v1/${resource}/?filters=${q({ [field]: ['like', `${tag}%`] })}&fields=${q(['name'])}&limit_page_length=0`)
       if (!rows?.length) continue
@@ -45,6 +58,8 @@ export async function run(ctx) {
     ...ctx,
     ctx,
     tag,
+    number,
+    picture,
     asAdmin,
     me: user.key === 'administrator' ? 'Administrator' : user.username,
     open: (to) => page.goto(`${BASE}${to}`, { waitUntil: 'domcontentloaded' }),
@@ -374,4 +389,136 @@ async function unlistedSettings(t) {
   })
 }
 
-const FINDINGS = [searchAsTyped, tabsRefused, resumeAtLoad, anotherTabsUser, unlistedSettings]
+// ------------------------------------------------------------------ 3.2
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64')
+
+/** `alan@example.com`, a Sales User who is given no lead here, as `userFor` gives the others. */
+function outsider() {
+  const file = process.env.CRM_ENV_FILE ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../backend_v2/.env')
+  const password = process.env.SALES2_PWD ?? parseEnvFile(readFileSync(file, 'utf8')).SALES2_PWD
+  if (!password) throw new Error('SALES2_PWD is not set')
+  return { username: 'alan@example.com', password }
+}
+
+/**
+ * A picture sent on a lead is drawn for the others who may read the lead, and for nobody else. The
+ * Sales User sends on their own lead and the Sales Manager reads; the other two send on a lead of
+ * the Sales User's, who reads. Nothing goes to WhatsApp: the send is answered in the browser, and
+ * the message it would have made is stored through the `whatsapp-messages/` resource as the sender,
+ * as `activities-whatsapp` stores its own.
+ */
+async function pictureForReaders(t) {
+  const { page, step, shot, shotAs, BASE, userFor } = t
+  const readerKey = t.user.key === 'sales-user' ? 'sales-manager' : 'sales-user'
+  const reader = userFor(readerKey)
+  const enabled = () => ({ status: 200, body: { message: true } })
+  const openTab = async (tab, name) => {
+    await tab.goto(`${BASE}/leads/${t.sharedLead}`, { waitUntil: 'domcontentloaded' })
+    await tab.waitForSelector(`[data-tab="${name}"]`, { timeout: 20000 })
+    await tab.click(`[data-tab="${name}"]`)
+  }
+  /** What `/private/files/…` answers `who`, signed in through the API. */
+  const fileStatus = async (who, url) => {
+    const login = await fetch(`${BASE}/api/v1/auth/login/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usr: who.username, pwd: who.password }),
+    })
+    if (!login.ok) throw new Error(`signing in as ${who.username} answered ${login.status}`)
+    const { access, refresh } = (await login.json()).message
+    const auth = { Authorization: `Bearer ${access}` }
+    const { status } = await fetch(`${BASE}${url}`, { headers: auth })
+    await fetch(`${BASE}/api/v1/auth/logout/`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh }) }).catch(() => {})
+    return status
+  }
+
+  const folder = mkdtempSync(path.join(os.tmpdir(), WA_FILE_PREFIX))
+  let url = null
+  await step('3.2 a picture chosen in the WhatsApp tab is uploaded, sent, and listed on the Attachments tab', async () => {
+    const owner = t.user.key === 'sales-user' ? t.me : userFor('sales-user').username
+    t.sharedLead = (await t.asAdmin((api) => api.request('POST', '/api/v1/leads/', { first_name: `${t.tag} shared`, status: 'New', lead_owner: owner, mobile_no: t.number }))).name
+    const file = path.join(folder, `${t.picture}.png`)
+    // Bytes of its own after the end, so no two runs share a stored file.
+    writeFileSync(file, Buffer.concat([PNG, randomBytes(16)]))
+    const on = await intercept(page, '*/api/v1/whatsapp/enabled/*', enabled)
+    const sends = await intercept(page, '*/whatsapp-messages/*', (request) => (request.method === 'POST' ? { status: 200, body: { message: 'zz-review4' } } : null))
+    try {
+      await openTab(page, 'whatsapp')
+      await page.waitForSelector('[data-testid="whatsapp-attach"]', { timeout: 15000 })
+      await page.click('[data-testid="whatsapp-attach"]')
+      await page.waitForSelector('[data-upload="image"]', { visible: true, timeout: 5000 })
+      const [chooser] = await Promise.all([page.waitForFileChooser({ timeout: 5000 }), page.click('[data-upload="image"]')])
+      await chooser.accept([file])
+      const sent = await until('the send', () => sends.seen.find((request) => request.method === 'POST'))
+      const body = JSON.parse(sent.postData)
+      url = body.attach
+      if (!url?.startsWith('/private/files/') || body.content_type !== 'image') throw new Error(`sent ${sent.postData}`)
+      const session = await apiSession(BASE, t.user)
+      try {
+        await session.request('POST', '/api/v1/whatsapp-messages/', { reference_doctype: 'CRM Lead', reference_name: t.sharedLead, type: 'Outgoing', to: t.number, content_type: 'image', attach: url, message: url, status: 'Sent' })
+      } finally {
+        await session.close()
+      }
+      // Without a reload: the upload refreshed the record's files.
+      await page.click('[data-tab="attachments"]')
+      await page
+        .waitForFunction((name) => document.querySelector('[data-testid="attachment-area"]')?.innerText.includes(name), { timeout: 10000 }, t.picture)
+        .catch(() => { throw new Error('the picture is not on the Attachments tab') })
+      await shot(page, 'review4-3-2-attachments')
+    } finally {
+      await sends.stop()
+      await on.stop()
+    }
+  })
+  rmSync(folder, { recursive: true, force: true })
+  if (!url) return
+
+  await step(`3.2 the picture is drawn for ${reader.username}, who may read the lead`, async () => {
+    const status = await fileStatus(reader, url)
+    if (status !== 200) throw new Error(`the file answers ${status}`)
+    const context = await page.browser().createBrowserContext()
+    try {
+      const tab = await context.newPage()
+      await tab.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 })
+      // As the harness does for the run's own users, so the reader's stored checklist is not touched.
+      await tab.evaluateOnNewDocument((name) => localStorage.setItem(`isOnboardingStepsCompletedfrappecrm${name}`, 'true'), reader.username)
+      await tab.goto(`${BASE}/login`, { waitUntil: 'domcontentloaded' })
+      await tab.waitForSelector('input[name="username"]', { timeout: 10000 })
+      await tab.type('input[name="username"]', reader.username)
+      await tab.type('input[name="password"]', reader.password)
+      await tab.click('button[type="submit"]')
+      await tab.waitForFunction(() => location.pathname !== '/login' && document.querySelector('aside'), { timeout: 30000 })
+      await intercept(tab, '*/api/v1/whatsapp/enabled/*', enabled)
+      await openTab(tab, 'whatsapp')
+      await tab.waitForFunction(() => {
+        const image = document.querySelector('[data-testid="whatsapp-image"]')
+        return image?.complete && image.naturalWidth > 0
+      }, { timeout: 15000 })
+      await sleep(500)
+      await shotAs(tab, `review4-3-2-picture-from-${t.user.key}`, readerKey)
+    } finally {
+      await context.close()
+    }
+  })
+  await step('3.2 a user who may read the lead and not change it is offered no upload in the WhatsApp tab', async () => {
+    const on = await intercept(page, '*/api/v1/whatsapp/enabled/*', enabled)
+    const rights = await intercept(page, `*/api/v1/leads/${t.sharedLead}/permissions/*`, () => ({ status: 200, body: { message: { permissions: { read: true } } } }))
+    try {
+      await openTab(page, 'whatsapp')
+      await page.waitForSelector('[data-testid="whatsapp-input"]', { timeout: 15000 })
+      await until('the permissions', () => rights.seen.length)
+      await sleep(500)
+      if (await page.$('[data-testid="whatsapp-attach"]')) throw new Error('the + menu is there')
+    } finally {
+      await rights.stop()
+      await on.stop()
+    }
+  })
+  await step('3.2 the picture is refused to alan@example.com, who may not read the lead', async () => {
+    const status = await fileStatus(outsider(), url)
+    if (status !== 403) throw new Error(`the file answers ${status}`)
+  })
+}
+
+const FINDINGS = [searchAsTyped, tabsRefused, resumeAtLoad, anotherTabsUser, unlistedSettings, pictureForReaders]

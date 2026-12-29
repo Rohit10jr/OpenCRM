@@ -711,7 +711,7 @@ function TabBody({
       </>
     )
   }
-  return <WhatsAppTab doctype={doctype} name={name} doc={doc} />
+  return <WhatsAppTab doctype={doctype} name={name} doc={doc} editable={editable} />
 }
 
 /**

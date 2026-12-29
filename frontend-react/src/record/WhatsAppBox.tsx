@@ -16,8 +16,9 @@ const UPLOAD_ICONS = { document: FileIcon, image: Image, video: Video }
 
 /**
  * `WhatsAppBox.vue`: the message being answered (its writer and text, with X to drop it), the
- * + menu (Upload Document, Image or Video: the file is uploaded private and attached to nothing,
- * as frappe-ui's `FileUploader`, then sent at once with the text typed so far), and the text,
+ * + menu (Upload Document, Image or Video: the file is uploaded private against the record, so that
+ * who may read the record may open it (VUE_DIVERGENCES 54), then sent at once with the text typed so
+ * far), and the text,
  * one row until it has the focus, six while it does. Enter sends, Shift+Enter is a new line.
  * `send` answers whether the backend took it: the text and the quote are cleared only then,
  * and a refusal is shown in a toast with the backend's sentence.
@@ -28,8 +29,14 @@ export const WhatsAppBox = forwardRef<
     reply: WhatsAppMessage | null
     onClearReply: () => void
     send: (message: WhatsAppSend) => Promise<boolean>
+    doctype: string
+    name: string
+    /** Write on the record: an upload needs it, so without it no + menu. */
+    editable: boolean
+    /** A file is now among the record's attachments, whether or not its message is then taken. */
+    onUploaded: () => void
   }
->(function WhatsAppBox({ reply, onClearReply, send }, ref) {
+>(function WhatsAppBox({ reply, onClearReply, send, doctype, name, editable, onUploaded }, ref) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [content, setContent] = useState('')
@@ -68,7 +75,8 @@ export const WhatsAppBox = forwardRef<
     setSending(true)
     let fileUrl: string
     try {
-      fileUrl = (await uploadFile(file, { isPrivate: true })).file_url
+      fileUrl = (await uploadFile(file, { doctype, docname: name, isPrivate: true })).file_url
+      onUploaded()
     } catch (error) {
       toast.error(uploadErrorMessage(error))
       setSending(false)
@@ -106,45 +114,47 @@ export const WhatsAppBox = forwardRef<
         </div>
       ) : null}
       <div className="flex items-end gap-2 px-3 py-2.5 sm:px-10">
-        <div className="flex h-8 items-center gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Attach" data-testid="whatsapp-attach" disabled={sending}>
-                <Plus className="h-4 w-4 text-ink-gray-5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {UPLOAD_OPTIONS.map((option) => {
-                const Icon = UPLOAD_ICONS[option.contentType]
-                return (
-                  <DropdownMenuItem
-                    key={option.contentType}
-                    data-upload={option.contentType}
-                    onSelect={() => {
-                      setUpload(option)
-                      const input = fileInput.current
-                      if (!input) return
-                      if (option.accept) input.accept = option.accept
-                      else input.removeAttribute('accept')
-                      input.value = ''
-                      input.click()
-                    }}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {option.label}
-                  </DropdownMenuItem>
-                )
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <input
-            ref={fileInput}
-            type="file"
-            className="hidden"
-            data-testid="whatsapp-file-input"
-            onChange={(event) => void onFile(event.target.files?.[0])}
-          />
-        </div>
+        {editable ? (
+          <div className="flex h-8 items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label="Attach" data-testid="whatsapp-attach" disabled={sending}>
+                  <Plus className="h-4 w-4 text-ink-gray-5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {UPLOAD_OPTIONS.map((option) => {
+                  const Icon = UPLOAD_ICONS[option.contentType]
+                  return (
+                    <DropdownMenuItem
+                      key={option.contentType}
+                      data-upload={option.contentType}
+                      onSelect={() => {
+                        setUpload(option)
+                        const input = fileInput.current
+                        if (!input) return
+                        if (option.accept) input.accept = option.accept
+                        else input.removeAttribute('accept')
+                        input.value = ''
+                        input.click()
+                      }}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {option.label}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <input
+              ref={fileInput}
+              type="file"
+              className="hidden"
+              data-testid="whatsapp-file-input"
+              onChange={(event) => void onFile(event.target.files?.[0])}
+            />
+          </div>
+        ) : null}
         <textarea
           ref={textarea}
           value={content}

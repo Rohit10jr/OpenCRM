@@ -30,7 +30,17 @@ const oldestFirst = (rows: WhatsAppMessage[] | null) => sortByCreation(rows ?? [
  *
  * backend_v2 stores what is sent and sends nothing on (INTEGRATIONS §3.5): there is no provider.
  */
-export function WhatsAppTab({ doctype, name, doc }: { doctype: string; name: string; doc: Record<string, unknown> }) {
+export function WhatsAppTab({
+  doctype,
+  name,
+  doc,
+  editable,
+}: {
+  doctype: string
+  name: string
+  doc: Record<string, unknown>
+  editable: boolean
+}) {
   const queryClient = useQueryClient()
   const box = useRef<WhatsAppBoxHandle>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -115,7 +125,16 @@ export function WhatsAppTab({ doctype, name, doc }: { doctype: string; name: str
           </>
         )}
       </div>
-      <WhatsAppBox ref={box} reply={reply} onClearReply={() => setReply(null)} send={send} />
+      <WhatsAppBox
+        ref={box}
+        reply={reply}
+        onClearReply={() => setReply(null)}
+        send={send}
+        doctype={doctype}
+        name={name}
+        editable={editable}
+        onUploaded={() => void queryClient.invalidateQueries({ queryKey: keys.record.activities(doctype, name) })}
+      />
       <WhatsappTemplateSelectorModal open={showTemplates} doctype={doctype} onOpenChange={setShowTemplates} onSend={sendTemplate} />
     </>
   )
