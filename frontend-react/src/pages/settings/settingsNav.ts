@@ -114,10 +114,16 @@ export function settingsNav(role: Role): SettingsGroup[] {
 const LISTED = new Set<string>(GROUPS.flatMap((group) => group.items.map((item) => item.to)))
 
 /**
+ * Pages in no one's list that still open by address, and for whom: the condition of the item Vue
+ * has commented out (`isManager()` for WhatsApp).
+ */
+const UNLISTED: Record<string, Condition> = { '/settings/whatsapp': isManager }
+
+/**
  * Where an address under `/settings` goes instead of where it points: `/settings` itself to
  * the first page the user's list shows (Vue opens on its first item), and a page of the list
- * the user's list does not show to that same first page. Anything else (a page shown, an
- * address the list never names) stays: null.
+ * the user's list does not show, or an unlisted page that is not for them, to that same first
+ * page. Anything else (a page shown, an address no list names) stays: null.
  */
 export function settingsRedirect(pathname: string, role: Role): SettingsPath | null {
   const path = pathname.replace(/\/+$/, '') || '/'
@@ -125,5 +131,6 @@ export function settingsRedirect(pathname: string, role: Role): SettingsPath | n
   const first = visible[0].to
   if (path === '/settings') return first
   if (LISTED.has(path) && !visible.some((item) => item.to === path)) return first
+  if (path in UNLISTED && !UNLISTED[path](role)) return first
   return null
 }

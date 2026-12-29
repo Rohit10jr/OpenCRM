@@ -42,7 +42,7 @@ import {
   LazyHierarchy,
   LazyHomeActions,
   LazyInviteUser,
-  LazyLeadSyncing,
+  // LazyLeadSyncing, with its route below.
   LazyNotifications,
   LazyPreferences,
   LazyProfile,
@@ -255,7 +255,10 @@ const settingsChildren = (
     ['/settings/email-templates', LazyEmailTemplates],
     ['/settings/telephony', LazyTelephony],
     ['/settings/whatsapp', LazyWhatsApp],
-    ['/settings/lead-syncing', LazyLeadSyncing],
+    // Lead Syncing: the leads pulled in from Facebook lead forms. Off by the owner's decision of
+    // 29 Dec 2026: Vue's menu has it commented out too, and the page asks for an `enabled` column
+    // the backend's lead forms do not have. The page itself is kept (`settings/Lists.tsx`).
+    // ['/settings/lead-syncing', LazyLeadSyncing],
     ['/settings/sla', LazySla],
   ] as const
 ).map(([path, component]) =>

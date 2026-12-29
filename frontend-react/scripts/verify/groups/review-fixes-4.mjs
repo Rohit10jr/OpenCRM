@@ -343,4 +343,35 @@ async function anotherTabsUser(t) {
     }))
 }
 
-const FINDINGS = [searchAsTyped, tabsRefused, resumeAtLoad, anotherTabsUser]
+// ------------------------------------------------------------------ 5.9
+
+/** The two unlisted settings pages by their addresses. */
+async function unlistedSettings(t) {
+  const { page, step, shot } = t
+  const manager = t.user.key !== 'sales-user'
+  const at = () => page.evaluate(() => location.pathname)
+  await step(manager ? '5.9 a typed /settings/whatsapp opens' : '5.9 a typed /settings/whatsapp goes to the first page of the list, and asks nothing of WhatsApp', async () => {
+    const asked = []
+    const watch = (request) => request.url().includes('/whatsapp/installed/') && asked.push(request.url())
+    page.on('request', watch)
+    try {
+      await t.open('/settings/whatsapp')
+      await page.waitForSelector('[data-testid="settings-nav"]', { timeout: 20000 })
+      await page.waitForFunction((wanted) => [...document.querySelectorAll('h2')].some((h) => h.innerText.trim() === wanted), { timeout: 10000 }, manager ? 'WhatsApp' : 'Profile')
+      await sleep(1000)
+      if ((await at()) !== (manager ? '/settings/whatsapp' : '/settings/profile')) throw new Error(`the address is ${await at()}`)
+      if (Boolean(asked.length) !== manager) throw new Error(`${asked.length} WhatsApp reads were made`)
+      await shot(page, 'review4-5-9-whatsapp')
+    } finally {
+      page.off('request', watch)
+    }
+  })
+  await step('5.9 a typed /settings/lead-syncing is no page: the invalid page', async () => {
+    await t.open('/settings/lead-syncing')
+    await page.waitForSelector('[data-testid="invalid-page"]', { timeout: 15000 }).catch(() => { throw new Error('the page is drawn') })
+    if ((await at()) !== '/settings/lead-syncing') throw new Error(`the address is ${await at()}`)
+    await shot(page, 'review4-5-9-lead-syncing')
+  })
+}
+
+const FINDINGS = [searchAsTyped, tabsRefused, resumeAtLoad, anotherTabsUser, unlistedSettings]

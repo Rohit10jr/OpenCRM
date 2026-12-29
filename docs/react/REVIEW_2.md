@@ -106,7 +106,7 @@ every row or none (same in `backend/`).
 | 5.6 | low | Email Accounts, Email Templates, Hierarchy, Users, Invite | A failed read is drawn as "nothing here" | C | An error branch, as Assignment Rules has. **Fixed in react/review-fixes-3** |
 | 5.7 | low | `Profile.tsx:39`, `Preferences.tsx:34`, `EmailSettings.tsx:47` | Cmd/Ctrl+S or Enter twice sends the save twice | C | Return early while pending. **Fixed in react/review-fixes-3** |
 | 5.8 | low | `Profile.tsx:64` | A name typed while a photo uploads is lost | C | Read latest changes, or disable the box. **Fixed in react/review-fixes-3** |
-| 5.9 | low | `router.tsx:257`, `settingsNav.ts:114` | `/settings/lead-syncing` and `/settings/whatsapp` open by address for every role; the first asks for a column the resource lacks | C/S | Drop the routes or guard them |
+| 5.9 | low | `router.tsx:257`, `settingsNav.ts:114` | `/settings/lead-syncing` and `/settings/whatsapp` open by address for every role; the first asks for a column the resource lacks | C/S | Drop the routes or guard them. **Fixed in react/review-fixes-4**: WhatsApp for managers and administrators; Lead Syncing's route commented out |
 | 5.10 | low | `InviteUser.tsx:160` | A pending invitation's delete can be pressed twice | C | Track pending names. **Fixed in react/review-fixes-3** |
 | 5.11 | low | VUE_DIVERGENCES 64 | The entry still says a Sales Manager opening a rule sees the backend's sentence; the code no longer opens it (entry 75) | C | Correct the entry. **Fixed in react/review-fixes-3** |
 | 5.12 | low | `emailAccounts.ts:86` | "Create Lead from Incoming Emails" is a box nothing stores. As Vue | C | Record it or hide it. **Left as it is: same as Vue** |

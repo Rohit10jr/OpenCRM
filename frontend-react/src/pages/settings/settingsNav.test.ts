@@ -77,6 +77,15 @@ describe('settingsRedirect', () => {
 
   it('leaves an address the list never names to the router', () => {
     expect(settingsRedirect('/settings/erpnext', 'System Manager')).toBeNull()
-    expect(settingsRedirect('/settings/whatsapp', 'Sales User')).toBeNull()
+    expect(settingsRedirect('/settings/lead-syncing', 'Sales User')).toBeNull()
+  })
+
+  it('leaves the unlisted WhatsApp page to a manager and an administrator, and sends others on', () => {
+    expect(settingsRedirect('/settings/whatsapp', 'System Manager')).toBeNull()
+    expect(settingsRedirect('/settings/whatsapp', 'Sales Manager')).toBeNull()
+    for (const role of ['Sales User', null, undefined]) {
+      expect(settingsRedirect('/settings/whatsapp', role)).toBe('/settings/profile')
+      expect(settingsRedirect('/settings/whatsapp/', role)).toBe('/settings/profile')
+    }
   })
 })

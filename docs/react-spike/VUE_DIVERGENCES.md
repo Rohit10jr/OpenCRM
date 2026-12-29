@@ -188,6 +188,13 @@ shared form named a field the model does not have (`service_level`, not `sla_nam
 form now serves Lead Syncing alone, which has no menu entry, as in Vue, and is left as it was
 until the owner decides whether it is built.
 
+**Update (`react/review-fixes-4`):** the owner decided on 29 Dec 2026. Lead Syncing's page is kept but its
+route is commented out, so `/settings/lead-syncing` is the invalid page for everyone: Vue's menu has it
+commented out too, and the page asks for a column the backend's lead forms do not have (`enabled`). No
+page a user can open uses the shared form now. `/settings/whatsapp`, in no one's menu, opens for a Sales
+Manager and an administrator, the roles Vue's commented-out item names; anyone else goes to the first page
+of their list (entry 18).
+
 **Us:** *Diverge.* The shared form is the right trade for six screens that are the same
 shape, and it is why editing arrived on all of them in one change rather than six.
 
@@ -321,8 +328,8 @@ from pages, and has no counterpart in a dialog:
   `/settings` that is no page at all (`/settings/erpnext`) is the invalid page, as any other.
 * **Brand and Home Actions stay on their page after Update**; Vue closes the dialog.
 * **The pages Vue's list hides by the owner's decision of 16 Oct 2026** (WhatsApp, Lead
-  Syncing) keep their old React pages at their addresses, unlisted, until the owner decides
-  whether they are built. ERPNext has no page (PE-83).
+  Syncing) stay unlisted. WhatsApp's old React page opens by its address for a Sales Manager and
+  an administrator only; Lead Syncing's does not open (entry 11). ERPNext has no page (PE-83).
 * **The icons are this app's set** (entry 21).
 * **The getting-started panel is not drawn on the settings pages**, where Vue's dialog overlay
   covers it; it comes back as it was, open or minimised, on leaving Settings
