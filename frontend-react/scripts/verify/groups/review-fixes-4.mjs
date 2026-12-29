@@ -298,6 +298,8 @@ async function anotherTabsUser(t) {
       const first = await openTab()
       const second = await openTab()
       for (const tab of [first, second]) {
+        // As the harness does for the run's own user: the other one's getting-started panel stays shut.
+        await tab.evaluateOnNewDocument((name) => localStorage.setItem(`isOnboardingStepsCompletedfrappecrm${name}`, 'true'), other.username)
         await tab.bringToFront()
         await tab.goto(`${BASE}${address}`)
         await listed(tab)
