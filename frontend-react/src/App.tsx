@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { Toaster } from 'sonner'
+import { SessionGate } from '@/auth/SessionGate'
 import { SessionProvider } from '@/auth/session'
 import { TooltipProvider } from '@/components/ui/primitives'
 import { SocketProvider } from '@/realtime/useSocket'
@@ -20,17 +21,19 @@ const queryClient = new QueryClient({
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <SessionProvider>
-        <SocketProvider>
-        <TooltipProvider delayDuration={300}>
-          {/* The router's auth guard reads the tokens module directly (`isAuthenticated`),
-              so it needs nothing from React here. */}
-          <RouterProvider router={router} />
-          <Toaster position="bottom-right" />
-        </TooltipProvider>
-        </SocketProvider>
-      </SessionProvider>
-    </QueryClientProvider>
+    <SessionGate>
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <SocketProvider>
+          <TooltipProvider delayDuration={300}>
+            {/* The router's auth guard reads the tokens module directly (`isAuthenticated`),
+                so it needs nothing from React here. */}
+            <RouterProvider router={router} />
+            <Toaster position="bottom-right" />
+          </TooltipProvider>
+          </SocketProvider>
+        </SessionProvider>
+      </QueryClientProvider>
+    </SessionGate>
   )
 }

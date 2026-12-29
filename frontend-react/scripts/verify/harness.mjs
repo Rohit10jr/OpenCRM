@@ -56,13 +56,12 @@ export async function createSession({ browser, base, user, shotsDir, userFor, ma
     LIVE_ONBOARDING,
   )
 
-  // A full page load decides who is signed in from the stored access token alone, and an
-  // expired one means nobody (`src/auth/tokens.ts`, as Vue's `stores/session.js`): the refresh
-  // token is never tried. The access token lives five minutes and is refreshed only by a request
-  // the page makes after it expires, so a `goto` or `reload` that happened to land more than five
-  // minutes after the page's last refresh signed the user out mid-run, depending on how long
-  // the groups before it took. Before each one, a token that expires within a minute is exchanged
-  // in the page itself, as the app's `setTokens` stores it; no token leaves the page.
+  // The access token lives five minutes. A page loaded with an expired one renews it first
+  // (`src/auth/SessionGate.tsx`; `review-fixes-4` checks that), but one that runs out while the
+  // page loads has its requests refused once and sent again, which the watch below counts as
+  // failures in whatever step was running. So before each load a token that expires within a
+  // minute is exchanged in the page itself, as the app's `setTokens` stores it; no token leaves
+  // the page.
   const keepSessionFresh = async () => {
     try {
       if (!page.url().startsWith(base)) return

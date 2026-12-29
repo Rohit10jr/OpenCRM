@@ -412,6 +412,15 @@ describe('resolveRoute', () => {
     })
   })
 
+  it('sends the text typed into a search as a JSON string, so the backend searches it as typed', () => {
+    // backend_v2 JSON-decodes every query value that parses (API_CONTRACT §3).
+    for (const txt of ['0', 'null', 'false', '[]', '1e5', '"x"', 'NaN', 'acme', '']) {
+      const link = resolveRoute('frappe.desk.search.search_link', { doctype: 'Contact', txt, page_length: 10 })
+      expect(link.params, txt).toEqual({ txt: JSON.stringify(txt), page_length: '10' })
+      expect(resolveRoute('crm.api.contact.search_emails', { txt }).params, txt).toEqual({ txt: JSON.stringify(txt) })
+    }
+  })
+
   it('gives the refresh route', () => {
     expect(routeUrl('token/refresh')).toBe('/api/v1/auth/token/refresh/')
   })

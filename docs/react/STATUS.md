@@ -1,10 +1,12 @@
 # React on backend_v2: status
 
-## Since the merges of 26 Dec (updated 28 Dec 2026)
+## Since the merges of 26 Dec (updated 29 Dec 2026)
 
 **In short: `react-on-v2` is merged into `main` (#221), which is now the base. A second review
-by six independent reviewers found 65 things in the React app, and testing added one (`docs/react/REVIEW_2.md`); 44 are
-fixed, 17 are left as they are with the reason written beside each, and 6 wait for your decision (one finding is half fixed, half waiting).**
+by six independent reviewers found 65 things in the React app, and testing added two
+(`docs/react/REVIEW_2.md`, 67 rows). Every row is now either fixed or left as it is with the
+reason written beside it; none waits for a decision. Three pull requests with the fixes are
+open, stacked: #234, then #235, then `react/review-fixes-4`.**
 
 | Pull request | What | State |
 |---|---|---|
@@ -12,11 +14,24 @@ fixed, 17 are left as they are with the reason written beside each, and 6 wait f
 | #232 | React dependency updates (npm audit 13 to 0) | merged by you |
 | #233 `react/review-fixes-1` | the two high findings (1.1 two tabs refreshing, 3.1 stored rich text) | merged by you |
 | #234 `react/review-fixes-2` | 13 findings; full browser run 546 / 501 / 468, 0 failed; hand tester passed | open, required CI green |
-| `react/review-fixes-3` (on #234) | 28 smaller findings and 3.15; full browser run 584 / 537 / 499, 0 failed | open; merge #234 first |
+| #235 `react/review-fixes-3` (on #234) | 28 smaller findings and 3.15; full browser run 584 / 537 / 499, 0 failed | open; merge #234 first |
+| `react/review-fixes-4` (on #235) | your six decisions of 29 Dec (1.2, 1.4, 1.5, 3.2, 3.3 tables, 5.9) and 2.12; full browser run 601 / 554 / 516, 0 failed; hand tester passed | open; merge #235 first |
 
-**Waiting for your decision** (nothing built for them): 1.2 (a page reload with an expired
-token), 1.4, 1.5, 3.2, tables in comments (3.3), 5.9. Each row in `REVIEW_2.md` says what was
-found and what is proposed.
+**Your decisions of 29 Dec, as built in `react/review-fixes-4`:**
+- 1.2: a reload or a new tab with an expired token gets a new one quietly; only a refused
+  refresh goes to sign-in. When the server cannot be reached the app says "Could not connect"
+  with Try Again and keeps the user signed in.
+- 1.4: search text such as `0`, `null` or `false` is searched for as text.
+- 1.5: when another tab of the same browser signs in as a different user, a tab showing the
+  first user reloads as the new one (divergence 95). A tab already on the sign-in page stays
+  there until it is reloaded.
+- 3.2: a file sent on a record's WhatsApp tab is attached to that record, so whoever may read
+  the record may read the file (divergence 94). Uploading needs write on the record, so a
+  read-only user has no "+" menu.
+- 3.3: no table extension was added; what the editor does with a table is recorded
+  (divergence 96). Cells holding plain text run together in the editor ("A1B2").
+- 5.9: `/settings/whatsapp` opens for managers and Administrator only; the
+  `/settings/lead-syncing` route is commented out with a description, its page file kept.
 
 **Also open, smaller:**
 - While the server cannot be reached a list shows the backend's sentence "Given token not valid

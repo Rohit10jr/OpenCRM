@@ -744,12 +744,16 @@ export function encodeName(name: string): string {
 /**
  * Query-string values: scalars as text, anything structured as JSON. The backend JSON-decodes
  * every query value that parses (API_CONTRACT §3), so `filters` arrives as the list it was.
+ *
+ * `txt`, what a user typed into a search, is therefore sent as a JSON string: sent bare, `0`,
+ * `null` or `[]` would arrive as no text at all and `1e5` as `100000.0`. Always, not only when
+ * the text would parse: Python reads `NaN` and `Infinity` as JSON and JavaScript does not.
  */
 export function encodeParams(params: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {}
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null) continue
-    out[key] = typeof value === 'object' ? JSON.stringify(value) : String(value)
+    out[key] = key === 'txt' || typeof value === 'object' ? JSON.stringify(value) : String(value)
   }
   return out
 }

@@ -181,7 +181,7 @@ export async function run(ctx) {
     if (/^(data|blob):/.test(url)) return
     const host = new URL(url).hostname
     if (host !== '127.0.0.1' && host !== 'localhost') outside.push(url)
-    if (request.method() === 'POST' && url.includes('/api/v1/') && /whatsapp|files\/upload/.test(url)) {
+    if (request.method() === 'POST' && url.includes('/api/v1/') && /whatsapp|\/upload\//.test(url)) {
       posts.push({ path: url.replace(/^https?:\/\/[^/]+/, ''), body: request.postData() ?? '' })
     }
   }
@@ -531,7 +531,7 @@ export async function run(ctx) {
       await dismissToasts()
     }, { expect: [{ status: 403, path: `/api/v1/whatsapp-messages/${messages.image.name}/react/` }] })
 
-    await step('Upload Image: the picker offers images, the file is uploaded private and sent with its kind; refused', async () => {
+    await step('Upload Image: the picker offers images, the file is uploaded private against the lead and sent with its kind; refused', async () => {
       const mark = posts.length
       await page.click('[data-testid="whatsapp-attach"]')
       await page.waitForSelector('[data-upload="image"]', { visible: true, timeout: 5000 })
@@ -541,10 +541,10 @@ export async function run(ctx) {
       const accept = await page.$eval('[data-testid="whatsapp-file-input"]', (i) => i.accept)
       if (accept !== 'image/*') throw new Error(`the picker accepts "${accept}"`)
       await chooser.accept([boxImage])
-      await waitPost(mark, '/api/v1/files/upload/')
+      await waitPost(mark, '/api/v1/leads/upload/')
       const body = JSON.parse((await waitPost(mark, leadMessages)).body)
       const uploaded = ((await listTestFiles(api, `${filePrefix}box`)) ?? [])[0]
-      if (!uploaded?.is_private || uploaded.attached_to_doctype) throw new Error(`the file is stored ${JSON.stringify(uploaded)}`)
+      if (!uploaded?.is_private || uploaded.attached_to_doctype !== 'CRM Lead' || uploaded.attached_to_name !== lead) throw new Error(`the file is stored ${JSON.stringify(uploaded)}`)
       if (body.attach !== uploaded.file_url || body.content_type !== 'image' || body.to !== mobile) throw new Error(`sent ${JSON.stringify(body)}`)
       await waitForToast(REFUSED)
       await dismissToasts()

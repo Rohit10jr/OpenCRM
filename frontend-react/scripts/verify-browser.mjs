@@ -94,10 +94,11 @@ import * as settingsRules from './verify/groups/settings-rules.mjs'
 import * as reviewFixes from './verify/groups/review-fixes.mjs'
 import * as reviewFixes2 from './verify/groups/review-fixes-2.mjs'
 import * as reviewFixes3 from './verify/groups/review-fixes-3.mjs'
+import * as reviewFixes4 from './verify/groups/review-fixes-4.mjs'
 import * as signOut from './verify/groups/sign-out.mjs'
 
 // The order a run follows.
-const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, permissionsLists, permissionsRecords, permissionsActivities, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, pagesDashboard, pagesWelcomeErrors, realtimeEvents, realtimeCallPanel, realtimeCalling, dates, shell, settingsShell, settingsAccount, settingsPeople, settingsEmailTelephony, settingsRules, permissionsSettings, reviewFixes, reviewFixes2, reviewFixes3, signOut]
+const GROUPS = [setup, auth, passwords, listsLeads, listsPages, listsViews, listsKanban, listsBulk, permissionsLists, permissionsRecords, permissionsActivities, recordsLead, recordsDeal, recordsContactOrg, recordsProducts, activitiesEmails, activitiesWork, activitiesAttachments, activitiesWhatsapp, pagesWork, pagesNotifications, pagesDashboard, pagesWelcomeErrors, realtimeEvents, realtimeCallPanel, realtimeCalling, dates, shell, settingsShell, settingsAccount, settingsPeople, settingsEmailTelephony, settingsRules, permissionsSettings, reviewFixes, reviewFixes2, reviewFixes3, reviewFixes4, signOut]
 
 let options
 let selection

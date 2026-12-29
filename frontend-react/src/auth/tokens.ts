@@ -157,17 +157,47 @@ async function exchange(refresh: string): Promise<RefreshOutcome> {
  * re-validates the signature on every request.
  */
 export function getTokenUser(): string | null {
+  const claims = accessClaims()
+  if (!claims || (claims.exp && claims.exp * 1000 < Date.now())) return null
+  return claims.user_id || null
+}
+
+function accessClaims(): { exp?: number; user_id?: string } | null {
   const token = getAccessToken()
   if (!token) return null
   try {
-    const payload = token.split('.')[1]
-    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
-    const claims = JSON.parse(json)
-    if (claims.exp && claims.exp * 1000 < Date.now()) return null
-    return claims.user_id || null
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
   } catch {
     return null
   }
+}
+
+/** How long a page load waits for a refresh before it says the server cannot be reached. */
+const RESUME_TIMEOUT = 20_000
+
+/** Whether a page load finds a session to renew: a refresh token, and no access token still good. */
+export function sessionNeedsRefresh(): boolean {
+  return Boolean(getRefreshToken()) && !getTokenUser()
+}
+
+/**
+ * Renew the session a page load found, before anything asks who is signed in (`SessionGate`).
+ * `ready`: the question is settled, by a new pair or, when the backend refused, by no session at
+ * all, and the route guard sends the user to the login page. `unavailable`: it could not be asked
+ * in time, and the stored pair is kept. A refresh still running then is not given up: its answer
+ * is stored when it comes, and asking again joins it.
+ */
+export async function resumeSession(): Promise<'ready' | 'unavailable'> {
+  if (!sessionNeedsRefresh()) return 'ready'
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<RefreshOutcome>((resolve) => {
+    timer = setTimeout(() => resolve('unavailable'), RESUME_TIMEOUT)
+  })
+  const outcome = await Promise.race([refreshAccessToken(), late])
+  clearTimeout(timer)
+  if (outcome === 'unavailable') return 'unavailable'
+  if (outcome === 'refused') clearTokens()
+  return 'ready'
 }
 
 /** The token's user, with `Guest` read as nobody, as `stores/session.js` `sessionUser()` does. */
@@ -181,10 +211,12 @@ function userFromToken(): string | null {
  *
  * Decided as Vue's session store decides `user` (`frontend/src/stores/session.js:10-19`):
  * from the access token once, when first asked (the store is created by the first
- * navigation's guard), so a token already expired at page load means nobody; then only when
+ * navigation's guard); then only when
  * tokens arrive (`acceptTokens`, here `setTokens`) or are dropped (sign-out, a failed
  * refresh, here `clearTokens`). An access token that expires while the tab is open does not
- * sign the user out: the next request answers 401 and the interceptor refreshes it.
+ * sign the user out: the next request answers 401 and the interceptor refreshes it. One already
+ * expired at page load means nobody in Vue; here `resumeSession` has renewed it before this is
+ * first asked (VUE_DIVERGENCES 94).
  */
 let sessionUser: string | null | undefined
 
@@ -208,4 +240,24 @@ export function getSessionUser(): string | null {
  */
 export function isAuthenticated(): boolean {
   return Boolean(getSessionUser())
+}
+
+/**
+ * Calls `onChange` when another tab has put someone else's session in the shared storage, or ended
+ * it: from then on this tab's requests go out as that user, or as nobody, whatever it shows. A
+ * `storage` event is sent only to the other tabs, so this tab's own sign-out does not come here.
+ *
+ * A new pair for the same user, which every refresh stores, is not a change. The stored token is
+ * compared whether or not it has expired: a tab in the background may be told late. A tab that
+ * shows no user has nothing to put right.
+ */
+export function onSessionReplaced(onChange: () => void): () => void {
+  const listener = (event: StorageEvent) => {
+    // A null key is the whole storage cleared.
+    if (event.key !== ACCESS_KEY && event.key !== null) return
+    const shown = getSessionUser()
+    if (shown && (accessClaims()?.user_id ?? null) !== shown) onChange()
+  }
+  window.addEventListener('storage', listener)
+  return () => window.removeEventListener('storage', listener)
 }

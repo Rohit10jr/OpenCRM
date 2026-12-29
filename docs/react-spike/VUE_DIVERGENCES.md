@@ -188,6 +188,13 @@ shared form named a field the model does not have (`service_level`, not `sla_nam
 form now serves Lead Syncing alone, which has no menu entry, as in Vue, and is left as it was
 until the owner decides whether it is built.
 
+**Update (`react/review-fixes-4`):** the owner decided on 29 Dec 2026. Lead Syncing's page is kept but its
+route is commented out, so `/settings/lead-syncing` is the invalid page for everyone: Vue's menu has it
+commented out too, and the page asks for a column the backend's lead forms do not have (`enabled`). No
+page a user can open uses the shared form now. `/settings/whatsapp`, in no one's menu, opens for a Sales
+Manager and an administrator, the roles Vue's commented-out item names; anyone else goes to the first page
+of their list (entry 18).
+
 **Us:** *Diverge.* The shared form is the right trade for six screens that are the same
 shape, and it is why editing arrived on all of them in one change rather than six.
 
@@ -321,8 +328,8 @@ from pages, and has no counterpart in a dialog:
   `/settings` that is no page at all (`/settings/erpnext`) is the invalid page, as any other.
 * **Brand and Home Actions stay on their page after Update**; Vue closes the dialog.
 * **The pages Vue's list hides by the owner's decision of 16 Oct 2026** (WhatsApp, Lead
-  Syncing) keep their old React pages at their addresses, unlisted, until the owner decides
-  whether they are built. ERPNext has no page (PE-83).
+  Syncing) stay unlisted. WhatsApp's old React page opens by its address for a Sales Manager and
+  an administrator only; Lead Syncing's does not open (entry 11). ERPNext has no page (PE-83).
 * **The icons are this app's set** (entry 21).
 * **The getting-started panel is not drawn on the settings pages**, where Vue's dialog overlay
   covers it; it comes back as it was, open or minimised, on leaving Settings
@@ -1005,6 +1012,13 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
   the empty state alone. The conversation is read when the tab opens, not on every record screen
   as Vue's is; nothing on screen differs.
 * **Pressing the quote's X keeps the cursor in the box.**
+* **A document, image or video sent from the tab belongs to the lead or deal** (owner, 29 Dec 2026;
+  `react/review-fixes-4`; docs/react/REVIEW_2.md, 3.2). Vue uploads it attached to nothing, so only its
+  sender and Administrator can open it and everyone else sees a broken picture. In React whoever may read
+  the record may open it, and it is listed on the record's Attachments tab; deleted there, the message
+  can no longer show it. It is listed as soon as it is uploaded, so a message the backend then refuses
+  leaves the file on that tab. An upload needs the right to change the record: a user who may only
+  read it has no + menu, as the comment and email boxes have no paperclip.
 
 **Us:** *Diverge, small* (`react/activities-4`).
 
@@ -1848,8 +1862,9 @@ presses that button and leaves the row alone.
 ## 87. What could not be read says so
 
 **Where:** `frontend-react/src/list/DeleteDialogs.tsx`, `pages/settings/EmailAccounts.tsx`,
-`EmailTemplates.tsx`, `InviteUser.tsx`, `Hierarchy.tsx`, `record/CallsTab.tsx`, `AttachmentItem.tsx`; Vue:
-`DeleteLinkedDocModal.vue`, the same settings pages, `CallArea.vue`, `AttachmentItem.vue`.
+`EmailTemplates.tsx`, `InviteUser.tsx`, `Hierarchy.tsx`, `record/CallsTab.tsx`, `AttachmentItem.tsx`,
+`RecordLists.tsx`; Vue: `DeleteLinkedDocModal.vue`, the same settings pages, `CallArea.vue`,
+`AttachmentItem.vue`, `Contact.vue`, `Organization.vue`.
 
 Where a read is refused or fails, Vue draws what it draws for an empty answer. React shows the backend's
 sentence instead:
@@ -1857,12 +1872,14 @@ sentence instead:
 * in **the delete dialog**, when the linked documents could not be read; Delete is then not offered;
 * on **Email Accounts, Email Templates, Sales Hierarchy and the pending invitations**, in place of
   "No … Found" or of nothing;
+* on **a contact's Deals tab and an organization's Deals and Contacts tabs**, in place of "No … Found"
+  (`react/review-fixes-4`);
 * under a call's **Listen**: "Loading…" while the call is read, and "Recording not available" when there
   is nothing to play, as in the call's detail;
 * in **a text attachment's preview**: "The file could not be opened", where Vue shows the refusal's own
   body as the file's text.
 
-**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 4.8, 5.6, 3.8, 3.9).
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 4.8, 5.6, 3.8, 3.9, 2.12).
 
 ## 88. A change refused half way shows what was done
 
@@ -1928,3 +1945,44 @@ Vue puts the user's signature in as the email box opens. Opened before the signa
 the page loads, the email stays without it. React then puts it in when it arrives, above what was typed.
 
 **Us:** *Diverge, small* (`react/review-fixes-3`).
+
+## 94. A page opened after a break stays signed in
+
+**Where:** `frontend-react/src/auth/SessionGate.tsx`, `auth/tokens.ts`; Vue: `frontend/src/stores/session.js`,
+`auth/tokens.js`.
+
+A sign-in is renewed for up to seven days, but the token each request carries lasts five minutes. Vue
+decides who is signed in from that token alone when a page loads, so a reload, a bookmark or a reopened
+tab more than five minutes after the last request asks for the password again. React first asks the
+backend to renew it and then opens the address asked for. Only when the backend says no does the login
+page open, and signing in returns to the address.
+
+When the backend cannot be asked (no connection, a server error, too many requests, or no answer within
+20 seconds) React shows "Could not connect" with Try Again at the same address, and nobody is signed out.
+
+**Us:** *Diverge* (owner, 29 Dec 2026; `react/review-fixes-4`; docs/react/REVIEW_2.md, 1.2).
+
+## 95. A tab follows a sign-in or a sign-out in another tab
+
+**Where:** `frontend-react/src/auth/session.tsx`, `auth/tokens.ts`; Vue: `frontend/src/stores/session.js`.
+
+The tabs of one browser share one sign-in. When someone else signs in, in another tab, a Vue tab already
+open goes on showing the first user's name, menus and lists while its requests go out as the second. A
+React tab reloads at the same address, as the user now signed in; after a sign-out in another tab it goes
+to the login page at once. What was being typed in that tab and was not saved is gone. The same user's
+sign-in being renewed by another tab changes nothing.
+
+**Us:** *Diverge* (owner, 29 Dec 2026; `react/review-fixes-4`; docs/react/REVIEW_2.md, 1.5).
+
+## 96. A table put into an editor is flattened to paragraphs
+
+**Where:** `frontend-react/src/components/RichTextEditorImpl.tsx`; Vue: frappe-ui's `TextEditor`, which has
+tables.
+
+React's editor has no tables. When an email template with a table is picked, or an email with one is quoted
+in a reply, the table is flattened to paragraphs as it enters the box, and that is what is sent: a cell
+that holds paragraphs keeps them, and cells of plain text run together in one (`A`, `1`, `B`, `2` becomes
+"A1B2"). Emails and comments already written keep their tables where they are shown. Tables in the editor
+need another dependency, which the owner chose not to add.
+
+**Us:** *Diverge* (left as it is by the owner, 29 Dec 2026; docs/react/REVIEW_2.md, 3.3).

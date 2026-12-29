@@ -10,13 +10,15 @@ import { contactNameCell, Cell, organizationCell, userCell, type CellOverride } 
 import { trackWidth } from '@/list/columnWidths'
 import { EmptyState } from '@/list/ListView'
 import { useOrganizations, useStatuses, useUsers } from '@/list/useLookups'
+import { ErrorMessage } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { refusalMessage } from '@/permissions/refusal'
 
 /**
  * The tabs beside a contact's or an organization's side panel: `Contact.vue`'s Deals, and
  * `Organization.vue`'s Deals and Contacts, each with its count, drawn as `DealsListView` and
  * `ContactsListView` draw them with no selection, a row opening its record, and `EmptyState`
- * when there is none.
+ * when there is none, or the backend's sentence when the read was refused (VUE_DIVERGENCES 87).
  *
  * A contact's deals come from `get_linked_deals` (the deals it is a contact on, as the caller may
  * read them). An organization's are the deals whose `organization` is it and the contacts whose
@@ -54,7 +56,7 @@ export function ContactLists({ contactId }: { contactId: string }) {
     queryFn: () => callGet<DocRow[]>('crm.api.contact.get_linked_deals', { contact: contactId }),
     retry: false,
   })
-  return <RecordTabs tabs={[{ id: 'deals', label: 'Deals', icon: Handshake, rows: deals.data, pending: deals.isPending }]} />
+  return <RecordTabs tabs={[{ id: 'deals', label: 'Deals', icon: Handshake, rows: deals.data, pending: deals.isPending, error: deals.error }]} />
 }
 
 /** `Organization.vue`'s tabs: the organization's deals and contacts, its logo on each. */
@@ -75,14 +77,14 @@ export function OrganizationLists({ organizationId, logo }: { organizationId: st
     <RecordTabs
       logo={logo}
       tabs={[
-        { id: 'deals', label: 'Deals', icon: Handshake, rows: deals.data, pending: deals.isPending },
-        { id: 'contacts', label: 'Contacts', icon: ContactIcon, rows: contacts.data, pending: contacts.isPending },
+        { id: 'deals', label: 'Deals', icon: Handshake, rows: deals.data, pending: deals.isPending, error: deals.error },
+        { id: 'contacts', label: 'Contacts', icon: ContactIcon, rows: contacts.data, pending: contacts.isPending, error: contacts.error },
       ]}
     />
   )
 }
 
-type RecordTab = { id: TabId; label: string; icon: LucideIcon; rows?: DocRow[]; pending: boolean }
+type RecordTab = { id: TabId; label: string; icon: LucideIcon; rows?: DocRow[]; pending: boolean; error: unknown }
 
 function RecordTabs({ tabs, logo }: { tabs: RecordTab[]; logo?: string | null }) {
   const [active, setActive] = useState<TabId>('deals')
@@ -126,6 +128,10 @@ function RecordTabs({ tabs, logo }: { tabs: RecordTab[]; logo?: string | null })
       <div className="min-h-0 flex-1 overflow-auto px-3" role="tabpanel">
         {tab.pending ? null : rows.length ? (
           <RowsTable kind={tab.id} rows={rows} logo={logo} />
+        ) : tab.error ? (
+          <div className="px-2 py-4">
+            <ErrorMessage message={refusalMessage(tab.error, `Could not read the ${tab.label.toLowerCase()}`)} />
+          </div>
         ) : (
           <EmptyState name={tab.label} icon={tab.icon} />
         )}

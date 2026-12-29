@@ -291,11 +291,94 @@ describe('the session decision', () => {
     expect(tokens.getSessionUser()).toBe('ada@example.com')
   })
 
-  it('is nobody at load when the access token has already expired', async () => {
+  it('is nobody while the access token is expired and not yet renewed', async () => {
     store.set('crm:access_token', access('ada@example.com', -1))
     store.set('crm:refresh_token', 'r1')
     const tokens = await freshModule()
     expect(tokens.isAuthenticated()).toBe(false)
+  })
+
+  describe('a page load with an expired access token and a refresh token', () => {
+    const load = async () => {
+      store.set('crm:access_token', access('ada@example.com', -1))
+      store.set('crm:refresh_token', 'r1')
+      return freshModule()
+    }
+
+    it('is renewed, and is then signed in', async () => {
+      const tokens = await load()
+      const fetchMock = vi.fn(async () =>
+        new Response(JSON.stringify({ message: { access: access('ada@example.com', 300), refresh: 'r2' } }), { status: 200 }),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      expect(tokens.sessionNeedsRefresh()).toBe(true)
+      expect(await tokens.resumeSession()).toBe('ready')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(tokens.getSessionUser()).toBe('ada@example.com')
+      expect(tokens.getRefreshToken()).toBe('r2')
+    })
+
+    it('is signed in with the pair another tab stored meanwhile', async () => {
+      const tokens = await load()
+      vi.stubGlobal('fetch', async () => {
+        store.set('crm:access_token', access('ada@example.com', 300))
+        store.set('crm:refresh_token', 'r2')
+        return new Response('{}', { status: 401 })
+      })
+      expect(await tokens.resumeSession()).toBe('ready')
+      expect(tokens.getSessionUser()).toBe('ada@example.com')
+    })
+
+    it('is nobody, with nothing stored, when the refresh is refused', async () => {
+      const tokens = await load()
+      vi.stubGlobal('fetch', async () => new Response('{}', { status: 401 }))
+      expect(await tokens.resumeSession()).toBe('ready')
+      expect(tokens.isAuthenticated()).toBe(false)
+      expect(store.size).toBe(0)
+    })
+
+    it('keeps the pair when the refresh could not be asked, and can ask again', async () => {
+      const tokens = await load()
+      for (const status of [429, 502]) {
+        vi.stubGlobal('fetch', async () => new Response('{}', { status }))
+        expect(await tokens.resumeSession()).toBe('unavailable')
+        expect(tokens.getRefreshToken()).toBe('r1')
+      }
+      vi.stubGlobal('fetch', async () =>
+        new Response(JSON.stringify({ message: { access: access('ada@example.com', 300), refresh: 'r2' } }), { status: 200 }),
+      )
+      expect(await tokens.resumeSession()).toBe('ready')
+      expect(tokens.isAuthenticated()).toBe(true)
+    })
+
+    it('does not wait for ever for an answer, and takes one that comes late', async () => {
+      const tokens = await load()
+      vi.useFakeTimers({ now: NOW })
+      let answer!: (response: Response) => void
+      const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
+      vi.stubGlobal('fetch', fetchMock)
+      const first = tokens.resumeSession()
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(await first).toBe('unavailable')
+
+      const again = tokens.resumeSession()
+      answer(new Response(JSON.stringify({ message: { access: access('ada@example.com', 300), refresh: 'r2' } }), { status: 200 }))
+      expect(await again).toBe('ready')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(tokens.isAuthenticated()).toBe(true)
+    })
+  })
+
+  it('asks nothing at load with a good access token, or with no refresh token', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    store.set('crm:access_token', access('ada@example.com', 300))
+    store.set('crm:refresh_token', 'r1')
+    expect(await (await freshModule()).resumeSession()).toBe('ready')
+    store.clear()
+    store.set('crm:access_token', access('ada@example.com', -1))
+    expect(await (await freshModule()).resumeSession()).toBe('ready')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('is nobody at load with a Guest token or no token', async () => {
@@ -338,5 +421,68 @@ describe('the session decision', () => {
     )
     expect(await tokens.refreshAccessToken()).toBe('refreshed')
     expect(tokens.getSessionUser()).toBe('ada@example.com')
+  })
+
+  describe('when another tab writes to the shared storage', () => {
+    let listeners: Set<(event: { key: string | null }) => void>
+
+    beforeEach(() => {
+      listeners = new Set()
+      vi.stubGlobal('window', {
+        location,
+        addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      })
+      store.set('crm:access_token', access('ada@example.com', 300))
+      store.set('crm:refresh_token', 'r1')
+    })
+
+    /** The other tab's write, then the event the browser sends this one. */
+    const otherTab = (write: () => void, key: string | null = 'crm:access_token') => {
+      write()
+      for (const listener of listeners) listener({ key })
+    }
+
+    async function watched() {
+      const tokens = await freshModule()
+      expect(tokens.getSessionUser()).toBe('ada@example.com')
+      const onChange = vi.fn()
+      const stop = tokens.onSessionReplaced(onChange)
+      return { tokens, onChange, stop }
+    }
+
+    it('says so for another user, a sign-out and a cleared storage', async () => {
+      for (const [write, key] of [
+        [() => store.set('crm:access_token', access('grace@example.com', 300)), 'crm:access_token'],
+        [() => store.delete('crm:access_token'), 'crm:access_token'],
+        [() => store.clear(), null],
+      ] as const) {
+        store.set('crm:access_token', access('ada@example.com', 300))
+        const { onChange, stop } = await watched()
+        otherTab(write, key)
+        expect(onChange).toHaveBeenCalledTimes(1)
+        stop()
+        expect(listeners.size).toBe(0)
+      }
+    })
+
+    it('says nothing for a new pair of the same user, though it is read after it expired', async () => {
+      const { onChange } = await watched()
+      otherTab(() => store.set('crm:access_token', access('ada@example.com', 900)))
+      otherTab(() => store.set('crm:refresh_token', 'r2'), 'crm:refresh_token')
+      vi.setSystemTime(NOW + 60 * 60 * 1000)
+      otherTab(() => {})
+      otherTab(() => {}, 'crm:theme')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('says nothing in a tab that shows no user', async () => {
+      store.clear()
+      const tokens = await freshModule()
+      const onChange = vi.fn()
+      tokens.onSessionReplaced(onChange)
+      otherTab(() => store.set('crm:access_token', access('grace@example.com', 300)))
+      expect(onChange).not.toHaveBeenCalled()
+    })
   })
 })

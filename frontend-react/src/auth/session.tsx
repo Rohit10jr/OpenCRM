@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { call, callLogout } from '@/api/client'
-import { clearTokens, getSessionUser, setTokens, type TokenPair } from './tokens'
+import { clearTokens, getSessionUser, onSessionReplaced, setTokens, type TokenPair } from './tokens'
 
 /**
  * Who is signed in. The React answer to `stores/session.js`.
@@ -42,6 +42,10 @@ function currentUser(): string | null {
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<string | null>(currentUser)
+
+  // A reload, not a state change: the query cache and the socket are the previous user's. It opens
+  // this address as the new user, or goes to the login page when there is none.
+  useEffect(() => onSessionReplaced(() => window.location.reload()), [])
 
   const acceptTokens = useCallback((tokens: TokenPair) => {
     setTokens(tokens)
