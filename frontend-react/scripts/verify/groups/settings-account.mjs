@@ -8,8 +8,7 @@
  * and a second save does not wrap or nest it; the composer on a lead of theirs offers it; the
  * Profile pages never read `users/signature/`. Add Email: Administrator adds and removes a
  * send-from row (a `ZZ verify Settings account …` Email Account made for it through a route
- * that reaches no mail server, `account-data.mjs`); the others see the empty picker, which
- * is what the backend lists them. The Password row opens the dialog (closed: the `passwords`
+ * that reaches no mail server, `account-data.mjs`); the others are not offered it. The Password row opens the dialog (closed: the `passwords`
  * group changes a password). Preferences: a new time zone is saved with Vue's toast and the
  * page reloads. Defaults: Administrator changes Float Precision and puts it back; the others
  * have no Defaults item, a typed `/settings/defaults` sends them to Profile without reading
@@ -320,15 +319,9 @@ export async function run(ctx) {
         await dismissToasts()
       })
     } else {
-      await step('Emails & Signature: the Add Email picker is empty, as the backend lists no account to this user (API)', async () => {
-        const listed = await mine.request('GET', '/api/v1/email-accounts/')
-        if (!Array.isArray(listed) || listed.length) throw new Error(`the backend lists ${JSON.stringify(listed)}`)
-        await page.click('[data-testid="add-email"]')
-        await page.waitForSelector('[data-field-picker]', { visible: true, timeout: 5000 })
-        await page.waitForFunction(() => document.querySelector('[data-field-picker]').innerText.includes('No results'), { timeout: 10000 })
-        const options = await page.$$eval('[data-field-picker] [role="option"]', (els) => els.length)
-        if (options) throw new Error(`the picker offers ${options} accounts`)
-        await page.keyboard.press('Escape')
+      await step('Emails & Signature: no Add Email for this user, whose rows are Administrator’s to change (PE-27)', async () => {
+        await page.waitForSelector('[data-testid="email-signature"] .ProseMirror', { visible: true, timeout: 15000 })
+        if (await page.$('[data-testid="add-email"]')) throw new Error('Add Email is offered')
       })
     }
 

@@ -3,6 +3,7 @@ import { FileAudio, FileText, FileVideo, Lock, LockOpen, Trash2 } from 'lucide-r
 import { call } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
+import { pressesRow } from '@/lib/keyboard'
 import { cn } from '@/lib/utils'
 import { TimelineTimestamp } from './ActivityTimeline'
 import { attachmentIcon, convertSize, fileExtension, previewUrl, safeFileUrl } from './attachments'
@@ -74,7 +75,7 @@ export function Attachments({
               className="flex cursor-pointer justify-between gap-2 rounded p-2.5 text-base hover:bg-surface-gray-1"
               onClick={() => url && window.open(url, '_blank', 'noopener')}
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && url) window.open(url, '_blank', 'noopener')
+                if (url && pressesRow(event, ['Enter'])) window.open(url, '_blank', 'noopener')
               }}
             >
               <div className="flex min-w-0 gap-2">

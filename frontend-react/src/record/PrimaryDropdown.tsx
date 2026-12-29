@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronUp, Plus, SquarePen, Trash2, X } from 'lucid
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/components/ui/primitives'
+import { pressesRow } from '@/lib/keyboard'
 import { cn } from '@/lib/utils'
 
 /** One row of the dropdown: the value, and whether it is the primary one. */
@@ -202,7 +203,7 @@ function PrimaryDropdownItem({
           if (!editing && !option.selected) onSelect?.()
         }}
         onKeyDown={(event) => {
-          if (editing || (event.key !== 'Enter' && event.key !== ' ')) return
+          if (editing || !pressesRow(event)) return
           event.preventDefault()
           if (!option.selected) onSelect?.()
         }}

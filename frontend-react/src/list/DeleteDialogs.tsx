@@ -4,7 +4,9 @@ import { ExternalLink, Trash2, Unlock } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { ErrorMessage } from '@/components/ui/input'
 import { Checkbox, Dialog, DialogContent } from '@/components/ui/primitives'
+import { refusalMessage } from '@/permissions/refusal'
 import { showRefusal } from '@/permissions/showRefusal'
 import { failedDeleteMessage, isQueuedAnswer, linkedDocPath, linkedDoctypeLabel, unlinkInputs } from './bulkActions'
 
@@ -139,13 +141,17 @@ export function DeleteLinkedDocDialog({
         ) : (
           <>
             <div className="text-base text-ink-gray-5">
-              {`Are you sure you want to delete ${doctype} - ${docname}?`}
+              {linked.isError ? (
+                <ErrorMessage message={refusalMessage(linked.error, 'Could not read the linked documents')} />
+              ) : (
+                `Are you sure you want to delete ${doctype} - ${docname}?`
+              )}
             </div>
             <div className="mt-6 flex flex-row-reverse gap-2">
               <Button
                 variant="danger"
                 loading={remove.isPending}
-                disabled={linked.isPending}
+                disabled={!linked.isSuccess}
                 onClick={() => remove.mutate()}
               >
                 <Trash2 className="h-4 w-4" />

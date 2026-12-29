@@ -126,6 +126,20 @@ export function instantOf(wall: Wall, zone: string): number {
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
 const NAIVE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/
 
+const ZONED = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})$/i
+
+const isDay = (year: number, month: number, day: number) => {
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
+/** A stored day, or '' for text that names none: a value made by hand can hold a month 13. */
+export function storedDay(value: unknown): string {
+  const text = String(value ?? '').slice(0, 10)
+  const date = DATE_ONLY.exec(text)
+  return date && isDay(+date[1], +date[2], +date[3]) ? text : ''
+}
+
 /** A stored datetime's instant; null for none or for text that is not one. */
 export function readInstant(value: unknown, settings: Pick<DateSettings, 'systemZone'>): number | null {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.getTime()
@@ -134,15 +148,19 @@ export function readInstant(value: unknown, settings: Pick<DateSettings, 'system
   const naive = NAIVE.exec(DATE_ONLY.test(text) ? `${text} 00:00:00` : text)
   if (naive) {
     const [year, month, day, hour, minute, second] = naive.slice(1).map((part) => Number(part ?? 0))
+    if (!isDay(year, month, day) || hour > 23 || minute > 59 || second > 59) return null
     return instantOf({ year, month, day, hour, minute, second }, settings.systemZone)
   }
-  const instant = new Date(text.replace(/^(\d{4}-\d{2}-\d{2}) /, '$1T')).getTime()
+  // Only what is written in full: the browser's own reading finds a date in "Deal 12".
+  const zoned = ZONED.exec(text)
+  if (!zoned || !isDay(+zoned[1], +zoned[2], +zoned[3])) return null
+  const instant = new Date(text.replace(' ', 'T')).getTime()
   return Number.isNaN(instant) ? null : instant
 }
 
 /** The day a value names: a Date as it is, a Datetime in the shown zone. */
 function readWall(value: unknown, settings: DateSettings): Wall | null {
-  const date = typeof value === 'string' ? DATE_ONLY.exec(value) : null
+  const date = typeof value === 'string' && storedDay(value) === value ? DATE_ONLY.exec(value) : null
   if (date) return { year: +date[1], month: +date[2], day: +date[3], hour: 0, minute: 0, second: 0 }
   const instant = readInstant(value, settings)
   return instant === null ? null : wallOf(instant, settings.zone)
@@ -204,7 +222,10 @@ export function formatField(fieldtype: string, value: unknown, settings: DateSet
     const clock = parseTime(String(value))
     return clock ? formatWall({ year: 2000, month: 1, day: 1, ...clock }, settings.timeFormat) : String(value)
   }
-  return formatDate(value, settings, fieldtype === 'Datetime' ? datetimePattern(settings) : settings.dateFormat)
+  if (fieldtype !== 'Datetime') return formatDate(value, settings, settings.dateFormat)
+  // A day alone is its midnight in the system's zone, here as in the calendar and the time beside it.
+  const instant = readInstant(value, settings)
+  return instant === null ? String(value) : formatWall(wallOf(instant, settings.zone), datetimePattern(settings))
 }
 
 export const isDateField = (fieldtype: unknown): boolean =>
@@ -257,11 +278,6 @@ export function prettyDate(value: unknown, now: Date = new Date()): string {
 // ---------------------------------------------------------------------------------------------
 // Reading what is typed
 
-const isDay = (year: number, month: number, day: number) => {
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-}
-
 const isoOf = (year: number, month: number, day: number) =>
   isDay(year, month, day) ? `${pad(year, 4)}-${pad(month)}-${pad(day)}` : null
 
@@ -300,8 +316,9 @@ export function parseDate(text: string, settings: Pick<DateSettings, 'dateFormat
 
 /** A typed time, as frappe-ui's TimePicker reads it: `15:00`, `1500`, `930`, `3pm`, `3.30 pm`. */
 export function parseTime(text: string): Clock | null {
-  const match = /^(\d{1,2})(?:[:.]?(\d{2}))?(?:[:.]?(\d{2}))?(?:\.\d+)?\s*(am|pm|a|p)?\.?$/i.exec(text.trim())
-  if (!match) return null
+  const match = /^(\d{1,2})(?:[:.]?(\d{2})(?:[:.]?(\d{2})(?:\.\d+)?)?)?\s*(am|pm|a|p)?\.?$/i.exec(text.trim())
+  // Five figures in a row do not say where the hour ends.
+  if (!match || /^\d{5}(?!\d)/.test(text.trim())) return null
   let hour = Number(match[1])
   const minute = Number(match[2] ?? 0)
   const second = Number(match[3] ?? 0)
@@ -467,8 +484,7 @@ export function commitWall(
   settings: DateSettings,
   wire: DatetimeWire = 'utc',
 ): string | undefined {
-  const pattern = datetimePattern(settings)
-  if (value && formatWall(wall, pattern) === formatDate(value, settings, pattern)) return undefined
+  if (value && formatWall(wall, datetimePattern(settings)) === formatField('Datetime', value, settings)) return undefined
   return writeInstant(instantOf(wall, settings.zone), wire, settings)
 }
 

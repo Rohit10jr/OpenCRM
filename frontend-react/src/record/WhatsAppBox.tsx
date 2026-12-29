@@ -149,9 +149,12 @@ export const WhatsAppBox = forwardRef<
           ref={textarea}
           value={content}
           rows={focused ? 6 : 1}
+          // Not `disabled`, which would take the focus: the text is sent, and then cleared, as it stands.
+          readOnly={sending}
+          aria-busy={sending}
           placeholder="Type your message here..."
           data-testid="whatsapp-input"
-          className="min-h-8 w-full resize-y rounded border border-outline-gray-2 bg-surface-gray-2 px-2 py-1.5 text-base focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-ink-gray-4"
+          className="min-h-8 w-full resize-y rounded border border-outline-gray-2 bg-surface-gray-2 px-2 py-1.5 text-base focus:bg-surface-white focus:outline-none focus:ring-2 focus:ring-ink-gray-4 read-only:opacity-50"
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onChange={(event) => setContent(event.target.value)}

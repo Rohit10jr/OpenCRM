@@ -16,6 +16,7 @@ import {
 import { ErrorMessage, Input, Label } from '@/components/ui/input'
 import { Switch } from '@/components/ui/primitives'
 import { canManageEmailTemplates } from '@/permissions/roles'
+import { refusalMessage } from '@/permissions/refusal'
 import { showRefusal } from '@/permissions/showRefusal'
 import { useRoles } from '@/permissions/useRoles'
 import { SettingSelect } from './SettingRow'
@@ -169,6 +170,8 @@ function TemplateList({
           <div className="mt-28 flex justify-center">
             <Loader2 className="h-6 w-6 animate-spin text-ink-gray-5" />
           </div>
+        ) : templates.isError && !rows.length ? (
+          <ErrorMessage message={refusalMessage(templates.error, 'Could not read email templates')} />
         ) : !rows.length ? (
           <SettingsEmptyState
             name="Email Templates"

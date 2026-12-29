@@ -19,6 +19,7 @@ import {
   pickDay,
   pickTime,
   readInstant,
+  storedDay,
   timeOptionAt,
   today,
   wallAt,
@@ -92,12 +93,14 @@ function PickerBox({
   const box = useRef<HTMLInputElement>(null)
   const wrapper = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  /** Escape is closing the popover: what was typed is dropped. */
+  const escaping = useRef(false)
 
   // A value picked in the popover, or changed by another field's save, replaces what was typed.
   useEffect(() => setDraft(null), [text])
 
   const commit = () => {
-    if (draft !== null && draft !== text) onText(draft)
+    if (draft !== null && draft !== text && !escaping.current) onText(draft)
     setDraft(null)
   }
   const change = (next: boolean) => {
@@ -106,6 +109,7 @@ function PickerBox({
       commit()
       setFocusKey(0)
       if (panel.current?.contains(document.activeElement)) box.current?.focus()
+      escaping.current = false
     }
     onOpenChange(next)
   }
@@ -141,6 +145,8 @@ function PickerBox({
               } else if (event.key === 'Enter') {
                 event.preventDefault()
                 change(false)
+              } else if (event.key === 'Escape') {
+                setDraft(null)
               } else if (event.key === 'ArrowDown') {
                 event.preventDefault()
                 if (!open) change(true)
@@ -172,6 +178,9 @@ function PickerBox({
         data-date-panel
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
+        onEscapeKeyDown={() => {
+          escaping.current = true
+        }}
         onInteractOutside={(event) => {
           if (wrapper.current?.contains(event.target as Node)) event.preventDefault()
         }}
@@ -408,7 +417,7 @@ export function DatePicker({
         }
         return (
           <Calendar
-            selected={current}
+            selected={storedDay(current)}
             focusKey={focusKey}
             onSelect={pick}
             onToday={() => pick(today(settings))}
@@ -618,12 +627,15 @@ export function DateRangePicker({
   value,
   onCommit,
   startOpen = false,
+  onDismiss,
   ...box
 }: BoxProps & {
   /** The two ends, `''` for one not set. */
   value: readonly [string, string]
   onCommit: (value: [string, string] | null) => void
   startOpen?: boolean
+  /** The calendar closed while no range is set. */
+  onDismiss?: () => void
 }) {
   const settings = useDateSettings()
   const [current, setCurrent] = useState(value)
@@ -632,9 +644,13 @@ export function DateRangePicker({
   const [open, setOpen] = useState(startOpen)
   /** The first end, while the second is still to be clicked. */
   const [start, setStart] = useState('')
+  // A ref: the range picked and the calendar closing come in one event.
+  const isSet = useRef(false)
+  isSet.current = Boolean(current[0])
 
   const commit = (next: [string, string] | null | undefined) => {
     if (next === undefined) return
+    isSet.current = next !== null
     setCurrent(next ?? ['', ''])
     onCommit(next)
   }
@@ -647,7 +663,9 @@ export function DateRangePicker({
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (!next) setStart('')
+        if (next) return
+        setStart('')
+        if (!isSet.current) onDismiss?.()
       }}
     >
       {({ close, focusKey }) => {
@@ -658,7 +676,7 @@ export function DateRangePicker({
         }
         return (
           <Calendar
-            selected={start || current[0]}
+            selected={start || storedDay(current[0])}
             range={start ? [start, ''] : current}
             focusKey={focusKey}
             onSelect={pick}

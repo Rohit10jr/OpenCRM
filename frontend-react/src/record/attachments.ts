@@ -134,3 +134,10 @@ export function uploadPercent(uploaded: number, total: number): number {
 /** The camera's file name, `capture_YYYY_MM_DD_HH_mm_ss.png` (`uploadViaCamera`). */
 export const captureFileName = (now: Date, dates: DateSettings) =>
   `capture_${formatDate(now, dates, 'YYYY_MM_DD_HH_mm_ss')}.png`
+
+/** A text file's content, for its preview. An answer that is not the file is an error, not its text. */
+export async function readTextFile(url: string): Promise<string> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`the file answered ${response.status}`)
+  return response.text()
+}

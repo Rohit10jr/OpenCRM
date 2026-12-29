@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar } from '@/components/ui/primitives'
+import { pressesRow } from '@/lib/keyboard'
 import { useUsers } from '@/list/useLookups'
 import { TimelineTimestamp } from './ActivityTimeline'
 import { refusalMessage } from '@/permissions/refusal'
@@ -39,7 +40,11 @@ export function NoteArea({
           role="button"
           tabIndex={0}
           onClick={() => onOpen(note)}
-          onKeyDown={(event) => event.key === 'Enter' && onOpen(note)}
+          onKeyDown={(event) => {
+            if (!pressesRow(event, ['Enter'])) return
+            event.preventDefault()
+            onOpen(note)
+          }}
         >
           <NoteCard note={note} onChanged={onChanged} />
         </div>

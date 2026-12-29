@@ -41,9 +41,10 @@ function AddExistingForm({ onDone }: { onDone: () => void }) {
       toast.success('Users Added Successfully')
       setValues([])
       onDone()
-      void queryClient.invalidateQueries({ queryKey: keys.users })
     },
     onError: (error) => showRefusal(error, 'Failed to Add Users'),
+    // A refusal too: the backend adds one address at a time and stops at the one it refuses.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: keys.users }),
   })
 
   return (

@@ -293,7 +293,7 @@ describe('the 401 path', () => {
     await expect(callGet('crm.api.session.get_users')).rejects.toThrow()
     expect(store.has('crm:access_token')).toBe(false)
     expect(store.has('crm:refresh_token')).toBe(false)
-    expect(location.href).toBe('/login')
+    expect(location.href).toBe('/login?redirect=%2Fdeals%2Fview')
     expect(sent).toHaveLength(1)
   })
 })

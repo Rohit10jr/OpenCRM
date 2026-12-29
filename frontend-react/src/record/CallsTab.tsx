@@ -3,10 +3,11 @@ import { Calendar, Clock, Play, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgo
 import { Avatar, Badge, Tooltip } from '@/components/ui/primitives'
 import { callStatus } from '@/list/cellValues'
 import { useDateSettings } from '@/lib/useDateSettings'
+import { pressesRow } from '@/lib/keyboard'
 import { cn } from '@/lib/utils'
 import { TimelineTimestamp } from './ActivityTimeline'
 import { callDateBadge, callMark, callWords, type Party } from './activityTabs'
-import { CallLogDetailModal, useCallLogDetails } from './CallLogDetailModal'
+import { CallLogDetailModal, Recording, RecordingNote, useCallLogDetails } from './CallLogDetailModal'
 
 type Row = Record<string, unknown>
 
@@ -86,7 +87,11 @@ export function CallArea({ call }: { call: Row }) {
         tabIndex={0}
         className="flex cursor-pointer flex-col gap-2 rounded-lg border border-outline-gray-2 bg-surface-white px-3 py-2.5 text-ink-gray-9"
         onClick={() => setShowDetail(true)}
-        onKeyDown={(event) => event.key === 'Enter' && setShowDetail(true)}
+        onKeyDown={(event) => {
+          if (!pressesRow(event, ['Enter'])) return
+          event.preventDefault()
+          setShowDetail(true)
+        }}
         data-testid="call-card"
       >
         <div className="flex items-center justify-between">
@@ -144,9 +149,13 @@ export function CallArea({ call }: { call: Row }) {
           ) : null}
           {status.label ? <Badge label={status.label} theme={status.theme} /> : null}
         </div>
-        {showRecording && call.recording_url && recordingPath ? (
+        {showRecording && call.recording_url ? (
           <div className="flex flex-col items-center justify-between" onClick={(event) => event.stopPropagation()}>
-            <audio className="h-9 w-full" controls preload="none" src={String(recordingPath)} data-testid="call-recording" />
+            {recordingPath ? (
+              <Recording src={String(recordingPath)} />
+            ) : (
+              <RecordingNote>{details.isPending ? 'Loading…' : 'Recording not available'}</RecordingNote>
+            )}
           </div>
         ) : null}
       </div>

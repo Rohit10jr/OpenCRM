@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
+import { pressesRow } from '@/lib/keyboard'
 import { useDateSettings } from '@/lib/useDateSettings'
 import { taskDueDate } from '@/list/cellValues'
 import { TaskPriorityIcon, TaskStatusIcon } from '@/list/taskIcons'
@@ -64,7 +65,12 @@ export function TaskArea({
               tabIndex={0}
               className="activity flex cursor-pointer gap-6 rounded p-2.5 duration-300 ease-in-out hover:bg-surface-gray-1"
               onClick={() => onOpen(task)}
-              onKeyDown={(event) => event.key === 'Enter' && onOpen(task)}
+              onKeyDown={(event) => {
+                if (!pressesRow(event, ['Enter'])) return
+                // Else the same key goes on to the dialog's first button, and closes it.
+                event.preventDefault()
+                onOpen(task)
+              }}
             >
               <div className="flex flex-1 flex-col gap-1.5 truncate text-base">
                 <div className="truncate font-medium text-ink-gray-9" data-task-title>

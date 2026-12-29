@@ -14,6 +14,7 @@ import {
 import { Avatar, Tooltip } from '@/components/ui/primitives'
 import { formatDate, prettyDate } from '@/lib/dates'
 import { useDateSettings } from '@/lib/useDateSettings'
+import { pressesRow } from '@/lib/keyboard'
 import { ListView } from '@/list/ListView'
 import { noteToOpen, useOpenParam } from '@/list/openFromUrl'
 import { useUsers } from '@/list/useLookups'
@@ -99,7 +100,14 @@ function NoteCards({
           <div
             key={note.name}
             data-note={note.name}
+            role="button"
+            tabIndex={0}
             onClick={() => onOpen(String(note.name))}
+            onKeyDown={(event) => {
+              if (!pressesRow(event)) return
+              event.preventDefault()
+              onOpen(String(note.name))
+            }}
             className="group flex h-56 cursor-pointer flex-col justify-between gap-2 rounded-lg border border-outline-gray-2 px-5 py-4 shadow-sm hover:bg-surface-gray-1"
           >
             <div className="flex items-center justify-between">

@@ -33,8 +33,14 @@ export function ProfileSettingsPage() {
   // The line as typed: the name rebuilt from its two parts loses a space typed after a word,
   // which the text box must keep (Vue's input keeps it, its computed value being unchanged).
   const [nameText, setNameText] = useState('')
+  const [uploading, setUploading] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
   const fullName = fullNameOf(doc)
+
+  /** Enter, the tick and the shortcut, once per answer. */
+  const saveName = () => {
+    if (!form.save.isPending) save()
+  }
 
   function save(extra: Partial<UserDoc> = {}) {
     const fields = { ...form.changes, ...extra }
@@ -53,7 +59,7 @@ export function ProfileSettingsPage() {
     })
   }
 
-  useSaveShortcut(form.isDirty, () => save())
+  useSaveShortcut(form.isDirty, saveName)
 
   return (
     <SettingsPage title="Profile" description="Manage your profile & login information.">
@@ -61,7 +67,13 @@ export function ProfileSettingsPage() {
         <p className="text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
       ) : (
         <>
-          <ProfilePhoto image={doc.user_image || ''} label={fullName} onImage={(url) => save({ user_image: url })}>
+          <ProfilePhoto
+            image={doc.user_image || ''}
+            label={fullName}
+            uploading={uploading}
+            onUploading={setUploading}
+            onImage={(url) => save({ user_image: url })}
+          >
             {editName ? (
               <div className="flex items-center gap-1">
                 <Input
@@ -70,12 +82,14 @@ export function ProfileSettingsPage() {
                   data-testid="profile-name-input"
                   className="w-56 max-w-full"
                   value={nameText}
+                  // The save's answer replaces what is in the box.
+                  readOnly={uploading || form.save.isPending}
                   onChange={(event) => {
                     setNameText(event.target.value)
                     form.change(splitFullName(event.target.value))
                   }}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter') save()
+                    if (event.key === 'Enter') saveName()
                     if (event.key === 'Escape') {
                       event.stopPropagation()
                       form.reset()
@@ -88,7 +102,7 @@ export function ProfileSettingsPage() {
                   size="icon"
                   aria-label="Save name"
                   loading={form.save.isPending}
-                  onClick={() => save()}
+                  onClick={saveName}
                 >
                   <Check className="size-4" />
                 </Button>
@@ -155,16 +169,19 @@ export function ProfileSettingsPage() {
 function ProfilePhoto({
   image,
   label,
+  uploading,
+  onUploading: setUploading,
   onImage,
   children,
 }: {
   image: string
   label: string
+  uploading: boolean
+  onUploading: (uploading: boolean) => void
   onImage: (url: string) => void
   children: React.ReactNode
 }) {
   const input = useRef<HTMLInputElement>(null)
-  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const [hoveringRemove, setHoveringRemove] = useState(false)
   const tooltip = hoveringRemove ? 'Remove Photo' : image ? 'Change Photo' : 'Upload Photo'

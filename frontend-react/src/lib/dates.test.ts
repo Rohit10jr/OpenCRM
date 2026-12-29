@@ -22,6 +22,7 @@ import {
   pickTime,
   prettyDate,
   readInstant,
+  storedDay,
   timeOptionAt,
   TIME_OPTIONS,
   today,
@@ -111,6 +112,25 @@ describe('showing', () => {
   })
 })
 
+describe('text that is no date', () => {
+  const s = settings({ user: 'UTC' })
+
+  it.each(['2026-13-05', '2026-00-10', '2026-02-30', '2026-13-05 10:00:00', '2026-01-05 25:00:00', '2026-13-05T10:00:00Z', 'Deal 12', '5'])(
+    '%j is shown as it is, and is no instant and no day',
+    (text) => {
+      expect(readInstant(text, s)).toBeNull()
+      expect(formatField('Date', text, s)).toBe(text)
+      expect(formatField('Datetime', text, s)).toBe(text)
+      if (!text.includes('25:00')) expect(storedDay(text)).toBe('')
+    },
+  )
+
+  it('a stored day is its first ten characters', () => {
+    expect(storedDay('2026-12-14')).toBe('2026-12-14')
+    expect(storedDay(null)).toBe('')
+  })
+})
+
 describe('instants and wall clocks', () => {
   it('reads a datetime without a zone in the system zone', () => {
     const s = settings({ system: 'Asia/Kolkata' })
@@ -177,7 +197,7 @@ describe('what is typed', () => {
     expect(parseTime(text)).toEqual({ hour, minute, second })
   })
 
-  it.each(['25:00', '10:60', '13 pm', '0 am', 'noon', ''])('not the time %j', (text) => {
+  it.each(['25:00', '10:60', '13 pm', '0 am', 'noon', '', '10.5', '12345'])('not the time %j', (text) => {
     expect(parseTime(text)).toBeNull()
   })
 
@@ -199,6 +219,14 @@ describe('what is typed', () => {
 describe('what a control commits', () => {
   const s = settings({ user: 'America/New_York' })
   const value = '2026-12-14T20:15:42.123456Z'
+
+  it('a Datetime box holding a day alone says what its calendar and its time say', () => {
+    const day = '2026-12-14'
+    const wall = wallOf(readInstant(day, s) as number, s.zone)
+    expect(wall).toMatchObject({ day: 13, hour: 19 })
+    expect(formatField('Datetime', day, s)).toBe('13/12/2026 19:00')
+    expect(formatField('Date', day, s)).toBe('14/12/2026')
+  })
 
   it('nothing while the text is still the value, whatever the format hides', () => {
     expect(formatField('Datetime', value, s)).toBe('14/12/2026 15:15')

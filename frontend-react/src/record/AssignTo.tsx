@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Avatar, Popover, PopoverContent, PopoverTrigger, Switch, Tooltip } from '@/components/ui/primitives'
 import { useUsers } from '@/list/useLookups'
+import { pressesRow } from '@/lib/keyboard'
 import { cn } from '@/lib/utils'
 import { showRefusal } from '@/permissions/showRefusal'
 import { assignmentDiff, ownerAfterAssignment } from './assignment'
@@ -165,8 +166,14 @@ export function AssignTo({
         <div
           role="button"
           tabIndex={0}
+          aria-expanded={picking}
           data-testid="assignees"
           onClick={() => setPicking((current) => !current)}
+          onKeyDown={(event) => {
+            if (!pressesRow(event)) return
+            event.preventDefault()
+            setPicking((current) => !current)
+          }}
           className="flex min-h-12 w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg bg-surface-gray-2 p-1.5 pb-5"
         >
           {draft.map((assignee) => (

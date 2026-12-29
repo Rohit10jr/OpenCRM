@@ -1256,7 +1256,8 @@ option lists from the doctype meta, and the toasts are Vue's. What a user notice
 * **No Appearance section on Preferences.** Vue's theme switch (Light, Dark, System) is not built:
   this app has no dark theme (not built; recorded for the owner). **Choosing a language
   stores it and changes no text**: translations are not built (PLAN.md §5).
-* **A send-from row's remove button also shows on keyboard focus**, not only on hover.
+* **A send-from row's remove button also shows on keyboard focus**, not only on hover (entry 90 says who
+  has one).
 * **Defaults' selects are the browser's own.** An empty Currency Precision shows blank where
   Vue's select shows a grey "3" placeholder.
 * **After a signature save the composer reads the signature again** at once; Vue's composer reads
@@ -1383,8 +1384,8 @@ has it), so what a user notices:
   "Assignment rule updated" (or "SLA policy updated") all the same.
 * **A refused priority or switch change goes back** to the stored value; Vue's list keeps the
   value it was refused.
-* **A Sales Manager opening a rule** sees the backend's sentence ("No permission for Assignment
-  Rule …") in place of the form; Vue opens an empty view. The list, from `summary/`, is the same.
+* **A Sales Manager sees the rules and opens none** (entry 75); Vue opens an empty view. The list, from
+  `summary/`, is the same.
 * **The "Last" marker shows** beside the assignee the rule last assigned to (`last_user`). Vue's
   view reads a `lastUser` it never fills, so its marker never shows.
 * **Unsaved Changes also asks when the page is left through the app** (another settings page,
@@ -1685,14 +1686,19 @@ a day from a month calendar. What a user notices:
   fields, where Vue prints the stored value.
 * **Typed dates** are read in the system's order of day, month and year, with `-`, `/` or `.`
   between, as `YYYY-MM-DD`, or with the month's name. Anything else puts the old value back.
-  frappe-ui hands what it cannot read to the browser, which guesses.
+  frappe-ui hands what it cannot read to the browser, which guesses. A time such as `10.5` or `12345`,
+  which could mean two things, is not taken either.
 * **Typed text is kept when the focus moves into the calendar**, as well as on Enter and on leaving.
+* **Escape drops what was typed** and puts the value back; frappe-ui's boxes save it as they close
+  (`react/review-fixes-3`).
 * **Opening a box and leaving it changes nothing**: seconds that the format hides stay stored, and
   so does the second of two equal hours when the clocks go back. A time typed in that repeated hour
   is the first of the two; one in the hour skipped in spring moves forward by the hour.
 * **Bulk Edit of a date-and-time field** sets midnight of the picked day in the user's zone.
 * **The popover** has a Clear button in the calendar, and is the app's own drawing, so its size and
   spacing differ slightly.
+* **Text that is no date is shown as it is** (a filter written by hand with a month 13, or `Deal 12`);
+  Vue shows "Invalid Date" or the date the browser guesses (`react/review-fixes-3`).
 * **A format changed in Settings, Defaults shows without loading the page again** (entry 61).
 
 The same as in Vue, and easy to take for a fault: a "between" filter on a date-and-time field sends
@@ -1804,3 +1810,121 @@ remembers it for each, and compares with what was sent: Update stays while eithe
 send. A task without a title is not something to send, as before.
 
 **Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 6.1).
+
+## 85. Rows, cards and the assignees box work from the keyboard
+
+**Where:** `frontend-react/src/pages/Notes.tsx`, `onboarding/OnboardingPanel.tsx`, `record/AssignTo.tsx`,
+`PrimaryDropdown.tsx`, `TaskArea.tsx`, `NoteArea.tsx`, `CallsTab.tsx`, `Attachments.tsx`; Vue: `pages/Notes.vue`,
+frappe-ui's `OnboardingSteps.vue`, `AssignTo.vue`, `PrimaryDropdownItem.vue`, `components/Activities/*`.
+
+In Vue both open on a click only. In React Tab reaches each card on the Notes page and each step still
+to do, and Enter or Space opens it. A step's Skip and Reset show when Tab reaches them, not only under
+the pointer. The assignees box opens its search the same way, and so do a task, a note, a file and a call
+in the activity tabs, which in Vue also open on a click only. A key pressed on a button inside a row
+presses that button and leaves the row alone.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 2.6, 3.4, 6.3).
+
+## 86. A message, a view and a settings page are sent once
+
+**Where:** `frontend-react/src/record/CommentBox.tsx`, `EmailComposer.tsx`, `WhatsAppBox.tsx`,
+`list/ViewBreadcrumbs.tsx`, `pages/settings/Profile.tsx`, `Preferences.tsx`, `EmailSettings.tsx`,
+`InviteUser.tsx`; Vue: `CommunicationArea.vue`, `WhatsAppBox.vue`, `ViewModal.vue`, `Settings/Profile/*`,
+`InviteUserPage.vue`.
+
+* **Send waits for a file or a pasted picture still uploading**, and is not offered again before the
+  message is answered; nor is Discard, which deletes the files the message names. Vue sends without the
+  file, and sends twice when the box is opened again and Send pressed.
+* **What is written while a comment or an email is being sent stays** in the box; Vue empties it when
+  the first is answered.
+* **The WhatsApp box takes no text while a message or its file is being sent**; Vue takes it and then
+  clears it.
+* **A second Enter, click or Cmd/Ctrl+S before the answer does nothing** in Create, Duplicate and Edit
+  View, on Profile, Preferences and Emails & Signature, and on a pending invitation's delete. The name
+  on Profile cannot be typed in while the photo uploads, whose save would drop it.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 3.6, 3.7, 3.11, 4.5, 5.7, 5.8, 5.10).
+
+## 87. What could not be read says so
+
+**Where:** `frontend-react/src/list/DeleteDialogs.tsx`, `pages/settings/EmailAccounts.tsx`,
+`EmailTemplates.tsx`, `InviteUser.tsx`, `Hierarchy.tsx`, `record/CallsTab.tsx`, `AttachmentItem.tsx`; Vue:
+`DeleteLinkedDocModal.vue`, the same settings pages, `CallArea.vue`, `AttachmentItem.vue`.
+
+Where a read is refused or fails, Vue draws what it draws for an empty answer. React shows the backend's
+sentence instead:
+
+* in **the delete dialog**, when the linked documents could not be read; Delete is then not offered;
+* on **Email Accounts, Email Templates, Sales Hierarchy and the pending invitations**, in place of
+  "No … Found" or of nothing;
+* under a call's **Listen**: "Loading…" while the call is read, and "Recording not available" when there
+  is nothing to play, as in the call's detail;
+* in **a text attachment's preview**: "The file could not be opened", where Vue shows the refusal's own
+  body as the file's text.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 4.8, 5.6, 3.8, 3.9).
+
+## 88. A change refused half way shows what was done
+
+**Where:** `frontend-react/src/pages/settings/AddExistingUserModal.tsx`, `Hierarchy.tsx`, `Users.tsx`; Vue:
+`AddExistingUserModal.vue`, `Settings/Hierarchy/*`, `Users.vue`.
+
+Adding several users, and removing someone who has reports from the sales hierarchy, are done one step at
+a time, and a refusal stops them with the earlier steps done. React reads the list again then too; Vue
+only after a success. While a hierarchy removal runs neither of its two buttons can be pressed; in Vue
+the other one can. A user removed on Users is also gone from Sales Hierarchy when it is next opened.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 5.2, 5.4, 5.5).
+
+## 89. After a session ends, signing in returns to the page
+
+**Where:** `frontend-react/src/api/client.ts`, `auth/loginRedirect.ts`; Vue: `frontend/src/auth/tokens.js`.
+
+When the backend no longer renews a sign-in while the app is in use, Vue goes to the plain login page,
+and signing in lands on the default view. React's login page remembers the address the user was on, as
+the check on loading a page does in both apps, and returns there.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 1.6).
+
+## 90. Send-from addresses are changed by an administrator only, and the page says so
+
+**Where:** `frontend-react/src/pages/settings/EmailSettings.tsx`; Vue: `UserEmailSettings.vue`.
+
+The backend changes a user's send-from rows for an administrator alone and passes over anyone else's
+change. Vue shows everyone Add Email (an empty list for the others) and each row's remove button, says
+"updated", and the row comes back. React shows the others their rows without either control.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 5.3).
+
+## 91. The dashboard's Custom Range closed without a range goes back to the presets
+
+**Where:** `frontend-react/src/pages/Dashboard.tsx`, `components/ui/datePickers.tsx`; Vue: `Dashboard.vue`.
+
+Vue goes back to Last 30 Days when a range is cleared, but closing the calendar with none chosen leaves
+the empty range box, with no way to the presets but a reload. React goes back to Last 30 Days there too.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 6.7).
+
+## 92. Three small differences left as they are
+
+**Where:** `frontend-react/src/record/dependsOn.ts`, `record/RecordScreen.tsx`, `list/cellValues.ts`; Vue:
+`utils/expressions.js` (`evaluateDependsOnValue`), `composables/useActiveTabManager.js`, `ViewControls.vue`.
+
+* **An expression React does not read** (entry 31) counts as true for "mandatory" and "read only" as well
+  as for "shown". A layout with a longer expression there would ask for a field, or lock it, where Vue
+  works the expression out. No stock layout has one.
+* **A link to the tab the record was opened on** may not go back to that tab once another was clicked, for
+  the same record without leaving it.
+* **A click on a cell whose text is "Yes" or "No"** filters by the tick a Check field would hold; Vue
+  sends the text. No shipped field holds such text.
+
+**Us:** *Diverge, small* (left as they are; docs/react/REVIEW_2.md, 2.9, 2.10, 4.7).
+
+## 93. A signature read late still goes into the email
+
+**Where:** `frontend-react/src/record/EmailComposer.tsx`; Vue: `CommunicationArea.vue` (`setSignature`).
+
+Vue puts the user's signature in as the email box opens. Opened before the signature is read, just after
+the page loads, the email stays without it. React then puts it in when it arrives, above what was typed.
+
+**Us:** *Diverge, small* (`react/review-fixes-3`).

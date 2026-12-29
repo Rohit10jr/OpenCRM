@@ -1,5 +1,37 @@
 # React on backend_v2: status
 
+## Since the merges of 26 Dec (updated 28 Dec 2026)
+
+**In short: `react-on-v2` is merged into `main` (#221), which is now the base. A second review
+by six independent reviewers found 65 things in the React app, and testing added one (`docs/react/REVIEW_2.md`); 44 are
+fixed, 17 are left as they are with the reason written beside each, and 6 wait for your decision (one finding is half fixed, half waiting).**
+
+| Pull request | What | State |
+|---|---|---|
+| #221 | `react-on-v2` into `main` | merged by you |
+| #232 | React dependency updates (npm audit 13 to 0) | merged by you |
+| #233 `react/review-fixes-1` | the two high findings (1.1 two tabs refreshing, 3.1 stored rich text) | merged by you |
+| #234 `react/review-fixes-2` | 13 findings; full browser run 546 / 501 / 468, 0 failed; hand tester passed | open, required CI green |
+| `react/review-fixes-3` (on #234) | 28 smaller findings and 3.15; full browser run 584 / 537 / 499, 0 failed | open; merge #234 first |
+
+**Waiting for your decision** (nothing built for them): 1.2 (a page reload with an expired
+token), 1.4, 1.5, 3.2, tables in comments (3.3), 5.9. Each row in `REVIEW_2.md` says what was
+found and what is proposed.
+
+**Also open, smaller:**
+- While the server cannot be reached a list shows the backend's sentence "Given token not valid
+  for any token type" in place of its rows; the user stays signed in. No source says what it
+  should read.
+- Assigning a user through Assign To also moves the Lead Owner (the backend's answer; not
+  compared with the old backend).
+- Remote pictures in comments are not drawn (VUE_DIVERGENCES 80), and a late signature is added
+  to an open email (93): say if either should be otherwise.
+- `dependabot.yml` and the two audit jobs still watch `backend/` and `frontend/`; both audits are
+  red on `main` for that reason and are not required checks.
+- CLAUDE.md rules 3 and 8 still name `react-on-v2` and `django-rebuild`, which no longer exist.
+
+Everything below this line describes the state at 26 Dec.
+
 Rewritten after every milestone. Last update: 26 Dec 2026, after `react/dates-1`. **Every unit written out in the plan, 0 to 9, is built and open as 40 stacked pull requests; a 41st, `react/dates-1`, answers the one finding of the outside review (Codex, 25 Dec) that was still present. Merged on your word, 26 Dec 2026: all 41 (#177 to #220) into `react-on-v2`, in stack order, each with a merge commit. #220 was not read by the outside review. GitHub deleted most merged branches itself (the repository deletes head branches on merge), so pictures in merged pull request descriptions that point at a deleted branch no longer load; the pictures are in `docs/react/evidence/`.**
 
 **The outside review (Codex, 25 Dec 2026)** read all 40 pull requests: 17 passed, 23 had
