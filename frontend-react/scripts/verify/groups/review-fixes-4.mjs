@@ -7,9 +7,10 @@
  * group removes them at the start, at the end and on a signal, and the start-of-run sweep
  * (`cleanup.mjs`) knows them.
  */
+import { refusalBody } from '../calls-data.mjs'
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { apiSession } from '../leads-data.mjs'
-import { until } from './review-fixes-3.mjs'
+import { intercept, until } from './review-fixes-3.mjs'
 
 export const name = 'review-fixes-4'
 export const signedIn = true
@@ -111,4 +112,35 @@ async function searchAsTyped(t) {
   })
 }
 
-const FINDINGS = [searchAsTyped]
+// ------------------------------------------------------------------ 2.12
+
+/** A contact's or an organization's list that could not be read says so. */
+async function tabsRefused(t) {
+  const { page, step, shot } = t
+  const sentence = 'ZZ verify review4: the backend refuses this'
+  for (const [screen, tab, pattern] of [
+    [`/contacts/${encodeURIComponent(t.contact)}`, 'deals', '*/linked-deals/*'],
+    [`/organizations/${encodeURIComponent(t.organization)}`, 'deals', '*/api/v1/deals/?*'],
+    [`/organizations/${encodeURIComponent(t.organization)}`, 'contacts', '*/api/v1/contacts/?*'],
+  ]) {
+    const kind = screen.split('/')[1]
+    await step(`2.12 the refused ${tab} of a record in ${kind} show the refusal, not "No … Found"`, async () => {
+      const refused = await intercept(page, pattern, () => ({ status: 403, body: refusalBody(sentence) }))
+      try {
+        await t.open(screen)
+        await page.waitForSelector(`[data-testid="record-lists"] [data-tab="${tab}"]`, { timeout: 20000 })
+        await page.click(`[data-testid="record-lists"] [data-tab="${tab}"]`)
+        await until('the refused read', () => refused.seen.length)
+        const panel = () => page.$eval('[data-testid="record-lists"] [role="tabpanel"]', (el) => el.innerText.trim())
+        await until('an answer in the tab', panel)
+        const shown = await panel()
+        if (shown !== sentence) throw new Error(`the tab shows ${JSON.stringify(shown)}`)
+        await shot(page, `review4-2-12-${kind}-${tab}`)
+      } finally {
+        await refused.stop()
+      }
+    }, { expect: [{ status: 403, path: kind === 'contacts' ? `/api/v1/contacts/${encodeURIComponent(t.contact)}/linked-deals/` : `/api/v1/${tab}/` }] })
+  }
+}
+
+const FINDINGS = [searchAsTyped, tabsRefused]

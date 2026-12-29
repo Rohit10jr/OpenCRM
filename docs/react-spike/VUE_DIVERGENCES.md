@@ -1848,8 +1848,9 @@ presses that button and leaves the row alone.
 ## 87. What could not be read says so
 
 **Where:** `frontend-react/src/list/DeleteDialogs.tsx`, `pages/settings/EmailAccounts.tsx`,
-`EmailTemplates.tsx`, `InviteUser.tsx`, `Hierarchy.tsx`, `record/CallsTab.tsx`, `AttachmentItem.tsx`; Vue:
-`DeleteLinkedDocModal.vue`, the same settings pages, `CallArea.vue`, `AttachmentItem.vue`.
+`EmailTemplates.tsx`, `InviteUser.tsx`, `Hierarchy.tsx`, `record/CallsTab.tsx`, `AttachmentItem.tsx`,
+`RecordLists.tsx`; Vue: `DeleteLinkedDocModal.vue`, the same settings pages, `CallArea.vue`,
+`AttachmentItem.vue`, `Contact.vue`, `Organization.vue`.
 
 Where a read is refused or fails, Vue draws what it draws for an empty answer. React shows the backend's
 sentence instead:
@@ -1857,12 +1858,14 @@ sentence instead:
 * in **the delete dialog**, when the linked documents could not be read; Delete is then not offered;
 * on **Email Accounts, Email Templates, Sales Hierarchy and the pending invitations**, in place of
   "No … Found" or of nothing;
+* on **a contact's Deals tab and an organization's Deals and Contacts tabs**, in place of "No … Found"
+  (`react/review-fixes-4`);
 * under a call's **Listen**: "Loading…" while the call is read, and "Recording not available" when there
   is nothing to play, as in the call's detail;
 * in **a text attachment's preview**: "The file could not be opened", where Vue shows the refusal's own
   body as the file's text.
 
-**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 4.8, 5.6, 3.8, 3.9).
+**Us:** *Diverge, small* (`react/review-fixes-3`; docs/react/REVIEW_2.md, 4.8, 5.6, 3.8, 3.9, 2.12).
 
 ## 88. A change refused half way shows what was done
 
