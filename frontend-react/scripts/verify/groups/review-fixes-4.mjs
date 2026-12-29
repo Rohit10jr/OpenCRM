@@ -43,6 +43,7 @@ export async function run(ctx) {
 
   const t = {
     ...ctx,
+    ctx,
     tag,
     asAdmin,
     me: user.key === 'administrator' ? 'Administrator' : user.username,
@@ -143,4 +144,125 @@ async function tabsRefused(t) {
   }
 }
 
-const FINDINGS = [searchAsTyped, tabsRefused]
+// ------------------------------------------------------------------ sessions
+
+const KEYS = ['crm:access_token', 'crm:refresh_token']
+const storedPair = (tab) => tab.evaluate((keys) => keys.map((key) => localStorage.getItem(key)), KEYS)
+const storePair = (tab, pair) => tab.evaluate((keys, values) => keys.forEach((key, i) => localStorage.setItem(key, values[i])), KEYS, pair)
+
+/** The stored access token past its `exp`, which backend_v2 refuses; the refresh token stays the real one. */
+const expire = (tab) =>
+  tab.evaluate((key) => {
+    const [header, payload, signature] = localStorage.getItem(key).split('.')
+    const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+    claims.exp = Math.floor(Date.now() / 1000) - 60
+    const encoded = btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    localStorage.setItem(key, `${header}.${encoded}.${signature}`)
+  }, KEYS[0])
+
+/**
+ * `work(openTab)` in tabs of its own, whose requests are refused on purpose, which the run's watch
+ * would count. The group's page waits on an address that starts no app, and is opened again after.
+ */
+async function inTabs(t, finding, work) {
+  const tabs = []
+  await t.page.goto(`${t.BASE}/src/index.css`)
+  try {
+    await work(async () => {
+      const tab = await t.page.browserContext().newPage()
+      tabs.push(tab)
+      await tab.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 })
+      tab.on('pageerror', (error) => t.problems.push(`pageerror (${finding}): ${error.message}`))
+      return tab
+    })
+  } finally {
+    for (const tab of tabs) await tab.close().catch(() => {})
+    await t.page.bringToFront()
+    await t.open('/notifications')
+    t.ctx.signedIn = await t.page.waitForSelector('[data-testid="user-full-name"]', { timeout: 15000 }).then(() => true, () => false)
+  }
+}
+
+// ------------------------------------------------------------------ 1.2
+
+/** A page loaded with an expired access token renews the session and stays on its address. */
+async function resumeAtLoad(t) {
+  const { step, shot, BASE } = t
+  const address = `/leads/${t.lead}`
+  const leadShown = (tab) =>
+    tab.waitForFunction((name) => document.querySelector('[data-testid="side-panel"]') && document.body.innerText.includes(name), { timeout: 20000 }, `${t.tag} lead`)
+  const at = (tab) => tab.evaluate(() => location.pathname + location.search)
+
+  await step('1.2 a lead opened, and reloaded, with an expired access token shows the lead, never the login page', () =>
+    inTabs(t, '1.2', async (openTab) => {
+      const tab = await openTab()
+      await tab.goto(`${BASE}/src/index.css`)
+      const passed = []
+      const refused = []
+      tab.on('framenavigated', (frame) => frame === tab.mainFrame() && passed.push(new URL(frame.url()).pathname))
+      tab.on('response', (r) => r.status() === 401 && refused.push(new URL(r.url()).pathname))
+      for (const load of [() => tab.goto(`${BASE}${address}`), () => tab.reload()]) {
+        const [, before] = await storedPair(tab)
+        await expire(tab)
+        await load()
+        await until('the lead or the login page', () => tab.evaluate(() => location.pathname === '/login' || Boolean(document.querySelector('[data-testid="side-panel"]'))))
+        if ((await at(tab)) !== address) throw new Error(`the tab is at ${await at(tab)}`)
+        await leadShown(tab)
+        const [, after] = await storedPair(tab)
+        if (!after || after === before) throw new Error('the pair was not renewed')
+      }
+      if (passed.some((path) => path.startsWith('/login'))) throw new Error(`the tab passed ${passed.join(' -> ')}`)
+      if (refused.length) throw new Error(`requests went out before the pair was renewed: ${refused.join(', ')}`)
+      await sleep(1000)
+      await tab.bringToFront()
+      await shot(tab, 'review4-1-2-lead')
+    }))
+
+  await step('1.2 while the refresh cannot be answered the page says so and keeps the session; Try Again opens the lead', () =>
+    inTabs(t, '1.2', async (openTab) => {
+      const tab = await openTab()
+      await tab.goto(`${BASE}/src/index.css`)
+      const before = await storedPair(tab)
+      await expire(tab)
+      let down = true
+      const refresh = await intercept(tab, '*/api/v1/auth/token/refresh/*', () => (down ? { status: 502 } : null))
+      try {
+        await tab.goto(`${BASE}${address}`)
+        await tab.waitForSelector('[data-testid="session-unavailable"]', { timeout: 10000 })
+        if ((await at(tab)) !== address) throw new Error(`the tab is at ${await at(tab)}`)
+        if ((await storedPair(tab))[1] !== before[1]) throw new Error('the refresh token changed or is gone')
+        await tab.bringToFront()
+        await shot(tab, 'review4-1-2-unavailable')
+        down = false
+        await tab.click('[data-testid="session-unavailable"] button')
+        await leadShown(tab)
+      } finally {
+        await refresh.stop()
+      }
+    }))
+
+  await step('1.2 a refused refresh at load goes to the login page, which remembers the lead', () =>
+    inTabs(t, '1.2', async (openTab) => {
+      const tab = await openTab()
+      await tab.goto(`${BASE}/src/index.css`)
+      const pair = await storedPair(tab)
+      await expire(tab)
+      const refresh = await intercept(tab, '*/api/v1/auth/token/refresh/*', () => ({ status: 401, body: { exc_type: 'AuthenticationError', message: 'refused' } }))
+      try {
+        await tab.goto(`${BASE}${address}`)
+        await tab.waitForSelector('input[name="username"]', { timeout: 15000 })
+        if ((await at(tab)) !== `/login?redirect=${encodeURIComponent(address)}`) throw new Error(`the tab is at ${await at(tab)}`)
+        if (refresh.seen.length !== 1) throw new Error(`${refresh.seen.length} refreshes were asked`)
+        if ((await storedPair(tab)).some(Boolean)) throw new Error('tokens are still stored')
+        await tab.bringToFront()
+        await shot(tab, 'review4-1-2-login')
+      } finally {
+        await refresh.stop()
+        // The backend was never asked: the pair is still good.
+        await tab.goto(`${BASE}/src/index.css`)
+        await storePair(tab, pair)
+      }
+    }))
+}
+
+const FINDINGS = [searchAsTyped, tabsRefused, resumeAtLoad]

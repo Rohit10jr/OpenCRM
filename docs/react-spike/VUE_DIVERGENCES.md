@@ -1931,3 +1931,19 @@ Vue puts the user's signature in as the email box opens. Opened before the signa
 the page loads, the email stays without it. React then puts it in when it arrives, above what was typed.
 
 **Us:** *Diverge, small* (`react/review-fixes-3`).
+
+## 94. A page opened after a break stays signed in
+
+**Where:** `frontend-react/src/auth/SessionGate.tsx`, `auth/tokens.ts`; Vue: `frontend/src/stores/session.js`,
+`auth/tokens.js`.
+
+A sign-in is renewed for up to seven days, but the token each request carries lasts five minutes. Vue
+decides who is signed in from that token alone when a page loads, so a reload, a bookmark or a reopened
+tab more than five minutes after the last request asks for the password again. React first asks the
+backend to renew it and then opens the address asked for. Only when the backend says no does the login
+page open, and signing in returns to the address.
+
+When the backend cannot be asked (no connection, a server error, too many requests, or no answer within
+20 seconds) React shows "Could not connect" with Try Again at the same address, and nobody is signed out.
+
+**Us:** *Diverge* (owner, 29 Dec 2026; `react/review-fixes-4`; docs/react/REVIEW_2.md, 1.2).
