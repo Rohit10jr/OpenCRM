@@ -287,7 +287,7 @@ async function throwawayFlows(ctx) {
         () => location.pathname === '/update-password' && new URLSearchParams(location.search).get('key'),
         { timeout: 15000 },
       )
-      await waitForText(page, 'Choose a password')
+      await waitForText(page, 'CHOOSE A PASSWORD')
       await shotAs(page, 'accept-invitation', 'invitee')
       accepted = true
     })
@@ -312,13 +312,17 @@ async function throwawayFlows(ctx) {
       await page.click('form button[type="submit"]')
       await waitForText(page, RESET_SENT)
       await shotAs(page, 'forgot-password-sent', 'invitee')
+      const backs = await page.$$eval('a, button', (els) =>
+        els.filter((el) => el.innerText.trim() === 'Back to sign in').map((el) => el.tagName),
+      )
+      if (backs.join() !== 'BUTTON') throw new Error(`"Back to sign in" is shown as: ${backs.join() || 'nothing'}`)
     })
 
     await step('the emailed reset link sets a new password and signs the user in', async () => {
       resetLink = await emailedLink(mail.logs, invitee, 'update-password')
       await page.goto(onBase(resetLink, BASE), { waitUntil: 'domcontentloaded' })
       await page.waitForFunction(() => location.pathname === '/update-password', { timeout: 15000 })
-      await waitForText(page, 'Choose a password')
+      await waitForText(page, 'CHOOSE A PASSWORD')
       await shotAs(page, 'update-password', 'invitee')
       await choosePassword(page, passwords.reset)
       await insideApp(page)

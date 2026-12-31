@@ -4,8 +4,9 @@ import { call, errorMessage } from '@/api/client'
 import { useSession } from '@/auth/session'
 import type { TokenPair } from '@/auth/tokens'
 import { Button } from '@/components/ui/button'
-import { ErrorMessage, FormControl } from '@/components/ui/input'
-import { AuthLayout } from './AuthLayout'
+import { ErrorMessage } from '@/components/ui/input'
+import { AuthPasswordField } from './AuthField'
+import { AUTH_BUTTON, AuthLayout } from './AuthLayout'
 import { isDeadLink } from './flows'
 
 /**
@@ -66,14 +67,15 @@ export function UpdatePasswordPage() {
 
   return (
     <AuthLayout
-      title={key ? 'Choose a password' : 'Change your password'}
+      title={key ? 'Choose a password' : 'Change password'}
+      heading={key ? 'Choose a password' : 'Change your password'}
       subtitle={linkDead ? '' : 'At least 8 characters, and not one you use elsewhere.'}
     >
       {linkDead ? (
-        <div className="text-center">
-          <p className="text-base text-ink-gray-7">{error}</p>
+        <div>
+          <ErrorMessage message={error} />
           <Button
-            className="mt-5 w-full"
+            className={`mt-6 ${AUTH_BUTTON}`}
             variant="solid"
             onClick={() => navigate({ to: '/forgot-password' })}
           >
@@ -83,34 +85,31 @@ export function UpdatePasswordPage() {
       ) : (
         <form className="flex flex-col gap-4" onSubmit={submit}>
           {!key ? (
-            <FormControl
+            <AuthPasswordField
               label="Current password"
-              type="password"
               autoComplete="current-password"
               required
               value={oldPassword}
               onChange={(e) => setOldPassword(e.target.value)}
             />
           ) : null}
-          <FormControl
+          <AuthPasswordField
             label="New password"
-            type="password"
             autoComplete="new-password"
             required
             autoFocus
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
           />
-          <FormControl
+          <AuthPasswordField
             label="Confirm new password"
-            type="password"
             autoComplete="new-password"
             required
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
           />
           <ErrorMessage message={error} />
-          <Button className="w-full" variant="solid" type="submit" loading={loading}>
+          <Button className={AUTH_BUTTON} variant="solid" type="submit" loading={loading}>
             Set password
           </Button>
         </form>
