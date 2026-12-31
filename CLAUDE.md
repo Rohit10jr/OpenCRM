@@ -179,6 +179,16 @@ say so instead of working around it.
       script, as all three users.
     - **The last milestone of a unit, before its pull request opens:** the whole script,
       as all three users. A batch of work outside the plan's units counts as a unit here.
+21a. **A redesign of the look has no browser check of its own** (owner, 31 Dec 2026). When a
+    milestone changes how screens look and not what they do (layout, spacing, colour, type,
+    icons, a logo), no browser script runs and no browser tester is started. The four checks
+    of rule 21 still run. The supervisor reviews the change itself: it reads the diff,
+    opens the changed screens in the running app, and puts its own screenshots in the pull
+    request (rule 20a). The whole browser script and the tester run **when the owner asks**,
+    or **once at the end of a unit's or the whole app's redesign**, when much of what a
+    user works with has been touched. A milestone that also changes behaviour (a new
+    control, a changed request, a different rule for who sees what) is not a redesign for
+    this rule: rules 14a, 20 and 21 apply to that part.
 22. **React runs no code loaded from the database** (owner, 14 Dec 2026). What the CRM's
     shipped form scripts do is built into React as ordinary code. Content written by users
     (comments, emails, notes) is HTML: it is sanitised on every render, with no raw path.
