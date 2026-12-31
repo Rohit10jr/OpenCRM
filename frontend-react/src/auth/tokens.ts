@@ -242,22 +242,64 @@ export function isAuthenticated(): boolean {
   return Boolean(getSessionUser())
 }
 
+/** How many sign-ins this tab is waiting for, and whether another tab signed in meanwhile. */
+let signingIn = 0
+let signedInMeanwhile = false
+
+/** Told of a session another tab stored, or ended (`onSessionReplaced`). */
+let sessionReplaced: (() => void) | null = null
+
 /**
  * Calls `onChange` when another tab has put someone else's session in the shared storage, or ended
  * it: from then on this tab's requests go out as that user, or as nobody, whatever it shows. A
- * `storage` event is sent only to the other tabs, so this tab's own sign-out does not come here.
+ * `storage` event is sent only to the other tabs, so this tab's own sign-in or sign-out does not
+ * come here.
  *
  * A new pair for the same user, which every refresh stores, is not a change. The stored token is
- * compared whether or not it has expired: a tab in the background may be told late. A tab that
- * shows no user has nothing to put right.
+ * compared whether or not it has expired: a tab in the background may be told late.
+ *
+ * A tab that shows no user has something to put right only on the sign-in page, once another tab
+ * has signed in. The other guest pages hold a password being typed, and are left alone.
  */
 export function onSessionReplaced(onChange: () => void): () => void {
   const listener = (event: StorageEvent) => {
     // A null key is the whole storage cleared.
     if (event.key !== ACCESS_KEY && event.key !== null) return
     const shown = getSessionUser()
-    if (shown && (accessClaims()?.user_id ?? null) !== shown) onChange()
+    if (shown) {
+      if ((accessClaims()?.user_id ?? null) !== shown) onChange()
+    } else if (signInPageOutdated()) {
+      if (signingIn) signedInMeanwhile = true
+      else onChange()
+    }
   }
+  sessionReplaced = onChange
   window.addEventListener('storage', listener)
-  return () => window.removeEventListener('storage', listener)
+  return () => {
+    window.removeEventListener('storage', listener)
+    if (sessionReplaced === onChange) sessionReplaced = null
+  }
+}
+
+/** Whether this tab shows the sign-in page while a session is stored. */
+function signInPageOutdated(): boolean {
+  const user = accessClaims()?.user_id
+  return !getSessionUser() && Boolean(user) && user !== 'Guest' && /^\/login\/?$/.test(window.location.pathname)
+}
+
+/**
+ * Run this tab's own sign-in request. Another tab's sign-in does not reload the page under it: the
+ * answer here replaces that session, or, when it is a refusal, the page follows the other tab then.
+ */
+export async function whileSigningIn<T>(signIn: () => Promise<T>): Promise<T> {
+  signingIn += 1
+  try {
+    return await signIn()
+  } finally {
+    signingIn -= 1
+    if (!signingIn && signedInMeanwhile) {
+      signedInMeanwhile = false
+      if (signInPageOutdated()) sessionReplaced?.()
+    }
+  }
 }

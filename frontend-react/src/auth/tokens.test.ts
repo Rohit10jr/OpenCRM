@@ -476,13 +476,68 @@ describe('the session decision', () => {
       expect(onChange).not.toHaveBeenCalled()
     })
 
-    it('says nothing in a tab that shows no user', async () => {
-      store.clear()
-      const tokens = await freshModule()
-      const onChange = vi.fn()
-      tokens.onSessionReplaced(onChange)
-      otherTab(() => store.set('crm:access_token', access('grace@example.com', 300)))
-      expect(onChange).not.toHaveBeenCalled()
+    describe('in a tab that shows no user', () => {
+      /** Another tab's sign-in, as this tab hears of it. */
+      const signIn = (user = 'grace@example.com') => otherTab(() => store.set('crm:access_token', access(user, 300)))
+
+      async function guestAt(pathname: string) {
+        store.clear()
+        Object.assign(location, { pathname })
+        const tokens = await freshModule()
+        expect(tokens.getSessionUser()).toBeNull()
+        const onChange = vi.fn()
+        tokens.onSessionReplaced(onChange)
+        return { tokens, onChange }
+      }
+
+      it('says so on the sign-in page once another tab signs in, though told after the token expired', async () => {
+        for (const seconds of [300, -60]) {
+          const { onChange } = await guestAt('/login')
+          otherTab(() => store.set('crm:access_token', access('grace@example.com', seconds)))
+          expect(onChange).toHaveBeenCalledTimes(1)
+        }
+      })
+
+      it('says nothing on the sign-in page for a sign-out, a Guest token or another key', async () => {
+        const { onChange } = await guestAt('/login')
+        otherTab(() => {})
+        otherTab(() => store.clear(), null)
+        signIn('Guest')
+        store.set('crm:access_token', access('grace@example.com', 300))
+        otherTab(() => {}, 'crm:theme')
+        expect(onChange).not.toHaveBeenCalled()
+      })
+
+      it('says nothing on the pages where a password is being chosen', async () => {
+        for (const page of ['/update-password', '/accept-invitation', '/forgot-password']) {
+          const { onChange } = await guestAt(page)
+          signIn()
+          expect(onChange, page).not.toHaveBeenCalled()
+        }
+      })
+
+      it('waits for this tab’s own sign-in, whose session then stands', async () => {
+        const { tokens, onChange } = await guestAt('/login')
+        await tokens.whileSigningIn(async () => {
+          signIn()
+          expect(onChange).not.toHaveBeenCalled()
+          tokens.setTokens({ access: access('ada@example.com', 300), refresh: 'r9' })
+        })
+        expect(onChange).not.toHaveBeenCalled()
+        expect(tokens.getSessionUser()).toBe('ada@example.com')
+      })
+
+      it('says so once this tab’s own sign-in is refused, and hands on the refusal', async () => {
+        const { tokens, onChange } = await guestAt('/login')
+        const refused = tokens.whileSigningIn(async () => {
+          signIn()
+          throw new Error('refused')
+        })
+        await expect(refused).rejects.toThrow('refused')
+        expect(onChange).toHaveBeenCalledTimes(1)
+        await expect(tokens.whileSigningIn(() => Promise.reject(new Error('again')))).rejects.toThrow('again')
+        expect(onChange).toHaveBeenCalledTimes(1)
+      })
     })
   })
 })

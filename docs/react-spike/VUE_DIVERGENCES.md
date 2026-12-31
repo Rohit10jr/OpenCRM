@@ -1964,7 +1964,8 @@ When the backend cannot be asked (no connection, a server error, too many reques
 
 ## 95. A tab follows a sign-in or a sign-out in another tab
 
-**Where:** `frontend-react/src/auth/session.tsx`, `auth/tokens.ts`; Vue: `frontend/src/stores/session.js`.
+**Where:** `frontend-react/src/auth/session.tsx`, `auth/tokens.ts`, `router.tsx`; Vue: `frontend/src/stores/session.js`,
+`router.js`.
 
 The tabs of one browser share one sign-in. When someone else signs in, in another tab, a Vue tab already
 open goes on showing the first user's name, menus and lists while its requests go out as the second. A
@@ -1972,7 +1973,14 @@ React tab reloads at the same address, as the user now signed in; after a sign-o
 to the login page at once. What was being typed in that tab and was not saved is gone. The same user's
 sign-in being renewed by another tab changes nothing.
 
-**Us:** *Diverge* (owner, 29 Dec 2026; `react/review-fixes-4`; docs/react/REVIEW_2.md, 1.5).
+A tab on the sign-in page follows too: when another tab signs in, it reloads and opens the address it
+was to return to, or the default page; Vue's keeps the form until it is reloaded, and then always opens
+the default page. While the tab's own sign-in is being answered it waits, and follows only if that is
+refused. The forgot-password, new-password and invitation pages are left as they are, so nothing typed
+there is lost.
+
+**Us:** *Diverge* (owner, 29 and 31 Dec 2026; `react/review-fixes-4`, `react/followups-1`;
+docs/react/REVIEW_2.md, 1.5).
 
 ## 96. A table put into an editor is flattened to paragraphs
 
