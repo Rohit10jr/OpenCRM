@@ -6,7 +6,7 @@ djangorestframework==3.18.3
 # user, which this User lacks (its key is `name`), so no token is issued to one
 # (crm_app/api/auth_pages.py:update_password, upstream bug 61).
 djangorestframework-simplejwt==5.5.1
-psycopg[binary]==3.3.6
+psycopg[binary]==3.3.11
 django-cors-headers==4.9.0
 django-environ==0.14.0
 
@@ -15,12 +15,12 @@ django-environ==0.14.0
 Pillow==13.0.0
 # Excel export from the list views (frappe.desk.reportview.export_query), the same
 # library upstream's xlsxutils writes with. CSV export needs nothing.
-XlsxWriter==3.3.0
+XlsxWriter==3.3.7
 
 # Async stack (phases 5-6) - declared now, unused in phases 0-4.
-celery==5.6.3
+celery==5.7.0
 # kombu 5.7 requires redis-py 6.1 or later; the old backend runs 5.6.2 with redis 5.3.1.
-kombu==5.6.2
+kombu==5.7.0
 redis==5.3.1
 channels==4.3.2
 channels-redis==4.3.0
@@ -49,11 +49,11 @@ pytest-django==4.14.0
 pytest-cov==6.3.0
 # Parallel test runs: `pytest -n auto` in CI (.github/workflows/backend.yml); each worker
 # gets its own test database (test_opencrm_gw0, _gw1, ...) from pytest-django.
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 # WebsocketCommunicator is a coroutine; without this its tests silently do not run.
 # 1.x for pytest 9 (0.26 needs pytest<9). 1.0 removed the `event_loop` fixture, which
 # nothing here uses; the tests only carry @pytest.mark.asyncio.
-pytest-asyncio==1.4.1
+pytest-asyncio==1.5.0
 
 # Lint: `ruff check .` in backend/, rules in backend/ruff.toml; run by backend.yml.
-ruff==0.17.3
+ruff==0.17.8
