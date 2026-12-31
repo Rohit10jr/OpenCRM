@@ -33,3 +33,18 @@
 .call-blink {
   animation: call-blink 1s ease-in-out 6;
 }
+
+/* A table in rich text, in the editor and where it is shown (frappe-ui's `editor/style.css`). */
+.rich-text table {
+  @apply my-2 max-w-full border-collapse;
+}
+.rich-text :is(td, th) {
+  @apply relative min-w-12 border border-outline-gray-2 p-2 text-left align-top;
+}
+.rich-text th {
+  @apply bg-surface-gray-2 font-semibold;
+}
+.rich-text .selectedCell::after {
+  @apply pointer-events-none absolute inset-0 bg-ink-gray-9 opacity-10;
+  content: '';
+}

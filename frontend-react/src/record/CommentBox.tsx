@@ -126,6 +126,7 @@ export function CommentBox({
           onChange={setContent}
           mentions={mentionableUsers(users)}
           keepImages
+          tableControls
           // `uploadFile(file, doctype, docname)`: private, on the record. An upload needs write on
           // the record, so without it a pasted or dropped picture is not taken.
           uploadImage={editable ? (file) => store(file).then((stored) => stored.file_url) : undefined}

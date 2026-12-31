@@ -1,6 +1,7 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { call, callGet, callLogout, client, downloadFile, errorMessage, filenameFrom } from './client'
+import { SESSION_UNAVAILABLE } from '@/auth/tokens'
+import { call, callGet, callLogout, client, downloadFile, errorMessage, errorMessages, filenameFrom } from './client'
 
 /**
  * The client against a fake axios adapter: what goes on the wire for a table entry, and the
@@ -268,15 +269,21 @@ describe('the 401 path', () => {
     expect(location.href).toBe('http://127.0.0.1:5174/deals/view')
   })
 
-  it('keeps the session when the refresh could not be asked, fails with the request’s own error, and refreshes on the next request', async () => {
+  it('keeps the session when the refresh could not be asked, says so in place of the token’s sentence, and refreshes on the next request', async () => {
     for (const answer of [
       () => Promise.resolve(new Response('Bad Gateway', { status: 502 })),
       () => Promise.reject(new TypeError('Failed to fetch')),
     ]) {
       stubRefresh(answer)
       sent = []
-      replies = [() => AUTH_ERROR]
-      await expect(call('crm.api.session.get_users')).rejects.toMatchObject({ response: { status: 401 } })
+      // As backend_v2 answers an expired token: the sentence in both places a screen reads.
+      const sentence = 'Given token not valid for any token type'
+      const _server_messages = JSON.stringify([JSON.stringify({ message: sentence })])
+      replies = [() => ({ status: 401, data: { ...AUTH_ERROR.data, message: sentence, _server_messages } })]
+      const error = await call('crm.api.session.get_users').catch((e: unknown) => e)
+      expect(error).toMatchObject({ response: { status: 401, data: { exc_type: 'AuthenticationError' } } })
+      expect(errorMessage(error)).toBe(SESSION_UNAVAILABLE)
+      expect(errorMessages(error)).toEqual([SESSION_UNAVAILABLE])
       expect(sent).toHaveLength(1)
       expect(store.get('crm:refresh_token')).toBe('refresh-1')
       expect(location.href).toBe('http://127.0.0.1:5174/deals/view')
@@ -295,6 +302,15 @@ describe('the 401 path', () => {
     expect(store.has('crm:refresh_token')).toBe(false)
     expect(location.href).toBe('/login?redirect=%2Fdeals%2Fview')
     expect(sent).toHaveLength(1)
+  })
+})
+
+describe('a download whose refresh could not be asked', () => {
+  it('says so too, though its answers are read as files', async () => {
+    stubRefresh(() => Promise.resolve(new Response('Bad Gateway', { status: 502 })))
+    replies.push(() => ({ status: 401, data: new Blob([JSON.stringify(AUTH_ERROR.data)]) }))
+    const error = await downloadFile('frappe.desk.reportview.export_query', { doctype: 'CRM Lead' }).catch((e: unknown) => e)
+    expect(errorMessage(error)).toBe(SESSION_UNAVAILABLE)
   })
 })
 

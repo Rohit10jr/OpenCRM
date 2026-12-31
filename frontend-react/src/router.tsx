@@ -80,7 +80,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 
 /**
  * The auth screens render for someone with no account, so they bypass the guard
- * entirely. A signed-in visitor on `/login` is sent home instead: a login form for
+ * entirely. A signed-in visitor on `/login` is sent to its `redirect`, or home: a login form for
  * someone already logged in is a way to end up with two sessions and no clear idea which
  * is current. Both rules are ported from `router.js:190-197`.
  */
@@ -95,8 +95,11 @@ const loginRoute = createRoute({
   path: '/login',
   // Only a path inside this app; anything else lands where `/` lands (`loginRedirect.ts`).
   validateSearch: loginSearch,
-  beforeLoad: ({ context }) => {
-    if (context.isLoggedIn()) throw redirect({ to: '/' })
+  // A page reloaded because another tab signed in still has the address it was opened for.
+  beforeLoad: ({ context, search }) => {
+    if (!context.isLoggedIn()) return
+    if (search.redirect) throw redirect({ href: search.redirect })
+    throw redirect({ to: '/' })
   },
   component: LoginPage,
 })

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { EditorContent, Extension, Node, mergeAttributes, useEditor, useEditorState, type Editor } from '@tiptap/react'
+import { TableKit } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
-import { Bold, Italic, List, ListOrdered, Strikethrough } from 'lucide-react'
+import { Bold, Italic, List, ListOrdered, Strikethrough, Table } from 'lucide-react'
 import { toast } from 'sonner'
 import { uploadErrorMessage } from '@/api/upload'
 import { cn } from '@/lib/utils'
 import { sanitizeRichText } from './richTextHtml'
 import { matchMention, type MentionItem } from './mentions'
+import { TableToolbar } from './TableToolbar'
 
 /**
  * The TipTap editor itself, in its own module **so that TipTap is its own chunk**.
@@ -125,6 +127,7 @@ export default function RichTextEditorImpl({
   contentClassName,
   uploadImage,
   keepImages,
+  tableControls,
 }: {
   value: string
   placeholder?: string
@@ -145,6 +148,8 @@ export default function RichTextEditorImpl({
   uploadImage?: (file: File) => Promise<string>
   /** Keep pictures already in the text even when no upload is given. */
   keepImages?: boolean
+  /** Offer to insert a table, and its commands while the cursor is in one. Every editor keeps tables. */
+  tableControls?: boolean
 }) {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   // The key handler is registered once with the editor; it reads the current state from here.
@@ -200,6 +205,7 @@ export default function RichTextEditorImpl({
   const editor = useEditor({
     extensions: [
       StarterKit,
+      TableKit,
       ...(mentions ? [Mention] : []),
       ...(keepParagraphClass ? [ParagraphClass] : []),
       ...(uploadImage || keepImages ? [Image] : []),
@@ -214,7 +220,7 @@ export default function RichTextEditorImpl({
     editorProps: {
       attributes: {
         class: cn(
-          'prose prose-sm max-w-none min-h-24 px-2 py-1.5 focus:outline-none text-ink-gray-8',
+          'prose prose-sm rich-text max-w-none min-h-24 px-2 py-1.5 focus:outline-none text-ink-gray-8',
           contentClassName,
         ),
       },
@@ -341,9 +347,18 @@ export default function RichTextEditorImpl({
             active={editor.isActive('orderedList')}
             onClick={() => editor.chain().focus().toggleOrderedList().run()}
           />
+          {tableControls ? (
+            <ToolbarButton
+              label="Table"
+              icon={Table}
+              active={false}
+              onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+            />
+          ) : null}
           {toolbarEnd}
         </div>
       )}
+      {tableControls && !disabled ? <TableToolbar editor={editor} /> : null}
 
       {isEmpty && placeholder ? (
         <p className="pointer-events-none absolute px-2 py-1.5 text-base text-ink-gray-4">

@@ -674,6 +674,9 @@ the user is told, not what is sent; nothing reads Vue's silence.
 * **Adding an assignee to a lead with no owner** shows Vue's message, and the owner on screen
   is the one the server set (it makes the new assignee the owner, `sales/signals.py`); Vue sets
   it on screen only.
+  A lead or deal that has an owner gets the new assignee as its owner too (`backend/` does the same):
+  React's side panel shows them at once, Vue's goes on showing the earlier owner until a reload, and
+  neither says so in a message.
 * **The @ list** shows names only (Vue's shows avatars) and offers the CRM users the directory
   returns, the disabled ones left out as Vue does.
 * **Make a Call** is offered only while Exotel is enabled, with no choice of calling medium
@@ -693,7 +696,8 @@ the user is told, not what is sent; nothing reads Vue's silence.
 * The New menu has Make a Call since `react/realtime-3` (entry 67); Attach a File and Upload Attachment open the upload
   dialog since `react/activities-3`, and WhatsApp Message (when WhatsApp is enabled) the WhatsApp
   tab since `react/activities-4`.
-* The comment box's emoji picker and its fuller toolbar (headings, tables, links).
+* The comment box's emoji picker and its fuller toolbar (headings, links). Tables since
+  `react/followups-1` (96).
 * No stored draft of an unsent comment: Vue keeps the comment box's text in the browser's
   storage (`useStorage('commentBoxContent-…')`), so it comes back after a reload and stays after
   sign-out. React keeps it only while the record is open: closing the box, or a send the backend
@@ -878,8 +882,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 
 **Where:** `frontend-react/src/record/`; Vue: the files of 48.
 
-* The emoji picker, and the fuller toolbar (headings, links, tables, inserting an image or a
-  video from the toolbar). A picture pasted or dropped into the text is uploaded since
+* The emoji picker, and the fuller toolbar (headings, links, inserting an image or a video from the
+  toolbar). Tables since `react/followups-1` (96). A picture pasted or dropped into the text is uploaded since
   `react/activities-3` (52, 53).
 * An image or text attachment opens in a dialog in both; React decides by the file's extension
   (no `mime` package), so a file named without one opens in a new tab.
@@ -1797,8 +1801,8 @@ have shorter lists still (`components/messageHtml.ts`): the bold words and lines
 
 Every five minutes the app exchanges its stored sign-in for a new one. In Vue any failure of that
 request signs the user out, a lost connection or a restarting server included. React signs out only
-when the backend refuses (a 4xx other than 429). Otherwise the request that needed it fails with its
-own message, the user stays where they are with what they had typed, and the next request tries again.
+when the backend refuses (a 4xx other than 429). Otherwise the request that needed it fails (97),
+the user stays where they are with what they had typed, and the next request tries again.
 
 **Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 1.3).
 
@@ -1964,7 +1968,8 @@ When the backend cannot be asked (no connection, a server error, too many reques
 
 ## 95. A tab follows a sign-in or a sign-out in another tab
 
-**Where:** `frontend-react/src/auth/session.tsx`, `auth/tokens.ts`; Vue: `frontend/src/stores/session.js`.
+**Where:** `frontend-react/src/auth/session.tsx`, `auth/tokens.ts`, `router.tsx`; Vue: `frontend/src/stores/session.js`,
+`router.js`.
 
 The tabs of one browser share one sign-in. When someone else signs in, in another tab, a Vue tab already
 open goes on showing the first user's name, menus and lists while its requests go out as the second. A
@@ -1972,17 +1977,44 @@ React tab reloads at the same address, as the user now signed in; after a sign-o
 to the login page at once. What was being typed in that tab and was not saved is gone. The same user's
 sign-in being renewed by another tab changes nothing.
 
-**Us:** *Diverge* (owner, 29 Dec 2026; `react/review-fixes-4`; docs/react/REVIEW_2.md, 1.5).
+A tab on the sign-in page follows too: when another tab signs in, it reloads and opens the address it
+was to return to, or the default page; Vue's keeps the form until it is reloaded, and then always opens
+the default page. While the tab's own sign-in is being answered it waits, and follows only if that is
+refused. The forgot-password, new-password and invitation pages are left as they are, so nothing typed
+there is lost.
 
-## 96. A table put into an editor is flattened to paragraphs
+**Us:** *Diverge* (owner, 29 and 31 Dec 2026; `react/review-fixes-4`, `react/followups-1`;
+docs/react/REVIEW_2.md, 1.5).
 
-**Where:** `frontend-react/src/components/RichTextEditorImpl.tsx`; Vue: frappe-ui's `TextEditor`, which has
-tables.
+## 96. Tables in the editor: plain ones, without widths or colours
 
-React's editor has no tables. When an email template with a table is picked, or an email with one is quoted
-in a reply, the table is flattened to paragraphs as it enters the box, and that is what is sent: a cell
-that holds paragraphs keeps them, and cells of plain text run together in one (`A`, `1`, `B`, `2` becomes
-"A1B2"). Emails and comments already written keep their tables where they are shown. Tables in the editor
-need another dependency, which the owner chose not to add.
+**Where:** `frontend-react/src/components/RichTextEditorImpl.tsx`, `TableToolbar.tsx`, `richTextHtml.ts`,
+`emailHtml.ts`; Vue: `CommentBox.vue`, `EmailEditor.vue` (frappe-ui's `InsertTable`, `EditorTableMenu`).
 
-**Us:** *Diverge* (left as it is by the owner, 29 Dec 2026; docs/react/REVIEW_2.md, 3.3).
+A table in a template, a quoted email, a comment or a note keeps its rows and cells in the editor, in what
+is sent and where it is shown, as in Vue, and the comment and email boxes insert and change one. What
+differs:
+
+* **Table inserts three rows by three, the first a heading**; Vue asks for the size first.
+* **The table's commands are a second row of the toolbar** while the cursor is in a table; Vue floats them
+  above it, and opens them on a right click too.
+* **No column widths, cell colours or cell alignment**: a column cannot be dragged wider, and what an email
+  or a text written in Vue sets of these is not kept once it enters React's editor.
+* **In the thread, a table of data has lines** (one from the editor, or one with no attributes of its own).
+  Vue draws an email's tables without any. A table that sets its own look or layout is left as it is.
+
+Until `react/followups-1` the editor had no tables and ran plain-text cells together.
+
+**Us:** *Diverge, small* (the dependency agreed by the owner, 31 Dec 2026; docs/react/REVIEW_2.md, 3.3).
+
+## 97. While the server cannot be reached, a screen says that, not that a token is not valid
+
+**Where:** `frontend-react/src/api/client.ts`, `auth/tokens.ts`; Vue: `frontend/src/auth/jwtRequest.js`.
+
+When a sign-in is due for renewal and the backend cannot be asked (82), Vue signs the user out. React keeps
+them signed in, and the list or form that asked says "The server could not be reached or is busy. You have
+not been signed out: try again in a moment.", the sentence a page load shows then (94), in place of the
+backend's "Given token not valid for any token type". Every other sentence of the backend is shown word for
+word, and a refused renewal still goes to the login page.
+
+**Us:** *Diverge, small* (owner, 31 Dec 2026; `react/followups-1`).
