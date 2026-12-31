@@ -108,6 +108,10 @@ export const PopoverContent = React.forwardRef<
         'z-50 rounded-lg border border-outline-gray-1 bg-surface-white p-3 shadow-lg',
         className,
       )}
+      // An open Dialog's scroll lock, a listener on the document, cancels scrolling in anything
+      // drawn outside the dialog, which a popover opened from it is.
+      onWheel={(event) => event.stopPropagation()}
+      onTouchMove={(event) => event.stopPropagation()}
       {...props}
     />
   </PopoverPrimitive.Portal>
