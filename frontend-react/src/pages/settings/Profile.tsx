@@ -141,7 +141,7 @@ export function ProfileSettingsPage() {
                 </span>
               </div>
               <Button asChild>
-                <Link to="/settings/profile/email">Configure</Link>
+                <Link to="/settings/profile/email" replace>Configure</Link>
               </Button>
             </div>
             <div className="mt-6 flex items-center justify-between gap-4">

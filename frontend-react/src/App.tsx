@@ -29,7 +29,8 @@ export function App() {
             {/* The router's auth guard reads the tokens module directly (`isAuthenticated`),
                 so it needs nothing from React here. */}
             <RouterProvider router={router} />
-            <Toaster position="bottom-right" />
+            {/* Radix turns pointer events off outside an open dialog; a toast stays usable over one. */}
+            <Toaster position="bottom-right" className="pointer-events-auto" />
           </TooltipProvider>
           </SocketProvider>
         </SessionProvider>

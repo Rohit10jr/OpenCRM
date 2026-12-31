@@ -4,6 +4,7 @@ import { errorMessage } from '@/api/client'
 import { keys } from '@/api/queryKeys'
 import { getDoc, updateDoc } from '@/api/resource'
 import { changedFields } from './crmSettings'
+import { useUnsavedEdits } from './unsavedEdits'
 
 /**
  * frappe-ui's `createDocumentResource` as the account and System Settings screens use it: a
@@ -30,6 +31,8 @@ export function useDocForm<T extends Record<string, unknown>>(doctype: string, n
   }, [query.data])
 
   const changes = useMemo(() => changedFields<T>(draft, query.data), [draft, query.data])
+  const isDirty = Object.keys(changes).length > 0
+  useUnsavedEdits(isDirty)
 
   const save = useMutation({
     mutationFn: (fields: Partial<T>) => updateDoc<T>(doctype, name as string, fields),
@@ -43,7 +46,7 @@ export function useDocForm<T extends Record<string, unknown>>(doctype: string, n
     change: (fields: Partial<T>) => setDraft((current) => (current ? { ...current, ...fields } : current)),
     reset: () => setDraft(query.data ? structuredClone(query.data) : null),
     changes,
-    isDirty: Object.keys(changes).length > 0,
+    isDirty,
     save,
   }
 }

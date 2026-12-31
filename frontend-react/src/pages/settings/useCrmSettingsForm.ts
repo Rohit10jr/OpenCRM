@@ -5,6 +5,7 @@ import { keys } from '@/api/queryKeys'
 import { getDoc, updateDoc } from '@/api/resource'
 import { showRefusal } from '@/permissions/showRefusal'
 import { changedFields, type CrmSettingsDoc } from './crmSettings'
+import { useUnsavedEdits } from './unsavedEdits'
 
 const DOCTYPE = 'FCRM Settings'
 
@@ -34,6 +35,8 @@ export function useCrmSettingsForm() {
   }, [query.data])
 
   const changes = useMemo(() => changedFields(draft, query.data), [draft, query.data])
+  const isDirty = Object.keys(changes).length > 0
+  useUnsavedEdits(isDirty)
 
   const save = useMutation({
     mutationFn: (fields: Partial<CrmSettingsDoc>) => updateDoc<CrmSettingsDoc>(DOCTYPE, DOCTYPE, fields),
@@ -53,7 +56,7 @@ export function useCrmSettingsForm() {
     /** Put the copy back to the saved document. */
     reset: () => setDraft(query.data ? structuredClone(query.data) : null),
     changes,
-    isDirty: Object.keys(changes).length > 0,
+    isDirty,
     save,
   }
 }

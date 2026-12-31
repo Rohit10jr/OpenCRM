@@ -116,7 +116,7 @@ export function UsersSettingsPage() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setAdding(true)}>Add Existing User</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void navigate({ to: '/settings/invite' })}>
+            <DropdownMenuItem onSelect={() => void navigate({ to: '/settings/invite', replace: true })}>
               Invite New User
             </DropdownMenuItem>
           </DropdownMenuContent>

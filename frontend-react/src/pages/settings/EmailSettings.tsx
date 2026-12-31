@@ -21,6 +21,7 @@ import {
 import { SettingsPage } from './SettingsLayout'
 import { useDocForm } from './useDocForm'
 import { useSaveShortcut } from './useSaveShortcut'
+import { useUnsavedEdits } from './unsavedEdits'
 
 /**
  * `UserEmailSettings.vue`, Profile's "Emails & Signature": the user's own `email_signature`,
@@ -44,6 +45,7 @@ export function UserEmailSettingsPage() {
   })
   const changes = emailSettingsChanges(doc, form.saved)
   const isDirty = Object.keys(changes).length > 0
+  useUnsavedEdits(isDirty)
   const options = addableAccounts(accounts.data, doc?.user_emails)
 
   function update() {
@@ -67,6 +69,7 @@ export function UserEmailSettingsPage() {
         <div className="flex items-center gap-1">
           <Link
             to="/settings/profile"
+            replace
             className="-ml-1 flex items-center gap-1 text-lg font-semibold text-ink-gray-8 hover:opacity-70"
           >
             <ChevronLeft className="size-5" />

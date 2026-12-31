@@ -41,6 +41,7 @@ import {
   slaRoute,
   snapshotOthers,
 } from '../rules-data.mjs'
+import { openUserMenu } from '../shell-ui.mjs'
 
 export const name = 'settings-rules'
 export const signedIn = true
@@ -471,6 +472,39 @@ export async function run(ctx) {
       await page.waitForSelector('[data-testid="unsaved-changes"]', { visible: true, timeout: 5000 })
       await clickButton('Go Back', '[data-testid="unsaved-changes"]')
       await waitForPath('/settings/profile')
+      if ((await ruleDoc(ruleName)).description !== 'Checked by the browser.') throw new Error('the change was stored')
+    })
+
+    await step('Unsaved Changes: Escape and the overlay do not close Settings over a change; the close button asks, stays, then goes', async () => {
+      const close = '[data-settings-dialog] > button[aria-label="Close"]'
+      await page.goto(`${BASE}/deals/view/list`, { waitUntil: 'domcontentloaded' })
+      await openUserMenu(page)
+      await page.evaluate(() =>
+        [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((i) => i.innerText.trim() === 'Settings').click(),
+      )
+      await waitForPath('/settings/profile')
+      await page.waitForSelector('[data-settings-item="Assignment Rules"]', { visible: true, timeout: 15000 })
+      await page.click('[data-settings-item="Assignment Rules"]')
+      await page.waitForSelector(`${ruleRow(ruleName)} button`, { timeout: 10000 })
+      await page.click(`${ruleRow(ruleName)} button`)
+      await page.waitForSelector('[data-testid="assignment-rule"]', { timeout: 10000 })
+      await page.type('[data-testid="assignment-rule"] textarea[name="description"]', ' Not kept.')
+      await page.keyboard.press('Escape')
+      await page.mouse.click(Math.round(page.viewport().width / 2), 20)
+      await sleep(400)
+      if (!(await page.$('[data-testid="assignment-rule"]'))) throw new Error('Settings closed over an unsaved change')
+      if (await page.$('[data-testid="unsaved-changes"]')) throw new Error('Escape or the overlay asked')
+      await page.click(close)
+      await page.waitForSelector('[data-testid="unsaved-changes"]', { visible: true, timeout: 5000 })
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => !document.querySelector('[data-testid="unsaved-changes"]'), { timeout: 5000 })
+      await waitForPath('/settings/assignment-rules')
+      if (!(await page.$('[data-testid="assignment-rule"]'))) throw new Error('staying left the rule')
+      await page.click(close)
+      await page.waitForSelector('[data-testid="unsaved-changes"]', { visible: true, timeout: 5000 })
+      await clickButton('Go Back', '[data-testid="unsaved-changes"]')
+      await waitForPath('/deals/view/list')
+      await page.waitForFunction(() => !document.querySelector('[data-settings-dialog]'), { timeout: 5000 })
       if ((await ruleDoc(ruleName)).description !== 'Checked by the browser.') throw new Error('the change was stored')
     })
 

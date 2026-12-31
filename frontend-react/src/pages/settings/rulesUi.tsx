@@ -12,6 +12,7 @@ import { Input, Label } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
 import { durationCommit, formatDuration } from '@/record/duration'
 import { cn } from '@/lib/utils'
+import { useUnsavedEdits } from './unsavedEdits'
 
 /**
  * The pieces the assignment rule and SLA policy screens share: a row's "..." menu, the
@@ -169,6 +170,7 @@ export function DurationField({
             commit(editing ?? shown)
             event.currentTarget.blur()
           } else if (event.key === 'Escape') {
+            event.stopPropagation()
             skipBlur.current = true
             setEditing(null)
             setProblem('')
@@ -205,6 +207,7 @@ export function ConditionsReadOnly({ condition, testId }: { condition: string; t
  * (Invite Agent's dialog has already said the changes will be lost).
  */
 export function useLeaveGuard(dirty: boolean, actions: 'go-back' | 'confirm') {
+  useUnsavedEdits(dirty)
   const skip = useRef(false)
   const shouldBlockFn = useCallback(() => !skip.current, [])
   const blocker = useBlocker({ shouldBlockFn, enableBeforeUnload: dirty, disabled: !dirty, withResolver: true })

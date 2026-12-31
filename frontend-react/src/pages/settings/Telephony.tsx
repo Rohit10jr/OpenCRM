@@ -26,6 +26,7 @@ import {
   twilioApps,
   type TelephonyAgent,
 } from './telephonySettings'
+import { useUnsavedEdits } from './unsavedEdits'
 
 const AGENT = 'CRM Telephony Agent'
 const TWILIO = 'CRM Twilio Settings'
@@ -91,6 +92,7 @@ function AgentSettings({ onStep }: { onStep: (step: Step) => void }) {
   }, [agent.data, missing])
   const isNew = missing && !agent.data
   const dirty = isDocDirty(draft, saved)
+  useUnsavedEdits(dirty)
   const change = (fields: Partial<TelephonyAgent>) => setDraft((current) => (current ? { ...current, ...fields } : current))
 
   const save = useMutation({
@@ -265,11 +267,14 @@ function useProviderDoc(doctype: string) {
     if (Object.keys(changes).length) save.mutate(changes)
   }
 
+  const dirty = isDocDirty(draft, saved)
+  useUnsavedEdits(dirty)
+
   return {
     query,
     saved,
     draft,
-    dirty: isDocDirty(draft, saved),
+    dirty,
     change: (fields: Doc) => setDraft((current) => (current ? { ...current, ...fields } : current)),
     reload,
     save,

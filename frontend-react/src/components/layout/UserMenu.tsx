@@ -40,13 +40,16 @@ const ICONS: Record<string, LucideIcon> = {
   'external-link': ExternalLink,
 }
 
+/** Settings gives the focus back to this button when it closes. */
+export const USER_MENU_BUTTON_ID = 'user-menu-button'
+
 /**
  * `components/UserDropdown.vue`: the brand and the user's full name, opening the menu whose
  * rows `FCRM Settings.dropdown_items` lists (Apps, Settings, Login to Frappe Cloud, About,
  * Log out, and any custom link).
  *
- * Settings opens the settings pages on the first one the user's list shows (`/settings`): here
- * they are routes, not Vue's dialog (VUE_DIVERGENCES.md 18).
+ * Settings opens the settings dialog on the first page the user's list shows (`/settings`): here
+ * its pages are routes (VUE_DIVERGENCES.md 18).
  */
 export function UserMenu({ collapsed }: { collapsed: boolean }) {
   const navigate = useNavigate()
@@ -91,6 +94,7 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
+            id={USER_MENU_BUTTON_ID}
             aria-label="User menu"
             className={cn(
               'flex h-12 items-center rounded-lg py-2 duration-300 ease-in-out data-[state=open]:bg-surface-white data-[state=open]:shadow-sm',

@@ -41,6 +41,7 @@ import {
   type TemplateForm,
 } from './emailTemplates'
 import { clearNewTemplate, peekNewTemplate } from './templateStep'
+import { useUnsavedEdits } from './unsavedEdits'
 
 const DOCTYPE = 'Email Template'
 const firstMessage = (error: unknown, fallback: string) => errorMessages(error)[0] || fallback
@@ -505,6 +506,7 @@ function EditTemplate({ template: opened, readOnly, onDone }: { template: EmailT
   const [saving, setSaving] = useState(false)
   const change = (changes: Partial<TemplateForm>) => setForm((current) => ({ ...current, ...changes }))
   const dirty = templateDirty(template, form)
+  useUnsavedEdits(dirty)
 
   async function save() {
     const problem = validateTemplate(form)

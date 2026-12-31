@@ -696,7 +696,7 @@ function AssigneeSearch({
               variant="solid"
               onClick={() => {
                 setInviting(false)
-                onInvite(() => void navigate({ to: '/settings/invite' }))
+                onInvite(() => void navigate({ to: '/settings/invite', replace: true }))
               }}
             >
               Go to Invite Page
