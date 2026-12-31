@@ -39,46 +39,47 @@ export function ForgotPasswordPage() {
     }
   }
 
+  if (sent) return <ResetLinkSent message={message} onBack={() => navigate({ to: '/login' })} />
+
   return (
     <AuthLayout
       title="Reset password"
       heading="Reset your password"
-      subtitle={sent ? '' : 'We will email you a link to choose a new one.'}
+      subtitle="We will email you a link to choose a new one."
       footer={
         <Link className={AUTH_LINK} to="/login">
           Back to sign in
         </Link>
       }
     >
-      {sent ? (
-        <div>
-          <p className="text-base text-ink-gray-7">{message}</p>
-          <Button
-            className={`mt-6 ${AUTH_BUTTON}`}
-            variant="solid"
-            onClick={() => navigate({ to: '/login' })}
-          >
-            Back to sign in
-          </Button>
-        </div>
-      ) : (
-        <form className="flex flex-col gap-4" onSubmit={submit}>
-          <AuthField
-            label="Email"
-            type="email"
-            name="email"
-            autoComplete="username"
-            required
-            autoFocus
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <ErrorMessage message={error} />
-          <Button className={AUTH_BUTTON} variant="solid" type="submit" loading={loading}>
-            Send reset link
-          </Button>
-        </form>
-      )}
+      <form className="flex flex-col gap-4" onSubmit={submit}>
+        <AuthField
+          label="Email"
+          type="email"
+          name="email"
+          autoComplete="username"
+          required
+          autoFocus
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <ErrorMessage message={error} />
+        <Button className={AUTH_BUTTON} variant="solid" type="submit" loading={loading}>
+          Send reset link
+        </Button>
+      </form>
+    </AuthLayout>
+  )
+}
+
+/** The page once the request is answered: the sentence, and one way back (VUE_DIVERGENCES.md 98). */
+export function ResetLinkSent({ message, onBack }: { message: string; onBack: () => void }) {
+  return (
+    <AuthLayout title="Reset password" heading="Reset your password">
+      <p className="text-base text-ink-gray-7">{message}</p>
+      <Button className={`mt-6 ${AUTH_BUTTON}`} variant="solid" onClick={onBack}>
+        Back to sign in
+      </Button>
     </AuthLayout>
   )
 }

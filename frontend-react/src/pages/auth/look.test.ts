@@ -13,7 +13,7 @@ vi.mock('@/auth/session', () => ({ useSession: () => ({}) }))
 
 const { AcceptInvitationPage } = await import('./AcceptInvitation')
 const { AuthPasswordField, AuthPasswordFieldView } = await import('./AuthField')
-const { ForgotPasswordPage } = await import('./ForgotPassword')
+const { ForgotPasswordPage, ResetLinkSent } = await import('./ForgotPassword')
 const { LoginPage } = await import('./Login')
 const { UpdatePasswordPage } = await import('./UpdatePassword')
 
@@ -74,6 +74,22 @@ describe('the sign-in pages', () => {
     const link = html.indexOf('href="/forgot-password"')
     expect(link).toBeGreaterThan(html.indexOf('name="password"'))
     expect(link).toBeLessThan(html.indexOf('type="submit"'))
+  })
+})
+
+describe('forgot password: one "Back to sign in"', () => {
+  const backs = (html: string) => html.match(/<(a|button)[^>]*>Back to sign in</g) ?? []
+
+  it('is a link before the request', () => {
+    expect(backs(draw(ForgotPasswordPage))).toEqual([expect.stringMatching(/^<a /)])
+  })
+
+  it('is a button once the link is sent, with the sentence', () => {
+    const html = renderToStaticMarkup(
+      createElement(ResetLinkSent, { message: 'Please check your inbox.', onBack: () => {} }),
+    )
+    expect(html).toContain('Please check your inbox.')
+    expect(backs(html)).toEqual([expect.stringMatching(/^<button /)])
   })
 })
 

@@ -312,6 +312,10 @@ async function throwawayFlows(ctx) {
       await page.click('form button[type="submit"]')
       await waitForText(page, RESET_SENT)
       await shotAs(page, 'forgot-password-sent', 'invitee')
+      const backs = await page.$$eval('a, button', (els) =>
+        els.filter((el) => el.innerText.trim() === 'Back to sign in').map((el) => el.tagName),
+      )
+      if (backs.join() !== 'BUTTON') throw new Error(`"Back to sign in" is shown as: ${backs.join() || 'nothing'}`)
     })
 
     await step('the emailed reset link sets a new password and signs the user in', async () => {

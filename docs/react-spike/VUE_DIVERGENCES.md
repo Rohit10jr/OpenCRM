@@ -2036,6 +2036,8 @@ connect" (94), which Vue does not have:
 * **Each password field has a button that shows or hides what was typed.**
 * "Forgot your password?" is above the Sign in button, at the right, not under the card; every button
   is dark and as wide as the fields; a dead link's sentence is red.
+* Once the reset link is sent there is one "Back to sign in", the button; Vue shows a link with the same
+  words under it as well.
 
 What the pages do, ask and answer is the same. The logo is OpenCRM's own and is on these pages only; the
 sidebar keeps its mark.
