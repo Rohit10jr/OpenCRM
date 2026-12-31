@@ -674,6 +674,9 @@ the user is told, not what is sent; nothing reads Vue's silence.
 * **Adding an assignee to a lead with no owner** shows Vue's message, and the owner on screen
   is the one the server set (it makes the new assignee the owner, `sales/signals.py`); Vue sets
   it on screen only.
+  A lead or deal that has an owner gets the new assignee as its owner too (`backend/` does the same):
+  React's side panel shows them at once, Vue's goes on showing the earlier owner until a reload, and
+  neither says so in a message.
 * **The @ list** shows names only (Vue's shows avatars) and offers the CRM users the directory
   returns, the disabled ones left out as Vue does.
 * **Make a Call** is offered only while Exotel is enabled, with no choice of calling medium

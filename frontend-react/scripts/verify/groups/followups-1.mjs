@@ -329,4 +329,39 @@ async function serverUnavailable(t) {
     }))
 }
 
-const ITEMS = [signInPageFollows, tables, serverUnavailable]
+// ------------------------------------------------------------------ 4
+
+/** The backend makes the newest assignee the owner (and nobody, once one is removed): the panel shows it without a reload. */
+async function ownerAfterAssigning(t) {
+  const { page, step, shot, other, me } = t
+  const ownerShown = () => page.$eval('[data-field="lead_owner"]', (el) => el.innerText.replace(/\s+/g, ' ').trim())
+  const stored = () => t.asAdmin(async (api) => (await api.request('GET', `/api/v1/leads/${t.lead}/`)).lead_owner)
+  const close = async (route) => {
+    const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/api/v1/leads/${t.lead}/${route}/`), { timeout: 10000 })
+    await page.keyboard.press('Escape')
+    await answered
+  }
+  await step('4 a second assignee becomes the Lead Owner, and the side panel shows them without a reload', async () => {
+    await t.open(`/leads/${t.lead}`)
+    await page.waitForSelector('[data-field="lead_owner"]', { timeout: 20000 })
+    await page.waitForSelector('[data-testid="assign-to"] [title], [data-testid="assign-to"]', { timeout: 10000 })
+    if ((await stored()) !== me) throw new Error(`the owner is ${await stored()} before`)
+    const before = await until('the owner', ownerShown)
+    await page.evaluate(() => (window.zzMark = true))
+    await page.click('[data-testid="assign-to"]')
+    await page.waitForSelector('[data-testid="assign-to-panel"]', { timeout: 10000 })
+    await page.click('[data-testid="assignees"]')
+    const option = `[data-testid="assign-picker"] button[data-user="${other.username}"]`
+    await page.waitForSelector(option, { timeout: 15000 })
+    await page.click(option)
+    await page.waitForSelector(`[data-testid="assign-to-panel"] [data-assignee="${other.username}"]`, { timeout: 5000 })
+    await close('assign')
+    if ((await stored()) !== other.username) throw new Error(`the backend's owner is ${await stored()}`)
+    await until('another owner in the panel', async () => (await ownerShown()) !== before, 5000)
+    console.log(`        Lead Owner: "${before}" -> "${await ownerShown()}"`)
+    if (!(await page.evaluate(() => window.zzMark))) throw new Error('the page was reloaded')
+    await shot(page, 'followups-1-owner-after-assign')
+  })
+}
+
+const ITEMS = [signInPageFollows, tables, serverUnavailable, ownerAfterAssigning]
