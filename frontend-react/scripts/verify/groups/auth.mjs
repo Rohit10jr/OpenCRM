@@ -1,5 +1,5 @@
 /**
- * Signing in, staying signed in, the token refresh, and signing out, per user; and, once per
+ * The sign-in pages' look; signing in, staying signed in, the token refresh, and signing out, per user; and, once per
  * run, the two refusals the login form must show in the backend's own words.
  *
  * Ends signed out. A later group that needs a session signs in again (the harness does it).
@@ -37,6 +37,19 @@ const EXPIRED_TOKEN_REFUSED = [
 
 /** The refusals run once per run, not per user: each wrong attempt counts toward the lockout. */
 let refusalsDone = false
+
+/** The pages' look runs once per run: nobody is signed in, so no role changes it. */
+let looksDone = false
+
+/** The sign-in pages, with the heading in the row beside the logo. */
+const PAGES = [
+  { name: 'login', path: '/login', title: 'SIGN IN', button: 'Sign in' },
+  { name: 'forgot-password', path: '/forgot-password', title: 'RESET PASSWORD', button: 'Send reset link' },
+  { name: 'update-password', path: '/update-password?key=zz-verify-look', title: 'CHOOSE A PASSWORD', button: 'Set password' },
+  // Without a key the page refuses at once and asks the backend nothing (10 invitations an hour).
+  { name: 'accept-invitation', path: '/accept-invitation', title: 'JOINING', button: 'Go to sign in' },
+]
+const PHONE = { width: 390, height: 844, deviceScaleFactor: 2 }
 
 // No route can make a disabled account with a password: `password` is never writable and
 // `enabled` is read-only on `/api/v1/users/` (PORT_MAP, User row). So backend_v2's own shell.
@@ -127,6 +140,114 @@ async function refusals(ctx) {
   }
 }
 
+/** The four pages at a desktop's and a phone's width, and the password's show/hide button. */
+async function looks(ctx) {
+  const { page, BASE, step, shot } = ctx
+
+  for (const { name: screen, path, title, button } of PAGES) {
+    await step(`${path}: the logo, "${title}", tall fields and a full-width button`, async () => {
+      const desktop = page.viewport()
+      try {
+        for (const [suffix, viewport] of [['', desktop], ['-phone', PHONE]]) {
+          await page.setViewport(viewport)
+          await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' })
+          await page.waitForFunction(
+            (label) => [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === label),
+            { timeout: 10000 },
+            button,
+          )
+          const seen = await page.evaluate((label) => {
+            const box = (el) => el.getBoundingClientRect()
+            const row = document.querySelector('[data-testid="auth-header"]')
+            const main = box([...document.querySelectorAll('button')].find((b) => b.innerText.trim() === label))
+            return {
+              mark: Boolean(row?.querySelector('[data-testid="opencrm-logo"] svg')),
+              words: row?.innerText.split('\n').map((w) => w.trim()).filter(Boolean),
+              headings: document.querySelectorAll('h1').length,
+              rowHeight: box(row).height,
+              column: box(row).width,
+              button: { width: main.width, height: main.height },
+              fields: [...document.querySelectorAll('input')].map((el) => ({
+                height: box(el).height,
+                width: box(el).width,
+                named: Boolean(el.getAttribute('aria-label')) && el.placeholder === el.getAttribute('aria-label'),
+              })),
+              overflow: document.documentElement.scrollWidth > innerWidth,
+            }
+          }, button)
+          const wrong = []
+          if (!seen.mark || seen.headings !== 1) wrong.push('the logo or the heading')
+          if (JSON.stringify(seen.words) !== JSON.stringify(['OpenCRM', title])) wrong.push('the row')
+          if (seen.rowHeight > 40) wrong.push('the row wraps')
+          if (seen.button.width !== seen.column || seen.button.height !== 48) wrong.push('the button')
+          if (seen.fields.some((f) => f.height !== 48 || f.width !== seen.column || !f.named)) wrong.push('a field')
+          if (seen.overflow) wrong.push('the page scrolls sideways')
+          if (wrong.length) throw new Error(`${wrong.join(', ')} at ${viewport.width}px: ${JSON.stringify(seen)}`)
+          await shot(page, `auth-look-${screen}${suffix}`)
+        }
+      } finally {
+        await page.setViewport(desktop)
+      }
+    })
+  }
+
+  await step('login: "Forgot your password?" is at the right, between the password and the button', async () => {
+    await page.goto(`${BASE}/login`, { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('input[name="password"]', { timeout: 10000 })
+    const at = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON()
+      return { password: box('input[name="password"]'), link: box('a[href="/forgot-password"]'), button: box('button[type="submit"]') }
+    })
+    if (at.link.top < at.password.bottom || at.link.bottom > at.button.top || Math.abs(at.link.right - at.button.right) > 1) {
+      throw new Error(JSON.stringify(at))
+    }
+    await page.click('a[href="/forgot-password"]')
+    await page.waitForFunction(() => location.pathname === '/forgot-password', { timeout: 10000 })
+  })
+
+  await step('each password field shows and hides its own text, and the button sends nothing', async () => {
+    const sent = []
+    const onRequest = (request) => {
+      if (request.method() === 'POST') sent.push(new URL(request.url()).pathname)
+    }
+    page.on('request', onRequest)
+    try {
+      for (const { path, count } of [{ path: '/login', count: 1 }, { path: '/update-password?key=zz-verify-look', count: 2 }]) {
+        await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' })
+        await page.waitForSelector('input[type="password"]', { timeout: 10000 })
+        // Filled, so that a button that submitted the form would send it.
+        for (const field of await page.$$('input')) await field.type('zz verify typed')
+        const state = () =>
+          page.$$eval('button[aria-pressed]', (els) =>
+            els.map((el) => `${el.parentElement.querySelector('input').type} ${el.getAttribute('aria-label')} ${el.getAttribute('aria-pressed')}`),
+          )
+        const hidden = 'password Show password false'
+        const shown = 'text Hide password true'
+        const expectState = async (when, want) => {
+          const now = await state()
+          if (JSON.stringify(now) !== JSON.stringify(want)) throw new Error(`${path}, ${when}: ${JSON.stringify(now)}`)
+        }
+        await expectState('at first', Array(count).fill(hidden))
+        for (let i = 0; i < count; i++) {
+          const toggle = (await page.$$('button[aria-pressed]'))[i]
+          const others = (mine) => Array.from({ length: count }, (_, n) => (n === i ? mine : hidden))
+          await toggle.click()
+          await expectState(`field ${i + 1} shown`, others(shown))
+          if (count === 1) await shot(page, 'auth-look-login-password-shown')
+          // From the field, Tab reaches the button; Space presses it.
+          await (await page.$$('input[autocomplete$="password"]'))[i].focus()
+          await page.keyboard.press('Tab')
+          await page.keyboard.press('Space')
+          await expectState(`field ${i + 1} hidden from the keyboard`, others(hidden))
+        }
+      }
+      if (sent.length) throw new Error(`sent: ${sent.join(', ')}`)
+    } finally {
+      page.off('request', onRequest)
+    }
+  })
+}
+
 /**
  * The shell is up: the user menu shows the signed-in user's full name, as the users
  * directory gives it.
@@ -158,6 +279,11 @@ export async function run(ctx) {
     await page.waitForSelector('input[name="username"]', { timeout: 10000 })
     await shot(page, 'login')
   })
+
+  if (!looksDone) {
+    looksDone = true
+    await looks(ctx)
+  }
 
   if (!refusalsDone) {
     refusalsDone = true

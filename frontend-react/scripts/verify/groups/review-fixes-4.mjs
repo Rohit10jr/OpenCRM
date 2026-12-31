@@ -247,6 +247,8 @@ async function resumeAtLoad(t) {
         if ((await at(tab)) !== address) throw new Error(`the tab is at ${await at(tab)}`)
         if ((await storedPair(tab))[1] !== before[1]) throw new Error('the refresh token changed or is gone')
         await tab.bringToFront()
+        const row = await tab.$eval('[data-testid="session-unavailable"] [data-testid="auth-header"]', (el) => el.innerText.split('\n').map((w) => w.trim()).filter(Boolean).join(' | '))
+        if (row !== 'OpenCRM | COULD NOT CONNECT') throw new Error(`the header row reads ${row}`)
         await shot(tab, 'review4-1-2-unavailable')
         down = false
         await tab.click('[data-testid="session-unavailable"] button')
