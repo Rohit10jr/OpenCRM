@@ -23,8 +23,9 @@ import { Avatar } from '@/components/ui/primitives'
 import { useSessionUser } from '@/components/layout/useShellData'
 import { USER_MENU_BUTTON_ID } from '@/components/layout/UserMenu'
 import { cn } from '@/lib/utils'
-import { settingsNav, type SettingsIcon } from './settingsNav'
+import { settingsNav, type SettingsIcon, type SettingsScreen } from './settingsNav'
 import { UnsavedEditsContext } from './unsavedEdits'
+import { settingsLink } from './useSettings'
 
 /** `Settings.vue`'s item icons, drawn with this app's set (VUE_DIVERGENCES.md 21). */
 const ICONS: Record<Exclude<SettingsIcon, 'avatar'>, LucideIcon> = {
@@ -55,11 +56,11 @@ const ICONS: Record<Exclude<SettingsIcon, 'avatar'>, LucideIcon> = {
  * would make `position: fixed` inside it (the hierarchy's drag label) relative to the panel.
  */
 export function SettingsDialog({
-  openPath,
+  openScreen,
   onClose,
   children,
 }: {
-  openPath: string
+  openScreen: SettingsScreen
   onClose: () => void
   children: React.ReactNode
 }) {
@@ -131,13 +132,12 @@ export function SettingsDialog({
                 </p>
                 {group.items.map((item) => {
                   const Icon = item.icon === 'avatar' ? null : ICONS[item.icon]
-                  const open = openPath === item.to || openPath.startsWith(`${item.to}/`)
+                  const open = openScreen === item.screen || openScreen.startsWith(`${item.screen}/`)
                   return (
                     <Link
-                      key={item.to}
-                      to={item.to}
-                      // One close, or one Back, leaves Settings however many screens were opened.
-                      replace
+                      key={item.screen}
+                      {...settingsLink(item.screen)}
+                      aria-current={open ? 'page' : undefined}
                       data-settings-item={item.label}
                       className={cn(
                         'flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 text-[13px]',

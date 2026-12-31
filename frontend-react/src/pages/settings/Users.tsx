@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import {
   Briefcase,
   ChevronDown,
@@ -36,6 +35,7 @@ import { AddExistingUserModal } from './AddExistingUserModal'
 import { SettingsEmptyState } from './SettingsEmptyState'
 import { SettingsPage } from './SettingsLayout'
 import { SettingSelect } from './SettingRow'
+import { useOpenSettings } from './useSettings'
 import {
   ROLE_LABEL,
   listedUsers,
@@ -67,7 +67,7 @@ const ROLE_FILTER = [
  * "New" to add an existing account or go to Invite User.
  */
 export function UsersSettingsPage() {
-  const navigate = useNavigate()
+  const openSettings = useOpenSettings()
   const queryClient = useQueryClient()
   const { name: myName, user: me } = useSessionUser()
   const directory = useUsers()
@@ -116,7 +116,7 @@ export function UsersSettingsPage() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setAdding(true)}>Add Existing User</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void navigate({ to: '/settings/invite', replace: true })}>
+            <DropdownMenuItem onSelect={() => openSettings('invite')}>
               Invite New User
             </DropdownMenuItem>
           </DropdownMenuContent>

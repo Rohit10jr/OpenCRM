@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
-import { useNavigate } from '@tanstack/react-router'
 import {
   ChevronDown,
   ChevronRight,
@@ -21,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { useOpenSettings } from '@/pages/settings/useSettings'
 import { AboutDialog } from './AboutDialog'
 import { BrandLogo } from './CRMLogo'
 import { appMenuEntries, isOpenableRoute, userMenuGroups, type MenuEntry } from './shell'
@@ -48,11 +48,11 @@ export const USER_MENU_BUTTON_ID = 'user-menu-button'
  * rows `FCRM Settings.dropdown_items` lists (Apps, Settings, Login to Frappe Cloud, About,
  * Log out, and any custom link).
  *
- * Settings opens the settings dialog on the first page the user's list shows (`/settings`): here
- * its pages are routes (VUE_DIVERGENCES.md 18).
+ * Settings opens the settings dialog over this screen, on the first page the user's list shows
+ * (VUE_DIVERGENCES.md 18).
  */
 export function UserMenu({ collapsed }: { collapsed: boolean }) {
-  const navigate = useNavigate()
+  const openSettings = useOpenSettings()
   const { logout } = useSession()
   const { user } = useSessionUser()
   const settings = useCrmSettings()
@@ -70,7 +70,7 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
   function select(entry: MenuEntry) {
     switch (entry.kind) {
       case 'settings':
-        void navigate({ to: '/settings' })
+        openSettings()
         break
       case 'about':
         setAboutOpen(true)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { settingsNav, settingsRedirect } from './settingsNav'
+import { SETTINGS_SCREENS, settingsNav, settingsScreen } from './settingsNav'
 
 const labels = (role: string) =>
   settingsNav(role).map((group) => `${group.label}: ${group.items.map((item) => item.label).join(', ')}`)
@@ -43,49 +43,61 @@ describe('settingsNav', () => {
       for (const hidden of ['ERPNext', 'WhatsApp', 'Lead Syncing']) {
         expect(items.map((item) => item.label)).not.toContain(hidden)
       }
-      for (const hidden of ['/settings/erpnext', '/settings/whatsapp', '/settings/lead-syncing']) {
-        expect(items.map((item) => item.to)).not.toContain(hidden)
+      for (const hidden of ['erpnext', 'whatsapp', 'lead-syncing']) {
+        expect(items.map((item) => item.screen)).not.toContain(hidden)
       }
     }
   })
 })
 
-describe('settingsRedirect', () => {
-  it('sends /settings to the first page the user sees', () => {
-    expect(settingsRedirect('/settings', 'Sales User')).toBe('/settings/profile')
-    expect(settingsRedirect('/settings/', 'System Manager')).toBe('/settings/profile')
-  })
+describe('settingsScreen', () => {
+  const ROLES = ['System Manager', 'Sales Manager', 'Sales User']
 
-  it('sends a page the user does not see to that first page', () => {
-    expect(settingsRedirect('/settings/users', 'Sales User')).toBe('/settings/profile')
-    expect(settingsRedirect('/settings/general', 'Sales User')).toBe('/settings/profile')
-    expect(settingsRedirect('/settings/defaults', 'Sales Manager')).toBe('/settings/profile')
-  })
-
-  it('leaves a page the user sees where it is', () => {
-    expect(settingsRedirect('/settings/defaults', 'System Manager')).toBeNull()
-    expect(settingsRedirect('/settings/users', 'Sales Manager')).toBeNull()
-    expect(settingsRedirect('/settings/email-templates', 'Sales User')).toBeNull()
-    expect(settingsRedirect('/settings/telephony/', 'Sales User')).toBeNull()
-  })
-
-  it('leaves Profile\'s Emails & Signature page to every user', () => {
-    for (const role of ['Sales User', 'Sales Manager', 'System Manager']) {
-      expect(settingsRedirect('/settings/profile/email', role)).toBeNull()
+  it('opens the first screen the user sees for an empty value', () => {
+    for (const role of ROLES) {
+      expect(settingsScreen('', role)).toBe('profile')
+      expect(settingsScreen('/', role)).toBe('profile')
     }
   })
 
-  it('leaves an address the list never names to the router', () => {
-    expect(settingsRedirect('/settings/erpnext', 'System Manager')).toBeNull()
-    expect(settingsRedirect('/settings/lead-syncing', 'Sales User')).toBeNull()
+  it('opens that first screen instead of one the user does not see', () => {
+    expect(settingsScreen('users', 'Sales User')).toBe('profile')
+    expect(settingsScreen('general', 'Sales User')).toBe('profile')
+    expect(settingsScreen('defaults', 'Sales Manager')).toBe('profile')
   })
 
-  it('leaves the unlisted WhatsApp page to a manager and an administrator, and sends others on', () => {
-    expect(settingsRedirect('/settings/whatsapp', 'System Manager')).toBeNull()
-    expect(settingsRedirect('/settings/whatsapp', 'Sales Manager')).toBeNull()
+  it('opens a screen the user sees', () => {
+    expect(settingsScreen('defaults', 'System Manager')).toBe('defaults')
+    expect(settingsScreen('users', 'Sales Manager')).toBe('users')
+    expect(settingsScreen('email-templates', 'Sales User')).toBe('email-templates')
+    expect(settingsScreen('telephony/', 'Sales User')).toBe('telephony')
+  })
+
+  it('opens for each role exactly its list and the unlisted screens it may open', () => {
+    const opened = (role: string) => SETTINGS_SCREENS.filter((screen) => settingsScreen(screen, role) === screen)
+    expect(opened('System Manager')).toEqual([...SETTINGS_SCREENS])
+    expect(opened('Sales Manager')).toEqual(SETTINGS_SCREENS.filter((screen) => screen !== 'defaults'))
+    expect(opened('Sales User')).toEqual(['profile', 'profile/email', 'preferences', 'email-templates', 'telephony'])
+  })
+
+  it('opens Profile\'s Emails & Signature screen for every user', () => {
+    for (const role of ROLES) expect(settingsScreen('profile/email', role)).toBe('profile/email')
+  })
+
+  it('opens nothing for a value that names no screen', () => {
+    for (const role of ROLES) {
+      for (const value of ['erpnext', 'lead-syncing', 'nonsense', 'profile/nonsense', 'constructor', '__proto__']) {
+        expect(settingsScreen(value, role)).toBeNull()
+      }
+    }
+  })
+
+  it('opens the unlisted WhatsApp screen for a manager and an administrator, and the first screen for others', () => {
+    expect(settingsScreen('whatsapp', 'System Manager')).toBe('whatsapp')
+    expect(settingsScreen('whatsapp', 'Sales Manager')).toBe('whatsapp')
     for (const role of ['Sales User', null, undefined]) {
-      expect(settingsRedirect('/settings/whatsapp', role)).toBe('/settings/profile')
-      expect(settingsRedirect('/settings/whatsapp/', role)).toBe('/settings/profile')
+      expect(settingsScreen('whatsapp', role)).toBe('profile')
+      expect(settingsScreen('whatsapp/', role)).toBe('profile')
     }
   })
 })

@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Badge, Dialog, DialogContent, Tooltip } from '@/components/ui/primitives'
 import { cn } from '@/lib/utils'
+import { useOpenSettings } from '@/pages/settings/useSettings'
 import { HELP_ARTICLES, filterArticles, lockedTooltip, prerequisite, type Step, type StepName } from './steps'
 import { onboardingUi, useOnboardingUi } from './store'
 import { useOnboarding } from './useOnboarding'
@@ -270,6 +271,7 @@ async function firstRecord(user: string, kind: 'Lead' | 'Deal'): Promise<string 
 /** Each step's `onClick` in `AppSidebar.vue`. Every one first minimises the panel. */
 function useStepActions(user: string): Record<StepName, () => void> {
   const navigate = useNavigate()
+  const openSettings = useOpenSettings()
   const toDeal = async (hash: string, fallback: '/tasks/view' | '/notes/view' | '/leads/view') => {
     const deal = await firstRecord(user, 'Deal')
     if (deal) void navigate({ to: '/deals/$dealId', params: { dealId: deal }, hash })
@@ -288,7 +290,7 @@ function useStepActions(user: string): Record<StepName, () => void> {
     },
     invite_your_team: () => {
       minimise()
-      void navigate({ to: '/settings/invite' })
+      openSettings('invite')
     },
     convert_lead_to_deal: () => {
       minimise()

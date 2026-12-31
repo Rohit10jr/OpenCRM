@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
 import { Plus, Search } from 'lucide-react'
 import { useDocList } from '@/api/hooks'
 import { RichTextView } from '@/components/RichText'
@@ -7,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent } from '@/components/ui/primitives'
 import { requestNewTemplate } from '@/pages/settings/templateStep'
+import { useOpenSettings } from '@/pages/settings/useSettings'
 import { canManageEmailTemplates } from '@/permissions/roles'
 import { useRoles } from '@/permissions/useRoles'
 
@@ -21,8 +21,8 @@ export type EmailTemplate = {
 /**
  * `Modals/EmailTemplateSelectorModal.vue`: the enabled templates of this record type, newest
  * change first, searched by name or subject; each card shows its name, subject and body (the
- * HTML body when it uses HTML), and a click applies it. Create opens the email templates
- * settings page on its new-template form, for this record type, as Vue's does; it is offered
+ * HTML body when it uses HTML), and a click applies it. Create opens Settings over
+ * the record, on Templates and its new-template form, for this record type, as Vue's does; it is offered
  * only to those who may create a template (VUE_DIVERGENCES 70).
  */
 export function EmailTemplatePicker({
@@ -37,7 +37,7 @@ export function EmailTemplatePicker({
   onApply: (template: EmailTemplate) => void
 }) {
   const [search, setSearch] = useState('')
-  const navigate = useNavigate()
+  const openSettings = useOpenSettings()
   const mayCreate = canManageEmailTemplates(useRoles())
   const templates = useDocList<EmailTemplate>(
     'Email Template',
@@ -58,7 +58,7 @@ export function EmailTemplatePicker({
   const create = () => {
     onOpenChange(false)
     requestNewTemplate(doctype)
-    void navigate({ to: '/settings/email-templates' })
+    openSettings('email-templates')
   }
 
   return (

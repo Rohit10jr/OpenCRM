@@ -116,12 +116,11 @@ export function sidebarFooter({
 
 /**
  * Whether the getting-started panel (`HelpModal.vue`) is drawn: wide screens only, as in Vue,
- * and not on the settings pages. Vue's Settings is a dialog whose overlay covers the panel;
- * here settings are pages, where the panel would sit over their controls (VUE_DIVERGENCES 18).
+ * and not while Settings is open. The overlay of Vue's Settings covers the panel; here the panel is
+ * above that overlay, where it would sit over the dialog's controls (VUE_DIVERGENCES 18).
  */
-export function showsOnboardingPanel(pathname: string, mobile: boolean): boolean {
-  if (mobile) return false
-  return pathname !== '/settings' && !pathname.startsWith('/settings/')
+export function showsOnboardingPanel(settingsOpen: boolean, mobile: boolean): boolean {
+  return !mobile && !settingsOpen
 }
 
 // ---------------------------------------------------------------- saved views

@@ -22,13 +22,14 @@ import { SettingsPage } from './SettingsLayout'
 import { useDocForm } from './useDocForm'
 import { useSaveShortcut } from './useSaveShortcut'
 import { useUnsavedEdits } from './unsavedEdits'
+import { settingsLink } from './useSettings'
 
 /**
  * `UserEmailSettings.vue`, Profile's "Emails & Signature": the user's own `email_signature`,
  * read and written as the document holds it, in the rich-text editor, and their send-from
  * accounts (`user_emails`) with the Add Email picker of outgoing Email Accounts. Update (and
- * Cmd/Ctrl+S) saves what changed. Here it is its own address under Profile, where Vue
- * switches a step inside the dialog.
+ * Cmd/Ctrl+S) saves what changed. Here it is a screen of its own in the address, where
+ * Vue switches a step inside the dialog.
  *
  * backend_v2 lists Email Accounts to a System Manager or Administrator only and writes
  * `user_emails` for them only (PE-27): anyone else sees their rows without Remove and Add Email.
@@ -69,8 +70,7 @@ export function UserEmailSettingsPage() {
       title={
         <div className="flex items-center gap-1">
           <Link
-            to="/settings/profile"
-            replace
+            {...settingsLink('profile')}
             className="-ml-1 flex items-center gap-1 text-lg font-semibold leading-5 text-ink-gray-8 hover:opacity-70"
           >
             <ChevronLeft className="size-5" />

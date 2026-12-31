@@ -26,33 +26,15 @@ import { NotesPage } from '@/pages/Notes'
 import { OrganizationPage } from '@/pages/Organization'
 import { OrganizationsPage } from '@/pages/Organizations'
 import { TasksPage } from '@/pages/Tasks'
+import { SETTINGS_ADDRESSES, settingsSearch } from '@/pages/settings/settingsParam'
 // The error pages are tiny and one of them is the router's fallback, so they stay eager.
 import { InvalidPage, NotPermittedPage } from '@/pages/ErrorPages'
 // Everything reached after the first screen is a separate chunk — see `lazy.ts`.
 import {
-  LazyAssignmentRules,
-  LazyBrand,
   LazyDashboard,
-  LazyDashboardSettings,
   LazyDataImport,
-  LazyDefaults,
-  LazyEmailAccounts,
-  LazyEmailTemplates,
-  LazyGeneral,
-  LazyHierarchy,
-  LazyHomeActions,
-  LazyInviteUser,
-  // LazyLeadSyncing, with its route below.
   LazyNotifications,
-  LazyPreferences,
-  LazyProfile,
-  LazyUserEmailSettings,
-  LazySettingsLayout,
-  LazySla,
-  LazyTelephony,
-  LazyUsers,
   LazyWelcome,
-  LazyWhatsApp,
 } from '@/lazy'
 
 /**
@@ -145,6 +127,8 @@ const vueBaseRoute = createRoute({
 const authedRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'authed',
+  // Settings opens over any of these screens: `?settings=<screen>` (`settingsParam.ts`).
+  validateSearch: settingsSearch,
   beforeLoad: ({ context, location }) => {
     if (!context.isLoggedIn()) {
       // `redirect` in the search string, matching the Vue guard, so Login can send them
@@ -224,48 +208,17 @@ const organizationRoute = createRoute({
 })
 
 /**
- * Settings is a nested route whose shell is a dialog.
- *
- * `Settings.vue` draws a dialog over the app and tracks the open page in a store. Here
- * `/settings/*` is real navigation inside the same dialog, and `SettingsDialog` owns the section
- * list, which follows the user's role: `/settings` and a page the list does not show open the
- * first page it does (`settingsNav.ts`). An address under `/settings` that is no page at all
- * is the invalid page, as any other.
+ * The addresses Settings had when its screens were routes: each opens the same screen over the
+ * home screen. An address under `/settings` that is no screen is the invalid page, as any other.
  */
-const settingsRoute = createRoute({
-  getParentRoute: () => authedRoute,
-  id: 'settings',
-  component: LazySettingsLayout,
-})
-
-const settingsChildren = (
-  [
-    // Drawn by nothing: the layout sends it on to the first page of the user's list.
-    ['/settings', () => null],
-    ['/settings/profile', LazyProfile],
-    ['/settings/profile/email', LazyUserEmailSettings],
-    ['/settings/preferences', LazyPreferences],
-    ['/settings/general', LazyGeneral],
-    ['/settings/dashboard', LazyDashboardSettings],
-    ['/settings/brand', LazyBrand],
-    ['/settings/defaults', LazyDefaults],
-    ['/settings/home-actions', LazyHomeActions],
-    ['/settings/users', LazyUsers],
-    ['/settings/invite', LazyInviteUser],
-    ['/settings/hierarchy', LazyHierarchy],
-    ['/settings/assignment-rules', LazyAssignmentRules],
-    ['/settings/email-accounts', LazyEmailAccounts],
-    ['/settings/email-templates', LazyEmailTemplates],
-    ['/settings/telephony', LazyTelephony],
-    ['/settings/whatsapp', LazyWhatsApp],
-    // Lead Syncing: the leads pulled in from Facebook lead forms. Off by the owner's decision of
-    // 29 Dec 2026: Vue's menu has it commented out too, and the page asks for an `enabled` column
-    // the backend's lead forms do not have. The page itself is kept (`settings/Lists.tsx`).
-    // ['/settings/lead-syncing', LazyLeadSyncing],
-    ['/settings/sla', LazySla],
-  ] as const
-).map(([path, component]) =>
-  createRoute({ getParentRoute: () => settingsRoute, path, component }),
+const settingsRoutes = SETTINGS_ADDRESSES.map(({ path, screen }) =>
+  createRoute({
+    getParentRoute: () => authedRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to: '/', search: { settings: screen }, replace: true })
+    },
+  }),
 )
 
 const welcomeRoute = createRoute({
@@ -372,7 +325,7 @@ const routeTree = rootRoute.addChildren([
     notPermittedRoute,
     dataImportRoute,
     dataImportDetailRoute,
-    settingsRoute.addChildren(settingsChildren),
+    ...settingsRoutes,
     ...listScreenRoutes,
     ...listAliasRoutes,
     invalidPageRoute,
