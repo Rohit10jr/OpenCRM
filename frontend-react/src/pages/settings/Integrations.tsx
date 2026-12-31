@@ -22,6 +22,7 @@ export function WhatsAppSettingsPage() {
 
   return (
     <SettingsPage
+      className="px-4 md:px-8"
       title="WhatsApp"
       description="Messages against a record, and template sends."
       actions={
@@ -41,7 +42,7 @@ export function WhatsAppSettingsPage() {
         `send_whatsapp_template`, `react_on_whatsapp_message` — and those are on the record
         screen, not here.
       */}
-      <p className="text-base text-ink-gray-6">
+      <p className="text-sm text-ink-gray-6">
         WhatsApp is configured in the <code className="text-ink-gray-8">frappe_whatsapp</code>{' '}
         app, not here. Once it reports as installed and enabled, the WhatsApp tab appears on
         deal and lead records.
@@ -58,8 +59,8 @@ export function WhatsAppSettingsPage() {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center gap-4 py-2.5">
-      <dt className="w-52 shrink-0 text-base text-ink-gray-7">{label}</dt>
-      <dd className="text-base text-ink-gray-8">{value}</dd>
+      <dt className="w-52 shrink-0 text-sm text-ink-gray-7">{label}</dt>
+      <dd className="text-sm text-ink-gray-8">{value}</dd>
     </div>
   )
 }

@@ -92,23 +92,23 @@ export function DoctypeListSettings({
       }
     >
       {rows.isPending ? (
-        <p className="text-base text-ink-gray-4">Loading…</p>
+        <p className="text-sm text-ink-gray-4">Loading…</p>
       ) : rows.isError ? (
-        <p className="text-base text-ink-gray-4">
+        <p className="text-sm text-ink-gray-4">
           Could not read {doctype} from this backend.
         </p>
       ) : (rows.data ?? []).length === 0 ? (
-        <p className="text-base text-ink-gray-4">{emptyText}</p>
+        <p className="text-sm text-ink-gray-4">{emptyText}</p>
       ) : (
         <ul className="divide-y divide-outline-gray-1 border-y border-outline-gray-1">
           {(rows.data ?? []).map((row) => (
             <li key={String(row.name)} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base text-ink-gray-8">
+                <p className="truncate text-sm text-ink-gray-8">
                   {String(row[heading] ?? row.name)}
                 </p>
                 {rest.length ? (
-                  <p className="truncate text-sm text-ink-gray-5">
+                  <p className="truncate text-[13px] text-ink-gray-5">
                     {rest
                       .map((field) => row[field])
                       .filter(Boolean)

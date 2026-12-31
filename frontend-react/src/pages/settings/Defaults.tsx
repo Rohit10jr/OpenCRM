@@ -79,7 +79,7 @@ export function DefaultsSettingsPage() {
       }
     >
       {!doc ? (
-        <p className="px-2 text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
+        <p className="px-2 text-sm text-ink-gray-4">{form.loadError || 'Loading…'}</p>
       ) : (
         <div className="flex flex-col" data-testid="defaults-settings">
           <SettingRow

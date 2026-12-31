@@ -191,11 +191,11 @@ export function ConditionsReadOnly({ condition, testId }: { condition: string; t
   return (
     <div data-testid={testId} className="flex flex-col gap-2 rounded-lg border border-outline-gray-2 p-3">
       {condition ? (
-        <code className="whitespace-pre-wrap break-words text-sm leading-5 text-ink-gray-6">{condition}</code>
+        <code className="whitespace-pre-wrap break-words text-[13px] leading-5 text-ink-gray-6">{condition}</code>
       ) : (
-        <span className="text-sm text-ink-gray-5">No conditions.</span>
+        <span className="text-[13px] text-ink-gray-5">No conditions.</span>
       )}
-      <span className="text-sm text-ink-gray-5">Conditions are edited in the Vue app for now.</span>
+      <span className="text-[13px] text-ink-gray-5">Conditions are edited in the Vue app for now.</span>
     </div>
   )
 }
@@ -231,7 +231,7 @@ export function useLeaveGuard(dirty: boolean, actions: 'go-back' | 'confirm') {
   const dialog = (
     <Dialog open={open} onOpenChange={(next) => !next && stay()}>
       <DialogContent title="Unsaved Changes" data-testid="unsaved-changes" aria-describedby={undefined}>
-        <p className="text-base text-ink-gray-7">Are you sure you want to go back? Unsaved changes will be lost.</p>
+        <p className="text-sm text-ink-gray-7">Are you sure you want to go back? Unsaved changes will be lost.</p>
         <div className={cn('mt-5 flex gap-2', actions === 'confirm' ? 'flex-row-reverse' : 'justify-end')}>
           {actions === 'confirm' ? (
             <>

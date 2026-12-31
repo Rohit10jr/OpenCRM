@@ -106,7 +106,7 @@ function RuleList({ canManage, onOpen }: { canManage: boolean; onOpen: (name: st
           />
         ) : (
           <div className="w-full">
-            <div className="flex items-center p-2 text-sm text-ink-gray-5">
+            <div className="flex items-center p-2 text-[13px] text-ink-gray-5">
               <div className="w-7/12">Assignment Rule</div>
               <div className="w-3/12">Priority</div>
               <div className="w-2/12">Enabled</div>
@@ -182,7 +182,7 @@ function RuleRow({ row, canManage, onOpen }: { row: RuleSummary; canManage: bool
         {canManage ? (
           <select
             aria-label={`Priority: ${row.name}`}
-            className="h-7 w-full max-w-36 truncate rounded border-0 bg-transparent pl-2 pr-5 text-base text-ink-gray-8 hover:bg-surface-gray-3 focus:outline-none"
+            className="h-7 w-full max-w-36 truncate rounded border-0 bg-transparent pl-2 pr-5 text-sm text-ink-gray-8 hover:bg-surface-gray-3 focus:outline-none"
             value={priority}
             onChange={(event) => {
               setPriority(event.target.value)
@@ -196,7 +196,7 @@ function RuleRow({ row, canManage, onOpen }: { row: RuleSummary; canManage: bool
             ))}
           </select>
         ) : (
-          <span data-testid="rule-priority" className="pl-2 text-base text-ink-gray-8">
+          <span data-testid="rule-priority" className="pl-2 text-sm text-ink-gray-8">
             {priorityLabel(row.priority)}
           </span>
         )}
@@ -238,8 +238,8 @@ function RuleRow({ row, canManage, onOpen }: { row: RuleSummary; canManage: bool
 function RuleTitle({ row }: { row: RuleSummary }) {
   return (
     <>
-      <div className="truncate text-base font-medium text-ink-gray-7">{row.name}</div>
-      {row.description ? <div className="mt-0.5 truncate text-base text-ink-gray-5">{row.description}</div> : null}
+      <div className="truncate text-sm font-medium text-ink-gray-7">{row.name}</div>
+      {row.description ? <div className="mt-0.5 truncate text-sm text-ink-gray-5">{row.description}</div> : null}
     </>
   )
 }
@@ -314,7 +314,7 @@ function RuleView({ name, onBack, onRenamed }: { name: string; onBack: () => voi
       <button
         type="button"
         data-testid="rule-back"
-        className="-ml-1 flex min-w-0 items-center gap-1 text-lg font-semibold text-ink-gray-8 hover:opacity-70"
+        className="-ml-1 flex min-w-0 items-center gap-1 text-lg font-semibold leading-5 text-ink-gray-8 hover:opacity-70"
         onClick={() => guard.leave(onBack)}
       >
         <ChevronLeft className="h-5 w-5 shrink-0" />
@@ -326,7 +326,7 @@ function RuleView({ name, onBack, onRenamed }: { name: string; onBack: () => voi
 
   if (rule.isError) {
     return (
-      <SettingsPage title={back}>
+      <SettingsPage title={back} className="px-4 md:px-8">
         <div data-testid="rule-refused">
           <ErrorMessage message={firstMessage(rule.error, 'Could not read the assignment rule')} />
         </div>
@@ -345,12 +345,13 @@ function RuleView({ name, onBack, onRenamed }: { name: string; onBack: () => voi
 
   return (
     <SettingsPage
+      className="px-4 md:px-8"
       title={back}
       actions={
         <div className="flex items-center gap-4" data-testid="rule-actions">
           <label className="flex h-7 items-center gap-2">
             <Switch aria-label="Enabled" checked={!form.disabled} onCheckedChange={(on) => change({ disabled: !on })} />
-            <span className="text-sm text-ink-gray-7">Enabled</span>
+            <span className="text-[13px] text-ink-gray-7">Enabled</span>
           </label>
           <Button variant="solid" disabled={!dirty} loading={saving} onClick={() => void save()}>
             Save
@@ -378,11 +379,11 @@ function RuleView({ name, onBack, onRenamed }: { name: string; onBack: () => voi
 
         <hr className="my-8 border-outline-gray-2" />
         <div className="flex flex-col gap-1">
-          <span className="text-lg font-semibold text-ink-gray-8">Assignment Schedule</span>
-          <span className="text-sm text-ink-gray-6">Choose the days of the week when this rule should be active.</span>
+          <span className="text-[16px] font-semibold text-ink-gray-8">Assignment Schedule</span>
+          <span className="text-[13px] text-ink-gray-6">Choose the days of the week when this rule should be active.</span>
         </div>
         <div className="mt-6" data-testid="assignment-schedule">
-          <div className="rounded-lg border border-outline-gray-2 px-2 text-sm">
+          <div className="rounded-lg border border-outline-gray-2 px-2 text-[13px]">
             <div className="grid grid-cols-[3fr_1fr] items-center p-2 px-4 text-ink-gray-5">
               <div>Days</div>
               <div>Active</div>
@@ -470,7 +471,7 @@ function RuleFields({
           rows={3}
           maxLength={250}
           placeholder="Description"
-          className="w-full rounded border border-outline-gray-2 bg-surface-white p-2 text-base text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-2 focus:ring-ink-gray-4"
+          className="w-full rounded border border-outline-gray-2 bg-surface-white p-2 text-sm text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-2 focus:ring-ink-gray-4"
           value={form.description}
           onChange={(event) => change({ description: event.target.value })}
           onBlur={() => check('description')}
@@ -505,8 +506,8 @@ function ConditionSection({
   return (
     <div>
       <div className="flex flex-col gap-1">
-        <span className="text-lg font-semibold text-ink-gray-8">{title}</span>
-        <span className="text-sm text-ink-gray-6">
+        <span className="text-[16px] font-semibold text-ink-gray-8">{title}</span>
+        <span className="text-[13px] text-ink-gray-6">
           {description}{' '}
           <a className="font-medium underline" href={CONDITIONS_DOCS} target="_blank" rel="noreferrer">
             Learn about conditions
@@ -539,20 +540,20 @@ function AssigneeRules({
   return (
     <div data-testid="assignee-rules">
       <div className="flex flex-col gap-1">
-        <span className="text-lg font-semibold text-ink-gray-8">Assignee Rules</span>
-        <span className="text-sm text-ink-gray-6">Choose how {word} are assigned among salespeople.</span>
+        <span className="text-[16px] font-semibold text-ink-gray-8">Assignee Rules</span>
+        <span className="text-[13px] text-ink-gray-6">Choose how {word} are assigned among salespeople.</span>
       </div>
       <div className="mt-8 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-base font-medium text-ink-gray-8">{form.document_type === 'CRM Lead' ? 'Lead' : 'Deal'} routing</div>
-          <div className="mt-1 text-sm text-ink-gray-6">Choose how {word} are assigned among the selected assignees.</div>
+          <div className="text-sm font-medium text-ink-gray-8">{form.document_type === 'CRM Lead' ? 'Lead' : 'Deal'} routing</div>
+          <div className="mt-1 text-[13px] text-ink-gray-6">Choose how {word} are assigned among the selected assignees.</div>
         </div>
         <Popover open={routingOpen} onOpenChange={setRoutingOpen}>
           <PopoverTrigger asChild>
             <button
               type="button"
               data-testid="routing"
-              className="flex h-7 min-w-40 items-center justify-between gap-2 rounded border border-outline-gray-2 bg-surface-gray-2 px-2 text-base text-ink-gray-8 hover:bg-surface-gray-3"
+              className="flex h-7 min-w-40 items-center justify-between gap-2 rounded border border-outline-gray-2 bg-surface-gray-2 px-2 text-sm text-ink-gray-8 hover:bg-surface-gray-3"
             >
               {ROUTING_OPTIONS.find((option) => option.value === form.rule)?.label ?? form.rule}
               <ChevronDown className="h-4 w-4" />
@@ -563,7 +564,7 @@ function AssigneeRules({
               <button
                 key={option.value}
                 type="button"
-                className="flex w-full items-center justify-between rounded p-2 text-sm text-ink-gray-7 hover:bg-surface-gray-1"
+                className="flex w-full items-center justify-between rounded p-2 text-[13px] text-ink-gray-7 hover:bg-surface-gray-1"
                 onClick={() => {
                   change({ rule: option.value })
                   setRoutingOpen(false)
@@ -578,8 +579,8 @@ function AssigneeRules({
       </div>
       <div className="mt-7 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-base font-medium text-ink-gray-8">Assignees</div>
-          <div className="mt-1 text-sm text-ink-gray-6">Select the assignees for {word}.</div>
+          <div className="text-sm font-medium text-ink-gray-8">Assignees</div>
+          <div className="mt-1 text-[13px] text-ink-gray-6">Select the assignees for {word}.</div>
         </div>
         <AssigneeSearch assigned={form.users} onAdd={(user) => change({ users: [...form.users, user] })} onInvite={onInvite} />
       </div>
@@ -587,7 +588,7 @@ function AssigneeRules({
         {form.users.map((name) => {
           const user = getUser(name)
           return (
-            <div key={name} data-assignee={name} className="flex w-max select-none items-center gap-2 rounded-lg bg-surface-gray-2 p-1 px-2 text-sm">
+            <div key={name} data-assignee={name} className="flex w-max select-none items-center gap-2 rounded-lg bg-surface-gray-2 p-1 px-2 text-[13px]">
               <Avatar size="sm" image={user.user_image} label={user.full_name} />
               <div className="text-ink-gray-7">{user.full_name}</div>
               {lastUser && (user.email === lastUser || name === lastUser) ? (
@@ -660,7 +661,7 @@ function AssigneeSearch({
                 <button
                   type="button"
                   data-user={user.email || user.name}
-                  className="flex w-full items-center gap-2 rounded p-1.5 text-left text-base hover:bg-surface-gray-1"
+                  className="flex w-full items-center gap-2 rounded p-1.5 text-left text-sm hover:bg-surface-gray-1"
                   onClick={() => onAdd(user.email || user.name)}
                 >
                   <Avatar image={user.user_image} label={user.full_name} />
@@ -671,7 +672,7 @@ function AssigneeSearch({
                 </button>
               </li>
             ))}
-            {!choices.length ? <li className="mt-1.5 rounded p-1.5 text-base text-ink-gray-5">No Results Found</li> : null}
+            {!choices.length ? <li className="mt-1.5 rounded p-1.5 text-sm text-ink-gray-5">No Results Found</li> : null}
           </ul>
           <div className="border-t border-outline-gray-1 p-1.5 pb-0.5">
             <Button
@@ -690,7 +691,7 @@ function AssigneeSearch({
       </Popover>
       <Dialog open={inviting} onOpenChange={setInviting}>
         <DialogContent title="Invite Agent" data-testid="invite-agent" aria-describedby={undefined}>
-          <p className="text-base text-ink-gray-7">You will be redirected to invite user page, unsaved changes will be lost.</p>
+          <p className="text-sm text-ink-gray-7">You will be redirected to invite user page, unsaved changes will be lost.</p>
           <div className={cn('mt-5 flex justify-end')}>
             <Button
               variant="solid"

@@ -185,7 +185,7 @@ function TemplateList({
             {rows.length > SEARCH_THRESHOLD ? (
               <div className="mb-4 flex items-center justify-between gap-2 px-2">
                 <div className="relative w-1/2 sm:w-1/3">
-                  <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-ink-gray-6" />
+                  <Search className="pointer-events-none absolute left-2 top-1.5 h-4 w-4 text-ink-gray-6" />
                   <Input
                     aria-label="Search Template"
                     className="pl-8"
@@ -197,7 +197,7 @@ function TemplateList({
                 <SettingSelect label="For" value={doctype} options={FOR_OPTIONS} onChange={setDoctype} />
               </div>
             ) : null}
-            <div className="flex items-center px-4 py-2 text-sm text-ink-gray-5">
+            <div className="flex items-center px-4 py-2 text-[13px] text-ink-gray-5">
               <div className="w-4/6">Template Name</div>
               <div className="w-1/6">For</div>
               <div className="w-1/6">Enabled</div>
@@ -222,10 +222,10 @@ function TemplateList({
                     }}
                   >
                     <div className="flex w-4/6 min-w-0 flex-col pr-5">
-                      <div className="truncate text-base font-medium text-ink-gray-7">{template.name}</div>
-                      <div className="truncate text-sm text-ink-gray-5">{template.subject}</div>
+                      <div className="truncate text-sm font-medium text-ink-gray-7">{template.name}</div>
+                      <div className="truncate text-[13px] text-ink-gray-5">{template.subject}</div>
                     </div>
-                    <div className="w-1/6 text-base text-ink-gray-6">{forLabel(template.reference_doctype)}</div>
+                    <div className="w-1/6 text-sm text-ink-gray-6">{forLabel(template.reference_doctype)}</div>
                     <div
                       className="flex w-1/6 items-center justify-between"
                       onClick={(event) => event.stopPropagation()}
@@ -301,14 +301,16 @@ function TemplateMenu({ name, onDuplicate, onDelete }: { name: string; onDuplica
   )
 }
 
-/** The form's header: Vue's back button with the page's name, the Enabled switch, the save button. */
-function FormHeader({
+/** A template form's page: Vue's back button with the page's name, the Enabled switch, the save button. */
+function TemplateFormPage({
   title,
   readOnly = false,
   enabled,
   onEnabled,
   onBack,
   action,
+  testId,
+  children,
 }: {
   title: string
   readOnly?: boolean
@@ -316,26 +318,36 @@ function FormHeader({
   onEnabled: (enabled: boolean) => void
   onBack: () => void
   action: React.ReactNode
+  testId: string
+  children: React.ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <button
-        type="button"
-        className="-ml-1 flex min-w-0 items-center gap-1 text-lg font-semibold text-ink-gray-8 hover:opacity-70"
-        onClick={onBack}
-        data-testid="template-back"
-      >
-        <ChevronLeft className="h-5 w-5 shrink-0" />
-        <span className="truncate">{title}</span>
-      </button>
-      <div className="flex shrink-0 items-center gap-4">
-        <label className="flex items-center gap-2">
-          <Switch aria-label="Enabled" checked={enabled} disabled={readOnly} onCheckedChange={onEnabled} />
-          <span className="text-sm text-ink-gray-7">Enabled</span>
-        </label>
-        {action}
-      </div>
-    </div>
+    <SettingsPage
+      testId={testId}
+      className="flex flex-col gap-6 px-4 md:px-8"
+      title={
+        <button
+          type="button"
+          className="-ml-1 flex max-w-full items-center gap-1 text-lg font-semibold leading-5 text-ink-gray-8 hover:opacity-70"
+          onClick={onBack}
+          data-testid="template-back"
+        >
+          <ChevronLeft className="h-5 w-5 shrink-0" />
+          <span className="truncate">{title}</span>
+        </button>
+      }
+      actions={
+        <div className="flex h-7 shrink-0 items-center gap-4">
+          <label className="flex items-center gap-2">
+            <Switch aria-label="Enabled" checked={enabled} disabled={readOnly} onCheckedChange={onEnabled} />
+            <span className="text-[13px] text-ink-gray-7">Enabled</span>
+          </label>
+          {action}
+        </div>
+      }
+    >
+      {children}
+    </SettingsPage>
   )
 }
 
@@ -427,7 +439,7 @@ function TemplateFields({
             id={`${id}-html`}
             name="response_html"
             rows={10}
-            className="w-full rounded border border-outline-gray-2 bg-surface-white p-2 font-mono text-sm text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-2 focus:ring-ink-gray-4"
+            className="w-full rounded border border-outline-gray-2 bg-surface-white p-2 font-mono text-[13px] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-2 focus:ring-ink-gray-4"
             placeholder={
               '<p>Dear {{ lead_name }},</p>\n\n<p>This is a reminder for the payment of {{ grand_total }}.</p>\n\n<p>Thanks,</p>\n<p>Frappé</p>'
             }
@@ -438,7 +450,7 @@ function TemplateFields({
         </div>
       ) : (
         <div className="flex flex-col gap-1.5" data-testid="template-rich-content">
-          <div className="text-sm text-ink-gray-5">
+          <div className="text-[13px] text-ink-gray-5">
             Content
             <Required />
           </div>
@@ -478,22 +490,22 @@ function NewTemplate({ initial, duplicate, onDone }: { initial: TemplateForm; du
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6" data-testid="email-template-new">
-      <FormHeader
-        title={duplicate ? 'Duplicate Template' : 'New Template'}
-        enabled={form.enabled}
-        onEnabled={(enabled) => change({ enabled })}
-        onBack={onDone}
-        action={
-          <Button variant="solid" loading={create.isPending} onClick={submit}>
-            {duplicate ? <Copy className="h-4 w-4" /> : null}
-            {duplicate ? 'Duplicate' : 'Save'}
-          </Button>
-        }
-      />
+    <TemplateFormPage
+      testId="email-template-new"
+      title={duplicate ? 'Duplicate Template' : 'New Template'}
+      enabled={form.enabled}
+      onEnabled={(enabled) => change({ enabled })}
+      onBack={onDone}
+      action={
+        <Button variant="solid" loading={create.isPending} onClick={submit}>
+          {duplicate ? <Copy className="h-4 w-4" /> : null}
+          {duplicate ? 'Duplicate' : 'Save'}
+        </Button>
+      }
+    >
       <TemplateFields form={form} subjectPlaceholder="Payment Reminder from Frappé - (#{{ name }})" onChange={change} />
       <ErrorMessage message={error} />
-    </div>
+    </TemplateFormPage>
   )
 }
 
@@ -548,21 +560,21 @@ function EditTemplate({ template: opened, readOnly, onDone }: { template: EmailT
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 p-6" data-testid="email-template-edit">
-      <FormHeader
-        title={form.name}
-        readOnly={readOnly}
-        enabled={form.enabled}
-        onEnabled={(enabled) => change({ enabled })}
-        onBack={onDone}
-        action={
-          readOnly ? null : (
-            <Button variant="solid" disabled={!dirty} loading={saving} onClick={() => void save()}>
-              Save
-            </Button>
-          )
-        }
-      />
+    <TemplateFormPage
+      testId="email-template-edit"
+      title={form.name}
+      readOnly={readOnly}
+      enabled={form.enabled}
+      onEnabled={(enabled) => change({ enabled })}
+      onBack={onDone}
+      action={
+        readOnly ? null : (
+          <Button variant="solid" disabled={!dirty} loading={saving} onClick={() => void save()}>
+            Save
+          </Button>
+        )
+      }
+    >
       <TemplateFields
         form={form}
         readOnly={readOnly}
@@ -570,6 +582,6 @@ function EditTemplate({ template: opened, readOnly, onDone }: { template: EmailT
         onChange={change}
       />
       <ErrorMessage message={error} />
-    </div>
+    </TemplateFormPage>
   )
 }

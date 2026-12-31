@@ -21,13 +21,13 @@ export function SettingRow({
     <div
       data-testid={testId}
       className={cn(
-        'flex items-center justify-between gap-4 border-b border-outline-gray-1 px-2 py-3 last:border-b-0 sm:gap-8',
+        'mx-2 flex items-center justify-between gap-4 border-b border-outline-gray-1 py-3 last:border-b-0 sm:gap-8',
         className,
       )}
     >
       <div className="flex min-w-0 flex-col">
-        <div className="text-base font-medium text-ink-gray-7">{label}</div>
-        {description ? <div className="text-sm text-ink-gray-5">{description}</div> : null}
+        <div className="text-sm font-medium text-ink-gray-7">{label}</div>
+        {description ? <div className="text-[13px] text-ink-gray-5">{description}</div> : null}
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -59,7 +59,7 @@ export function SettingSelect({
       disabled={disabled}
       onChange={(event) => onChange(event.target.value)}
       className={cn(
-        'h-8 rounded border border-outline-gray-2 bg-surface-white px-2 text-base text-ink-gray-8 focus:outline-none focus:ring-2 focus:ring-ink-gray-4 disabled:opacity-50',
+        'h-7 rounded-lg border border-transparent bg-surface-gray-2 px-2 text-sm text-ink-gray-8 hover:bg-surface-gray-3 focus:outline-none focus:ring-2 focus:ring-ink-gray-4 disabled:opacity-50',
         className,
       )}
     >

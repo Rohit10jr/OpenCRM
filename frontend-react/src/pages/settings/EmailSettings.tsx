@@ -65,12 +65,13 @@ export function UserEmailSettingsPage() {
 
   return (
     <SettingsPage
+      className="px-4 md:px-8"
       title={
         <div className="flex items-center gap-1">
           <Link
             to="/settings/profile"
             replace
-            className="-ml-1 flex items-center gap-1 text-lg font-semibold text-ink-gray-8 hover:opacity-70"
+            className="-ml-1 flex items-center gap-1 text-lg font-semibold leading-5 text-ink-gray-8 hover:opacity-70"
           >
             <ChevronLeft className="size-5" />
             Email Settings
@@ -87,13 +88,13 @@ export function UserEmailSettingsPage() {
       }
     >
       {!doc ? (
-        <p className="text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
+        <p className="text-sm text-ink-gray-4">{form.loadError || 'Loading…'}</p>
       ) : (
         <div data-testid="email-settings">
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
-              <span className="text-base font-medium text-ink-gray-8">Signature</span>
-              <span className="text-sm text-ink-gray-6">Manage your email signature</span>
+              <span className="text-sm font-medium text-ink-gray-8">Signature</span>
+              <span className="text-[13px] text-ink-gray-6">Manage your email signature</span>
             </div>
             <div className="rounded border border-outline-gray-2" data-testid="email-signature">
               <RichTextEditor
@@ -107,15 +108,15 @@ export function UserEmailSettingsPage() {
 
           <div className="mt-6 flex flex-col gap-4">
             <div className="flex flex-col gap-1">
-              <span className="text-base font-medium text-ink-gray-8">Emails</span>
-              <span className="text-sm text-ink-gray-6">
+              <span className="text-sm font-medium text-ink-gray-8">Emails</span>
+              <span className="text-[13px] text-ink-gray-6">
                 Switch between outgoing email accounts when sending emails
               </span>
             </div>
             <div>
               {doc.user_emails?.length ? (
                 <div className="mb-2 w-full rounded border border-outline-gray-2" data-testid="user-emails">
-                  <div className="grid grid-cols-[4fr_4fr_2rem] gap-2 border-b border-outline-gray-2 px-4 py-3 text-sm font-medium text-ink-gray-5">
+                  <div className="grid grid-cols-[4fr_4fr_2rem] gap-2 border-b border-outline-gray-2 px-4 py-3 text-[13px] font-medium text-ink-gray-5">
                     <span>Email Account</span>
                     <span>Email</span>
                     <span />
@@ -124,7 +125,7 @@ export function UserEmailSettingsPage() {
                     <div
                       key={row.name ?? row.email_id}
                       data-user-email={row.email_id}
-                      className="group grid grid-cols-[4fr_4fr_2rem] items-center gap-2 border-b border-outline-gray-2 px-4 py-2.5 text-base last:border-b-0"
+                      className="group grid grid-cols-[4fr_4fr_2rem] items-center gap-2 border-b border-outline-gray-2 px-4 py-2.5 text-sm last:border-b-0"
                     >
                       <span className="truncate font-medium text-ink-gray-8">{row.email_account}</span>
                       <span className="truncate text-ink-gray-6">{row.email_id}</span>
@@ -152,7 +153,7 @@ export function UserEmailSettingsPage() {
                   renderOption={(option) => (
                     <div className="flex flex-col gap-1 text-ink-gray-9">
                       <div>{option.label}</div>
-                      <div className="text-sm text-ink-gray-4">{option.email}</div>
+                      <div className="text-[13px] text-ink-gray-4">{option.email}</div>
                     </div>
                   )}
                   trigger={

@@ -180,10 +180,9 @@ export function HierarchySettingsPage() {
 
   return (
     <SettingsPage
-      className="max-w-4xl"
       title={
         <div className="flex items-center gap-2">
-          <h2 className="text-lg font-semibold text-ink-gray-8">Sales Hierarchy</h2>
+          <h2 className="text-lg font-semibold leading-5 text-ink-gray-8">Sales Hierarchy</h2>
           <Tooltip text="View documentation">
             <a
               href="https://docs.frappe.io/crm/settings/sales-hierarchy"
@@ -216,7 +215,7 @@ export function HierarchySettingsPage() {
           <Loader2 className="h-6 w-6 animate-spin text-ink-gray-5" aria-label="Loading" />
         </div>
       ) : settings.isError ? (
-        <p className="px-2 text-base text-ink-gray-4">{errorMessage(settings.error, 'Could not load the settings')}</p>
+        <p className="px-2 text-sm text-ink-gray-4">{errorMessage(settings.error, 'Could not load the settings')}</p>
       ) : !enabled ? (
         <SettingsEmptyState
           name="Sales Hierarchy"
@@ -239,7 +238,7 @@ export function HierarchySettingsPage() {
           <div className="flex items-center gap-2 pb-4 pt-0.5">
             {nodes.length ? (
               <div className="relative w-full sm:w-1/3">
-                <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-ink-gray-6" aria-hidden />
+                <Search className="pointer-events-none absolute left-2 top-1.5 h-4 w-4 text-ink-gray-6" aria-hidden />
                 <Input
                   aria-label="Search users"
                   placeholder="Search users"
@@ -296,7 +295,7 @@ export function HierarchySettingsPage() {
 
       <Dialog open={confirmDisable} onOpenChange={setConfirmDisable}>
         <DialogContent title="Disable Sales Hierarchy" data-testid="hierarchy-disable-dialog">
-          <p className="text-base text-ink-gray-6">
+          <p className="text-sm text-ink-gray-6">
             Lead and deal visibility will no longer be restricted by the reporting tree. Are you sure?
           </p>
           <div className="mt-5 flex justify-end">
@@ -384,7 +383,7 @@ function RemoveDialog({
 }) {
   return (
     <div>
-      <p className="text-base text-ink-gray-5">
+      <p className="text-sm text-ink-gray-5">
         {withReports
           ? `Remove ${target.full_name} from the hierarchy. What should happen to their direct reports?`
           : `Are you sure you want to remove ${target.full_name} from the hierarchy?`}
@@ -513,7 +512,7 @@ function HierarchyRowView({
         data-row={node.user}
         data-row-name={node.name}
         className={cn(
-          'group relative flex min-w-0 flex-1 select-none items-center gap-2 rounded-md px-2 py-1.5 text-base',
+          'group relative flex min-w-0 flex-1 select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm',
           node.name !== lastName && 'border-b border-outline-gray-1',
           canEdit ? 'cursor-grab' : 'cursor-pointer',
           highlighted ? 'bg-surface-gray-1' : 'hover:bg-surface-gray-1',
@@ -630,7 +629,7 @@ function UserMultiSelect({
     <div className="flex flex-col" data-testid="hierarchy-user-select">
       <div className="px-2 pt-1.5">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-ink-gray-5" aria-hidden />
+          <Search className="pointer-events-none absolute left-2 top-1.5 h-4 w-4 text-ink-gray-5" aria-hidden />
           <Input
             aria-label="Search users"
             placeholder="Search users"
@@ -669,14 +668,14 @@ function UserMultiSelect({
               >
                 <Avatar image={user.user_image} label={user.full_name} size="md" />
                 <div className="flex min-w-0 flex-1 flex-col items-start">
-                  <span className="truncate text-sm font-medium text-ink-gray-8">{user.full_name}</span>
+                  <span className="truncate text-[13px] font-medium text-ink-gray-8">{user.full_name}</span>
                   {showMail ? (
                     <div className="flex min-w-0 flex-row items-center gap-2">
-                      <span className="truncate text-sm text-ink-gray-7">{user.email}</span>
-                      <span className="shrink-0 truncate text-sm text-ink-gray-5">{user.role_label}</span>
+                      <span className="truncate text-[13px] text-ink-gray-7">{user.email}</span>
+                      <span className="shrink-0 truncate text-[13px] text-ink-gray-5">{user.role_label}</span>
                     </div>
                   ) : (
-                    <span className="truncate text-sm text-ink-gray-5">{user.role_label}</span>
+                    <span className="truncate text-[13px] text-ink-gray-5">{user.role_label}</span>
                   )}
                 </div>
                 <Check className={cn('ml-auto size-4 shrink-0', isSelected ? 'opacity-100' : 'opacity-0')} />
@@ -685,7 +684,7 @@ function UserMultiSelect({
           })}
         </ul>
       ) : (
-        <div className="my-2 flex min-h-32 items-center justify-center text-sm text-ink-gray-5">No users found</div>
+        <div className="my-2 flex min-h-32 items-center justify-center text-[13px] text-ink-gray-5">No users found</div>
       )}
     </div>
   )

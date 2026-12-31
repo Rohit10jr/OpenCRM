@@ -43,8 +43,8 @@ export function SettingsField({
   return (
     <label className="flex items-start gap-4 border-b border-outline-gray-1 py-3 last:border-0">
       <div className="w-52 shrink-0 pt-1.5">
-        <span className="text-base text-ink-gray-7">{label}</span>
-        {hint ? <p className="mt-0.5 text-sm text-ink-gray-4">{hint}</p> : null}
+        <span className="text-sm text-ink-gray-7">{label}</span>
+        {hint ? <p className="mt-0.5 text-[13px] text-ink-gray-4">{hint}</p> : null}
       </div>
 
       <div className="min-w-0 flex-1">
@@ -64,7 +64,7 @@ export function SettingsField({
             placeholder={placeholder}
             onChange={(event) => setDraft(event.target.value)}
             onBlur={commit}
-            className="w-full resize-y rounded border border-outline-gray-2 bg-surface-white px-2 py-1.5 text-base text-ink-gray-8 focus:outline-none focus:ring-2 focus:ring-ink-gray-4 disabled:opacity-50"
+            className="w-full resize-y rounded border border-outline-gray-2 bg-surface-white px-2 py-1.5 text-sm text-ink-gray-8 focus:outline-none focus:ring-2 focus:ring-ink-gray-4 disabled:opacity-50"
           />
         ) : (
           <Input

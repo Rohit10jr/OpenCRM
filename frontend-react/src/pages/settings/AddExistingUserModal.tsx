@@ -51,7 +51,7 @@ function AddExistingForm({ onDone }: { onDone: () => void }) {
     <div className="flex flex-col">
       <div className="mb-4 flex gap-1 rounded border border-outline-gray-1 p-2 text-ink-gray-5">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-        <p className="text-sm">
+        <p className="text-[13px]">
           Add existing system users to this CRM. Assign them a role to grant access with their current credentials.
         </p>
       </div>
@@ -62,14 +62,14 @@ function AddExistingForm({ onDone }: { onDone: () => void }) {
         ) : null}
       </div>
       <label className="mt-4 flex flex-col gap-1.5">
-        <span className="text-sm text-ink-gray-5">Role</span>
+        <span className="text-[13px] text-ink-gray-5">Role</span>
         <SettingSelect
           label="Role"
           value={role}
           options={roleOptions(isAdmin(me.role))}
           onChange={(value) => setRole(value as CrmRole)}
         />
-        <span className="text-sm text-ink-gray-5" data-testid="role-description">
+        <span className="text-[13px] text-ink-gray-5" data-testid="role-description">
           {ROLE_DESCRIPTION[role]}
         </span>
       </label>
@@ -160,7 +160,7 @@ function TypedEmails({
             ref={input}
             aria-label="Users"
             data-testid="add-existing-input"
-            className="h-7 w-full border-none bg-transparent px-1 text-base text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none"
+            className="h-7 w-full border-none bg-transparent px-1 text-sm text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none"
             placeholder="john@doe.com"
             autoComplete="off"
             value={query}
@@ -189,18 +189,18 @@ function TypedEmails({
                 <div
                   role="option"
                   aria-selected
-                  className="flex cursor-pointer items-center rounded bg-surface-gray-3 px-2 py-1 text-base"
+                  className="flex cursor-pointer items-center rounded bg-surface-gray-3 px-2 py-1 text-sm"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={choose}
                 >
                   <Avatar label={query.trim()} size="md" className="mr-2" />
                   <div className="flex min-w-0 flex-col gap-1 p-1 text-ink-gray-8">
-                    <div className="truncate text-base font-medium">{query.trim()}</div>
-                    <div className="truncate text-sm text-ink-gray-5">{query.trim()}</div>
+                    <div className="truncate text-sm font-medium">{query.trim()}</div>
+                    <div className="truncate text-[13px] text-ink-gray-5">{query.trim()}</div>
                   </div>
                 </div>
               ) : (
-                <div className="flex gap-2 rounded px-2 py-1 text-base text-ink-gray-5">
+                <div className="flex gap-2 rounded px-2 py-1 text-sm text-ink-gray-5">
                   <Search className="h-4 w-4" aria-hidden />
                   No results found
                 </div>
@@ -212,7 +212,7 @@ function TypedEmails({
       <div className="mt-2 pl-2">
         <ErrorMessage message={error} />
       </div>
-      {info ? <div className="mt-2 whitespace-pre-line pl-2 text-sm text-blue-600">{info}</div> : null}
+      {info ? <div className="mt-2 whitespace-pre-line pl-2 text-[13px] text-blue-600">{info}</div> : null}
     </div>
   )
 }

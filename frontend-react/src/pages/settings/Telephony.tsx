@@ -115,7 +115,7 @@ function AgentSettings({ onStep }: { onStep: (step: Step) => void }) {
   return (
     <SettingsPage
       title={
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-ink-gray-8">
+        <h2 className="flex items-center gap-2 text-lg font-semibold leading-5 text-ink-gray-8">
           Telephony Settings
           {dirty ? <Badge label="Not Saved" theme="amber" /> : null}
         </h2>
@@ -186,7 +186,7 @@ function AgentSettings({ onStep }: { onStep: (step: Step) => void }) {
 
           {manager ? (
             <div data-testid="telephony-integrations">
-              <div className="mt-4 px-2 py-3 text-base font-semibold text-ink-gray-8">Integrations</div>
+              <div className="mt-4 px-2 py-3 text-sm font-semibold text-ink-gray-8">Integrations</div>
               <IntegrationRow
                 name="Twilio"
                 enabled={twilioOn}
@@ -213,8 +213,8 @@ function IntegrationRow({ name, enabled, onConfigure }: { name: string; enabled:
   return (
     <div className="flex items-center justify-between gap-4 px-2 py-3" data-integration={name}>
       <div className="flex flex-col gap-1">
-        <span className="text-base font-medium text-ink-gray-8">{name}</span>
-        <span className="text-sm text-ink-gray-6">{`Configure your ${name} telephony integration settings here`}</span>
+        <span className="text-sm font-medium text-ink-gray-8">{name}</span>
+        <span className="text-[13px] text-ink-gray-6">{`Configure your ${name} telephony integration settings here`}</span>
       </div>
       <Button onClick={onConfigure}>{enabled ? 'Update Configuration' : 'Configure'}</Button>
     </div>
@@ -301,11 +301,12 @@ function ProviderPage({
   const enabled = Boolean(doc.draft?.enabled)
   return (
     <SettingsPage
+      className="px-4 md:px-8"
       title={
         <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
-            className="-ml-1 flex items-center gap-1 whitespace-nowrap text-lg font-semibold text-ink-gray-8 hover:opacity-70"
+            className="-ml-1 flex items-center gap-1 whitespace-nowrap text-lg font-semibold leading-5 text-ink-gray-8 hover:opacity-70"
             onClick={onBack}
             data-testid="telephony-back"
           >
@@ -404,8 +405,8 @@ function RecordCalls({ checked, onChange }: { checked: boolean; onChange: (check
   return (
     <div className="flex items-center justify-between gap-4" data-testid="record-calls">
       <div className="flex min-w-0 flex-col">
-        <div className="text-base font-medium text-ink-gray-7">Record Calls</div>
-        <div className="text-sm text-ink-gray-5">Enable call recording for incoming and outgoing calls</div>
+        <div className="text-sm font-medium text-ink-gray-7">Record Calls</div>
+        <div className="text-[13px] text-ink-gray-5">Enable call recording for incoming and outgoing calls</div>
       </div>
       <Switch aria-label="Record Calls" checked={checked} onCheckedChange={onChange} />
     </div>
@@ -452,8 +453,8 @@ function TwilioSettings({ onBack }: { onBack: () => void }) {
           <div className="h-px border-t border-outline-gray-1" />
           <div className="flex items-center justify-between gap-8" data-testid="twilio-app">
             <div className="flex min-w-0 flex-col">
-              <div className="text-base font-medium text-ink-gray-7">Twilio App Name</div>
-              <div className="text-sm text-ink-gray-5">Select a Twilio app for your CRM</div>
+              <div className="text-sm font-medium text-ink-gray-7">Twilio App Name</div>
+              <div className="text-[13px] text-ink-gray-5">Select a Twilio app for your CRM</div>
             </div>
             <AppCombobox
               value={String(draft.app_name ?? '')}
@@ -501,7 +502,7 @@ function AppCombobox({
             <li key={option}>
               <button
                 type="button"
-                className={cn('w-full truncate rounded px-2 py-1.5 text-left text-base hover:bg-surface-gray-2', option === value && 'bg-surface-gray-3')}
+                className={cn('w-full truncate rounded px-2 py-1.5 text-left text-sm hover:bg-surface-gray-2', option === value && 'bg-surface-gray-3')}
                 onClick={() => {
                   onChange(option)
                   setOpen(false)
@@ -511,7 +512,7 @@ function AppCombobox({
               </button>
             </li>
           ))}
-          {shown.length ? null : <li className="px-2 py-1.5 text-base text-ink-gray-5">No results found</li>}
+          {shown.length ? null : <li className="px-2 py-1.5 text-sm text-ink-gray-5">No results found</li>}
         </ul>
         <Button className="w-full" loading={refreshing} onClick={onRefresh}>
           {refreshing ? null : <RefreshCw className="h-4 w-4" />}
