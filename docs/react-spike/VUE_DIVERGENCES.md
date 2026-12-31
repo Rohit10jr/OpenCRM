@@ -693,7 +693,8 @@ the user is told, not what is sent; nothing reads Vue's silence.
 * The New menu has Make a Call since `react/realtime-3` (entry 67); Attach a File and Upload Attachment open the upload
   dialog since `react/activities-3`, and WhatsApp Message (when WhatsApp is enabled) the WhatsApp
   tab since `react/activities-4`.
-* The comment box's emoji picker and its fuller toolbar (headings, tables, links).
+* The comment box's emoji picker and its fuller toolbar (headings, links). Tables since
+  `react/followups-1` (96).
 * No stored draft of an unsent comment: Vue keeps the comment box's text in the browser's
   storage (`useStorage('commentBoxContent-…')`), so it comes back after a reload and stays after
   sign-out. React keeps it only while the record is open: closing the box, or a send the backend
@@ -878,8 +879,8 @@ scripts in `backend_v2/configuration/data/default_rows.json` (`product_details_s
 
 **Where:** `frontend-react/src/record/`; Vue: the files of 48.
 
-* The emoji picker, and the fuller toolbar (headings, links, tables, inserting an image or a
-  video from the toolbar). A picture pasted or dropped into the text is uploaded since
+* The emoji picker, and the fuller toolbar (headings, links, inserting an image or a video from the
+  toolbar). Tables since `react/followups-1` (96). A picture pasted or dropped into the text is uploaded since
   `react/activities-3` (52, 53).
 * An image or text attachment opens in a dialog in both; React decides by the file's extension
   (no `mime` package), so a file named without one opens in a new tab.
@@ -1982,15 +1983,23 @@ there is lost.
 **Us:** *Diverge* (owner, 29 and 31 Dec 2026; `react/review-fixes-4`, `react/followups-1`;
 docs/react/REVIEW_2.md, 1.5).
 
-## 96. A table put into an editor is flattened to paragraphs
+## 96. Tables in the editor: plain ones, without widths or colours
 
-**Where:** `frontend-react/src/components/RichTextEditorImpl.tsx`; Vue: frappe-ui's `TextEditor`, which has
-tables.
+**Where:** `frontend-react/src/components/RichTextEditorImpl.tsx`, `TableToolbar.tsx`, `richTextHtml.ts`,
+`emailHtml.ts`; Vue: `CommentBox.vue`, `EmailEditor.vue` (frappe-ui's `InsertTable`, `EditorTableMenu`).
 
-React's editor has no tables. When an email template with a table is picked, or an email with one is quoted
-in a reply, the table is flattened to paragraphs as it enters the box, and that is what is sent: a cell
-that holds paragraphs keeps them, and cells of plain text run together in one (`A`, `1`, `B`, `2` becomes
-"A1B2"). Emails and comments already written keep their tables where they are shown. Tables in the editor
-need another dependency, which the owner chose not to add.
+A table in a template, a quoted email, a comment or a note keeps its rows and cells in the editor, in what
+is sent and where it is shown, as in Vue, and the comment and email boxes insert and change one. What
+differs:
 
-**Us:** *Diverge* (left as it is by the owner, 29 Dec 2026; docs/react/REVIEW_2.md, 3.3).
+* **Table inserts three rows by three, the first a heading**; Vue asks for the size first.
+* **The table's commands are a second row of the toolbar** while the cursor is in a table; Vue floats them
+  above it, and opens them on a right click too.
+* **No column widths, cell colours or cell alignment**: a column cannot be dragged wider, and what an email
+  or a text written in Vue sets of these is not kept once it enters React's editor.
+* **In the thread, a table of data has lines** (one from the editor, or one with no attributes of its own).
+  Vue draws an email's tables without any. A table that sets its own look or layout is left as it is.
+
+Until `react/followups-1` the editor had no tables and ran plain-text cells together.
+
+**Us:** *Diverge, small* (the dependency agreed by the owner, 31 Dec 2026; docs/react/REVIEW_2.md, 3.3).

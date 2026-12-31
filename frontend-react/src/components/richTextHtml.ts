@@ -40,6 +40,8 @@ export const RICH_TEXT_TAGS: Record<string, readonly string[]> = {
   a: ['href', 'title'],
   img: ['src', 'alt', 'title', 'width', 'height'],
   table: [],
+  colgroup: ['span'],
+  col: ['span'],
   thead: [],
   tbody: [],
   tfoot: [],
@@ -93,6 +95,14 @@ export function isAllowedImage(src: string, origin: string): boolean {
 /** The class of the empty paragraph before a reply's quote, where the thread folds it (`emailHtml.ts`). */
 const REPLY_MARKER = 'reply-to-content'
 
+const SPANS = ['colspan', 'rowspan', 'span']
+
+/** How many columns or rows a cell covers, or null. The editor makes a column for each, so an email's number is bounded. */
+function keptSpan(value: string): string | null {
+  const count = /^\s*\d{1,4}\s*$/.test(value) ? Number(value) : 0
+  return count >= 1 && count <= 1000 ? String(count) : null
+}
+
 /** The value an attribute is drawn with, or null when it is dropped. */
 export function keptAttribute(
   tag: string,
@@ -103,6 +113,7 @@ export function keptAttribute(
   if (replyMarker && tag === 'p' && name === 'class') return value.split(/\s+/).includes(REPLY_MARKER) ? REPLY_MARKER : null
   if (!RICH_TEXT_TAGS[tag]?.includes(name)) return null
   if (tag === 'span') return mention ? (name === 'class' ? 'mention' : value) : null
+  if (SPANS.includes(name)) return keptSpan(value)
   if (name === 'href') return isAllowedLink(value) ? value : null
   if (name === 'src') return isAllowedImage(value, origin) ? value : null
   return value

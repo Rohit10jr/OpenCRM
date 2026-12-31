@@ -141,6 +141,14 @@ export function emailFrameDocument(html: unknown): string {
   return emailDocument(foldQuotedReplies(sanitizeEmailHtml(html)))
 }
 
+/**
+ * A cell of a table of data: one the editor wrote, told by the markup TipTap gives it, or one with no
+ * attributes, as a template's is once sanitised. Any other table in an email is most often its
+ * layout, and drawing lines around that would spoil it.
+ */
+const LAYOUT = '[style], [class], [width], [border], [cellpadding], [cellspacing], [role], [align], [bgcolor]'
+const DATA_CELL = `table:is(:not(${LAYOUT}), :has(> colgroup > col[style])) > :is(thead, tbody, tfoot) > tr > :is(td, th)`
+
 // Vue frames the app's whole stylesheet; this is the part of it an email's text uses, and the
 // fold's rules from `EmailContent.vue`.
 const EMAIL_CSS = `
@@ -157,6 +165,9 @@ body {
 .email-content pre { white-space: pre-wrap; }
 .email-content table { table-layout: auto; border-collapse: collapse; }
 .email-content td { padding: 0; vertical-align: revert; }
+.email-content ${DATA_CELL} { border: 1px solid #e2e2e2; padding: 8px; text-align: left; vertical-align: top; }
+.email-content ${DATA_CELL} > p { margin: 0; }
+.email-content ${DATA_CELL}:is(th) { background: #f3f3f3; }
 .replied-content .collapse {
   margin: 10px 0; cursor: pointer; display: flex; font-size: larger; font-weight: 700;
   height: 12px; line-height: 0.1; background: #ededed; width: 23px; justify-content: center;

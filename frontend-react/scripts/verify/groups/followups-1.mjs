@@ -2,14 +2,18 @@
  * The owner's follow-ups of 31 Dec 2026 (`react/followups-1`), per user: one function per item
  * below, each with steps that failed before the item's change.
  *
- * Every record is named `ZZ verify followups …` (the template `ZZ verify template followups …`),
- * made through the API as Administrator; the group removes them at the start, at the end and on a
- * signal, and the start-of-run sweep (`cleanup.mjs`) knows both names.
+ * Every record is named `ZZ verify followups …` (the template `ZZ verify template followups …`, the
+ * email `ZZ verify Mail followups …`), made through the API as Administrator; the group removes them at the start, at the end and on a
+ * signal, and the start-of-run sweep (`cleanup.mjs`) knows them all.
+ *
+ * The email a step sends is answered inside the browser (`intercept`): none goes out.
  */
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
+import { TEMPLATE_PREFIX, removeTestTemplates } from '../email-telephony-data.mjs'
 import { apiSession } from '../leads-data.mjs'
+import { MAIL_PREFIX } from '../mail-data.mjs'
 import { signOutThroughMenu } from '../shell-ui.mjs'
-import { until } from './review-fixes-3.mjs'
+import { intercept, until } from './review-fixes-3.mjs'
 
 export const name = 'followups-1'
 export const signedIn = true
@@ -21,6 +25,8 @@ const q = (value) => encodeURIComponent(JSON.stringify(value))
 export async function run(ctx) {
   const { page, BASE, step, user, userFor } = ctx
   const tag = `${PREFIX} ${user.key}`
+  const template = `${TEMPLATE_PREFIX} followups ${user.key}`
+  const subject = `${MAIL_PREFIX} followups ${user.key}`
   const forgets = []
 
   const asAdmin = async (work) => {
@@ -32,6 +38,9 @@ export async function run(ctx) {
     }
   }
   const removeOwn = async (session) => {
+    await removeTestTemplates(session, template)
+    const emails = (await session.request('GET', `/api/v1/communications/?filters=${q({ subject: ['like', `${subject}%`] })}&fields=${q(['name'])}&limit_page_length=0`)) ?? []
+    for (const row of emails) await session.request('DELETE', `/api/v1/communications/${encodeURIComponent(row.name)}/`)
     const rows = (await session.request('GET', `/api/v1/leads/?filters=${q({ first_name: ['like', `${tag}%`] })}&fields=${q(['name'])}&limit_page_length=0`)) ?? []
     if (!rows.length) return
     const result = await session.request('POST', '/api/v1/leads/bulk-delete/', { items: rows.map((row) => row.name), delete_linked: true })
@@ -42,17 +51,20 @@ export async function run(ctx) {
     ...ctx,
     ctx,
     tag,
+    template,
+    subject,
     asAdmin,
     me: user.key === 'administrator' ? 'Administrator' : user.username,
     other: userFor(user.key === 'sales-manager' ? 'sales-user' : 'sales-manager'),
     open: (to) => page.goto(`${BASE}${to}`, { waitUntil: 'domcontentloaded' }),
   }
 
-  await step('set up: a lead (API)', () =>
+  await step('set up: a lead and an email template with a table (API)', () =>
     asAdmin(async (api) => {
       await removeOwn(api)
       forgets.push(addCleanup('the followups-1 test records', () => asAdmin(removeOwn)))
       t.lead = (await api.request('POST', '/api/v1/leads/', { first_name: `${tag} lead`, status: 'New', lead_owner: t.me, email: `zz-followups-${user.key}@example.com` })).name
+      await api.request('POST', '/api/v1/email-templates/', { name: template, subject, response: TABLE, enabled: 1, reference_doctype: 'CRM Lead' })
     }))
   try {
     if (t.lead) for (const item of ITEMS) await item(t)
@@ -142,4 +154,132 @@ async function signInPageFollows(t) {
     }))
 }
 
-const ITEMS = [signInPageFollows]
+// ------------------------------------------------------------------ 2
+
+/** Two rows of plain text; what tries to run or to style the page around it must not come through. */
+const TABLE =
+  '<p>Before</p><table class="fixed inset-0" onclick="window.zzTable=1"><thead><tr><th>Item</th><th>Price</th></tr></thead>' +
+  '<tbody><tr><td>A</td><td onmouseover="window.zzTable=1">1</td></tr><tr><td>B<script>window.zzTable=1</script></td><td colspan="99999999">2</td></tr></tbody></table><p>After</p>'
+const CELLS = '[["Item","Price"],["A","1"],["B","2"]]'
+
+/** The first table under `root` as its cells' texts, one list per row. */
+const cellsOf = (root) => JSON.stringify([...(root?.querySelector('table')?.rows ?? [])].map((row) => [...row.cells].map((cell) => cell.innerText.trim())))
+const readCells = `(${cellsOf})`
+
+/** A table keeps its rows and cells in the composer, in what is sent, in the thread, in a quote and in a comment. */
+async function tables(t) {
+  const { page, step, shot } = t
+  const box = '[data-testid="email-box"] .ProseMirror'
+  const inEditor = (selector) => page.evaluate(`${readCells}(document.querySelector(${JSON.stringify(selector)}))`)
+  const buttonNamed = (text) => page.evaluate((label) => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === label).click(), text)
+  const styled = (selector) =>
+    page.$eval(selector, (cell) => {
+      const style = getComputedStyle(cell)
+      return parseFloat(style.borderTopWidth) > 0 && parseFloat(style.paddingLeft) >= 4
+    })
+  const openLead = async () => {
+    await t.open(`/leads/${t.lead}`)
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Reply'), { timeout: 20000 })
+  }
+  let sent = null
+
+  await step('2 a template with a two-row table, picked in the composer, shows its rows with separate cells, and is sent so', async () => {
+    await openLead()
+    await page.click('[data-tab="emails"]')
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'New Email'), { timeout: 10000 })
+    await buttonNamed('New Email')
+    await page.waitForSelector(box, { visible: true, timeout: 10000 })
+    await page.click('[data-testid="email-box"] button[aria-label="Insert Email Template"]')
+    await page.waitForSelector('[data-testid="email-template-picker"] input', { visible: true, timeout: 10000 })
+    await page.type('[data-testid="email-template-picker"] input', t.template)
+    const card = await page.waitForFunction((text) => [...document.querySelectorAll('[data-testid="email-template-card"]')].find((c) => c.innerText.includes(text)), { timeout: 10000 }, t.template)
+    await card.click()
+    await page.waitForFunction((selector) => document.querySelector(selector)?.innerText.includes('After'), { timeout: 10000 }, box)
+    const cells = await inEditor(box)
+    if (cells !== CELLS) throw new Error(`the editor holds ${cells}: ${JSON.stringify(await page.$eval(box, (el) => el.innerText))}`)
+    if (!(await styled(`${box} td`))) throw new Error('the cells have no border or padding')
+    await sleep(500)
+    await shot(page, 'followups-1-table-composer')
+    // A change makes the editor's own HTML what is sent; untouched, the template's goes out.
+    await page.focus(box)
+    await page.keyboard.down('Control')
+    await page.keyboard.press('End')
+    await page.keyboard.up('Control')
+    await page.keyboard.type(' and more')
+    const sends = await intercept(page, '*/send-email/*', () => ({ status: 200, body: { message: { name: 'zz-followups' } } }))
+    try {
+      await page.click('[data-testid="email-send"]')
+      sent = JSON.parse((await until('the send', () => sends.seen.find((request) => request.method === 'POST'))).postData).content
+    } finally {
+      await sends.stop()
+    }
+    const out = await page.evaluate(`${readCells}(new DOMParser().parseFromString(${JSON.stringify(sent)}, 'text/html').body)`)
+    if (out !== CELLS || !sent.includes('After and more')) throw new Error(`the sent HTML holds ${out}: ${sent}`)
+    if (/script|onclick|onmouseover|99999999|fixed/.test(sent)) throw new Error(`sent ${sent}`)
+    if (await page.evaluate(() => window.zzTable)) throw new Error('a handler or a script in the template ran')
+  })
+  if (!sent) return
+
+  await step('2 the email so sent shows the table in the thread, and a reply quotes it whole', async () => {
+    await t.asAdmin((api) =>
+      api.request('POST', '/api/v1/communications/', {
+        communication_type: 'Communication',
+        communication_medium: 'Email',
+        sent_or_received: 'Received',
+        reference_doctype: 'CRM Lead',
+        reference_name: t.lead,
+        subject: t.subject,
+        // Below it a table with no attributes, and one that lays a newsletter out, which gets no lines.
+        content: `${sent}<table><tbody><tr><td><i id="zz-plain">plain</i></td></tr></tbody></table><table cellpadding="0"><tbody><tr><td><i id="zz-layout">laid out</i></td></tr></tbody></table>`,
+        sender: 'zz-followups-sender@example.com',
+        sender_full_name: `${t.tag} Sender`,
+        recipients: 'zz-followups-to@example.com',
+      }),
+    )
+    await openLead()
+    await page.click('[data-tab="emails"]')
+    await page.waitForSelector('[data-testid="email-entry"] iframe', { timeout: 15000 })
+    const framed = async () => page.evaluate(`${readCells}(document.querySelector('[data-testid="email-entry"] iframe').contentDocument)`)
+    await until('the table in the thread', async () => (await framed()) === CELLS, 10000).catch(async () => { throw new Error(`the thread shows ${await framed()}`) })
+    const lines = await page.$eval('[data-testid="email-entry"] iframe', (frame) =>
+      ['td', '#zz-plain', '#zz-layout'].map((selector) => {
+        const style = frame.contentWindow.getComputedStyle(frame.contentDocument.querySelector(selector).closest('td'))
+        return `${style.borderTopWidth} ${style.paddingLeft}`
+      }))
+    if (lines.join() !== '1px 8px,1px 8px,0px 0px') throw new Error(`the thread's cells have border and padding ${lines.join(', ')}`)
+    await page.click('[data-testid="email-entry"] button[aria-label="Reply"]')
+    await page.waitForSelector(`${box} blockquote`, { visible: true, timeout: 10000 })
+    const quoted = await inEditor(`${box} blockquote`)
+    if (quoted !== CELLS) throw new Error(`the quote holds ${quoted}`)
+    await sleep(500)
+    await shot(page, 'followups-1-table-thread-reply')
+  })
+
+  await step('2 a table inserted in a comment takes its commands: a row more, a column less, no table', async () => {
+    await openLead()
+    await buttonNamed('Comment')
+    const editor = '[data-testid="comment-box"] .ProseMirror'
+    await page.waitForSelector(editor, { visible: true, timeout: 10000 })
+    const press = (label) => page.click(`[data-testid="comment-box"] button[aria-label="${label}"]`)
+    const size = () => page.$$eval(`${editor} tr`, (rows) => rows.map((row) => row.cells.length).join())
+    await page.click(editor)
+    if (await page.$('[data-testid="table-toolbar"]')) throw new Error('the table commands show outside a table')
+    await press('Table')
+    await page.waitForSelector('[data-testid="comment-box"] [data-testid="table-toolbar"]', { timeout: 5000 })
+    if ((await size()) !== '3,3,3') throw new Error(`the table is ${await size()}`)
+    await page.keyboard.type('Plan')
+    await press('Insert row below')
+    await press('Delete column')
+    if ((await size()) !== '2,2,2,2') throw new Error(`the table is ${await size()}`)
+    await press('Insert column left')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('x')
+    await sleep(300)
+    await shot(page, 'followups-1-table-comment')
+    await press('Delete table')
+    await page.waitForFunction(() => !document.querySelector('[data-testid="table-toolbar"]'), { timeout: 5000 })
+    if (await page.$(`${editor} table`)) throw new Error('the table is still there')
+  })
+}
+
+const ITEMS = [signInPageFollows, tables]

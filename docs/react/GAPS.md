@@ -278,7 +278,7 @@ These are not repeated above. Sizes are this milestone's estimates.
 | 34 | A task's description column as rendered rich text | S | |
 | 41, 43, 45 | The view crumb in a record's breadcrumb (a record opened from a saved view) | S | |
 | 41, 43 | The unsaved-changes warning on a lead or deal; scrolling the timeline to its newest entry | S | |
-| 41, 49 | The editors' emoji picker and fuller toolbar (headings, links, tables, video) | M | The emoji list needs a package or data of its own (rule 25) |
+| 41, 49 | The editors' emoji picker and fuller toolbar (headings, links, video) | M | The emoji list needs a package or data of its own (rule 25) |
 | 41 | The comment box's draft kept in the browser across a reload | S | The owner's: keeping user-written text in the browser past sign-out |
 | 45 | An upload's percentage (the camera turns into a spinner instead) | S | |
 | 49 | An attachment without an extension opens in a new tab, not the dialog | S | |

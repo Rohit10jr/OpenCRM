@@ -322,6 +322,7 @@ export const EmailComposer = forwardRef<
           focusKey={focusKey}
           contentClassName="max-h-[35vh] overflow-y-auto [&_blockquote]:border-l-2 [&_blockquote]:border-outline-gray-2 [&_blockquote]:pl-3 [&_p.reply-to-content]:hidden"
           keepImages
+          tableControls
           // `uploadFile(file, doctype, docname)`: private, on the record. An upload needs write on
           // the record, so without it a pasted or dropped picture is not taken.
           uploadImage={editable ? (file) => store(file).then((stored) => stored.file_url) : undefined}

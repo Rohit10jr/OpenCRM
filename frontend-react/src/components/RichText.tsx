@@ -48,6 +48,8 @@ export function RichTextEditor(props: {
   uploadImage?: (file: File) => Promise<string>
   /** Keep pictures already in the text even when no upload is given (`uploadImage` may come and go). */
   keepImages?: boolean
+  /** Offer to insert a table, and its commands while the cursor is in one (`EditorTableMenu.vue`). */
+  tableControls?: boolean
 }) {
   return (
     <Suspense
@@ -73,7 +75,7 @@ export function RichTextView({ html, className }: { html: unknown; className?: s
 
   return (
     <div
-      className={cn('prose prose-sm max-w-none text-ink-gray-8', className)}
+      className={cn('prose prose-sm rich-text max-w-none text-ink-gray-8', className)}
       dangerouslySetInnerHTML={{ __html: sanitizeRichText(source) }}
     />
   )

@@ -12,7 +12,7 @@ const context = { mention: false, origin: ORIGIN }
 
 describe('the allow-list', () => {
   it('keeps what the editors make', () => {
-    for (const tag of ['p', 'br', 'h2', 'strong', 'em', 's', 'u', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'img', 'hr', 'table', 'td', 'span'])
+    for (const tag of ['p', 'br', 'h2', 'strong', 'em', 's', 'u', 'code', 'pre', 'blockquote', 'ul', 'ol', 'li', 'a', 'img', 'hr', 'table', 'colgroup', 'col', 'thead', 'tbody', 'tr', 'th', 'td', 'span'])
       expect(RICH_TEXT_CONFIG.ALLOWED_TAGS).toContain(tag)
   })
 
@@ -23,7 +23,7 @@ describe('the allow-list', () => {
 
   it('allows exactly these attributes', () => {
     expect([...RICH_TEXT_CONFIG.ALLOWED_ATTR].sort()).toEqual(
-      ['alt', 'class', 'colspan', 'data-id', 'data-label', 'data-type', 'height', 'href', 'rowspan', 'src', 'start', 'title', 'width'],
+      ['alt', 'class', 'colspan', 'data-id', 'data-label', 'data-type', 'height', 'href', 'rowspan', 'span', 'src', 'start', 'title', 'width'],
     )
     expect(RICH_TEXT_CONFIG).toMatchObject({ ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false })
   })
@@ -75,6 +75,17 @@ describe('keptAttribute', () => {
     expect(keptAttribute('table', 'width', '5000', context)).toBeNull()
     expect(keptAttribute('p', 'class', 'fixed inset-0', context)).toBeNull()
     expect(keptAttribute('p', 'title', 'x', context)).toBeNull()
+  })
+
+  it('keeps how far a cell reaches only as a count the editor can lay out', () => {
+    for (const [tag, name] of [['td', 'colspan'], ['th', 'rowspan'], ['col', 'span'], ['colgroup', 'span']]) {
+      expect(keptAttribute(tag, name, ' 3 ', context)).toBe('3')
+      expect(keptAttribute(tag, name, '1000', context)).toBe('1000')
+      for (const value of ['0', '-1', '1001', '99999999', '1e3', 'two', '']) expect(keptAttribute(tag, name, value, context), value).toBeNull()
+    }
+    expect(keptAttribute('tr', 'colspan', '2', context)).toBeNull()
+    for (const name of ['style', 'class', 'id', 'onclick', 'background', 'width'])
+      for (const tag of ['table', 'colgroup', 'col', 'thead', 'tbody', 'tr', 'th', 'td']) expect(keptAttribute(tag, name, 'x', context)).toBeNull()
   })
 
   it('drops an address that may not be used', () => {
