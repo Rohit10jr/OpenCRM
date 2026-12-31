@@ -829,11 +829,12 @@ the owner).
   for changing that.
 - **Done:** by the owner's decision of 31 Dec 2026, Settings is a dialog with Vue's density. It is
   two milestones: this one draws the existing `/settings/...` routes in a dialog, every address, role
-  rule and screen as it was; the next moves the open screen into the address of the page the user
-  was on, so that page stays behind the dialog. The browser script runs in full only after the
+  rule and screen as it was; the next (`react/settings-look-2`) opens the dialog over the page the
+  user is on and keeps the open screen in that page's address, as `?settings=<screen>`. The old
+  addresses redirect there, over the home page. The browser script runs in full only after the
   second (the owner, the same day); this one runs the settings groups, `shell` and
   `permissions-settings`. Text sizes are set in the settings screens and the dialog, not in
   `tailwind.config.js`: the app-wide type scale is a separate decision. A popover's list opened
   from any dialog now scrolls with the wheel (`PopoverContent`).
 - **Why:** the owner finds Vue's Settings cleaner.
-- **Status:** First milestone done; the second is to be built.
+- **Status:** Done in `react/settings-look-1` and `react/settings-look-2`.

@@ -191,7 +191,7 @@ until the owner decides whether it is built.
 **Update (`react/review-fixes-4`):** the owner decided on 29 Dec 2026. Lead Syncing's page is kept but its
 route is commented out, so `/settings/lead-syncing` is the invalid page for everyone: Vue's menu has it
 commented out too, and the page asks for a column the backend's lead forms do not have (`enabled`). No
-page a user can open uses the shared form now. `/settings/whatsapp`, in no one's menu, opens for a Sales
+page a user can open uses the shared form now. WhatsApp's (`settings=whatsapp`), in no one's menu, opens for a Sales
 Manager and an administrator, the roles Vue's commented-out item names; anyone else goes to the first page
 of their list (entry 18).
 
@@ -310,24 +310,28 @@ does; nothing on the sign-in pages reads them.
 **Us:** *Diverge, deliberately* (`docs/react/PLAN.md` §5: one responsive layout instead of a
 separate mobile one).
 
-## 18. Settings is a dialog, as in Vue, whose screens have addresses
+## 18. Settings is a dialog over the current screen, as in Vue, and the address keeps it open
 
 **Where:** `frontend-react/src/pages/settings/SettingsDialog.tsx`, `SettingsLayout.tsx`,
-`settingsNav.ts`, `unsavedEdits.ts`, `src/components/layout/visitedScreens.ts`, `src/router.tsx`
-(`settingsRoute`), `src/components/layout/UserMenu.tsx`; Vue: `UserDropdown.vue` (`showSettings`),
-`components/Settings/Settings.vue`.
+`settingsNav.ts`, `settingsParam.ts`, `settingsScreens.ts`, `useSettings.ts`, `unsavedEdits.ts`,
+`src/components/layout/AppLayout.tsx`, `src/router.tsx` (`settingsRoutes`); Vue: `UserDropdown.vue`
+(`showSettings`), `composables/settings.js`, `components/Settings/Settings.vue`.
 
-The user menu's Settings opens Vue's dialog on the first screen of the user's list (Profile), at
-Vue's size and density: 1024 px wide, the list in a grey column with 28 px rows, the screen beside
-it. The list is Vue's: its groups, labels, order and conditions (`isManager()`, `isAdmin()`), so a
-Sales User sees Profile, Preferences, Templates and Telephony, a Sales Manager everything but
-Defaults, a System Manager everything. What still differs:
+Settings opens as Vue's does: a dialog over the screen the user is on, which stays drawn, dimmed,
+behind it. The user menu opens it on the first screen of the user's list (Profile), the
+getting-started step on Invite User, the email template picker's Create on Templates. It has Vue's
+size and density: 1024 px wide, the list in a grey column with 28 px rows, the screen beside it. The
+list is Vue's: its groups, labels, order and conditions (`isManager()`, `isAdmin()`), so a Sales User
+sees Profile, Preferences, Templates and Telephony, a Sales Manager everything but Defaults, a System
+Manager everything. What still differs:
 
-* **Each screen has its own address** (`/settings/...`), so it can be linked and reloaded. Vue's
-  dialog has none, and a reload closes it.
-* **What is behind the dialog is the sidebar and an empty page**, not the screen Settings was
-  opened from. Closing goes back to that screen, which is drawn again; after a typed address or a
-  reload there is none to go back to, and closing lands on the home screen.
+* **The open screen is in the address**, as the `settings` parameter of the screen behind
+  (`/leads/view/list?settings=users`; Emails & Signature is `settings=profile/email`, written
+  `profile%2Femail`), so it can be linked and survives a reload. Vue's dialog is not in the address,
+  and a reload closes it. Closing takes the parameter out and leaves the rest of the address (filters,
+  view, the record's tab) as it was. Going to another screen closes Settings.
+* **The addresses `/settings/...` still open**: each goes to the home screen with that screen of
+  Settings over it, after signing in if need be. Vue has no such addresses.
 * **The browser's Back closes Settings**, in one step however many of its screens were opened. In
   Vue it leaves the page under the dialog.
 * **There is a close button** at the top right. Vue's dialog closes by Escape or a click outside
@@ -337,21 +341,26 @@ Defaults, a System Manager everything. What still differs:
   policy, and Escape or a click outside drops the edits of the other forms. The rule and the policy
   ask first (entry 64).
 * **On a phone the dialog fills the screen**, with the list as a row above the content.
-* **A typed address of a page the user's list does not show goes to the first page of their
-  list**, before anything of that page is drawn. `/settings` does the same. An address under
-  `/settings` that is no page at all (`/settings/erpnext`) is the invalid page, as any other.
+* **An address naming a screen the user's list does not show opens the first screen of their
+  list**, before anything of the one named is loaded or drawn. An empty `settings` does the same. A
+  value that names no screen (`?settings=erpnext`), and an address under `/settings` that is none
+  (`/settings/erpnext`), draw the invalid page, as any other.
 * **Brand and Home Actions stay on their page after Update**; Vue closes the dialog.
 * **The pages Vue's list hides by the owner's decision of 16 Oct 2026** (WhatsApp, Lead
   Syncing) stay unlisted. WhatsApp's old React page opens by its address for a Sales Manager and
   an administrator only; Lead Syncing's does not open (entry 11). ERPNext has no page (PE-83).
 * **The icons are this app's set** (entry 21).
 * **The getting-started panel is not drawn while Settings is open**, where Vue's dialog overlay
-  covers it; it comes back as it was, open or minimised, on leaving Settings
+  covers it; it comes back as it was, open or minimised, on closing Settings
   (`showsOnboardingPanel` in `src/components/layout/shell.ts`).
 
+As in Vue, a call popup that is open or arrives while Settings is open is under the overlay: it is
+seen dimmed and used after closing Settings. Toasts are above it and can be clicked.
+
 **Us:** *Diverge, deliberately*. Pages until `react/settings-look-1`, which made them a dialog on
-the owner's decision of 31 Dec 2026; the next milestone puts the screen Settings was opened from
-behind it. The sections by role, once a gap, are closed in `react/settings-1`.
+the owner's decision of 31 Dec 2026; over the current screen, with the address keeping it open, since
+`react/settings-look-2` (the owner, the same day). The sections by role, once a gap, are closed in
+`react/settings-1`.
 
 ## 19. ~~Notifications opens the Notifications page on a wide screen too~~ — CLOSED in `react/pages-2`
 
@@ -1276,8 +1285,8 @@ tick and Cmd/Ctrl+S, "Not Saved" and Update or Save while something changed, the
 (outgoing accounts the user has no row for), the reload after a language or time-zone change, the
 option lists from the doctype meta, and the toasts are Vue's. What a user notices:
 
-* **Emails & Signature has its own address**, `/settings/profile/email`, and its back arrow is a
-  link to Profile; Vue switches a step inside the dialog. It can be reloaded; the browser's Back
+* **Emails & Signature is a screen of its own in the address**, `settings=profile/email`, and its back
+  arrow is a link to Profile; Vue switches a step inside the dialog. It can be reloaded; the browser's Back
   closes Settings (entry 18). An unsaved change is lost on leaving it, as on any settings page.
 * **Esc while editing the name puts the name back.** Vue only closes the box: the typed name stays
   on the page, unsaved, and Cmd/Ctrl+S would save it.
@@ -1326,7 +1335,7 @@ notices:
   Vue's "{0} is an invalid email address"; a CRM user's address is not offered ("No results
   found"), and one in a comma list says "email already exists", Vue's sentence for an address
   chosen twice. The backend's own sentence shows if it refuses (an address with no account).
-* **Invite User has its own address**, `/settings/invite` (entry 18); Users' "Invite New User" goes
+* **Invite User is a screen of its own in the address**, `settings=invite` (entry 18); Users' "Invite New User" goes
   there.
   As in Vue, the box is emptied when Send Invites is clicked (Vue's textarea has no bound value,
   and the re-render that disables it while sending empties it), and the list of addresses, the
