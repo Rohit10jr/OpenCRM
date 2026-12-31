@@ -29,7 +29,7 @@ import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { backendShell } from '../backend-shell.mjs'
 import { LIVE_ONBOARDING } from '../harness.mjs'
 import { apiSession } from '../leads-data.mjs'
-import { openUserMenu } from '../shell-ui.mjs'
+import { openUserMenu, waitForAddress } from '../shell-ui.mjs'
 
 export const name = 'pages-welcome-errors'
 export const signedIn = true
@@ -367,10 +367,9 @@ export async function run(ctx) {
       if (!isSalesUser) {
         await page.click(`${panel} button[aria-label="Maximize"]`)
         await clickStep('invite_your_team')
-        // Vue opens Settings on Invite User; here that page has its own address.
-        await page.waitForFunction(() => location.pathname === '/settings/invite', { timeout: 15000 }).catch(async () => {
-          throw new Error(`the step went to ${await path()}`)
-        })
+        // Settings opens on Invite User over the lead the step before opened, as in Vue.
+        await waitForAddress(page, '/settings/invite')
+        if ((await path()) !== `/leads/${records.leads[0]}`) throw new Error(`the step left the lead for ${await path()}`)
         await page.waitForSelector('[data-testid="invite-user"]', { timeout: 15000 })
       }
     })
@@ -422,8 +421,8 @@ export async function run(ctx) {
       if ((await sidebarEntries()).includes('Help')) throw new Error('Help still shows')
     })
 
-    // Settings are pages here, where Vue's are a dialog over the panel: the panel is not drawn
-    // on them, and comes back as it was on leaving (VUE_DIVERGENCES 18).
+    // Vue's Settings overlay covers the panel. Here the panel is not drawn while Settings is open,
+    // and comes back as it was on closing it (VUE_DIVERGENCES 18).
     const settingsPage = isSalesUser ? '/settings/profile' : '/settings/email-accounts'
     await step(`the minimised panel is not drawn on ${settingsPage}, and is back, still minimised, on leaving Settings`, async () => {
       await waitPanel()
@@ -435,10 +434,10 @@ export async function run(ctx) {
       await page.evaluate(() =>
         [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((i) => i.innerText.trim() === 'Settings').click(),
       )
-      await page.waitForFunction(() => location.pathname === '/settings/profile', { timeout: 15000 })
+      await waitForAddress(page, '/settings/profile')
       if (!isSalesUser) {
         await page.click('[data-testid="settings-nav"] [data-settings-item="Accounts"]')
-        await page.waitForFunction((t) => location.pathname === t, { timeout: 15000 }, settingsPage)
+        await waitForAddress(page, settingsPage)
       }
       await page.waitForSelector('[data-testid="settings-nav"]', { timeout: 15000 })
       await sleep(800)

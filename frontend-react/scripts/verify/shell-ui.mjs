@@ -80,3 +80,35 @@ export async function signOutThroughMenu(page) {
     })
   await row.asElement().click()
 }
+
+/**
+ * Where the page is, for a step that asserts it: `?settings=<screen>` while Settings is open over
+ * a screen, else the path. An old `/settings/...` address that did not redirect reads as its path.
+ */
+export const addressOf = (page) =>
+  page.evaluate(() => {
+    const screen = new URLSearchParams(location.search).get('settings')
+    return screen === null ? location.pathname : `?settings=${screen}`
+  })
+
+/** `/settings/users` as the address it redirects to, for `addressOf`; any other path as it is. */
+export const settledAddress = (to) => (to.startsWith('/settings/') ? `?settings=${to.slice('/settings/'.length)}` : to)
+
+/**
+ * Wait until the page is at `to`. An old `/settings/<screen>` address means where it leads:
+ * the `settings` parameter on another screen.
+ */
+export async function waitForAddress(page, to, timeout = 15000) {
+  await page
+    .waitForFunction(
+      (want) => {
+        const screen = new URLSearchParams(location.search).get('settings')
+        return !location.pathname.startsWith('/settings') && (screen === null ? location.pathname : `?settings=${screen}`) === want
+      },
+      { timeout },
+      settledAddress(to),
+    )
+    .catch(async () => {
+      throw new Error(`the address is ${await page.evaluate(() => location.pathname + location.search)}, not ${settledAddress(to)}`)
+    })
+}
