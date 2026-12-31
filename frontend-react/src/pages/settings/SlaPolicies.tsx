@@ -159,8 +159,8 @@ function SlaList({ onOpen }: { onOpen: (name: string) => void }) {
     <SettingsPage title="SLA Policies" description="Manage your service level agreement policies">
       <div data-testid="sla-policies">
         {rows.length > SLA_SEARCH_THRESHOLD || typed ? (
-          <div className="relative mb-4">
-            <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-ink-gray-6" />
+          <div className="relative mx-2 mb-4">
+            <Search className="pointer-events-none absolute left-2 top-1.5 h-4 w-4 text-ink-gray-6" />
             <Input aria-label="Search" className="pl-8 pr-8" placeholder="Search" value={typed} onChange={(event) => setTyped(event.target.value)} />
             {typed ? (
               <Button variant="ghost" size="icon" aria-label="Clear search" className="absolute right-1 top-0.5" onClick={() => setTyped('')}>
@@ -179,7 +179,7 @@ function SlaList({ onOpen }: { onOpen: (name: string) => void }) {
           <SettingsEmptyState name="SLA Policies" description="Add one to get started." icon={ShieldCheck} testId="sla-policies-empty" />
         ) : (
           <div>
-            <div className="grid grid-cols-7 items-center gap-3 px-2 text-sm text-ink-gray-5">
+            <div className="grid grid-cols-7 items-center gap-3 px-2 text-[13px] text-ink-gray-5">
               <div className="col-span-5">Policy Name</div>
               <div className="col-span-1">Apply On</div>
               <div className="col-span-1">Enabled</div>
@@ -191,10 +191,10 @@ function SlaList({ onOpen }: { onOpen: (name: string) => void }) {
                 return (
                   <li key={row.name} data-sla={row.name} className="grid grid-cols-7 items-center gap-4 rounded hover:bg-surface-gray-1">
                     <button type="button" className="col-span-5 flex h-14 min-w-0 items-center gap-2 pl-2 text-left" onClick={() => onOpen(row.name)}>
-                      <span className="truncate text-base font-medium text-ink-gray-7">{row.name}</span>
+                      <span className="truncate text-sm font-medium text-ink-gray-7">{row.name}</span>
                       {row.default ? <Badge label="Default" theme="gray" /> : null}
                     </button>
-                    <div className="col-span-1 text-sm text-ink-gray-8">{row.apply_on === 'CRM Lead' ? 'Lead' : 'Deal'}</div>
+                    <div className="col-span-1 text-[13px] text-ink-gray-8">{row.apply_on === 'CRM Lead' ? 'Lead' : 'Deal'}</div>
                     <div className="col-span-1 flex items-center justify-between pr-2">
                       <Switch
                         aria-label={`Enabled: ${row.name}`}
@@ -327,7 +327,7 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
       <button
         type="button"
         data-testid="sla-back"
-        className="-ml-1 flex min-w-0 items-center gap-1 text-lg font-semibold text-ink-gray-7 hover:opacity-70"
+        className="-ml-1 flex min-w-0 items-center gap-1 text-lg font-semibold leading-5 text-ink-gray-7 hover:opacity-70"
         onClick={() => guard.leave(onBack)}
       >
         <ChevronLeft className="h-5 w-5 shrink-0" />
@@ -339,7 +339,7 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
 
   if (policy.isError) {
     return (
-      <SettingsPage title={back}>
+      <SettingsPage title={back} className="px-4 md:px-8">
         <ErrorMessage message={firstMessage(policy.error, 'Could not read the SLA policy')} />
       </SettingsPage>
     )
@@ -354,6 +354,7 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
 
   return (
     <SettingsPage
+      className="px-4 md:px-8"
       title={back}
       actions={
         <div className="flex items-center gap-4" data-testid="sla-actions">
@@ -369,7 +370,7 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
                 change({ enabled: !form.enabled })
               }}
             />
-            <span className="text-sm font-medium text-ink-gray-7">Enabled</span>
+            <span className="text-[13px] font-medium text-ink-gray-7">Enabled</span>
           </label>
           <Button variant="solid" disabled={!dirty} loading={saving} onClick={() => void save()}>
             Save
@@ -382,11 +383,11 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
 
         <hr className="my-8 border-outline-gray-2" />
         <div className="flex flex-col gap-1">
-          <span className="text-lg font-semibold text-ink-gray-8">Assignment conditions</span>
-          <span className="text-sm text-ink-gray-6">Choose which leads/deals are affected by this policy.</span>
+          <span className="text-[16px] font-semibold text-ink-gray-8">Assignment conditions</span>
+          <span className="text-[13px] text-ink-gray-6">Choose which leads/deals are affected by this policy.</span>
         </div>
         <div className="mt-3 flex flex-col gap-5">
-          <label className="flex items-center gap-2 text-base font-medium text-ink-gray-6">
+          <label className="flex items-center gap-2 text-sm font-medium text-ink-gray-6">
             <Checkbox
               aria-label="Set as default SLA"
               checked={form.default}
@@ -399,8 +400,8 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
 
         <hr className="my-8 border-outline-gray-2" />
         <div className="flex flex-col gap-1">
-          <span className="text-lg font-semibold text-ink-gray-8">Valid From</span>
-          <span className="text-sm text-ink-gray-6">Choose how long this SLA policy will be active.</span>
+          <span className="text-[16px] font-semibold text-ink-gray-8">Valid From</span>
+          <span className="text-[13px] text-ink-gray-6">Choose how long this SLA policy will be active.</span>
         </div>
         <div className="mt-3.5 flex flex-col gap-5 md:flex-row">
           {(['start_date', 'end_date'] as const).map((field) => (
@@ -424,8 +425,8 @@ function SlaView({ name, onBack, onRenamed }: { name: string; onBack: () => void
 
         <hr className="my-8 border-outline-gray-2" />
         <div className="flex flex-col gap-1">
-          <span className="text-lg font-semibold text-ink-gray-8">Response &amp; Follow Up</span>
-          <span className="text-sm text-ink-gray-6">Add time targets around support milestones like first response</span>
+          <span className="text-[16px] font-semibold text-ink-gray-8">Response &amp; Follow Up</span>
+          <span className="text-[13px] text-ink-gray-6">Add time targets around support milestones like first response</span>
         </div>
         <div className="mt-5">
           <PriorityTable
@@ -480,7 +481,7 @@ function SlaFields({
         <SettingSelect label="Apply On" className="w-full" value={form.apply_on} options={APPLY_ON_OPTIONS} onChange={(apply_on) => change({ apply_on })} />
       </div>
       <div className="flex flex-col gap-0.5">
-        <label className="flex items-center gap-2 text-base text-ink-gray-8">
+        <label className="flex items-center gap-2 text-sm text-ink-gray-8">
           <Checkbox
             aria-label="Rolling Responses"
             checked={form.rolling_responses}
@@ -488,7 +489,7 @@ function SlaFields({
           />
           Rolling Responses
         </label>
-        <div className="text-sm text-ink-gray-5">
+        <div className="text-[13px] text-ink-gray-5">
           Restart the SLA each time the customer replies (status changes to Open) and fulfill it when marked as Replied
         </div>
       </div>
@@ -511,7 +512,7 @@ function PriorityTable({
   const columns = 'grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_2rem]'
   return (
     <div data-testid="sla-priorities">
-      <div className="rounded-lg border border-outline-gray-2 px-2 text-sm">
+      <div className="rounded-lg border border-outline-gray-2 px-2 text-[13px]">
         {rows.length ? (
           <div className={`grid ${columns} items-center gap-2 p-3 px-4 text-ink-gray-5`}>
             <div className="ml-2 truncate">
@@ -527,7 +528,7 @@ function PriorityTable({
           <div key={`${index}-${row.priority}`} data-priority={row.priority} className={`grid ${columns} items-center gap-2 border-t border-outline-gray-1 px-4 py-3.5`}>
             <select
               aria-label={`Priority ${index + 1}`}
-              className="h-7 w-full truncate rounded border-0 bg-transparent pl-2 pr-5 text-base text-ink-gray-8 hover:bg-surface-gray-3 focus:outline-none"
+              className="h-7 w-full truncate rounded border-0 bg-transparent pl-2 pr-5 text-sm text-ink-gray-8 hover:bg-surface-gray-3 focus:outline-none"
               value={row.priority}
               onChange={(event) => onChange(rows.map((r, i) => (i === index ? { ...r, priority: event.target.value } : r)))}
             >
@@ -676,7 +677,7 @@ function PriorityModal({
               onChange={(first_response_time) => setDraft({ ...draft, first_response_time })}
             />
           </div>
-          <label className="flex items-center gap-2 text-base text-ink-gray-8">
+          <label className="flex items-center gap-2 text-sm text-ink-gray-8">
             <Checkbox
               aria-label="Set Default Priority"
               checked={draft.default_priority}
@@ -716,15 +717,15 @@ function WorkSchedule({ form, error, change }: { form: SlaForm; error: string; c
     <div data-testid="sla-work-schedule">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <div className="text-lg font-semibold text-ink-gray-8">Work Schedule &amp; Holidays</div>
-          <div className="max-w-lg text-sm text-ink-gray-6">
+          <div className="text-[16px] font-semibold text-ink-gray-8">Work Schedule &amp; Holidays</div>
+          <div className="max-w-lg text-[13px] text-ink-gray-6">
             Set working days, hours, and holidays by selecting a predefined schedule or creating a new one
           </div>
         </div>
         <HolidayListPicker value={form.holiday_list} onChange={(holiday_list) => change({ holiday_list })} />
       </div>
       <div className="mt-5">
-        <div className="rounded-lg border border-outline-gray-2 px-2 text-sm">
+        <div className="rounded-lg border border-outline-gray-2 px-2 text-[13px]">
           {rows.length ? (
             <div className={`grid ${columns} items-center gap-2 p-3 px-4 text-ink-gray-5`}>
               <div className="ml-2 truncate">
@@ -742,7 +743,7 @@ function WorkSchedule({ form, error, change }: { form: SlaForm; error: string; c
             <div key={`${index}-${row.workday}`} data-workday={row.workday} className={`grid ${columns} items-center gap-2 border-t border-outline-gray-1 px-4 py-3.5`}>
               <select
                 aria-label={`Day ${index + 1}`}
-                className="h-7 w-full truncate rounded border-0 bg-transparent pl-2 pr-5 text-base text-ink-gray-8 hover:bg-surface-gray-3 focus:outline-none"
+                className="h-7 w-full truncate rounded border-0 bg-transparent pl-2 pr-5 text-sm text-ink-gray-8 hover:bg-surface-gray-3 focus:outline-none"
                 value={row.workday}
                 onChange={(event) =>
                   change({ working_hours: rows.map((r, i) => (i === index ? { ...r, workday: event.target.value } : r)) })
@@ -894,7 +895,7 @@ function HolidayListPicker({ value, onChange }: { value: string; onChange: (valu
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="subtle" className="text-sm" data-testid="holiday-list">
+        <Button variant="subtle" className="text-[13px]" data-testid="holiday-list">
           {value || 'Select Holiday List'}
           {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </Button>
@@ -906,7 +907,7 @@ function HolidayListPicker({ value, onChange }: { value: string; onChange: (valu
               key={list.name}
               type="button"
               data-holiday-list={list.name}
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-base text-ink-gray-8 hover:bg-surface-gray-3"
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm text-ink-gray-8 hover:bg-surface-gray-3"
               onClick={() => onChange(value === list.name ? '' : list.name)}
             >
               <input type="radio" readOnly tabIndex={-1} checked={value === list.name} className="pointer-events-none" />
@@ -914,7 +915,7 @@ function HolidayListPicker({ value, onChange }: { value: string; onChange: (valu
             </button>
           ))}
           {lists.isSuccess && !lists.data.length ? (
-            <div className="p-2.5 text-center text-sm text-ink-gray-5">No holiday list found</div>
+            <div className="p-2.5 text-center text-[13px] text-ink-gray-5">No holiday list found</div>
           ) : null}
         </div>
       </PopoverContent>

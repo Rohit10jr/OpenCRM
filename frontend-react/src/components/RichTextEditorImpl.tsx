@@ -253,6 +253,8 @@ export default function RichTextEditorImpl({
           return true
         }
         if (event.key === 'Escape') {
+          // Taken here: the Settings dialog closes on an Escape no field used.
+          event.stopPropagation()
           setSuggestion(null)
           return true
         }

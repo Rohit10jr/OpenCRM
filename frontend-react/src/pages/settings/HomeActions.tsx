@@ -25,9 +25,9 @@ export function HomeActionsSettingsPage() {
 
   return (
     <SettingsPage
+      className="px-4 md:px-8"
       title="Home Actions"
       description="Configure actions that appear on the home dropdown"
-      className="max-w-4xl"
       actions={
         form.isDirty ? (
           <Button variant="solid" loading={form.save.isPending} onClick={() => form.save.mutate(form.changes)}>
@@ -37,7 +37,7 @@ export function HomeActionsSettingsPage() {
       }
     >
       {!form.draft || !child ? (
-        <p className="px-2 text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
+        <p className="text-sm text-ink-gray-4">{form.loadError || 'Loading…'}</p>
       ) : (
         <div data-testid="home-actions">
           <Grid

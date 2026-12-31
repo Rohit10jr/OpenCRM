@@ -57,7 +57,7 @@ export function DashboardSettingsPage() {
       }
     >
       {!doc ? (
-        <p className="px-2 text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
+        <p className="px-2 text-sm text-ink-gray-4">{form.loadError || 'Loading…'}</p>
       ) : (
         <div className="flex flex-col" data-testid="dashboard-settings">
           <SettingRow
@@ -88,7 +88,7 @@ export function DashboardSettingsPage() {
             testId="setting-currency"
           >
             {doc.currency ? (
-              <div className="text-base text-ink-gray-8" data-testid="dashboard-currency">
+              <div className="text-sm text-ink-gray-8" data-testid="dashboard-currency">
                 {doc.currency}
               </div>
             ) : (
@@ -161,7 +161,7 @@ export function DashboardSettingsPage() {
 
       <Dialog open={pendingCurrency !== null} onOpenChange={(open) => !open && setPendingCurrency(null)}>
         <DialogContent title="Set Currency" data-testid="set-currency-dialog">
-          <p className="text-base text-ink-gray-7">
+          <p className="text-sm text-ink-gray-7">
             Are you sure you want to set the currency as {pendingCurrency}? This cannot be changed later.
           </p>
           <div className="mt-5 flex justify-end">

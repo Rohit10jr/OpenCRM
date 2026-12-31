@@ -246,7 +246,9 @@ export async function run(ctx) {
       const inputs = await page.$$eval('[role="dialog"] input[type="password"]', (els) => els.length)
       if (inputs !== 3) throw new Error(`the dialog has ${inputs} password fields`)
       await page.keyboard.press('Escape')
-      await page.waitForFunction(() => !document.querySelector('[role="dialog"]'), { timeout: 5000 })
+      // The Settings dialog under it stays.
+      await page.waitForFunction(() => document.querySelectorAll('[role="dialog"]').length === 1, { timeout: 5000 })
+      if (!(await page.$('[data-settings-dialog]'))) throw new Error('Escape closed Settings too')
     })
 
     // -------------------------------------------------------------- Emails & Signature

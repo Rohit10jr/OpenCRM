@@ -6,7 +6,10 @@
  * Every user: the user menu's Settings opens the first page of their list; the list is exactly
  * Vue's groups and items for their role, with no ERPNext, WhatsApp or Lead Syncing; `/settings`
  * lands on the first page; a page their list does not show sends them to that first page, and
- * `/settings/erpnext`, which is no page, is the invalid page.
+ * `/settings/erpnext`, which is no page, is the invalid page. Settings is a dialog
+ * (`react/settings-look-1`): the close button, Escape and a click on the overlay go back to the
+ * screen it was opened from however many of its pages were opened, a menu or dialog open over it
+ * takes its own Escape, and after a typed address closing lands on the home screen.
  *
  * Administrator and the Sales Manager change each screen through the browser and check the
  * stored value through the API: a General switch and select with Vue's toasts; on Dashboard the
@@ -133,6 +136,32 @@ export async function run(ctx) {
     }
     throw new Error(`the stored record never showed ${what}`)
   }
+  const DIALOG = '[role="dialog"][data-settings-dialog]'
+  const settingsClosed = () =>
+    page.waitForFunction((sel) => !document.querySelector(sel), { timeout: 10000 }, DIALOG).catch(() => {
+      throw new Error('the Settings dialog is still open')
+    })
+  const clickClose = () => page.click(`${DIALOG} > button[aria-label="Close"]`)
+  /** Settings from the user menu of the screen that is open. */
+  const openFromMenu = async () => {
+    await openUserMenu(page)
+    await page.evaluate(() =>
+      [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((i) => i.innerText.trim() === 'Settings').click(),
+    )
+    await waitForPath('/settings/profile')
+    await page.waitForSelector(DIALOG, { visible: true, timeout: 15000 })
+    await waitForNav()
+    await page.waitForFunction(() => !document.querySelector('[role="menu"]'), { timeout: 5000 })
+  }
+  const openPage = async (label, to) => {
+    await page.click(`[data-settings-item="${label}"]`)
+    await waitForPath(to)
+    await page.waitForFunction(
+      (name) => document.querySelector(`[data-settings-item="${name}"]`)?.getAttribute('aria-current') === 'page',
+      { timeout: 10000 },
+      label,
+    )
+  }
   const open = async (to, testId) => {
     await page.goto(`${BASE}${to}`, { waitUntil: 'domcontentloaded' })
     await waitForPath(to)
@@ -193,6 +222,104 @@ export async function run(ctx) {
       console.log(`        ${got.map(([group, items]) => `${group}: ${items.join(', ')}`).join(' | ')}`)
       await shot(page, 'settings-menu')
       await narrowShot('settings-menu')
+    })
+
+    await step('Settings is a dialog; the close button goes back to the screen it was opened from', async () => {
+      await page.goto(`${BASE}/deals/view/list`, { waitUntil: 'domcontentloaded' })
+      await openFromMenu()
+      const dialog = await page.$eval(DIALOG, (el) => {
+        const title = document.getElementById(el.getAttribute('aria-labelledby'))
+        const { width, height } = el.getBoundingClientRect()
+        return { title: title?.innerText, width, height, view: [innerWidth, innerHeight], focused: el.contains(document.activeElement) }
+      })
+      if (dialog.title !== 'Settings') throw new Error(`the dialog is named "${dialog.title}"`)
+      if (!dialog.focused) throw new Error('the focus is not in the dialog')
+      const want = [Math.min(1024, dialog.view[0] - 32), dialog.view[1] - 128]
+      if (Math.abs(dialog.width - want[0]) > 1 || Math.abs(dialog.height - want[1]) > 1) {
+        throw new Error(`the dialog is ${dialog.width}x${dialog.height}, not ${want.join('x')}`)
+      }
+      // Two more pages, and still one close.
+      await openPage('Preferences', '/settings/preferences')
+      await openPage('Templates', '/settings/email-templates')
+      await clickClose()
+      await waitForPath('/deals/view/list')
+      await settingsClosed()
+    })
+
+    await step('Escape and a click on the overlay close it too; a menu open over it takes its own Escape', async () => {
+      await openFromMenu()
+      await page.keyboard.press('Escape')
+      await waitForPath('/deals/view/list')
+      await settingsClosed()
+
+      await openFromMenu()
+      await page.mouse.click(Math.round(page.viewport().width / 2), 20)
+      await waitForPath('/deals/view/list')
+      await settingsClosed()
+
+      await openFromMenu()
+      await clickButton('Change Password', DIALOG)
+      await page.waitForSelector('[role="dialog"]:not([data-settings-dialog])', { visible: true, timeout: 5000 })
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => !document.querySelector('[role="dialog"]:not([data-settings-dialog])'), { timeout: 5000 })
+      if (!(await page.$(DIALOG))) throw new Error('Escape in the password dialog closed Settings as well')
+      // The browser's Back leaves Settings in one step, whatever was opened in it.
+      await openPage('Preferences', '/settings/preferences')
+      await page.goBack()
+      await waitForPath('/deals/view/list')
+      await settingsClosed()
+    })
+
+    await step('a long list in a picker over the dialog scrolls with the wheel', async () => {
+      await page.goto(`${BASE}/settings/preferences`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('button[aria-label="Timezone"]', { timeout: 15000 })
+      await page.click('button[aria-label="Timezone"]')
+      const list = await page.waitForFunction(
+        () =>
+          [...document.querySelectorAll('[data-radix-popper-content-wrapper] *')].find(
+            (el) => el.clientHeight > 60 && el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto',
+          ),
+        { timeout: 10000 },
+      )
+      const box = await list.asElement().boundingBox()
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.wheel({ deltaY: 120 })
+      await page.waitForFunction((el) => el.scrollTop > 0, { timeout: 5000 }, list).catch(() => {
+        throw new Error('the list did not scroll')
+      })
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => !document.querySelector('[data-radix-popper-content-wrapper]'), { timeout: 5000 })
+      if (!(await page.$(DIALOG))) throw new Error('Escape in the picker closed Settings as well')
+      await page.goto(`${BASE}/deals/view/list`, { waitUntil: 'domcontentloaded' })
+    })
+
+    await step('an unsaved name holds the dialog open against the overlay; the close button still closes it', async () => {
+      await openFromMenu()
+      await page.waitForSelector('[data-testid="profile-name-edit"]', { timeout: 15000 })
+      await page.click('[data-testid="profile-name-edit"]')
+      await page.type('[data-testid="profile-name-input"]', ' zz')
+      await page.mouse.click(Math.round(page.viewport().width / 2), 20)
+      await sleep(400)
+      if (!(await page.$(DIALOG))) throw new Error('a click on the overlay closed Settings over an unsaved name')
+      await clickClose()
+      await waitForPath('/deals/view/list')
+      await settingsClosed()
+    })
+
+    await step('a typed settings address, closed, lands on the home screen', async () => {
+      await page.goto(`${BASE}/settings/email-templates`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector(DIALOG, { visible: true, timeout: 15000 })
+      await waitForPath('/settings/email-templates')
+      await clickClose()
+      await settingsClosed()
+      await page.waitForFunction(
+        () => location.pathname !== '/' && !location.pathname.startsWith('/settings') && document.querySelector('nav[aria-label="Main"]'),
+        { timeout: 15000 },
+      )
+      const landed = await path_()
+      await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
+      await waitForPath(landed)
+      console.log(`        home is ${landed}`)
     })
 
     await step('/settings lands on the first page of the list', async () => {
@@ -414,9 +541,13 @@ export async function run(ctx) {
         )
         await shot(page, 'settings-home-actions')
         await narrowShot('settings-home-actions')
+        // The user menu is behind the dialog: close it first, and open the page again after.
+        await clickClose()
+        await settingsClosed()
         const rows = await openUserMenu(page)
         if (!rows.includes(rowLabel)) throw new Error(`the user menu has ${rows.join(', ')}`)
         await closeUserMenu(page)
+        await open('/settings/home-actions', 'home-actions')
       })
 
       await step('Home Actions: the row deleted and updated is gone from the record and the user menu (API)', async () => {
@@ -430,6 +561,8 @@ export async function run(ctx) {
         await clickButton('Delete')
         await clickButton('Update')
         await waitForStored((doc) => !doc.dropdown_items?.some((row) => row.label === rowLabel), 'the row gone')
+        await clickClose()
+        await settingsClosed()
         const rows = await openUserMenu(page)
         if (rows.includes(rowLabel)) throw new Error('the user menu still has the row')
         await closeUserMenu(page)

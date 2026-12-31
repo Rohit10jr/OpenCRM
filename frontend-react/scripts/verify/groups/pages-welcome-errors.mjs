@@ -445,6 +445,9 @@ export async function run(ctx) {
       if (await page.$(panel)) throw new Error(`the panel is drawn on ${await path()}`)
       await shot(page, 'welcome-panel-off-settings')
 
+      // Settings is a dialog over the sidebar: closed first.
+      await page.click('[data-settings-dialog] > button[aria-label="Close"]')
+      await page.waitForFunction(() => !document.querySelector('[data-settings-dialog]'), { timeout: 15000 })
       await page.click('aside [data-sidebar-entry="Leads"]')
       await page.waitForFunction(() => location.pathname.startsWith('/leads/view'), { timeout: 15000 })
       await waitPanel()

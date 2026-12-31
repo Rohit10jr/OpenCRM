@@ -23,6 +23,7 @@ import { ROUTE_ICONS, SidebarRow } from './SidebarRow'
 import { SidebarViews } from './SidebarViews'
 import { UnreadBadge, UnreadDot, useUnreadCount } from './UnreadBadge'
 import { UserMenu } from './UserMenu'
+import { useRecordVisitedScreens } from './visitedScreens'
 import {
   useBootValues,
   useBrandFavicon,
@@ -75,6 +76,7 @@ const NOT_PERMITTED = '/not-permitted'
 
 function Shell() {
   const { name: sessionName, user } = useSessionUser()
+  useRecordVisitedScreens()
   const mobile = useMediaQuery('(max-width: 639px)')
   const [storedCollapsed, setCollapsed] = useSidebarCollapsed()
   const collapsed = storedCollapsed && !mobile

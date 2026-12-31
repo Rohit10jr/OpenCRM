@@ -116,7 +116,7 @@ export function UsersSettingsPage() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setAdding(true)}>Add Existing User</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void navigate({ to: '/settings/invite' })}>
+            <DropdownMenuItem onSelect={() => void navigate({ to: '/settings/invite', replace: true })}>
               Invite New User
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -134,7 +134,7 @@ export function UsersSettingsPage() {
           {showsUserFilters(crmUsers) ? (
             <div className="mb-4 flex items-center gap-2 px-2 pt-0.5">
               <div className="relative w-full">
-                <Search className="pointer-events-none absolute left-2 top-2 h-4 w-4 text-ink-gray-6" aria-hidden />
+                <Search className="pointer-events-none absolute left-2 top-1.5 h-4 w-4 text-ink-gray-6" aria-hidden />
                 <Input
                   autoFocus
                   aria-label="Search User"
@@ -151,10 +151,10 @@ export function UsersSettingsPage() {
             {rows.map((user) => (
               <li key={user.name} data-user-row={user.name} className="flex items-center justify-between gap-3 py-2">
                 <div className="flex min-w-0 items-center">
-                  <Avatar image={user.user_image} label={user.full_name} size="md" className="h-8 w-8 text-sm" />
+                  <Avatar image={user.user_image} label={user.full_name} size="md" className="h-8 w-8 text-[13px]" />
                   <div className="ml-3 flex min-w-0 flex-col">
-                    <div className="truncate text-base text-ink-gray-8">{user.full_name}</div>
-                    <div className="truncate text-sm text-ink-gray-5">{user.name}</div>
+                    <div className="truncate text-sm text-ink-gray-8">{user.full_name}</div>
+                    <div className="truncate text-[13px] text-ink-gray-5">{user.name}</div>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

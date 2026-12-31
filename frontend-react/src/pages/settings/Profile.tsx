@@ -62,9 +62,13 @@ export function ProfileSettingsPage() {
   useSaveShortcut(form.isDirty, saveName)
 
   return (
-    <SettingsPage title="Profile" description="Manage your profile & login information.">
+    <SettingsPage
+      title="Profile"
+      description="Manage your profile & login information."
+      className="px-4 md:px-8"
+    >
       {!doc ? (
-        <p className="text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
+        <p className="text-sm text-ink-gray-4">{form.loadError || 'Loading…'}</p>
       ) : (
         <>
           <ProfilePhoto
@@ -126,28 +130,28 @@ export function ProfileSettingsPage() {
                 </Button>
               </div>
             )}
-            <span className="text-sm text-ink-gray-6" data-testid="profile-email">
+            <span className="text-[13px] text-ink-gray-6" data-testid="profile-email">
               {doc.email}
             </span>
           </ProfilePhoto>
 
           <div data-testid="profile-account">
-            <div className="text-base font-semibold text-ink-gray-9">Account Info & Security</div>
+            <div className="text-sm font-semibold text-ink-gray-9">Account Info & Security</div>
             <div className="mt-6 flex items-center justify-between gap-4">
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-base font-medium text-ink-gray-8">Emails & Signature</span>
-                <span className="text-sm text-ink-gray-6">
+                <span className="text-sm font-medium text-ink-gray-8">Emails & Signature</span>
+                <span className="text-[13px] text-ink-gray-6">
                   Manage your account emails and email signature for communication.
                 </span>
               </div>
               <Button asChild>
-                <Link to="/settings/profile/email">Configure</Link>
+                <Link to="/settings/profile/email" replace>Configure</Link>
               </Button>
             </div>
             <div className="mt-6 flex items-center justify-between gap-4">
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-base font-medium text-ink-gray-8">Password</span>
-                <span className="text-sm text-ink-gray-6">Change your account password for security.</span>
+                <span className="text-sm font-medium text-ink-gray-8">Password</span>
+                <span className="text-[13px] text-ink-gray-6">Change your account password for security.</span>
               </div>
               <Button onClick={() => setChangingPassword(true)}>Change Password</Button>
             </div>

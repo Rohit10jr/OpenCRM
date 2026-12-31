@@ -25,8 +25,8 @@ export function SettingsEmptyState({
       <div className="flex w-64 max-w-full flex-col items-center gap-3 text-center">
         <Icon className="size-7 text-ink-gray-5" aria-hidden />
         <div className="flex flex-col items-center gap-1.5">
-          <span className="text-lg font-medium text-ink-gray-8">{title || `No ${name} Found`}</span>
-          {description ? <span className="text-base text-ink-gray-6">{description}</span> : null}
+          <span className="text-[16px] font-medium text-ink-gray-8">{title || `No ${name} Found`}</span>
+          {description ? <span className="text-sm text-ink-gray-6">{description}</span> : null}
           {children}
         </div>
       </div>

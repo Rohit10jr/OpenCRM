@@ -51,7 +51,7 @@ export function GeneralSettingsPage() {
   return (
     <SettingsPage title="General Settings" description="Configure general settings for your application">
       {!doc ? (
-        <p className="px-2 text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
+        <p className="px-2 text-sm text-ink-gray-4">{form.loadError || 'Loading…'}</p>
       ) : (
         <div className="flex flex-col" data-testid="general-settings">
           {SWITCHES.map(({ field, label, description }) => (

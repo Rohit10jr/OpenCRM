@@ -109,8 +109,8 @@ function EmailAccountList({ onAdd, onEdit }: { onAdd: () => void; onEdit: (accou
                   <span className="flex min-w-0 items-center gap-2">
                     <ProviderIcon logo={serviceIcon(account.service)} />
                     <span className="min-w-0">
-                      <span className="block truncate text-base text-ink-gray-8">{account.email_account_name}</span>
-                      <span className="block truncate text-sm text-ink-gray-5">{account.email_id}</span>
+                      <span className="block truncate text-sm text-ink-gray-8">{account.email_account_name}</span>
+                      <span className="block truncate text-[13px] text-ink-gray-5">{account.email_id}</span>
                     </span>
                   </span>
                   <Badge label={accountBadge(account)} theme="gray" />
@@ -200,14 +200,14 @@ function AccountFields({
           .filter((field) => (field.condition ? field.condition(state) : true))
           .map((field) => (
             <div key={field.name} className="flex flex-col gap-1" data-field={field.name}>
-              <label className="flex items-center gap-2 text-base text-ink-gray-7">
+              <label className="flex items-center gap-2 text-sm text-ink-gray-7">
                 <Checkbox
                   checked={state[field.name]}
                   onCheckedChange={(checked) => onChange({ [field.name]: checked === true })}
                 />
                 {field.label}
               </label>
-              <p className="text-sm text-ink-gray-4">{field.description}</p>
+              <p className="text-[13px] text-ink-gray-4">{field.description}</p>
             </div>
           ))}
       </div>
@@ -240,11 +240,12 @@ function EmailAdd({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="mx-auto flex min-h-full max-w-3xl flex-col gap-4 p-6" data-testid="email-account-add">
-      <div role="heading" aria-level={2} className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold text-ink-gray-8">Setup Email</h2>
-        <p className="text-sm text-ink-gray-5">Choose the email service provider you want to configure.</p>
-      </div>
+    <SettingsPage
+      testId="email-account-add"
+      title="Setup Email"
+      description="Choose the email service provider you want to configure."
+      className="flex flex-col gap-4 px-4 md:px-8"
+    >
       <div className="flex flex-wrap items-center">
         {addableServices.map((service) => (
           <button
@@ -279,7 +280,7 @@ function EmailAdd({ onDone }: { onDone: () => void }) {
           </Button>
         </div>
       ) : null}
-    </div>
+    </SettingsPage>
   )
 }
 
@@ -328,10 +329,7 @@ function EmailEdit({ account: opened, onDone }: { account: EmailAccount; onDone:
   }
 
   return (
-    <div className="mx-auto flex min-h-full max-w-3xl flex-col gap-4 p-6" data-testid="email-account-edit">
-      <div role="heading" aria-level={2}>
-        <h2 className="text-lg font-semibold text-ink-gray-8">Edit Email</h2>
-      </div>
+    <SettingsPage testId="email-account-edit" title="Edit Email" className="flex flex-col gap-4 px-4 md:px-8">
       <div className="w-fit">
         <ProviderIcon logo={serviceIcon(account.service)} label={account.service ?? ''} />
       </div>
@@ -346,6 +344,6 @@ function EmailEdit({ account: opened, onDone }: { account: EmailAccount; onDone:
           Update Account
         </Button>
       </div>
-    </div>
+    </SettingsPage>
   )
 }

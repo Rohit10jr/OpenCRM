@@ -27,17 +27,17 @@ export function BrandSettingsPage() {
       }
     >
       {!doc ? (
-        <p className="px-2 text-base text-ink-gray-4">{form.loadError || 'Loading…'}</p>
+        <p className="px-2 text-sm text-ink-gray-4">{form.loadError || 'Loading…'}</p>
       ) : (
         <div className="flex flex-col gap-4 p-2" data-testid="brand-settings">
           <div className="flex flex-wrap items-center justify-between gap-4 sm:gap-8">
             <div className="flex flex-col">
-              <div className="text-base font-medium text-ink-gray-7">Brand Name</div>
-              <div className="text-sm text-ink-gray-5">Set the name of your brand. Appears in the left sidebar.</div>
+              <div className="text-sm font-medium text-ink-gray-7">Brand Name</div>
+              <div className="text-[13px] text-ink-gray-5">Set the name of your brand. Appears in the left sidebar.</div>
             </div>
             <Input
               aria-label="Brand Name"
-              className="h-9 w-56"
+              className="h-7 w-56"
               placeholder="Enter Brand Name"
               value={doc.brand_name ?? ''}
               onChange={(event) => form.change({ brand_name: event.target.value })}
@@ -91,8 +91,8 @@ function ImageRow({
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-base font-medium">{label}</span>
-        <span className="text-base text-ink-gray-6">{description}</span>
+        <span className="text-sm font-medium">{label}</span>
+        <span className="text-sm text-ink-gray-6">{description}</span>
       </div>
       {/* `image_type="image/ico"`, as both of Vue's uploaders here are given. */}
       <ImageUploader imageType="image/ico" imageUrl={url} onUpload={onChange} onRemove={() => onChange('')} />

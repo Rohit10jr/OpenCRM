@@ -821,3 +821,19 @@ the owner).
 - **Why:** what the backend's rules answer, tried on the running server; one way to read the
   route and show a refusal, so later milestones do not each invent theirs.
 - **Status:** Done.
+
+## 38. Settings becomes a dialog, outside the plan's units
+
+- **Date, milestone:** 31 Dec 2026, `react/settings-look-1`.
+- **Plan said:** nothing: Settings was built as pages (VUE_DIVERGENCES 18), and the plan has no unit
+  for changing that.
+- **Done:** by the owner's decision of 31 Dec 2026, Settings is a dialog with Vue's density. It is
+  two milestones: this one draws the existing `/settings/...` routes in a dialog, every address, role
+  rule and screen as it was; the next moves the open screen into the address of the page the user
+  was on, so that page stays behind the dialog. The browser script runs in full only after the
+  second (the owner, the same day); this one runs the settings groups, `shell` and
+  `permissions-settings`. Text sizes are set in the settings screens and the dialog, not in
+  `tailwind.config.js`: the app-wide type scale is a separate decision. A popover's list opened
+  from any dialog now scrolls with the wheel (`PopoverContent`).
+- **Why:** the owner finds Vue's Settings cleaner.
+- **Status:** First milestone done; the second is to be built.

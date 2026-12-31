@@ -224,10 +224,10 @@ const organizationRoute = createRoute({
 })
 
 /**
- * Settings is a nested route with its own shell, not a modal.
+ * Settings is a nested route whose shell is a dialog.
  *
- * `Settings.vue` renders the whole thing as a dialog over the app and tracks the open page
- * in a store. Here `/settings/*` is real navigation and `SettingsLayout` owns the section
+ * `Settings.vue` draws a dialog over the app and tracks the open page in a store. Here
+ * `/settings/*` is real navigation inside the same dialog, and `SettingsDialog` owns the section
  * list, which follows the user's role: `/settings` and a page the list does not show open the
  * first page it does (`settingsNav.ts`). An address under `/settings` that is no page at all
  * is the invalid page, as any other.

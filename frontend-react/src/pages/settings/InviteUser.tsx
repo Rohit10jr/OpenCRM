@@ -107,11 +107,11 @@ export function InviteUserSettingsPage() {
       <div className="flex flex-col gap-8 px-2" data-testid="invite-user">
         <div>
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm text-ink-gray-5">Invite By Email</span>
+            <span className="text-[13px] text-ink-gray-5">Invite By Email</span>
             <textarea
               name="invite-emails"
               rows={3}
-              className="w-full resize-y rounded border border-outline-gray-2 bg-surface-white px-2 py-1.5 text-base text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-2 focus:ring-ink-gray-4 disabled:opacity-50"
+              className="w-full resize-y rounded border border-outline-gray-2 bg-surface-white px-2 py-1.5 text-sm text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-2 focus:ring-ink-gray-4 disabled:opacity-50"
               placeholder="user1@example.com, user2@example.com, ..."
               disabled={invite.isPending}
               value={text}
@@ -120,7 +120,7 @@ export function InviteUserSettingsPage() {
                 setInvitees(parseInvitees(event.target.value))
               }}
             />
-            <span className="text-sm text-ink-gray-5">
+            <span className="text-[13px] text-ink-gray-5">
               You can invite multiple users by comma separating their email addresses
             </span>
           </label>
@@ -130,21 +130,21 @@ export function InviteUserSettingsPage() {
             </div>
           ) : null}
           <label className="mt-4 flex flex-col gap-1.5">
-            <span className="text-sm text-ink-gray-5">Invite As</span>
+            <span className="text-[13px] text-ink-gray-5">Invite As</span>
             <SettingSelect
               label="Invite As"
               value={role}
               options={roleOptions(isAdmin(me.role))}
               onChange={(value) => setRole(value as CrmRole)}
             />
-            <span className="text-sm text-ink-gray-5" data-testid="invite-role-description">
+            <span className="text-[13px] text-ink-gray-5" data-testid="invite-role-description">
               {ROLE_DESCRIPTION[role]}
             </span>
           </label>
         </div>
         {pendingRows.length && !invitees.length ? (
           <div className="flex flex-col gap-4" data-testid="pending-invites">
-            <div className="text-base font-semibold text-ink-gray-8">Pending Invites</div>
+            <div className="text-sm font-semibold text-ink-gray-8">Pending Invites</div>
             <ul className="flex flex-col gap-1">
               {pendingRows.map((row) => (
                 <li
@@ -152,7 +152,7 @@ export function InviteUserSettingsPage() {
                   data-invite={row.email}
                   className="flex items-center justify-between rounded-md bg-surface-gray-2 px-2 py-1"
                 >
-                  <div className="min-w-0 truncate text-base">
+                  <div className="min-w-0 truncate text-sm">
                     <span className="text-ink-gray-8">{row.email}</span>{' '}
                     <span className="text-ink-gray-5">({roleLabel(row.role)})</span>
                   </div>
