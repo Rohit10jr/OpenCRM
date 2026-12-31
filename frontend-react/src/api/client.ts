@@ -4,7 +4,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from 'axios'
 import { loginHref } from '@/auth/loginRedirect'
-import { clearTokens, getAccessToken, getRefreshToken, refreshAccessToken } from '@/auth/tokens'
+import { SESSION_UNAVAILABLE, clearTokens, getAccessToken, getRefreshToken, refreshAccessToken } from '@/auth/tokens'
 import { resolveRoute, type Inputs, type RoutePath } from './routes'
 
 /**
@@ -43,8 +43,12 @@ client.interceptors.response.use(
 
     config._retried = true
     const outcome = await refreshAccessToken()
-    // Not asked, so not refused: this request fails as it did, and a later one refreshes again.
-    if (outcome === 'unavailable') throw error
+    // Not asked, so not refused: this request fails, and a later one refreshes again. Its own
+    // sentence is about the token, which is not what went wrong (VUE_DIVERGENCES 97).
+    if (outcome === 'unavailable') {
+      if (error.response) error.response.data = { exc_type: 'AuthenticationError', message: SESSION_UNAVAILABLE }
+      throw error
+    }
     if (outcome === 'refused') {
       clearTokens()
       // A full reload rather than a router navigation: this runs outside React, and the

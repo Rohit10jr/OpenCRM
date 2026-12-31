@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { resumeSession, sessionNeedsRefresh } from './tokens'
+import { SESSION_UNAVAILABLE, resumeSession, sessionNeedsRefresh } from './tokens'
 
 /**
  * Settles who is signed in before the app mounts. A page loaded with an expired access token and
@@ -34,9 +34,7 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col items-center justify-center bg-surface-gray-1" data-testid="session-unavailable">
       <div className="max-w-md px-4 text-center" role="alert">
         <h1 className="text-2xl font-semibold text-ink-gray-8">Could not connect</h1>
-        <p className="mt-3 text-base text-ink-gray-5">
-          The server could not be reached or is busy. You have not been signed out: try again in a moment.
-        </p>
+        <p className="mt-3 text-base text-ink-gray-5">{SESSION_UNAVAILABLE}</p>
         <Button className="mt-5" variant="solid" onClick={resume}>
           Try Again
         </Button>

@@ -80,6 +80,10 @@ export function clearTokens() {
  */
 export type RefreshOutcome = 'refreshed' | 'refused' | 'unavailable'
 
+/** What the user is told when a refresh was `unavailable`: at a page load, and for the request that needed it. */
+export const SESSION_UNAVAILABLE =
+  'The server could not be reached or is busy. You have not been signed out: try again in a moment.'
+
 let refreshInFlight: Promise<RefreshOutcome> | null = null
 
 /** The Web Lock every tab of this origin takes around a refresh. */

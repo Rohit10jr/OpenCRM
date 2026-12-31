@@ -1798,8 +1798,8 @@ have shorter lists still (`components/messageHtml.ts`): the bold words and lines
 
 Every five minutes the app exchanges its stored sign-in for a new one. In Vue any failure of that
 request signs the user out, a lost connection or a restarting server included. React signs out only
-when the backend refuses (a 4xx other than 429). Otherwise the request that needed it fails with its
-own message, the user stays where they are with what they had typed, and the next request tries again.
+when the backend refuses (a 4xx other than 429). Otherwise the request that needed it fails (97),
+the user stays where they are with what they had typed, and the next request tries again.
 
 **Us:** *Diverge, small* (`react/review-fixes-2`; docs/react/REVIEW_2.md, 1.3).
 
@@ -2003,3 +2003,15 @@ differs:
 Until `react/followups-1` the editor had no tables and ran plain-text cells together.
 
 **Us:** *Diverge, small* (the dependency agreed by the owner, 31 Dec 2026; docs/react/REVIEW_2.md, 3.3).
+
+## 97. While the server cannot be reached, a screen says that, not that a token is not valid
+
+**Where:** `frontend-react/src/api/client.ts`, `auth/tokens.ts`; Vue: `frontend/src/auth/jwtRequest.js`.
+
+When a sign-in is due for renewal and the backend cannot be asked (82), Vue signs the user out. React keeps
+them signed in, and the list or form that asked says "The server could not be reached or is busy. You have
+not been signed out: try again in a moment.", the sentence a page load shows then (94), in place of the
+backend's "Given token not valid for any token type". Every other sentence of the backend is shown word for
+word, and a refused renewal still goes to the login page.
+
+**Us:** *Diverge, small* (owner, 31 Dec 2026; `react/followups-1`).

@@ -282,4 +282,51 @@ async function tables(t) {
   })
 }
 
-const ITEMS = [signInPageFollows, tables]
+// ------------------------------------------------------------------ 3
+
+/** The stored access token past its `exp`, which backend_v2 refuses; the refresh token stays the real one. */
+const expire = (tab) =>
+  tab.evaluate((key) => {
+    const [header, payload, signature] = localStorage.getItem(key).split('.')
+    const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+    claims.exp = Math.floor(Date.now() / 1000) - 60
+    const encoded = btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    localStorage.setItem(key, `${header}.${encoded}.${signature}`)
+  }, 'crm:access_token')
+
+/** A list asked for while the sign-in cannot be renewed says that, and the user stays signed in. */
+async function serverUnavailable(t) {
+  const { step, shot, BASE, user } = t
+  await step('3 with the refresh answering 503, a list says the server could not be reached; the user stays signed in, and the list loads after', () =>
+    inOwnContext(t, async (openTab) => {
+      const tab = await openTab()
+      await tab.goto(`${BASE}/login`)
+      await signInAt(tab, user)
+      await tab.goto(`${BASE}/leads/view/list`)
+      await tab.waitForSelector('table thead, [data-testid="list-empty"]', { timeout: 20000 })
+      await sleep(1000)
+      const refresh = await intercept(tab, '*/api/v1/auth/token/refresh/*', () => ({ status: 503 }))
+      const shown = () => tab.evaluate(() => document.querySelector('main')?.innerText ?? document.body.innerText)
+      try {
+        await expire(tab)
+        await tab.click('aside a[href="/contacts/view"]')
+        await until('the refresh', () => refresh.seen.length)
+        await until('the sentence', async () => (await shown()).includes('The server could not be reached or is busy. You have not been signed out: try again in a moment.'), 10000).catch(async () => {
+          throw new Error(`the list shows ${JSON.stringify((await shown()).slice(0, 400))}`)
+        })
+        if ((await tab.evaluate(() => document.body.innerText)).includes('Given token not valid')) throw new Error('the token’s sentence is shown as well')
+        if (!(await pathOf(tab)).startsWith('/contacts/view') || !(await shownName(tab))) throw new Error(`the tab is at ${await pathOf(tab)}`)
+        if (!(await tab.evaluate(() => localStorage.getItem('crm:refresh_token')))) throw new Error('the refresh token is gone')
+        await shot(tab, 'followups-1-server-unavailable')
+      } finally {
+        await refresh.stop()
+      }
+      await tab.click('aside a[href="/leads/view"]')
+      await tab.reload()
+      await tab.waitForSelector('table thead, [data-testid="list-empty"]', { timeout: 20000 })
+      await signOutThroughMenu(tab)
+      await until('the sign-out', async () => (await pathOf(tab)) === '/login')
+    }))
+}
+
+const ITEMS = [signInPageFollows, tables, serverUnavailable]
