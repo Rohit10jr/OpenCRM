@@ -117,13 +117,15 @@ say so instead of working around it.
     tested against its "done when" checks in a browser (rule 14a). Fixes are made in the
     same milestone.
 14a. **Browser tests are run by a Sonnet 5.5 sub-agent.** The supervisor gives it the
-    milestone's "done when" checks as exact steps, the three users to try them as, and
-    where to save the screenshots (rule 20a). It opens the running app, does each step,
-    and reports per step and per user: passed or failed, what it saw, the screenshot's
-    file name, and any error in the browser's console or a failed request. It changes no
-    code. The supervisor looks at the screenshots itself before calling a step verified,
-    and a failure goes back to a builder; the tester is then run again on the failed
-    steps.
+    milestone's "done when" checks as exact steps, the users to try them as (rule 20), and
+    where to save the screenshots (rule 20a). Its steps cover only what a user can see
+    that is new or changed. It opens the running app, does each step, and reports per step
+    and per user: passed or failed, what it saw, the screenshot's file name, and any error
+    in the browser's console or a failed request. It changes no code. It is not given the
+    browser script's screenshots to read: the supervisor looks at those, and at the
+    tester's, itself before calling a step verified. A failure goes back to a builder; the
+    tester is then run again on the failed steps. **A milestone that changes nothing a user
+    sees** (documents, CI, tests only) has no browser tester. (Owner, 31 Dec 2026.)
 15. **The unit review.** The reviewer reads the unit's whole diff against the Vue source
     and the backend's contract, not against the brief: a brief and its builder can share a
     misunderstanding. It reports findings with file and line, most serious first, says
@@ -156,17 +158,27 @@ say so instead of working around it.
     why. An unrecorded difference reads as a bug to the next person.
 20. **"Verified" means opened in a browser against a running `backend_v2` and exercised.**
     Code that compiles and builds is "written". Reports say which, per screen, and which
-    user it was tried as. A screen is tried as Administrator, a Sales Manager and a Sales
-    User before it is called verified.
+    user it was tried as. A screen or step is tried as Administrator, a Sales Manager and
+    a Sales User where the role changes what is shown or allowed; where all three see the
+    same, once, as one of them. (Owner, 31 Dec 2026.)
 20a. **Screenshots are the evidence.** For each screen or flow a milestone builds or
     changes, a screenshot taken during that browser check is committed under
     `docs/react/evidence/<unit>-<n>/`, named for the screen and the user
     (`deal-record--sales-user.png`), and shown in the pull request description beside the
-    step it proves. A screenshot is taken from the running app at the milestone's last
-    commit, never from an earlier state, and shows only seeded test data.
+    step it proves: one per user where the role matters, one where it does not. A
+    screenshot is taken from the running app at the milestone's last commit, never from an
+    earlier state, and shows only seeded test data.
 21. **The checks**, in `frontend-react/`, before every commit that reaches GitHub:
     `npm run typecheck`, `npm run build`, `npm test`, `npm run check:api`; and
-    `npm run verify` (the browser script) before a milestone is called done.
+    `npm run verify` (the browser script) before a milestone is called done. How much of
+    the browser script runs (owner, 31 Dec 2026):
+    - **A milestone that changes one screen:** that screen's group and the groups next to
+      it, as all three users.
+    - **A milestone that changes shared code** (sign-in and tokens, the request client,
+      the router, the shell, the HTML sanitiser, the list or record framework): the whole
+      script, as all three users.
+    - **The last milestone of a unit, before its pull request opens:** the whole script,
+      as all three users. A batch of work outside the plan's units counts as a unit here.
 22. **React runs no code loaded from the database** (owner, 14 Dec 2026). What the CRM's
     shipped form scripts do is built into React as ordinary code. Content written by users
     (comments, emails, notes) is HTML: it is sanitised on every render, with no raw path.
