@@ -1,21 +1,21 @@
 # React on backend_v2: status
 
-## Since the merges of 26 Dec (updated 29 Dec 2026)
+## Since the merges of 26 Dec (updated 31 Dec 2026)
 
 **In short: `react-on-v2` is merged into `main` (#221), which is now the base. A second review
 by six independent reviewers found 65 things in the React app, and testing added two
 (`docs/react/REVIEW_2.md`, 67 rows). Every row is now either fixed or left as it is with the
-reason written beside it; none waits for a decision. Three pull requests with the fixes are
-open, stacked: #234, then #235, then `react/review-fixes-4`.**
+reason written beside it; none waits for a decision. The pull requests with the fixes, #233 to
+#236, are all merged into `main`.**
 
 | Pull request | What | State |
 |---|---|---|
 | #221 | `react-on-v2` into `main` | merged by you |
 | #232 | React dependency updates (npm audit 13 to 0) | merged by you |
 | #233 `react/review-fixes-1` | the two high findings (1.1 two tabs refreshing, 3.1 stored rich text) | merged by you |
-| #234 `react/review-fixes-2` | 13 findings; full browser run 546 / 501 / 468, 0 failed; hand tester passed | open, required CI green |
-| #235 `react/review-fixes-3` (on #234) | 28 smaller findings and 3.15; full browser run 584 / 537 / 499, 0 failed | open; merge #234 first |
-| `react/review-fixes-4` (on #235) | your six decisions of 29 Dec (1.2, 1.4, 1.5, 3.2, 3.3 tables, 5.9) and 2.12; full browser run 601 / 554 / 516, 0 failed; hand tester passed | open; merge #235 first |
+| #234 `react/review-fixes-2` | 13 findings; full browser run 546 / 501 / 468, 0 failed; hand tester passed | merged by you, 29 Dec |
+| #235 `react/review-fixes-3` | 28 smaller findings and 3.15; full browser run 584 / 537 / 499, 0 failed | merged by you, 29 Dec |
+| #236 `react/review-fixes-4` | your six decisions of 29 Dec (1.2, 1.4, 1.5, 3.2, 3.3 tables, 5.9) and 2.12; full browser run 601 / 554 / 516, 0 failed; hand tester passed | merged by you, 29 Dec |
 
 **Your decisions of 29 Dec, as built in `react/review-fixes-4`:**
 - 1.2: a reload or a new tab with an expired token gets a new one quietly; only a refused
@@ -41,9 +41,6 @@ open, stacked: #234, then #235, then `react/review-fixes-4`.**
   compared with the old backend).
 - Remote pictures in comments are not drawn (VUE_DIVERGENCES 80), and a late signature is added
   to an open email (93): say if either should be otherwise.
-- `dependabot.yml` and the two audit jobs still watch `backend/` and `frontend/`; both audits are
-  red on `main` for that reason and are not required checks.
-- CLAUDE.md rules 3 and 8 still name `react-on-v2` and `django-rebuild`, which no longer exist.
 
 Everything below this line describes the state at 26 Dec.
 
