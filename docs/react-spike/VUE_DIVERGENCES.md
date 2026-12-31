@@ -310,19 +310,33 @@ does; nothing on the sign-in pages reads them.
 **Us:** *Diverge, deliberately* (`docs/react/PLAN.md` §5: one responsive layout instead of a
 separate mobile one).
 
-## 18. Settings opens as pages, not a dialog
+## 18. Settings is a dialog, as in Vue, whose screens have addresses
 
-**Where:** `frontend-react/src/pages/settings/SettingsLayout.tsx`, `settingsNav.ts`,
-`src/router.tsx` (`settingsRoute`), `src/components/layout/UserMenu.tsx`; Vue: `UserDropdown.vue`
-(`showSettings`), `components/Settings/Settings.vue`.
+**Where:** `frontend-react/src/pages/settings/SettingsDialog.tsx`, `SettingsLayout.tsx`,
+`settingsNav.ts`, `unsavedEdits.ts`, `src/components/layout/visitedScreens.ts`, `src/router.tsx`
+(`settingsRoute`), `src/components/layout/UserMenu.tsx`; Vue: `UserDropdown.vue` (`showSettings`),
+`components/Settings/Settings.vue`.
 
-The user menu's Settings opens `/settings`, which goes to the first page of the user's list
-(Profile), where Vue opens the settings dialog over the current screen on its first item. Each
-page has its own address. The list is Vue's: its groups, labels, order and conditions
-(`isManager()`, `isAdmin()`), so a Sales User sees Profile, Preferences, Templates and
-Telephony, a Sales Manager everything but Defaults, a System Manager everything. What follows
-from pages, and has no counterpart in a dialog:
+The user menu's Settings opens Vue's dialog on the first screen of the user's list (Profile), at
+Vue's size and density: 1024 px wide, the list in a grey column with 28 px rows, the screen beside
+it. The list is Vue's: its groups, labels, order and conditions (`isManager()`, `isAdmin()`), so a
+Sales User sees Profile, Preferences, Templates and Telephony, a Sales Manager everything but
+Defaults, a System Manager everything. What still differs:
 
+* **Each screen has its own address** (`/settings/...`), so it can be linked and reloaded. Vue's
+  dialog has none, and a reload closes it.
+* **What is behind the dialog is the sidebar and an empty page**, not the screen Settings was
+  opened from. Closing goes back to that screen, which is drawn again; after a typed address or a
+  reload there is none to go back to, and closing lands on the home screen.
+* **The browser's Back closes Settings**, in one step however many of its screens were opened. In
+  Vue it leaves the page under the dialog.
+* **There is a close button** at the top right. Vue's dialog closes by Escape or a click outside
+  only.
+* **While any settings form has unsaved edits, Escape and a click outside do nothing**; the close
+  button and Back still leave. Vue holds the dialog open so only for an assignment rule and an SLA
+  policy, and Escape or a click outside drops the edits of the other forms. The rule and the policy
+  ask first (entry 64).
+* **On a phone the dialog fills the screen**, with the list as a row above the content.
 * **A typed address of a page the user's list does not show goes to the first page of their
   list**, before anything of that page is drawn. `/settings` does the same. An address under
   `/settings` that is no page at all (`/settings/erpnext`) is the invalid page, as any other.
@@ -331,12 +345,13 @@ from pages, and has no counterpart in a dialog:
   Syncing) stay unlisted. WhatsApp's old React page opens by its address for a Sales Manager and
   an administrator only; Lead Syncing's does not open (entry 11). ERPNext has no page (PE-83).
 * **The icons are this app's set** (entry 21).
-* **The getting-started panel is not drawn on the settings pages**, where Vue's dialog overlay
+* **The getting-started panel is not drawn while Settings is open**, where Vue's dialog overlay
   covers it; it comes back as it was, open or minimised, on leaving Settings
   (`showsOnboardingPanel` in `src/components/layout/shell.ts`).
 
-**Us:** *Diverge, deliberately* for the pages (a settings screen can be linked and reloaded).
-The sections by role, once a gap, are closed in `react/settings-1`.
+**Us:** *Diverge, deliberately*. Pages until `react/settings-look-1`, which made them a dialog on
+the owner's decision of 31 Dec 2026; the next milestone puts the screen Settings was opened from
+behind it. The sections by role, once a gap, are closed in `react/settings-1`.
 
 ## 19. ~~Notifications opens the Notifications page on a wide screen too~~ — CLOSED in `react/pages-2`
 
@@ -1192,9 +1207,8 @@ every page load until the user has finished are Vue's. What a user notices:
   saved; Vue keeps showing it.
 * **The two intermediate dialogs (Convert lead to deal, Change deal status) have no video.** Vue
   plays `/assets/crm/videos/*.mov`, which neither backend serves; there, the player is empty.
-* **Invite your team opens the Invite User page**, `/settings/invite`, React's settings being
-  pages (entry 18); Vue opens the settings dialog on Invite User. (Until `react/settings-3` it
-  opened an invitation dialog on Users.)
+* ~~**Invite your team opens the Invite User page.**~~ **Closed in `react/settings-look-1`:** it
+  opens the settings dialog on Invite User, as Vue's does (entry 18).
 * **The help centre's articles open this app's screens at the root** (`/leads/view/list`), where
   Vue's open them under `/crm`; the app is served from the root (entry 15).
 * **Icons are this app's set** (entry 21), the banner's steps icon included.
@@ -1235,7 +1249,7 @@ sentences are Vue's. What a user notices:
 * **The currency's confirmation keeps the dialog open on a refused save**, with the backend's
   sentence; Vue shows the currency as set though it was not saved.
 * **Dashboard does not send `reload-deal-sections`**: Vue sends it only when the dialog was
-  opened over a deal, and a settings page never is.
+  opened over a deal, and here the dialog never is over one (entry 18).
 * **The favicon applies on every screen.** Vue's list and record pages set it through
   `usePageMeta`, with the page's title; React sets no page titles yet, and sets the brand's
   favicon (or keeps its own) app-wide.
@@ -1263,8 +1277,8 @@ tick and Cmd/Ctrl+S, "Not Saved" and Update or Save while something changed, the
 option lists from the doctype meta, and the toasts are Vue's. What a user notices:
 
 * **Emails & Signature has its own address**, `/settings/profile/email`, and its back arrow is a
-  link to Profile; Vue switches a step inside the dialog. It can be reloaded and left with Back
-  (entry 18). An unsaved change is lost on leaving it, as on any settings page.
+  link to Profile; Vue switches a step inside the dialog. It can be reloaded; the browser's Back
+  closes Settings (entry 18). An unsaved change is lost on leaving it, as on any settings page.
 * **Esc while editing the name puts the name back.** Vue only closes the box: the typed name stays
   on the page, unsaved, and Cmd/Ctrl+S would save it.
 * **A refused save shows the backend's sentence alone** (Profile, Emails & Signature, Preferences).
@@ -1312,7 +1326,8 @@ notices:
   Vue's "{0} is an invalid email address"; a CRM user's address is not offered ("No results
   found"), and one in a comma list says "email already exists", Vue's sentence for an address
   chosen twice. The backend's own sentence shows if it refuses (an address with no account).
-* **Invite User is a page**, `/settings/invite` (entry 18); Users' "Invite New User" goes there.
+* **Invite User has its own address**, `/settings/invite` (entry 18); Users' "Invite New User" goes
+  there.
   As in Vue, the box is emptied when Send Invites is clicked (Vue's textarea has no bound value,
   and the re-render that disables it while sending empties it), and the list of addresses, the
   role and the error are reset when the backend accepts.
@@ -1407,7 +1422,8 @@ has it), so what a user notices:
 * **The "Last" marker shows** beside the assignee the rule last assigned to (`last_user`). Vue's
   view reads a `lastUser` it never fills, so its marker never shows.
 * **Unsaved Changes also asks when the page is left through the app** (another settings page,
-  the sidebar), not only from the back button and on closing the tab. Vue's settings dialog cannot
+  the dialog's close button, the browser's Back), not only from the back button and on closing the
+  tab. Vue's settings dialog cannot
   be closed by a click outside while there are changes, but its menu drops them without asking.
 * **The priority modal's Delete removes the row being edited.** Vue's removes the last row (it
   looks the row up by a copy).
