@@ -63,9 +63,8 @@ say so instead of working around it.
    the author. If the session's GitHub connection adds a footer to a pull request body, tell
    the owner so they can delete it, and do not edit that body again.
 2. **Push only to `https://github.com/Rohit10jr/OpenCRM.git`.** No other remote.
-3. **Branches.** `react-on-v2` is the React work's base. Each milestone has its own branch,
-   `react/<unit>-<n>` (for example `react/transport-1`). Never commit milestone work
-   straight to `react-on-v2`, `django-rebuild` or `main`.
+3. **Branches.** `main` is the base. Each milestone has its own branch, `react/<unit>-<n>`
+   (for example `react/transport-1`). Never commit milestone work straight to `main`.
 4. **Push work in progress** to the milestone branch after each sub-agent hands work back,
    so nothing exists only in the session. Commits on GitHub are never rewritten: no
    force-push, no rebase, no amend of a pushed commit. A problem found later is a new
@@ -86,8 +85,7 @@ say so instead of working around it.
    (`feat|fix|docs|refactor|test|chore|build|ci`, with the area as scope) and a body that
    says **why**. Never one large commit per milestone. Stage by path, never `git add -A`
    or `git add .`.
-8. **Backend changes land on `django-rebuild` first** and reach `react-on-v2` by merging
-   `django-rebuild` into it. Nothing flows the other way until the React work is merged.
+8. **A backend change is its own pull request to `main`**, never mixed into a React change.
 8a. **A conflict on one of the owner's upstream pull requests** is resolved by merging
     `upstream/develop` into the PR's branch in the fork, never by rebasing (a rebase needs a
     force push), and only when the owner asks. (Owner, 29 Nov 2026.)
