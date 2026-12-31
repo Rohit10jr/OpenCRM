@@ -12,7 +12,7 @@ you.**
 | #241 `react/auth-look-1` | the sign-in, forgot-password, new-password and invitation pages redrawn, with the OpenCRM logo | merged by you |
 | #242 `react/rules-2` | rule 21a: a redesign of the look is reviewed by the supervisor; the browser script and tester run when you ask or at the end | merged by you |
 | #243 `react/settings-look-1` | Settings drawn as a dialog with Vue's sizes, on its old addresses | merged by you |
-| `react/settings-look-2` | Settings opens over the screen you are on; the address keeps that screen and gains `?settings=<screen>`; the old `/settings/...` addresses redirect | open, see its description |
+| #244 `react/settings-look-2` | Settings opens over the screen you are on; the address keeps that screen and gains `?settings=<screen>`; the old `/settings/...` addresses redirect | open, see its description |
 
 **Checked on `react/settings-look-2`:** the four checks; the whole browser script as the three
 users (Sales User 537 passed, 0 failed; Sales Manager 574 and 1 failed; Administrator 622 and 6
