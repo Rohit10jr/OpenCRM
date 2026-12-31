@@ -2,10 +2,11 @@ import { useState } from 'react'
 import axios from 'axios'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
-import { ErrorMessage, FormControl } from '@/components/ui/input'
+import { ErrorMessage } from '@/components/ui/input'
 import { errorMessage } from '@/api/client'
 import { useSession } from '@/auth/session'
-import { AuthLayout } from './AuthLayout'
+import { AuthField, AuthPasswordField } from './AuthField'
+import { AUTH_BUTTON, AUTH_LINK, AuthLayout } from './AuthLayout'
 
 const LOGIN_FAILED = 'Invalid Email or Password'
 
@@ -45,14 +46,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout
-      title="Sign in to OpenCRM"
-      footer={
-        <Link className="hover:text-ink-gray-7" to="/forgot-password">
-          Forgot your password?
-        </Link>
-      }
-    >
+    <AuthLayout title="Sign in" heading="Sign in to OpenCRM">
       <form className="flex flex-col gap-4" onSubmit={submit}>
         {/*
           `type="text"`, not `type="email"`. The backend authenticates against `User.name`,
@@ -60,7 +54,7 @@ export function LoginPage() {
           With `type="email"` the browser refuses to submit it, so the one account that
           always exists could not log in. Found by the phase-8 review.
         */}
-        <FormControl
+        <AuthField
           label="Email or username"
           type="text"
           inputMode="email"
@@ -71,9 +65,8 @@ export function LoginPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <FormControl
+        <AuthPasswordField
           label="Password"
-          type="password"
           name="password"
           autoComplete="current-password"
           required
@@ -81,9 +74,13 @@ export function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
 
+        <Link className={`self-end ${AUTH_LINK}`} to="/forgot-password">
+          Forgot your password?
+        </Link>
+
         <ErrorMessage message={error} />
 
-        <Button className="w-full" variant="solid" type="submit" loading={loading}>
+        <Button className={AUTH_BUTTON} variant="solid" type="submit" loading={loading}>
           Sign in
         </Button>
       </form>

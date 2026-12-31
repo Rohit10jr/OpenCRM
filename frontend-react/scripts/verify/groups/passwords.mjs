@@ -287,7 +287,7 @@ async function throwawayFlows(ctx) {
         () => location.pathname === '/update-password' && new URLSearchParams(location.search).get('key'),
         { timeout: 15000 },
       )
-      await waitForText(page, 'Choose a password')
+      await waitForText(page, 'CHOOSE A PASSWORD')
       await shotAs(page, 'accept-invitation', 'invitee')
       accepted = true
     })
@@ -318,7 +318,7 @@ async function throwawayFlows(ctx) {
       resetLink = await emailedLink(mail.logs, invitee, 'update-password')
       await page.goto(onBase(resetLink, BASE), { waitUntil: 'domcontentloaded' })
       await page.waitForFunction(() => location.pathname === '/update-password', { timeout: 15000 })
-      await waitForText(page, 'Choose a password')
+      await waitForText(page, 'CHOOSE A PASSWORD')
       await shotAs(page, 'update-password', 'invitee')
       await choosePassword(page, passwords.reset)
       await insideApp(page)

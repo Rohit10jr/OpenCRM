@@ -5,7 +5,8 @@ import { call, errorMessage } from '@/api/client'
 import { useSession } from '@/auth/session'
 import type { TokenPair } from '@/auth/tokens'
 import { Button } from '@/components/ui/button'
-import { AuthLayout } from './AuthLayout'
+import { ErrorMessage } from '@/components/ui/input'
+import { AUTH_BUTTON, AuthLayout } from './AuthLayout'
 import { resetKeyFrom } from './flows'
 
 type AcceptResult = TokenPair & { status?: string; redirect_to?: string }
@@ -69,16 +70,20 @@ export function AcceptInvitationPage() {
   }, [key, acceptTokens, navigate])
 
   return (
-    <AuthLayout title="Joining OpenCRM" subtitle={loading ? 'One moment…' : ''}>
-      <div className="text-center">
+    <AuthLayout
+      title="Joining"
+      heading="Joining OpenCRM"
+      subtitle={loading ? 'One moment…' : ''}
+    >
+      <div>
         {loading ? (
           <Loader2 className="mx-auto h-6 w-6 animate-spin text-ink-gray-5" />
         ) : error ? (
           <>
-            <p className="text-base text-ink-gray-7">{error}</p>
+            <ErrorMessage message={error} />
             <Button
-              className="mt-5 w-full"
-              variant="subtle"
+              className={`mt-6 ${AUTH_BUTTON}`}
+              variant="solid"
               onClick={() => navigate({ to: '/login' })}
             >
               Go to sign in

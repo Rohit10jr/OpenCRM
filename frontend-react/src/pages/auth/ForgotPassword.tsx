@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { call, errorMessage } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { ErrorMessage, FormControl } from '@/components/ui/input'
-import { AuthLayout } from './AuthLayout'
+import { ErrorMessage } from '@/components/ui/input'
+import { AuthField } from './AuthField'
+import { AUTH_BUTTON, AUTH_LINK, AuthLayout } from './AuthLayout'
 import { resetSentMessage } from './flows'
 
 /**
@@ -40,20 +41,21 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      title="Reset your password"
+      title="Reset password"
+      heading="Reset your password"
       subtitle={sent ? '' : 'We will email you a link to choose a new one.'}
       footer={
-        <Link className="hover:text-ink-gray-7" to="/login">
+        <Link className={AUTH_LINK} to="/login">
           Back to sign in
         </Link>
       }
     >
       {sent ? (
-        <div className="text-center">
+        <div>
           <p className="text-base text-ink-gray-7">{message}</p>
           <Button
-            className="mt-5 w-full"
-            variant="subtle"
+            className={`mt-6 ${AUTH_BUTTON}`}
+            variant="solid"
             onClick={() => navigate({ to: '/login' })}
           >
             Back to sign in
@@ -61,7 +63,7 @@ export function ForgotPasswordPage() {
         </div>
       ) : (
         <form className="flex flex-col gap-4" onSubmit={submit}>
-          <FormControl
+          <AuthField
             label="Email"
             type="email"
             name="email"
@@ -72,7 +74,7 @@ export function ForgotPasswordPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
           <ErrorMessage message={error} />
-          <Button className="w-full" variant="solid" type="submit" loading={loading}>
+          <Button className={AUTH_BUTTON} variant="solid" type="submit" loading={loading}>
             Send reset link
           </Button>
         </form>

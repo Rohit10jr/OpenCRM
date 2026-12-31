@@ -2018,3 +2018,26 @@ backend's "Given token not valid for any token type". Every other sentence of th
 word, and a refused renewal still goes to the login page.
 
 **Us:** *Diverge, small* (owner, 31 Dec 2026; `react/followups-1`).
+
+## 98. The sign-in pages have their own look
+
+**Where:** `frontend-react/src/pages/auth/` (`AuthLayout.tsx`, `AuthField.tsx` and the four pages),
+`src/auth/SessionGate.tsx`, `src/components/OpenCrmLogo.tsx`; Vue: `frontend/src/pages/auth/`.
+
+Vue draws sign-in, forgot password, set password and the invitation as a small card on a grey page under a
+centred heading, with a label above each field and a red asterisk on it. In React, and on "Could not
+connect" (94), which Vue does not have:
+
+* **No card**: one wider column on a white page.
+* **A row with OpenCRM's logo, its name and the page's title in capitals** ("SIGN IN", "RESET PASSWORD",
+  "CHOOSE A PASSWORD", "JOINING") in place of the heading. A screen reader still reads Vue's heading.
+* **The label is inside the field**, as its placeholder, and is gone once something is typed. There is no
+  red asterisk.
+* **Each password field has a button that shows or hides what was typed.**
+* "Forgot your password?" is above the Sign in button, at the right, not under the card; every button
+  is dark and as wide as the fields; a dead link's sentence is red.
+
+What the pages do, ask and answer is the same. The logo is OpenCRM's own and is on these pages only; the
+sidebar keeps its mark.
+
+**Us:** *Diverge* (owner, 31 Dec 2026; `react/auth-look-1`).
