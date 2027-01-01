@@ -3,8 +3,7 @@
 ## The React look (updated 31 Dec 2026)
 
 **In short: the sign-in pages have their new look and Settings is a dialog again, as in Vue.
-Three pull requests are merged; one is open, #244 below, and it is the only one waiting for
-you.**
+Everything but the script fixes is merged.**
 
 | Pull request | What | State |
 |---|---|---|
@@ -12,20 +11,26 @@ you.**
 | #241 `react/auth-look-1` | the sign-in, forgot-password, new-password and invitation pages redrawn, with the OpenCRM logo | merged by you |
 | #242 `react/rules-2` | rule 21a: a redesign of the look is reviewed by the supervisor; the browser script and tester run when you ask or at the end | merged by you |
 | #243 `react/settings-look-1` | Settings drawn as a dialog with Vue's sizes, on its old addresses | merged by you |
-| #244 `react/settings-look-2` | Settings opens over the screen you are on; the address keeps that screen and gains `?settings=<screen>`; the old `/settings/...` addresses redirect | open, see its description |
+| #244 `react/settings-look-2` | Settings opens over the screen you are on; the address keeps that screen and gains `?settings=<screen>`; the old `/settings/...` addresses redirect | merged by you |
+| `react/script-flakes-1` | the browser script's four unreliable steps corrected; nothing a user sees changes | open |
 
 **Checked on `react/settings-look-2`:** the four checks; the whole browser script as the three
 users (Sales User 537 passed, 0 failed; Sales Manager 574 and 1 failed; Administrator 622 and 6
 failed); a hand tester on the role rules and on opening, closing and the address.
 
-**The seven failed steps, none in Settings:**
-- Three change-password steps (Administrator's run): the backend allows a limited number of
-  password changes in a period, and the day's repeated runs had used it. Reproduced: the sixth
-  change in five minutes answers 429. The group passes when run after a pause.
-- Two leads-list filter steps (Administrator): passed in two reruns of the group. Cause not found.
-- The two-tabs step of `review-fixes-4` (Administrator and Sales Manager): a navigation timeout
-  in a background tab. Passed for the Sales User in the same run and for both others when the
-  group was rerun alone. Cause not found.
+**The seven failed steps were all faults of the browser script, not of the app**
+(`react/script-flakes-1`):
+- Three change-password steps: the backend allows five password changes in five minutes, and
+  the day's repeated runs had used them. The script now names the limit when it meets it.
+- Two leads-list filter steps: the step before them cleared the sort, the toolbar moved, and
+  its next click sometimes landed on the wrong button, leaving a filter saved. It now waits
+  for the toolbar and checks that the filters are gone.
+- The two-tabs step: the script navigated a tab at the moment the app reloads that tab
+  itself. It now waits for the app's reload.
+- A failed step now saves a screenshot of the page.
+
+The whole script has not been run again since these fixes; the three groups pass as the three
+users.
 
 **Found, not fixed (older, not part of this work):** an assignment rule opened from a cached
 copy is replaced by the fresh copy when it arrives, and text typed in between is replaced with
