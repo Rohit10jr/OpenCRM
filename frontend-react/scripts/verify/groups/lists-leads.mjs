@@ -240,13 +240,27 @@ export async function run(ctx) {
       if (descending[0] === ascending[0]) throw new Error('descending did not change the first row')
       await shot(page, 'leads-list-sorted')
       await page.click('[data-testid="sort-button"]')
-      await clickText('[data-testid="sort-popover"] button', 'Clear Sort')
+      const saved = (holds) =>
+        page.waitForResponse(
+          (r) => r.url().includes(STANDARD_VIEW_ROUTE) && r.request().method() === 'POST' && holds(JSON.parse(r.request().postData()).view),
+          { timeout: 10000 },
+        )
+      await Promise.all([
+        saved((view) => !view.order_by),
+        clickText('[data-testid="sort-popover"] button', 'Clear Sort'),
+      ])
       await page.waitForFunction(() => !new URLSearchParams(location.search).get('order_by'), { timeout: 8000 })
+      // Without a sort the Sort button is narrower, and the filter buttons beside it move: a click
+      // aimed before that lands on Filter.
+      await page.waitForFunction(() => !document.querySelector('button[aria-label="Ascending"], button[aria-label="Descending"]'), { timeout: 8000 })
+      await settled()
       // The sort was saved with the filters on screen, the address's among them: clear those
       // too, so the list opens as it did.
-      const cleared = page.waitForResponse((r) => r.url().includes(STANDARD_VIEW_ROUTE) && r.request().method() === 'POST', { timeout: 10000 })
-      await page.click('button[aria-label="Clear All Filters"]')
-      await cleared
+      await Promise.all([
+        saved((view) => !Object.keys(view.filters).length),
+        page.click('button[aria-label="Clear All Filters"]'),
+      ])
+      await page.waitForFunction(() => !new URLSearchParams(location.search).get('filters'), { timeout: 8000 })
       await settled()
     })
 
