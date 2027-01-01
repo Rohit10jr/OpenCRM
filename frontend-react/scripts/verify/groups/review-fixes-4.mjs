@@ -326,9 +326,11 @@ async function anotherTabsUser(t) {
         const back = await first.evaluate(() => new URLSearchParams(location.search).get('redirect'))
         if (!back?.startsWith(address)) throw new Error(`the login page remembers ${JSON.stringify(back)}`)
 
+        // The sign-in page follows this by reloading itself, to the address it remembers. A `goto`
+        // here would race that reload, and either one can cancel the other.
         await storePair(second, pair)
         await first.bringToFront()
-        await first.goto(`${BASE}${address}`)
+        await until('the first tab back at its address', () => first.evaluate((to) => location.pathname === to, address).catch(() => false), 20000)
         await listed(first)
         await mark(first)
 
