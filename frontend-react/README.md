@@ -72,7 +72,9 @@ npm run verify -- --help
 - Users: `administrator` (Administrator), `sales-manager` (grace@example.com) and
   `sales-user` (ada@example.com), the `seed_dev_data` users. Their passwords are read from
   `backend_v2/.env` (`ADMIN_PWD`, `MANAGER_PWD`, `SALES_PWD`) and never printed.
-- Screenshots are named `<screen>--<user-key>.png`.
+- Screenshots are named `<screen>--<user-key>.png`. A failed step also saves what the page
+  showed, `<group>-FAILED-<n>--<user-key>.png` (`n` counts up through the run), and prints
+  its name; git ignores these.
 - It exits non-zero when a step fails, the browser console logs an error, an API request
   fails that no step expects, or no step ran.
 

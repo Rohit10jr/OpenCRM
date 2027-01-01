@@ -129,6 +129,14 @@ export function shotFileName(screen, userKey) {
   return `${screen}--${userKey}.png`
 }
 
+/**
+ * `<group>-FAILED-<n>--<user-key>.png`, what the page showed when a step failed. A debugging aid:
+ * the capitals keep it apart from the evidence `shotFileName` names, and git ignores it.
+ */
+export function failedShotFileName(group, n, userKey) {
+  return `${group}-FAILED-${n}--${userKey}.png`
+}
+
 /** Whether a failed API response is one the running step declared it causes on purpose. */
 export function matchesExpectation({ path, status }, expectations = []) {
   return expectations.some((e) => e.status === status && e.path === path)

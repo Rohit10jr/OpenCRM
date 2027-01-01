@@ -32,6 +32,8 @@ node_modules/
 *.local
 
 # Testing
+# What the page showed when a browser-script step failed (frontend-react/scripts/verify)
+*-FAILED-*--*.png
 .pytest_cache/
 .coverage
 htmlcov/

@@ -244,6 +244,20 @@ async function fillChangePassword(page, base, { current, next }) {
   await page.type(`${CHANGE_DIALOG} input[name="confirm-password"]`, next)
 }
 
+/** Submits the filled dialog and waits for the toast; says so when the limit above refused the call. */
+async function submitChange(page, toast) {
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes(CHANGE_PATH) && r.request().method() === 'POST', { timeout: 15000 }),
+    clickButton(page, 'Update', CHANGE_DIALOG),
+  ])
+  if (response.status() === 429) {
+    throw new Error(
+      'the backend’s limit on password changes was reached (429; 5 in 5 minutes for this address): run the group again after 5 minutes',
+    )
+  }
+  await waitForToast(page, toast)
+}
+
 // ---------------------------------------------------------------------------------------------
 // The invitee's flows, once per run
 
@@ -341,10 +355,11 @@ async function throwawayFlows(ctx) {
       await signInThroughForm(page, BASE, invitee, passwords.reset)
     })
 
+    let changed = false
     await step('change password succeeds as the invitee', async () => {
       await fillChangePassword(page, BASE, { current: passwords.reset, next: passwords.changed })
-      await clickButton(page, 'Update', CHANGE_DIALOG)
-      await waitForToast(page, CHANGED)
+      await submitChange(page, CHANGED)
+      changed = true
       await shotAs(page, 'change-password', 'invitee')
     })
 
@@ -353,8 +368,7 @@ async function throwawayFlows(ctx) {
       'a wrong current password shows the backend’s sentence',
       async () => {
         await fillChangePassword(page, BASE, { current: 'Wr0ng!current', next: newPassword() })
-        await clickButton(page, 'Update', CHANGE_DIALOG)
-        await waitForToast(page, WRONG_CURRENT)
+        await submitChange(page, WRONG_CURRENT)
         await shotAs(page, 'change-password-wrong-old', 'invitee')
         await closeDialog(page)
         await signOut(page)
@@ -363,6 +377,7 @@ async function throwawayFlows(ctx) {
     )
 
     await step('the changed password signs in', async () => {
+      if (!changed) throw new Error('the password was not changed in the earlier step')
       await signInThroughForm(page, BASE, invitee, passwords.changed)
       await signOut(page)
     })
@@ -422,8 +437,7 @@ export async function run(ctx) {
     async () => {
       await fillChangePassword(page, BASE, { current: user.password, next: user.password })
       await waitForText(page, 'New password cannot be the same as current password')
-      await clickButton(page, 'Update', CHANGE_DIALOG)
-      await waitForToast(page, SAME_AS_CURRENT)
+      await submitChange(page, SAME_AS_CURRENT)
       await shot(page, 'change-password-same')
     },
     { expect: [{ status: 417, path: CHANGE_PATH }] },

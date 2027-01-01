@@ -3,6 +3,7 @@ import {
   DEFAULT_SHOTS,
   VERIFY_USERS,
   credentialsFor,
+  failedShotFileName,
   matchesExpectation,
   parseArgs,
   parseEnvFile,
@@ -152,6 +153,13 @@ describe('shotFileName', () => {
   it('refuses a name that is not a lowercase slug', () => {
     expect(() => shotFileName('01 Login', 'sales-user')).toThrow('not a lowercase slug')
     expect(() => shotFileName('../login', 'sales-user')).toThrow('not a lowercase slug')
+  })
+})
+
+describe('failedShotFileName', () => {
+  it('is a name no evidence screenshot can have', () => {
+    expect(failedShotFileName('lists-leads', 2, 'administrator')).toBe('lists-leads-FAILED-2--administrator.png')
+    expect(() => shotFileName('lists-leads-FAILED-2', 'administrator')).toThrow('not a lowercase slug')
   })
 })
 
