@@ -16,11 +16,12 @@ import { fullNameOf, splitFullName, type UserDoc } from './account'
 import { SettingsPage } from './SettingsLayout'
 import { useDocForm } from './useDocForm'
 import { useSaveShortcut } from './useSaveShortcut'
+import { settingsLink } from './useSettings'
 
 /**
  * `ProfileSettings.vue`: the user's own `User` document. The photo, the full name edited as
  * one line (split into first and last name on the first space), the email read-only, and
- * "Account Info & Security": Emails & Signature (its own page, `/settings/profile/email`) and
+ * "Account Info & Security": Emails & Signature (its own screen, `profile/email`) and
  * Password (the change-password dialog). A save sends the changed fields; Cmd/Ctrl+S saves
  * when something changed.
  */
@@ -145,7 +146,7 @@ export function ProfileSettingsPage() {
                 </span>
               </div>
               <Button asChild>
-                <Link to="/settings/profile/email" replace>Configure</Link>
+                <Link {...settingsLink('profile/email')}>Configure</Link>
               </Button>
             </div>
             <div className="mt-6 flex items-center justify-between gap-4">

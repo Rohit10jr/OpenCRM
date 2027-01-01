@@ -22,6 +22,7 @@ import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { apiSession } from '../leads-data.mjs'
 import { createPeople } from '../people-data.mjs'
 import { createRule, ruleRoute } from '../rules-data.mjs'
+import { waitForAddress } from '../shell-ui.mjs'
 
 export const name = 'permissions-settings'
 export const signedIn = true
@@ -40,11 +41,7 @@ export async function run(ctx) {
   let admin = null
   let people = {}
 
-  const path_ = () => page.evaluate(() => location.pathname)
-  const waitForPath = (want, timeout = 15000) =>
-    page.waitForFunction((p) => location.pathname === p, { timeout }, want).catch(async () => {
-      throw new Error(`the address is ${await path_()}, not ${want}`)
-    })
+  const waitForPath = (want, timeout) => waitForAddress(page, want, timeout)
   const open = async (to, testId) => {
     await page.goto(`${BASE}${to}`, { waitUntil: 'domcontentloaded' })
     await waitForPath(to)
@@ -55,7 +52,7 @@ export async function run(ctx) {
     await page.goto(`${BASE}${to}`, { waitUntil: 'domcontentloaded' })
     await waitForPath('/settings/profile')
     const items = await page.$$eval('[data-settings-item]', (els) => els.map((e) => e.dataset.settingsItem))
-    console.log(`        ${to} → /settings/profile; the list: ${items.join(', ')}`)
+    console.log(`        ${to} → ?settings=profile; the list: ${items.join(', ')}`)
     return items
   }
   const hasButton = (text, scope = 'body') =>

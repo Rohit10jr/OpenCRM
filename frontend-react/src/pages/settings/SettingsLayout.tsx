@@ -1,33 +1,41 @@
-import { Navigate, Outlet, useRouterState } from '@tanstack/react-router'
-import { useSessionUser } from '@/components/layout/useShellData'
-import { useCloseSettings } from '@/components/layout/visitedScreens'
+import { Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
+import { CatchBoundary, ErrorComponent } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
 import { SettingsDialog } from './SettingsDialog'
-import { settingsRedirect } from './settingsNav'
+import type { SettingsScreen } from './settingsNav'
+import { SETTINGS_COMPONENTS } from './settingsScreens'
+import { useCloseSettings, useOpenSettings } from './useSettings'
+
+/** The router's boundary for a route's screen. Its types are written for React 19, hence the cast. */
+const ScreenBoundary = CatchBoundary as unknown as ComponentType<{
+  getResetKey: () => unknown
+  errorComponent: typeof ErrorComponent
+  children: ReactNode
+}>
 
 /**
- * The `/settings/...` routes' shell: `Settings.vue`'s dialog over the app, the page of the address
- * inside it.
+ * `Settings.vue`'s dialog over the screen the user is on, with `screen` inside it.
  *
- * Each page has its own address, so it can be linked and reloaded; closing goes back to the screen
- * Settings was opened from, or home (VUE_DIVERGENCES.md 18). `/settings` opens the first page the
- * user's list shows, and so does the address of a page their list does not show; nothing of that
- * page is drawn first.
+ * `value` is what the address says and `screen` what it opens for this user (`settingsScreen`).
+ * They differ for an empty value and for a screen their list does not show: the address is then
+ * corrected, and the screen it named is neither loaded nor drawn.
  */
-export function SettingsLayout() {
-  const { user } = useSessionUser()
+export function SettingsLayout({ value, screen }: { value: string; screen: SettingsScreen }) {
+  const open = useOpenSettings()
   const close = useCloseSettings()
-  // The page the outlet draws, not the address: on a redirect the address changes first and
-  // the outlet goes on drawing the old page until the new one is matched, and that old page
-  // (Defaults, for a Sales Manager) would read what the user may not see.
-  const pathname = useRouterState({
-    select: (state) => state.matches[state.matches.length - 1]?.pathname ?? state.location.pathname,
-  })
-  const redirect = settingsRedirect(pathname, user.role)
+  useEffect(() => {
+    if (value !== screen) open(screen)
+  }, [value, screen, open])
+  const Screen = SETTINGS_COMPONENTS[screen]
 
   return (
-    <SettingsDialog openPath={pathname} onClose={close}>
-      {redirect ? <Navigate to={redirect} replace /> : <Outlet />}
+    <SettingsDialog openScreen={screen} onClose={close}>
+      {/* A screen that fails to load or draw leaves the dialog and the app standing. */}
+      <ScreenBoundary getResetKey={() => screen} errorComponent={ErrorComponent}>
+        <Suspense fallback={null}>
+          <Screen />
+        </Suspense>
+      </ScreenBoundary>
     </SettingsDialog>
   )
 }

@@ -28,6 +28,7 @@ import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { apiSession } from '../leads-data.mjs'
 import { emailedLink, openMailSource } from '../mail-source.mjs'
 import { createPeople, peopleDifferences, restorePeople, snapshotPeople } from '../people-data.mjs'
+import { waitForAddress } from '../shell-ui.mjs'
 
 export const name = 'settings-people'
 export const signedIn = true
@@ -49,11 +50,7 @@ export async function run(ctx) {
   let mail = null
 
   // ---------------------------------------------------------------- helpers
-  const path_ = () => page.evaluate(() => location.pathname)
-  const waitForPath = (want, timeout = 15000) =>
-    page.waitForFunction((p) => location.pathname === p, { timeout }, want).catch(async () => {
-      throw new Error(`the address is ${await path_()}, not ${want}`)
-    })
+  const waitForPath = (want, timeout) => waitForAddress(page, want, timeout)
   const waitForToast = (fragment, timeout = 15000) =>
     page
       .waitForFunction(

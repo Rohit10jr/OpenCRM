@@ -205,6 +205,11 @@ async function leaveSignedOut(page, base) {
 
 /** Sign out the way a user does, through the user menu's Log out row. */
 async function signOut(page) {
+  // The user menu is behind the Settings dialog the password was changed in.
+  if (await page.$('[data-settings-dialog]')) {
+    await page.click('[data-settings-dialog] > button[aria-label="Close"]')
+    await page.waitForFunction(() => !document.querySelector('[data-settings-dialog]'), { timeout: 10000 })
+  }
   await signOutThroughMenu(page)
   await page.waitForFunction(() => location.pathname === '/login', { timeout: 15000 })
   await page.waitForSelector('input[name="username"]', { timeout: 10000 })

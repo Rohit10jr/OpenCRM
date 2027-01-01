@@ -11,6 +11,12 @@
  * screen it was opened from however many of its pages were opened, a menu or dialog open over it
  * takes its own Escape, and after a typed address closing lands on the home screen.
  *
+ * It opens over the screen the user is on (`react/settings-look-2`), the open page in the
+ * address's `settings`: over a filtered leads list and a lead's Tasks tab, which stay drawn behind
+ * it, with their address unchanged but for that parameter; a reload keeps both; a page the user's
+ * list does not show opens their first one, and neither its code nor its data is asked for; the old
+ * `/settings/...` addresses redirect, through sign-in too; on a phone it fills the screen.
+ *
  * Administrator and the Sales Manager change each screen through the browser and check the
  * stored value through the API: a General switch and select with Vue's toasts; on Dashboard the
  * currency's confirmation (closed once, then saved), the provider whose key is missing refused
@@ -29,7 +35,7 @@ import path from 'node:path'
 import { addCleanup, runOwnCleanups } from '../cleanup.mjs'
 import { apiSession } from '../leads-data.mjs'
 import { removeTestFiles } from '../attachments-data.mjs'
-import { closeUserMenu, openUserMenu } from '../shell-ui.mjs'
+import { addressOf, closeUserMenu, openUserMenu, waitForAddress } from '../shell-ui.mjs'
 import {
   SETTINGS_FILE_PREFIX,
   TINY_PNG,
@@ -80,13 +86,10 @@ export async function run(ctx) {
   let admin = null
   let snapshot = null
   let tmp = null
+  let lead = null
 
   // ---------------------------------------------------------------- helpers
-  const path_ = () => page.evaluate(() => location.pathname)
-  const waitForPath = (want, timeout = 15000) =>
-    page.waitForFunction((p) => location.pathname === p, { timeout }, want).catch(async () => {
-      throw new Error(`the address is ${await path_()}, not ${want}`)
-    })
+  const waitForPath = (want, timeout) => waitForAddress(page, want, timeout)
   const navGroups = () =>
     page.$$eval('[data-testid="settings-nav"] [data-settings-group]', (groups) =>
       groups.map((group) => [
@@ -187,11 +190,12 @@ export async function run(ctx) {
     admin = await apiSession(BASE, userFor('administrator'))
     snapshot = await snapshotCrmSettings(admin)
     forgets.push(
-      addCleanup('FCRM Settings put back from the snapshot, and the settings files removed', async () => {
+      addCleanup('FCRM Settings put back from the snapshot, and the settings files and the test lead removed', async () => {
         const session = await apiSession(BASE, userFor('administrator'))
         try {
           await restoreCrmSettings(session, snapshot)
           await removeTestFiles(session, SETTINGS_FILE_PREFIX)
+          if (lead) await session.request('POST', '/api/v1/leads/bulk-delete/', { items: [lead], delete_linked: true })
         } finally {
           await session.close()
         }
@@ -313,13 +317,214 @@ export async function run(ctx) {
       await clickClose()
       await settingsClosed()
       await page.waitForFunction(
-        () => location.pathname !== '/' && !location.pathname.startsWith('/settings') && document.querySelector('nav[aria-label="Main"]'),
+        () =>
+          location.pathname !== '/' &&
+          !location.pathname.startsWith('/settings') &&
+          !new URLSearchParams(location.search).has('settings') &&
+          document.querySelector('nav[aria-label="Main"]'),
         { timeout: 15000 },
       )
-      const landed = await path_()
+      const landed = await addressOf(page)
       await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
       await waitForPath(landed)
       console.log(`        home is ${landed}`)
+    })
+
+    // ------------------------------------------------------------ over the screen behind
+    const here = () => page.evaluate(() => location.pathname + location.search + location.hash)
+    /** The address without `settings`, everything else as written. */
+    const hereWithoutSettings = () =>
+      page.evaluate(() => {
+        const rest = location.search.slice(1).split('&').filter((part) => part && !part.startsWith('settings='))
+        return location.pathname + (rest.length ? `?${rest.join('&')}` : '') + location.hash
+      })
+    const waitForHere = async (want) => {
+      await page.waitForFunction((w) => location.pathname + location.search + location.hash === w, { timeout: 10000 }, want).catch(async () => {
+        throw new Error(`the address is ${await here()}, not ${want}`)
+      })
+    }
+    /** Settings opened, two of its pages visited, and closed by `close`: the address never changes but for `settings`. */
+    const openAndClose = async (behind, address, close, how) => {
+      await openFromMenu()
+      for (const [label, to] of [['Preferences', '/settings/preferences'], ['Templates', '/settings/email-templates']]) {
+        await openPage(label, to)
+        if ((await hereWithoutSettings()) !== address) throw new Error(`${label} changed the address to ${await here()}`)
+        if (!(await page.$(behind))) throw new Error(`the screen behind is gone on ${label}`)
+      }
+      await close()
+      await settingsClosed()
+      await waitForHere(address)
+      if (!(await page.$(behind))) throw new Error(`the screen is gone after ${how}`)
+    }
+    const CLOSES = [
+      ['the close button', clickClose],
+      ['Escape', () => page.keyboard.press('Escape')],
+      ['the overlay', () => page.mouse.click(Math.round(page.viewport().width / 2), 20)],
+      ['Back', () => page.goBack()],
+    ]
+
+    await step('set up: a lead of the user\'s (API)', async () => {
+      const { username } = userFor(user.key)
+      const made = await admin.request('POST', '/api/v1/leads/', {
+        first_name: `${tag} lead`,
+        status: 'New',
+        lead_owner: username,
+      })
+      lead = made.name
+    })
+
+    await step('over a filtered leads list: the list stays behind, the address changes only in settings=, every way of closing returns to it', async () => {
+      const filters = JSON.stringify([{ fieldname: 'first_name', operator: 'like', value: `%${tag}%` }])
+      const query = new URLSearchParams({ filters, order_by: 'creation asc' })
+      await page.goto(`${BASE}/leads/view/list?${query}`, { waitUntil: 'domcontentloaded' })
+      const row = await page.waitForFunction(
+        (text) => [...document.querySelectorAll('main tbody tr')].find((tr) => tr.innerText.includes(text)),
+        { timeout: 15000 },
+        `${tag} lead`,
+      )
+      // Marked, so a list drawn again is told from the one that stayed.
+      await row.asElement().evaluate((el) => el.closest('table').setAttribute('data-verify-behind', ''))
+      const address = await here()
+      if (!address.includes('filters=') || !address.includes('order_by=')) throw new Error(`the list's address is ${address}`)
+      const entries = await page.evaluate(() => history.length)
+      for (const [how, close] of CLOSES) await openAndClose('table[data-verify-behind]', address, close, how)
+      const added = (await page.evaluate(() => history.length)) - entries
+      if (added > 1) throw new Error(`four openings added ${added} history entries`)
+
+      await openFromMenu()
+      await openPage('Templates', '/settings/email-templates')
+      await sleep(500)
+      await shot(page, 'settings-over-leads')
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await waitForPath('/settings/email-templates')
+      await page.waitForSelector(DIALOG, { visible: true, timeout: 15000 })
+      await page.waitForFunction(
+        (text) => [...document.querySelectorAll('main tbody tr')].some((tr) => tr.innerText.includes(text)),
+        { timeout: 15000 },
+        `${tag} lead`,
+      )
+      if ((await hereWithoutSettings()) !== address) throw new Error(`the reload changed the address to ${await here()}`)
+      await clickClose()
+      await settingsClosed()
+      await waitForHere(address)
+    })
+
+    await step('over a lead\'s Tasks tab: the record and its tab stay behind, and every way of closing returns to them', async () => {
+      await page.goto(`${BASE}/leads/${lead}`, { waitUntil: 'domcontentloaded' })
+      await page.waitForFunction(() => [...document.querySelectorAll('[role="tab"]')].some((t) => t.innerText.includes('Tasks')), { timeout: 15000 })
+      await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find((t) => t.innerText.includes('Tasks')).click())
+      const address = `/leads/${lead}#tasks`
+      await waitForHere(address)
+      const behind = '[role="tab"][aria-selected="true"]'
+      const tabIsTasks = async () => {
+        const text = await page.$eval(behind, (el) => el.innerText)
+        if (!text.includes('Tasks')) throw new Error(`the open tab is ${text}`)
+      }
+      for (const [how, close] of CLOSES) {
+        await openAndClose(behind, address, close, how)
+        await tabIsTasks()
+      }
+      await openFromMenu()
+      await tabIsTasks()
+      await shot(page, 'settings-over-lead')
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.waitForSelector(DIALOG, { visible: true, timeout: 15000 })
+      await page.waitForSelector(behind, { timeout: 15000 })
+      await tabIsTasks()
+      await clickClose()
+      await settingsClosed()
+      await waitForHere(address)
+    })
+
+    const refused = { 'Sales User': 'users', 'Sales Manager': 'defaults' }[role]
+    if (refused) {
+      await step(`?settings=${refused} over a list opens a ${role}'s first page, and asks for nothing of the refused one`, async () => {
+        const asked = []
+        const watch = (request) => asked.push(new URL(request.url()).pathname)
+        page.on('request', watch)
+        try {
+          await page.goto(`${BASE}/deals/view/list?settings=${refused}`, { waitUntil: 'domcontentloaded' })
+          await waitForPath('/settings/profile')
+          await waitForNav()
+          await page.waitForSelector('[data-testid="profile-name"]', { timeout: 15000 })
+          await sleep(1000)
+        } finally {
+          page.off('request', watch)
+        }
+        if (!(await here()).startsWith('/deals/view/list?')) throw new Error(`the address is ${await here()}`)
+        // The page's own code (a dev-server module or a built chunk), and the System Settings only Defaults reads.
+        const wrong = asked.filter((p) => /\/(Users|Defaults)[-.]/.test(p) || p.startsWith('/api/v1/system-settings'))
+        if (wrong.length) throw new Error(`asked for ${wrong.join(', ')}`)
+        if (!asked.some((p) => /\/Profile[-.]/.test(p))) throw new Error('the watch did not see the Profile page load')
+      })
+    }
+
+    await step('a bare ?settings opens the first page; a value that names no page is the invalid page', async () => {
+      await page.goto(`${BASE}/leads/view/list?settings`, { waitUntil: 'domcontentloaded' })
+      await waitForPath('/settings/profile')
+      await waitForNav()
+      for (const value of ['nonsense', 'lead-syncing']) {
+        await page.goto(`${BASE}/leads/view/list?settings=${value}`, { waitUntil: 'domcontentloaded' })
+        await page.waitForSelector('[data-testid="invalid-page"]', { timeout: 15000 })
+        if (await page.$(DIALOG)) throw new Error(`${value} opened the dialog`)
+      }
+    })
+
+    await step('an old address redirects to the home screen with the page open; signed out, through sign-in', async () => {
+      await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
+      await page.waitForFunction(() => location.pathname !== '/' && document.querySelector('nav[aria-label="Main"]'), { timeout: 15000 })
+      const home = await here()
+      await page.goto(`${BASE}/settings/profile/email`, { waitUntil: 'domcontentloaded' })
+      await waitForPath('/settings/profile/email')
+      await page.waitForSelector('[data-testid="email-settings"]', { timeout: 15000 })
+      await page.waitForFunction(() => location.pathname !== '/', { timeout: 15000 })
+      if ((await hereWithoutSettings()) !== home) throw new Error(`it landed on ${await here()}, not over ${home}`)
+
+      const context = await page.browser().createBrowserContext()
+      try {
+        const { username, password } = userFor(user.key)
+        const other = await context.newPage()
+        await other.setViewport({ width: 1440, height: 900 })
+        for (const address of ['/settings/telephony', '/deals/view/list?settings=telephony']) {
+          await other.goto(`${BASE}${address}`, { waitUntil: 'domcontentloaded' })
+          await other.waitForFunction(() => location.pathname === '/login', { timeout: 15000 })
+          await other.waitForSelector('input[name="username"]', { timeout: 10000 })
+          await other.type('input[name="username"]', username)
+          await other.type('input[name="password"]', password)
+          await other.click('button[type="submit"]')
+          await waitForAddress(other, '/settings/telephony', 20000)
+          await other.waitForSelector('[data-testid="telephony-settings"]', { timeout: 15000 })
+          await other.waitForFunction(() => location.pathname !== '/', { timeout: 15000 })
+          const at = await other.evaluate(() => location.pathname)
+          const want = address.startsWith('/deals') ? '/deals/view/list' : home.split('?')[0]
+          if (at !== want) throw new Error(`signing in for ${address} landed over ${at}, not ${want}`)
+          await other.evaluate(() => localStorage.clear())
+        }
+      } finally {
+        await context.close()
+      }
+    })
+
+    // The narrow user menu has no Settings, as in Vue: on a phone it opens by its address.
+    await step('at 390 px it fills the screen, changes page, and closing returns to the list behind', async () => {
+      const view = page.viewport()
+      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
+      try {
+        await page.goto(`${BASE}/deals/view/list?settings=profile`, { waitUntil: 'domcontentloaded' })
+        await page.waitForSelector(DIALOG, { visible: true, timeout: 15000 })
+        await page.waitForSelector('[data-testid="view-breadcrumbs"]', { timeout: 15000 })
+        const size = await page.$eval(DIALOG, (el) => [el.getBoundingClientRect().width, el.getBoundingClientRect().height])
+        if (size.join('x') !== '390x844') throw new Error(`the sheet is ${size.join('x')}`)
+        await openPage('Preferences', '/settings/preferences')
+        await page.waitForSelector('[data-testid="preferences-settings"]', { timeout: 15000 })
+        await shot(page, 'settings-sheet-390')
+        await clickClose()
+        await settingsClosed()
+        await waitForHere('/deals/view/list')
+        if (!(await page.$('[data-testid="view-breadcrumbs"]'))) throw new Error('the list is not there after closing')
+      } finally {
+        await page.setViewport(view)
+      }
     })
 
     await step('/settings lands on the first page of the list', async () => {
@@ -336,10 +541,10 @@ export async function run(ctx) {
         await waitForNav()
       })
     } else {
-      await step('a typed /settings/defaults stays: it is in an administrator\'s list', async () => {
+      await step('a typed /settings/defaults opens Defaults: it is in an administrator\'s list', async () => {
         await page.goto(`${BASE}/settings/defaults`, { waitUntil: 'domcontentloaded' })
         await page.waitForFunction(() => document.body.innerText.includes('System Defaults'), { timeout: 15000 })
-        if ((await path_()) !== '/settings/defaults') throw new Error(`the address is ${await path_()}`)
+        if ((await addressOf(page)) !== '?settings=defaults') throw new Error(`the address is ${await addressOf(page)}`)
       })
     }
 
@@ -348,7 +553,7 @@ export async function run(ctx) {
       await page.waitForFunction(() => document.body.innerText.includes('Invalid page or not permitted to access'), {
         timeout: 15000,
       })
-      if ((await path_()) !== '/settings/erpnext') throw new Error(`the address is ${await path_()}`)
+      if ((await addressOf(page)) !== '/settings/erpnext') throw new Error(`the address is ${await addressOf(page)}`)
     })
 
     if (!mayChange) {
@@ -569,7 +774,7 @@ export async function run(ctx) {
       })
     }
   } finally {
-    await step('FCRM Settings is as it was, and no settings file is left (API)', async () => {
+    await step('FCRM Settings is as it was, and no settings file or test lead is left (API)', async () => {
       try {
         await runOwnCleanups(forgets)
       } finally {
@@ -581,6 +786,10 @@ export async function run(ctx) {
         if (differing.length) throw new Error(`FCRM Settings differs in ${differing.join(', ')}`)
         const files = await removeTestFiles(session, SETTINGS_FILE_PREFIX)
         if (files) throw new Error(`${files} settings files were left`)
+        if (lead) {
+          const left = await session.request('GET', `/api/v1/leads/${encodeURIComponent(lead)}/`).then(() => true, () => false)
+          if (left) throw new Error(`the lead ${lead} was left`)
+        }
       } finally {
         await session.close()
       }

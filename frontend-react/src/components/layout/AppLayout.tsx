@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, Navigate, Outlet, useRouterState, useSearch } from '@tanstack/react-router'
 import { Bell, CircleHelp, Eraser, Loader2, Menu, PanelLeftClose } from 'lucide-react'
 import { NOTIFICATIONS_BUTTON_ID, NotificationsPanel } from '@/components/notifications/NotificationsPanel'
 import { useNotificationsLive } from '@/components/notifications/useNotifications'
 import { Button } from '@/components/ui/button'
+import { LazySettingsLayout } from '@/lazy'
 import { cn } from '@/lib/utils'
 import { GettingStartedBanner, useOnboardingSetUp } from '@/onboarding/GettingStarted'
 import { OnboardingDialogs, OnboardingPanel } from '@/onboarding/OnboardingPanel'
 import { isFinished, onboardingUi, useOnboardingUi } from '@/onboarding/store'
-import { NotPermittedPage } from '@/pages/ErrorPages'
+import { InvalidPage, NotPermittedPage } from '@/pages/ErrorPages'
+import { settingsScreen } from '@/pages/settings/settingsNav'
+import { useRecordVisited } from '@/pages/settings/useSettings'
 import { CallPill, CallPopup, useCallPanel } from '@/telephony/CallPanel'
 import { CallContext } from '@/telephony/callContext'
 import { ClearDemoDataDialog } from './ClearDemoDataDialog'
@@ -23,7 +26,6 @@ import { ROUTE_ICONS, SidebarRow } from './SidebarRow'
 import { SidebarViews } from './SidebarViews'
 import { UnreadBadge, UnreadDot, useUnreadCount } from './UnreadBadge'
 import { UserMenu } from './UserMenu'
-import { useRecordVisitedScreens } from './visitedScreens'
 import {
   useBootValues,
   useBrandFavicon,
@@ -76,7 +78,10 @@ const NOT_PERMITTED = '/not-permitted'
 
 function Shell() {
   const { name: sessionName, user } = useSessionUser()
-  useRecordVisitedScreens()
+  useRecordVisited()
+  /** The Settings screen the address opens over this one; null for a value that is no screen. */
+  const settingsValue = useSearch({ from: '/authed', select: (search) => search.settings })
+  const settingsOpen = settingsValue === undefined ? undefined : settingsScreen(settingsValue, user.role)
   const mobile = useMediaQuery('(max-width: 639px)')
   const [storedCollapsed, setCollapsed] = useSidebarCollapsed()
   const collapsed = storedCollapsed && !mobile
@@ -234,14 +239,19 @@ function Shell() {
           </div>
 
           <CallPill panel={callPanel} />
-          <Outlet />
+          {settingsOpen === null ? <InvalidPage /> : <Outlet />}
         </main>
 
-        {showsOnboardingPanel(pathname, mobile) ? <OnboardingPanel /> : null}
+        {showsOnboardingPanel(Boolean(settingsOpen), mobile) ? <OnboardingPanel /> : null}
         <OnboardingDialogs />
 
         {/* A call arrives without anyone clicking, so its panel cannot live on a route. */}
         <CallPopup panel={callPanel} />
+        {settingsOpen ? (
+          <Suspense fallback={null}>
+            <LazySettingsLayout value={settingsValue ?? ''} screen={settingsOpen} />
+          </Suspense>
+        ) : null}
         <ClearDemoDataDialog open={clearDemoOpen} onOpenChange={setClearDemoOpen} />
       </div>
     </CallContext.Provider>

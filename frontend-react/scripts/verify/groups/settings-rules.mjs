@@ -41,7 +41,7 @@ import {
   slaRoute,
   snapshotOthers,
 } from '../rules-data.mjs'
-import { openUserMenu } from '../shell-ui.mjs'
+import { addressOf, openUserMenu, waitForAddress } from '../shell-ui.mjs'
 
 export const name = 'settings-rules'
 export const signedIn = true
@@ -68,11 +68,7 @@ export async function run(ctx) {
   let others = null
 
   // ---------------------------------------------------------------- helpers
-  const path_ = () => page.evaluate(() => location.pathname)
-  const waitForPath = (want, timeout = 15000) =>
-    page.waitForFunction((p) => location.pathname === p, { timeout }, want).catch(async () => {
-      throw new Error(`the address is ${await path_()}, not ${want}`)
-    })
+  const waitForPath = (want, timeout) => waitForAddress(page, want, timeout)
   const waitForToast = (fragment, timeout = 15000) =>
     page
       .waitForFunction(
@@ -467,7 +463,7 @@ export async function run(ctx) {
       await page.waitForSelector('[data-testid="unsaved-changes"]', { visible: true, timeout: 5000 })
       await page.keyboard.press('Escape')
       await page.waitForFunction(() => !document.querySelector('[data-testid="unsaved-changes"]'), { timeout: 5000 })
-      if ((await path_()) !== '/settings/assignment-rules') throw new Error(`left for ${await path_()}`)
+      if ((await addressOf(page)) !== '?settings=assignment-rules') throw new Error(`left for ${await addressOf(page)}`)
       await page.click('[data-settings-item="Profile"]')
       await page.waitForSelector('[data-testid="unsaved-changes"]', { visible: true, timeout: 5000 })
       await clickButton('Go Back', '[data-testid="unsaved-changes"]')

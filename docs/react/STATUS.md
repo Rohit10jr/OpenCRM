@@ -1,5 +1,40 @@
 # React on backend_v2: status
 
+## The React look (updated 31 Dec 2026)
+
+**In short: the sign-in pages have their new look and Settings is a dialog again, as in Vue.
+Three pull requests are merged; one is open, #244 below, and it is the only one waiting for
+you.**
+
+| Pull request | What | State |
+|---|---|---|
+| #237, #238 | the testing rules of 31 Dec in `CLAUDE.md` | merged by you |
+| #241 `react/auth-look-1` | the sign-in, forgot-password, new-password and invitation pages redrawn, with the OpenCRM logo | merged by you |
+| #242 `react/rules-2` | rule 21a: a redesign of the look is reviewed by the supervisor; the browser script and tester run when you ask or at the end | merged by you |
+| #243 `react/settings-look-1` | Settings drawn as a dialog with Vue's sizes, on its old addresses | merged by you |
+| #244 `react/settings-look-2` | Settings opens over the screen you are on; the address keeps that screen and gains `?settings=<screen>`; the old `/settings/...` addresses redirect | open, see its description |
+
+**Checked on `react/settings-look-2`:** the four checks; the whole browser script as the three
+users (Sales User 537 passed, 0 failed; Sales Manager 574 and 1 failed; Administrator 622 and 6
+failed); a hand tester on the role rules and on opening, closing and the address.
+
+**The seven failed steps, none in Settings:**
+- Three change-password steps (Administrator's run): the backend allows a limited number of
+  password changes in a period, and the day's repeated runs had used it. Reproduced: the sixth
+  change in five minutes answers 429. The group passes when run after a pause.
+- Two leads-list filter steps (Administrator): passed in two reruns of the group. Cause not found.
+- The two-tabs step of `review-fixes-4` (Administrator and Sales Manager): a navigation timeout
+  in a background tab. Passed for the Sales User in the same run and for both others when the
+  group was rerun alone. Cause not found.
+
+**Found, not fixed (older, not part of this work):** an assignment rule opened from a cached
+copy is replaced by the fresh copy when it arrives, and text typed in between is replaced with
+it (`RuleView` in `AssignmentRules.tsx`). SLA policies were not checked for the same. Say if it
+should be fixed.
+
+**Not done, yours to ask for:** the app-wide type sizes and neutral greys (React's greys are
+slightly bluer than Vue's and its regular text lighter); a dark theme.
+
 ## Since the merges of 26 Dec (updated 31 Dec 2026)
 
 **In short: `react-on-v2` is merged into `main` (#221), which is now the base. A second review

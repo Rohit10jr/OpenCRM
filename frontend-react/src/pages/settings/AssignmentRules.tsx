@@ -1,6 +1,5 @@
 import { useEffect, useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { Check, ChevronDown, ChevronLeft, Loader2, Plus, Settings2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { call, callGet, errorMessages } from '@/api/client'
@@ -50,6 +49,7 @@ import {
   type RuleSummary,
 } from './assignmentRules'
 import { ConditionsReadOnly, NameDialog, RowMenu, useLeaveGuard } from './rulesUi'
+import { useOpenSettings } from './useSettings'
 
 const SUMMARY_KEY = ['assignment-rules', 'summary'] as const
 const firstMessage = (error: unknown, fallback: string) => errorMessages(error)[0] || fallback
@@ -622,7 +622,7 @@ function AssigneeSearch({
   onAdd: (user: string) => void
   onInvite: (go: () => void) => void
 }) {
-  const navigate = useNavigate()
+  const openSettings = useOpenSettings()
   const { users } = useUsers()
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
@@ -697,7 +697,7 @@ function AssigneeSearch({
               variant="solid"
               onClick={() => {
                 setInviting(false)
-                onInvite(() => void navigate({ to: '/settings/invite', replace: true }))
+                onInvite(() => openSettings('invite'))
               }}
             >
               Go to Invite Page
