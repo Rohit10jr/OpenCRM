@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { isStopping } from './cleanup.mjs'
-import { matchesExpectation, shotFileName } from './config.mjs'
+import { failedShotFileName, matchesExpectation, shotFileName } from './config.mjs'
 
 /**
  * The system Chromium when `PUPPETEER_EXECUTABLE_PATH` or `CHROME_PATH` names one, otherwise
@@ -119,6 +119,27 @@ export async function createSession({ browser, base, user, shotsDir, userFor, ma
     target.screenshot({ path: path.join(shotsDir, shotFileName(screen, userKey)), fullPage: false })
 
   /**
+   * What `target` shows as a step fails. The step has failed already, so a page that cannot be
+   * drawn (closed, or still navigating) only goes without its picture.
+   */
+  let failedShots = 0
+  const shotFailed = async (target) => {
+    const file = failedShotFileName(session.group, ++failedShots, user.key)
+    let timer
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('the page was not drawn in 10 seconds')), 10000)
+    })
+    try {
+      await Promise.race([target.screenshot({ path: path.join(shotsDir, file) }), late])
+      console.log(`        screenshot: ${file}`)
+    } catch (error) {
+      console.log(`        no screenshot of the failure — ${error.message}`)
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /**
    * WebSocket handshakes, watched through CDP.
    *
    * The alternative was exporting connection state from the app purely so a test could read
@@ -214,6 +235,7 @@ export async function createSession({ browser, base, user, shotsDir, userFor, ma
       results.failed++
       console.log(`  FAIL  ${label} — ${error.message}`)
       problems.push(`${label}: ${error.message}`)
+      if (!isStopping()) await shotFailed(page)
     }
   }
 
@@ -240,6 +262,10 @@ export async function createSession({ browser, base, user, shotsDir, userFor, ma
     step,
     shot,
     shotAs,
+    /** For a step's own tabs, before it closes them; the session's page is taken by `step`. */
+    shotFailed,
+    /** The group running (`verify-browser.mjs`), which names a failure's screenshot. */
+    group: 'startup',
     /** Another seed user's credentials (`verify-browser.mjs`, `loadUser`), for API set-up. */
     userFor,
     /** Files backend_v2's emails may be printed into (`--mail-log`). */

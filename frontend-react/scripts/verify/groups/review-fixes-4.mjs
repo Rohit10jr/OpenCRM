@@ -191,6 +191,9 @@ async function inTabs(t, finding, work) {
       tab.on('pageerror', (error) => t.problems.push(`pageerror (${finding}): ${error.message}`))
       return tab
     })
+  } catch (error) {
+    for (const tab of tabs) await t.shotFailed(tab)
+    throw error
   } finally {
     for (const tab of tabs) await tab.close().catch(() => {})
     await t.page.bringToFront()

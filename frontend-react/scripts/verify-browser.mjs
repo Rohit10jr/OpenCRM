@@ -33,7 +33,8 @@
  * SIGTERM runs each group's clean-up before stopping (`verify/cleanup.mjs`).
  *
  * Screenshots are `<screen>--<user-key>.png` in `--shots` (default `scratch/shots/`, which
- * is ignored). Exits non-zero if any step fails, the console logs an error, an API request
+ * is ignored); a failed step saves `<group>-FAILED-<n>--<user-key>.png` there and prints its
+ * name. Exits non-zero if any step fails, the console logs an error, an API request
  * fails that no step declared it expects, or no step ran at all.
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -207,6 +208,7 @@ try {
     sessions.push(session)
     for (const group of run) {
       console.log(`[${group.name}]`)
+      session.group = group.name
       if (group.signedIn && !session.signedIn && !(await session.signIn())) {
         console.log('  not run: signing in failed')
         continue
